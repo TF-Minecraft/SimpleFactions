@@ -154,6 +154,24 @@ class CedeServiceTest {
 	}
 
 	@Test
+	void theVassalMayNotCedeTheLastHoldOnOneOfItsTitles() {
+		Title county = mock(Title.class);
+		when(county.getName()).thenReturn("Eastmarch");
+		titleLoader.when(() -> TitleLoader.getByProvince(5)).thenReturn(county);
+		assertNull(CedeService.problem(vassal, overlord, 5));
+
+		when(vassal.getTitles()).thenReturn(List.of(county));
+		titles.when(() -> TitleManager.getProvinces(vassal)).thenReturn(new ArrayList<>(List.of(1, 5, 6)));
+		titles.when(() -> TitleManager.getTitles(vassal)).thenReturn(List.of(county));
+		when(county.canBeHeld(vassal, List.of(1, 6), List.of(county))).thenReturn(true);
+		assertNull(CedeService.problem(vassal, overlord, 5));
+
+		when(county.canBeHeld(vassal, List.of(1, 6), List.of(county))).thenReturn(false);
+		assertEquals("§cCeding province 5 §cwould cost March §cthe title Eastmarch§c.",
+				CedeService.problem(vassal, overlord, 5));
+	}
+
+	@Test
 	void theProvinceMustConnectToTheOverlordsRealm() {
 		when(overlordLand.previewLegalProvinces(List.of(9, 5))).thenReturn(Set.of(9));
 		assertEquals("§cProvince 5 §cdoes not connect to Crown§c's realm.", CedeService.problem(vassal, overlord, 5));

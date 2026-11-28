@@ -1,5 +1,6 @@
 package net.tfminecraft.simplefactions.managers;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mockStatic;
@@ -57,6 +58,20 @@ class RelationManagerVassalLandTest {
 			assertTrue(RelationManager.setRelationForced(RelationLoader.getDefaultType(), crown, march));
 			land.verify(() -> ProvinceHandler.dropCutOff(lieges));
 		}
+	}
+
+	@Test
+	void aTransferredSubjectPrunesItsFormerLiegesOnlyUnderItsNewLiege() {
+		Faction duchy = domain.saved("duchy", "DuchyLeader");
+		java.util.List<String> lieges = new java.util.ArrayList<>();
+		try (MockedStatic<ProvinceHandler> land = mockStatic(ProvinceHandler.class)) {
+			land.when(() -> ProvinceHandler.liegeConnections(march)).thenReturn(this.lieges);
+			land.when(() -> ProvinceHandler.dropCutOff(this.lieges))
+					.thenAnswer(call -> lieges.add(RelationManager.getOverlord(march)));
+			RelationManager.transferSubject(march, duchy);
+			land.verify(() -> ProvinceHandler.liegeConnections(march));
+		}
+		assertEquals(java.util.List.of("duchy"), lieges);
 	}
 
 	@Test

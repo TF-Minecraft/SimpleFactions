@@ -61,13 +61,18 @@ public class RelationManager {
 		if(isOverlord(origin, target) || isOverlord(target, origin)) {
 			// The former liege's land may have connected through the subject's.
 			var lieges = ProvinceHandler.liegeConnections(isOverlord(origin, target) ? origin : target);
-			reset(origin, target, hostile);
+			endVassalageKeepingLand(origin, target, hostile);
 			ProvinceHandler.dropCutOff(lieges);
-			net.tfminecraft.simplefactions.espionage.EspionageService.forgetReports(origin, target);
-			MercenaryLoyaltyWatcher.onRelationChanged(origin, target);
 			return true;
 		}
 		return false;
+	}
+
+	/** Ends the vassalage without re-checking anyone's land; the caller prunes once the realm settles. */
+	private static void endVassalageKeepingLand(Faction origin, Faction target, boolean hostile) {
+		reset(origin, target, hostile);
+		net.tfminecraft.simplefactions.espionage.EspionageService.forgetReports(origin, target);
+		MercenaryLoyaltyWatcher.onRelationChanged(origin, target);
 	}
 
 	public static boolean isOverlord(Faction origin, Faction target) {
@@ -721,8 +726,11 @@ public class RelationManager {
 		if (reciever.getId().equalsIgnoreCase(o.getId())
 				|| reciever.getId().equalsIgnoreCase(subject.getId())
 				|| atLimit(reciever, type) || isOnOverlordPath(reciever, subject)) return;
-		endVassalage(o, subject, false);
+		// Prune the former lieges only once the subject sits under its new liege, which may share them.
+		var lieges = ProvinceHandler.liegeConnections(subject);
+		endVassalageKeepingLand(o, subject, false);
 		setRelationForced(type, subject, reciever);
+		ProvinceHandler.dropCutOff(lieges);
 	}
 
 	public static boolean isOnOverlordPath(Faction origin, Faction target) {

@@ -16,6 +16,7 @@ import net.tfminecraft.simplefactions.managers.TitleManager;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.objects.request.CedeRequest;
 import net.tfminecraft.simplefactions.tiers.CountyLand;
+import net.tfminecraft.simplefactions.tiers.Title;
 import net.tfminecraft.simplefactions.war.civilwar.wartime.CivilWarBorderLock;
 
 /**
@@ -104,6 +105,16 @@ public final class CedeService {
 		if (TitleLoader.getByProvince(province) == null && CountyLand.mustFormCounty(overlord)) {
 			return "§c" + overlord.getName() + " §chas " + CountyLand.claimCap()
 					+ " connected untitled provinces and must form a county first!";
+		}
+		Title title = TitleLoader.getByProvince(province);
+		if (title != null && vassal.getTitles().contains(title)) {
+			List<Integer> realm = new ArrayList<>(TitleManager.getProvinces(vassal));
+			realm.remove(Integer.valueOf(province));
+			if (!title.canBeHeld(vassal, realm, TitleManager.getTitles(vassal))) {
+				// Losing a title can lower the vassal's rank and release its own subjects.
+				return "§cCeding province " + province + " §cwould cost " + vassal.getName() + " §cthe title "
+						+ title.getName() + "§c.";
+			}
 		}
 		List<Integer> gained = new ArrayList<>(overlord.getProvinces());
 		gained.add(province);
