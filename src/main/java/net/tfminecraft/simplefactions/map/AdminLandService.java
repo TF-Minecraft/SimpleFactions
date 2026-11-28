@@ -52,10 +52,13 @@ public final class AdminLandService {
 				return lines;
 			}
 			InstallationTransferService.transfer(owner, to, province);
+			// Gain it before the owner loses it, so land that connected through it stays connected.
+			to.addProvince(province);
 			FactionManager.getMap().unclaim(null, owner, province);
 			lines.add("§aTook province " + province + " §afrom " + owner.getName());
+		} else {
+			to.addProvince(province);
 		}
-		to.addProvince(province);
 		lines.add("§aGave province " + province + " §ato " + to.getName());
 		if (!to.getProvinceHandler().previewLegalProvinces(to.getProvinces()).contains(province)) {
 			lines.add("§eWarning: this province is not connected to " + to.getName()

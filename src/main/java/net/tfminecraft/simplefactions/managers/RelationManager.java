@@ -16,6 +16,7 @@ import net.tfminecraft.simplefactions.diplomacy.Threshold;
 import net.tfminecraft.simplefactions.laws.CanHaveLaw;
 import net.tfminecraft.simplefactions.loaders.RelationLoader;
 import net.tfminecraft.simplefactions.objects.Faction;
+import net.tfminecraft.simplefactions.objects.handler.ProvinceHandler;
 import net.tfminecraft.simplefactions.objects.request.RelationRequest;
 import net.tfminecraft.simplefactions.utils.OpinionColourMapper;
 import net.tfminecraft.simplefactions.mercenary.contract.MercenaryLoyaltyWatcher;
@@ -58,7 +59,10 @@ public class RelationManager {
 
 	public static boolean endVassalage(Faction origin, Faction target, boolean hostile) {
 		if(isOverlord(origin, target) || isOverlord(target, origin)) {
+			// The former liege's land may have connected through the subject's.
+			var lieges = ProvinceHandler.liegeConnections(isOverlord(origin, target) ? origin : target);
 			reset(origin, target, hostile);
+			ProvinceHandler.dropCutOff(lieges);
 			net.tfminecraft.simplefactions.espionage.EspionageService.forgetReports(origin, target);
 			MercenaryLoyaltyWatcher.onRelationChanged(origin, target);
 			return true;
@@ -289,6 +293,9 @@ public class RelationManager {
 			}
 		}
 		boolean wasVassalage = isOverlord(origin, target) || isOverlord(target, origin);
+		var lieges = wasVassalage
+				? ProvinceHandler.liegeConnections(isOverlord(origin, target) ? origin : target)
+				: java.util.Map.<Faction, ProvinceHandler.Connection>of();
 		boolean wasAllied = isAlly(relation), wasAlliedBack = isAlly(reverse);
 		relation.setType(r);
 		origin.setRelation(target, relation);
@@ -307,6 +314,8 @@ public class RelationManager {
 		if(wasVassalage && !isOverlord(origin, target) && !isOverlord(target, origin)
 				|| wasAllied && !isAlly(relation) || wasAlliedBack && !isAlly(reverse))
 			net.tfminecraft.simplefactions.espionage.EspionageService.forgetReports(origin, target);
+		// A former liege keeps only the land that still connects without the subject's.
+		ProvinceHandler.dropCutOff(lieges);
 		if(p != null) p.sendMessage(StringFormatter.formatHex("#a89977Set relation to "+r.getName()));
 		//An alliance or vassalage can make a signed mercenary contract treachery
 		MercenaryLoyaltyWatcher.onRelationChanged(origin, target);

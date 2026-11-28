@@ -25,6 +25,7 @@ import net.tfminecraft.simplefactions.map.export.CoalitionMapExport;
 import net.tfminecraft.simplefactions.map.export.OccupationMapExport;
 import net.tfminecraft.simplefactions.map.export.Markers;
 import net.tfminecraft.simplefactions.objects.Faction;
+import net.tfminecraft.simplefactions.objects.handler.ProvinceHandler;
 import net.tfminecraft.simplefactions.war.civilwar.wartime.CivilWarBorderLock;
 import net.tfminecraft.simplefactions.war.civilwar.CivilWarCopy;
 import net.tfminecraft.simplefactions.war.core.War;
@@ -369,11 +370,14 @@ public class MapSystem {
 			Player leader = Members.player(owner.getLeader());
 			if(leader != null) leader.sendMessage(f.getName()+" §cclaimed one of your provinces since you lacked the prestige to hold it!");
 			InstallationTransferService.transfer(owner, f, province);
+			// Gain it before the owner loses it, so land that connected through it stays connected.
+			f.addProvince(province);
 			unclaim(null, owner, province);
 			enqueue("nation", owner.getRGB());
+		} else {
+			f.addProvince(province);
 		}
 		p.sendMessage(stolen ? "§aSuccessfully  claimed province "+province+" §afrom "+owner.getName() : "§aSuccessfully  claimed province "+province);
-		f.addProvince(province);
 	}
 
 	public Faction getRelocationTarget(Player p) {
@@ -409,8 +413,11 @@ public class MapSystem {
 			return;
 		}
 		if(p != null) p.sendMessage("§aSuccessfully  unclaimed province "+province);
+		var lieges = ProvinceHandler.liegeConnections(f);
 		f.removeProvince(province, true);
 		f.getProvinceHandler().revalidateClaims();
+		// Overlords' land may have connected through this province.
+		ProvinceHandler.dropCutOff(lieges);
 	}
 
 	public void exportProvinces() {
