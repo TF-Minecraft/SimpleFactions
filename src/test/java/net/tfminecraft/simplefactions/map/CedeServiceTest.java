@@ -154,13 +154,13 @@ class CedeServiceTest {
 	}
 
 	@Test
-	void theVassalMayNotCedeTheLastHoldOnOneOfItsTitles() {
+	void theVassalMayNotCedeAProvinceThatDissolvesATitleInItsRealm() {
 		Title county = mock(Title.class);
 		when(county.getName()).thenReturn("Eastmarch");
 		titleLoader.when(() -> TitleLoader.getByProvince(5)).thenReturn(county);
 		assertNull(CedeService.problem(vassal, overlord, 5));
 
-		when(vassal.getTitles()).thenReturn(List.of(county));
+		// The realm's titles include a subject's, which the same check can dissolve.
 		titles.when(() -> TitleManager.getProvinces(vassal)).thenReturn(new ArrayList<>(List.of(1, 5, 6)));
 		titles.when(() -> TitleManager.getTitles(vassal)).thenReturn(List.of(county));
 		when(county.canBeHeld(vassal, List.of(1, 6), List.of(county))).thenReturn(true);

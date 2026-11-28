@@ -106,12 +106,15 @@ public final class CedeService {
 			return "§c" + overlord.getName() + " §chas " + CountyLand.claimCap()
 					+ " connected untitled provinces and must form a county first!";
 		}
+		// Mirrors the title check that losing the province runs (Title.destroy over the vassal's realm):
+		// a lost title, its own or a subject's, can drop a parent title, lower the vassal's rank and
+		// release its own subjects.
 		Title title = TitleLoader.getByProvince(province);
-		if (title != null && vassal.getTitles().contains(title)) {
+		List<Title> realmTitles = title == null ? List.of() : TitleManager.getTitles(vassal);
+		if (realmTitles.contains(title)) {
 			List<Integer> realm = new ArrayList<>(TitleManager.getProvinces(vassal));
 			realm.remove(Integer.valueOf(province));
-			if (!title.canBeHeld(vassal, realm, TitleManager.getTitles(vassal))) {
-				// Losing a title can lower the vassal's rank and release its own subjects.
+			if (!title.canBeHeld(vassal, realm, realmTitles)) {
 				return "§cCeding province " + province + " §cwould cost " + vassal.getName() + " §cthe title "
 						+ title.getName() + "§c.";
 			}
