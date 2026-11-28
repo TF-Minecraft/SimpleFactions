@@ -83,6 +83,14 @@ public final class CedeService {
 		}
 	}
 
+	private static boolean wouldDissolve(Faction vassal, Title title, int province) {
+		List<Title> realmTitles = TitleManager.getTitles(vassal);
+		if (!realmTitles.contains(title)) return false;
+		List<Integer> realm = new ArrayList<>(TitleManager.getProvinces(vassal));
+		realm.remove(Integer.valueOf(province));
+		return !title.canBeHeld(vassal, realm, realmTitles);
+	}
+
 	/** Why {@code vassal} cannot cede {@code province} to {@code overlord} now, or null when it can. */
 	static String problem(Faction vassal, Faction overlord, int province) {
 		if (overlord == null || !RelationManager.isOverlord(vassal, overlord)) {
@@ -110,14 +118,9 @@ public final class CedeService {
 		// a lost title, its own or a subject's, can drop a parent title, lower the vassal's rank and
 		// release its own subjects.
 		Title title = TitleLoader.getByProvince(province);
-		List<Title> realmTitles = title == null ? List.of() : TitleManager.getTitles(vassal);
-		if (realmTitles.contains(title)) {
-			List<Integer> realm = new ArrayList<>(TitleManager.getProvinces(vassal));
-			realm.remove(Integer.valueOf(province));
-			if (!title.canBeHeld(vassal, realm, realmTitles)) {
-				return "§cCeding province " + province + " §cwould cost " + vassal.getName() + " §cthe title "
-						+ title.getName() + "§c.";
-			}
+		if (title != null && wouldDissolve(vassal, title, province)) {
+			return "§cCeding province " + province + " §cwould cost " + vassal.getName() + " §cthe title "
+					+ title.getName() + "§c.";
 		}
 		List<Integer> gained = new ArrayList<>(overlord.getProvinces());
 		gained.add(province);
