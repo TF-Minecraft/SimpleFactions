@@ -146,20 +146,56 @@ public class ProvinceHandler {
 		if (target == null || !target.isValid()) return false;
 		if (provinces.isEmpty()) return true;
 
-		// Effective adjacency: land, one water tile, or a sea route from the capital's land blob
+		return bordersRealm(pm, provinceId) || sea && isSeaAdjacentFromSet(pm, target, seaClaimSources(pm));
+	}
+
+	/**
+	 * Effective adjacency (land, one water tile, or a sea route from the capital's land blob) to land
+	 * this faction holds, or to vassal land that connects back to its capital.
+	 */
+	private boolean bordersRealm(ProvinceManager pm, int provinceId) {
 		Set<Integer> seaCoasts = seaReachableCoasts(pm, capitalLandBlob(pm));
-		for (int ownedId : provinces) {
+		for (int ownedId : claimSources(pm)) {
 			if (isEffectivelyAdjacent(pm, ownedId, provinceId, seaCoasts)) {
 				return true;
 			}
 		}
-
-		// 2️⃣ Sea adjacency mode, sailing only from land that traces back to the capital
-		if (sea) {
-			return isSeaAdjacentFromSet(pm, target, seaClaimSources(pm));
-		}
-
 		return false;
+	}
+
+	/** Land a claim may border: everything this faction holds, plus vassal land connected to its capital. */
+	private Set<Integer> claimSources(ProvinceManager pm) {
+		Set<Integer> sources = new java.util.LinkedHashSet<>(provinces);
+		if (provinces.contains(capital)) {
+			sources.addAll(computeLegalProvinces(pm, capital));
+		}
+		return sources;
+	}
+
+	/**
+	 * Land held by this faction's vassals and their vassals. It connects the realm (claims may border
+	 * it and the claim check may pass through it) but is never this faction's own.
+	 */
+	private Set<Integer> vassalLand() {
+		Set<Integer> land = new HashSet<>();
+		collectVassalLand(f, land, new HashSet<>());
+		land.removeAll(provinces);
+		return land;
+	}
+
+	private static void collectVassalLand(Faction liege, Set<Integer> out, Set<Faction> seen) {
+		for (Faction subject : RelationManager.getSubjects(liege)) {
+			if (!seen.add(subject)) continue;
+			out.addAll(subject.getProvinces());
+			collectVassalLand(subject, out, seen);
+		}
+	}
+
+	/** This faction's own land and its vassals' land: what the realm's connection runs through. */
+	private Set<Integer> realmLand() {
+		Set<Integer> land = vassalLand();
+		land.addAll(provinces);
+		return land;
 	}
 
 	/**
@@ -243,6 +279,7 @@ public class ProvinceHandler {
 	private void floodLandExcluding(ProvinceManager pm, int start, Set<Integer> out, int excludeProvince) {
 		ArrayDeque<Integer> queue = new ArrayDeque<>();
 		Set<Integer> visited = new HashSet<>();
+		Set<Integer> realm = realmLand();
 
 		queue.add(start);
 		visited.add(start);
@@ -256,7 +293,7 @@ public class ProvinceHandler {
 
 			for (int n : p.getNeighbours()) {
 				if (visited.contains(n)) continue;
-				if (!provinces.contains(n)) continue;
+				if (!realm.contains(n)) continue;
 				if (n == excludeProvince) continue; // Skip the excluded province
 
 				Province np = pm.get(n);
@@ -382,6 +419,61 @@ public class ProvinceHandler {
 		}
 	}
 
+	/** What traces back to the faction capital now: owned provinces and seated guild capitals. */
+	public record Connection(Set<Integer> provinces, Set<Integer> capitals) {}
+
+	public Connection connection() {
+		ProvinceManager pm = SimpleFactions.getInstance().getProvinceManager();
+		Set<Integer> legal = computeLegalProvinces(pm, capital);
+		legal.retainAll(provinces);
+		return new Connection(legal, legalGuildCapitals(pm, capital, guildCapitals()));
+	}
+
+	/**
+	 * Drops what was connected in {@code before} and no longer is. Land that was already cut off
+	 * is left for {@link #revalidateClaims()}, so a vassal's change only costs what relied on it.
+	 */
+	public void dropCutOffSince(Connection before) {
+		Connection now = connection();
+		for (Guild g : f.getGuildHandler().getGuilds()) {
+			if (g.hasCapital() && before.capitals().contains(g.getCapital())
+					&& !now.capitals().contains(g.getCapital())) {
+				g.setCapital(-1);
+			}
+		}
+		for (int p : new ArrayList<>(provinces)) {
+			if (before.provinces().contains(p) && !now.provinces().contains(p)) {
+				removeProvince(p, true);
+			}
+		}
+	}
+
+	/**
+	 * The connection of every liege above {@code vassal}, whose realm may run through its land.
+	 * Take it before the vassal's land or vassalage changes, then pass it to {@link #dropCutOff}.
+	 */
+	public static java.util.Map<Faction, Connection> liegeConnections(Faction vassal) {
+		java.util.Map<Faction, Connection> lieges = new java.util.LinkedHashMap<>();
+		SimpleFactions plugin = SimpleFactions.getInstance();
+		if (vassal == null || plugin == null || plugin.getProvinceManager() == null) {
+			return lieges;
+		}
+		Faction liege = FactionManager.getByString(RelationManager.getOverlord(vassal));
+		while (liege != null && !lieges.containsKey(liege) && liege != vassal) {
+			lieges.put(liege, liege.getProvinceHandler().connection());
+			liege = FactionManager.getByString(RelationManager.getOverlord(liege));
+		}
+		return lieges;
+	}
+
+	/** Lieges keep what still connects; a liege in a civil war keeps its frozen borders. */
+	public static void dropCutOff(java.util.Map<Faction, Connection> lieges) {
+		for (java.util.Map.Entry<Faction, Connection> entry : lieges.entrySet()) {
+			if (CivilWarBorderLock.isLocked(entry.getKey())) continue;
+			entry.getKey().getProvinceHandler().dropCutOffSince(entry.getValue());
+		}
+	}
+
 	public List<Integer> previewProvincesLostIfCapitalMoved(int newCapital) {
 		if (!hasCapital() || newCapital == capital) {
 			return List.of();
@@ -480,11 +572,13 @@ public class ProvinceHandler {
 		// Follow the same edges that allowed these claims: owned land, WATER
 		// bridges, and continuous sea routes from the proposed capital's land blob.
 		// Reached overseas holdings may extend inland or over WATER, but do not
-		// become new sources for SEA crossings.
+		// become new sources for SEA crossings. Vassal land carries the connection
+		// like owned land, so the result can include it.
+		Set<Integer> realm = realmLand();
 		ArrayDeque<Integer> queue = new ArrayDeque<>(legal);
 		while (!queue.isEmpty()) {
 			int from = queue.poll();
-			for (int target : provinces) {
+			for (int target : realm) {
 				if (legal.contains(target)) continue;
 				Province province = pm.get(target);
 				if (province == null || !province.isValid() || province.isSea()) continue;
@@ -528,6 +622,7 @@ public class ProvinceHandler {
 		copy.provinces = new ArrayList<>(owned);
 		ProvinceManager pm = SimpleFactions.getInstance().getProvinceManager();
 		Set<Integer> legal = copy.computeLegalProvinces(pm, capital, guildCapitals());
+		legal.retainAll(copy.provinces);
 		Set<Integer> legalCapitals = copy.legalGuildCapitals(pm, capital, guildCapitals());
 		for (int cap : guildCapitals()) {
 			if (!legalCapitals.contains(cap)) {
@@ -547,6 +642,7 @@ public class ProvinceHandler {
 	private void floodLand(ProvinceManager pm, int start, Set<Integer> out) {
 		ArrayDeque<Integer> queue = new ArrayDeque<>();
 		Set<Integer> visited = new HashSet<>();
+		Set<Integer> realm = realmLand();
 
 		queue.add(start);
 		visited.add(start);
@@ -560,7 +656,7 @@ public class ProvinceHandler {
 
 			for (int n : p.getNeighbours()) {
 				if (visited.contains(n)) continue;
-				if (!provinces.contains(n)) continue;
+				if (!realm.contains(n)) continue;
 
 				Province np = pm.get(n);
 				if (np == null || np.isSea()) continue; // 🔴 important
@@ -584,19 +680,12 @@ public class ProvinceHandler {
 		}
 		if (provinces.isEmpty()) return "Success";
 
-		boolean adjacent = false;
-		Set<Integer> seaCoasts = seaReachableCoasts(pm, capitalLandBlob(pm));
-		for (int ownedId : provinces) {
-			if (isEffectivelyAdjacent(pm, ownedId, provinceId, seaCoasts)) {
-				adjacent = true;
-				break;
-			}
-		}
+		boolean adjacent = bordersRealm(pm, provinceId);
 
 		if (!sea) {
 			return adjacent
 				? "Success"
-				: "§cThis province does not border your current realm.";
+				: "§cThis province does not border your realm or your vassals' land.";
 		}
 
 		if (adjacent || isSeaAdjacentFromSet(pm, target, seaClaimSources(pm))) {

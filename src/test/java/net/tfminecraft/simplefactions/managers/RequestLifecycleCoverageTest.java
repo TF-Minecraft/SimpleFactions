@@ -154,6 +154,16 @@ class RequestLifecycleCoverageTest {
   }
 
   @Test
+  void anOfferOfLandToSomeoneWhoDoesNotLeadTheOverlordIsConsumedUnused() {
+    var vassal = guild.getFaction();
+    var overlord = fixture.saved("crown", "Carol");
+    RequestManager.addRequest(alice, bob, new CedeRequest(vassal, overlord, 5));
+    RequestManager.accept(bob);
+    verify(bob).sendMessage("§cThat offer of land is no longer valid.");
+    assertFalse(RequestManager.hasRequest(bob));
+  }
+
+  @Test
   void anInviteToADissolvedCompanyIsConsumedWithoutJoining() {
     var company =
         new net.tfminecraft.simplefactions.mercenary.company.MercenaryCompany(

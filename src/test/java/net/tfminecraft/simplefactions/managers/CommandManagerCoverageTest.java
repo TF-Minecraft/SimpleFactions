@@ -50,6 +50,7 @@ import net.tfminecraft.simplefactions.loaders.RelationLoader;
 import net.tfminecraft.simplefactions.loaders.TitleLoader;
 import net.tfminecraft.simplefactions.managers.inventory.InstallationView;
 import net.tfminecraft.simplefactions.map.AdminLandService;
+import net.tfminecraft.simplefactions.map.CedeService;
 import net.tfminecraft.simplefactions.map.MapSystem;
 import net.tfminecraft.simplefactions.objects.Bank;
 import net.tfminecraft.simplefactions.objects.BankPlacementValidator;
@@ -293,6 +294,7 @@ class CommandManagerCoverageTest {
         "provincecap",
         "claim",
         "unclaim",
+        "cede",
         "construct fort Citadel",
         "deconstruct fort",
         "upgrade fort",
@@ -1605,6 +1607,24 @@ class CommandManagerCoverageTest {
       verify(player).sendMessage(contains("No faction by the id missing"));
       assertTrue(run("faction", "unclaim", "realm"));
       verify(map, times(2)).unclaim(player, faction, 7);
+    }
+  }
+
+  @Test
+  void cedingNeedsAFactionLeaderAndAResolvedProvince() {
+    try (MockedStatic<RestServer> rest = mockStatic(RestServer.class);
+        MockedStatic<CedeService> cede = mockStatic(CedeService.class)) {
+      factions.when(() -> FactionManager.getByLeader("Leader")).thenReturn(null);
+      assertTrue(run("faction", "cede"));
+      verify(player).sendMessage("§cYou need to be a faction leader to cede land");
+      factions.when(() -> FactionManager.getByLeader("Leader")).thenReturn(faction);
+      rest.when(() -> RestServer.getProvince(player)).thenReturn(-2);
+      assertTrue(run("faction", "cede"));
+      verify(player).sendMessage(contains("could not resolve province"));
+      cede.verifyNoInteractions();
+      rest.when(() -> RestServer.getProvince(player)).thenReturn(7);
+      assertTrue(run("faction", "cede"));
+      cede.verify(() -> CedeService.request(player, faction, 7));
     }
   }
 

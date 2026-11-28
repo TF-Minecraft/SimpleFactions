@@ -678,6 +678,22 @@ public class CommandManager implements Listener, CommandExecutor{
 					p.sendMessage("§cYou need to be a faction leader to claim land");
 				}
 				return true;
+			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("cede") && args.length == 1) {
+				if(!Cache.requireProvinces(p)) {
+					return true;
+				}
+				Faction f = FactionManager.getByLeader(Members.key(p));
+				if(f == null) {
+					p.sendMessage("§cYou need to be a faction leader to cede land");
+					return true;
+				}
+				int province = RestServer.getProvince(p);
+				if(province == -2) {
+					p.sendMessage("§a[SimpleFactions] §cError! could not resolve province");
+				} else {
+					net.tfminecraft.simplefactions.map.CedeService.request(p, f, province);
+				}
+				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("construct")) {
 				if(!Cache.requireProvinces(p)) {
 					return true;

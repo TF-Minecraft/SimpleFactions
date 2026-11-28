@@ -12,7 +12,9 @@ import org.bukkit.scheduler.BukkitRunnable;
 import net.tfminecraft.simplefactions.diplomacy.RelationType;
 import net.tfminecraft.simplefactions.loaders.RelationLoader;
 import net.tfminecraft.simplefactions.SimpleFactions;
+import net.tfminecraft.simplefactions.map.CedeService;
 import net.tfminecraft.simplefactions.objects.request.AutoresolveRequest;
+import net.tfminecraft.simplefactions.objects.request.CedeRequest;
 import net.tfminecraft.simplefactions.objects.request.ElevateRequest;
 import net.tfminecraft.simplefactions.objects.request.MercenaryInviteRequest;
 import net.tfminecraft.simplefactions.objects.request.MovementJoinRequest;
@@ -156,6 +158,8 @@ public final class RequestManager {
 			FactionManager.acceptMovementJoinRequest(p);
 		} else if(req instanceof MovementLeaderTargetRequest) {
 			FactionManager.acceptMovementLeaderTargetRequest(p);
+		} else if(req instanceof CedeRequest) {
+			CedeService.accept(p);
 		} else if(req instanceof MercenaryInviteRequest) {
 			MercenaryInvites.accept(p);
 		} else if(req instanceof VehicleTransferConsentRequest) {

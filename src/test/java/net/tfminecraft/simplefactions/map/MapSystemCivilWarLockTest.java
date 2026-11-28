@@ -71,6 +71,26 @@ class MapSystemCivilWarLockTest {
 	}
 
 	@Test
+	void unclaim_letsLiegesDropLandThatConnectedThroughTheProvince() {
+		Faction faction = mock(Faction.class);
+		when(faction.getProvinces()).thenReturn(List.of(8));
+		when(faction.getCapital()).thenReturn(1);
+		ProvinceHandler handler = mock(ProvinceHandler.class);
+		when(faction.getProvinceHandler()).thenReturn(handler);
+		java.util.Map<Faction, ProvinceHandler.Connection> lieges =
+				java.util.Map.of(mock(Faction.class), new ProvinceHandler.Connection(java.util.Set.of(), java.util.Set.of()));
+
+		try (MockedStatic<ProvinceHandler> land = mockStatic(ProvinceHandler.class)) {
+			land.when(() -> ProvinceHandler.liegeConnections(faction)).thenReturn(lieges);
+			new MapSystem().unclaim(null, faction, 8);
+			org.mockito.InOrder order = org.mockito.Mockito.inOrder(faction, handler);
+			order.verify(faction).removeProvince(8, true);
+			order.verify(handler).revalidateClaims();
+			land.verify(() -> ProvinceHandler.dropCutOff(lieges));
+		}
+	}
+
+	@Test
 	void steal_refusesWhenOwnerLocked() {
 		Player player = mock(Player.class);
 		Faction claimer = mock(Faction.class);

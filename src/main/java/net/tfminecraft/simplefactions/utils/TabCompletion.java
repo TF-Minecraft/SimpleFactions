@@ -433,6 +433,7 @@ public class TabCompletion implements TabCompleter{
 						completions.add("deconstruct");
 						completions.add("upgrade");
 						completions.add("unclaim");
+						completions.add("cede");
 						completions.add("setcapital");
 					}
 					completions.add("transfervehicle");
