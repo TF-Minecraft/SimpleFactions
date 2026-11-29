@@ -169,7 +169,7 @@ class WarGoalValidatorTest {
 
 			WarValidationResult result = validator.validate(request);
 			assertFalse(result.isValid());
-			assertEquals("§cYou do not own a province in this unowned title.", result.getMessage());
+			assertEquals("§cYou must hold a province in this unowned title, or border it by land or sea.", result.getMessage());
 		}
 	}
 

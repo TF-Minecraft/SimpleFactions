@@ -20,6 +20,7 @@ import net.tfminecraft.simplefactions.loaders.TitleLoader;
 import net.tfminecraft.simplefactions.managers.FactionManager;
 import net.tfminecraft.simplefactions.managers.TitleManager;
 import net.tfminecraft.simplefactions.objects.Faction;
+import net.tfminecraft.simplefactions.objects.handler.ProvinceHandler;
 import net.tfminecraft.simplefactions.tiers.Tier;
 import net.tfminecraft.simplefactions.tiers.Title;
 import net.tfminecraft.simplefactions.war.declare.DeJureAnnexEligibility.DeJureTitleOption;
@@ -125,6 +126,52 @@ class DeJureAnnexEligibilityTest {
 					option.preview());
 			assertEquals(java.util.Set.of(12),
 					DeJureAnnexEligibility.partition(attacker, defender, title).taken());
+		}
+	}
+
+	@Test
+	void evaluate_allowsUnownedTitleTheAttackerBorders() {
+		Faction attacker = mockFaction("attacker", 4);
+		Faction defender = mockFaction("defender", 2);
+		when(attacker.getPrestige()).thenReturn(100.0);
+		when(attacker.getProvinces()).thenReturn(List.of(5));
+		when(defender.getProvinces()).thenReturn(List.of(11, 12));
+		ProvinceHandler handler = mock(ProvinceHandler.class);
+		when(attacker.getProvinceHandler()).thenReturn(handler);
+		when(handler.canClaimAny(List.of(11, 12))).thenReturn(true);
+		Title title = mockTitle("county_x", 2);
+		FactionManager.factions.add(attacker);
+		FactionManager.factions.add(defender);
+
+		try (MockedStatic<TitleManager> titleManager = mockStatic(TitleManager.class)) {
+			titleManager.when(() -> TitleManager.getOwner(title)).thenReturn(null);
+			titleManager.when(() -> TitleManager.getProvinces(title)).thenReturn(List.of(11, 12));
+
+			DeJureTitleOption option = DeJureAnnexEligibility.evaluate(attacker, defender, title);
+			assertTrue(option.eligible(), option.blockReason());
+		}
+	}
+
+	@Test
+	void evaluate_blocksUnownedTitleTheAttackerCannotReach() {
+		Faction attacker = mockFaction("attacker", 4);
+		Faction defender = mockFaction("defender", 2);
+		when(attacker.getProvinces()).thenReturn(List.of(5));
+		when(defender.getProvinces()).thenReturn(List.of(11, 12));
+		ProvinceHandler handler = mock(ProvinceHandler.class);
+		when(attacker.getProvinceHandler()).thenReturn(handler);
+		Title title = mockTitle("county_x", 2);
+		FactionManager.factions.add(attacker);
+		FactionManager.factions.add(defender);
+
+		try (MockedStatic<TitleManager> titleManager = mockStatic(TitleManager.class)) {
+			titleManager.when(() -> TitleManager.getOwner(title)).thenReturn(null);
+			titleManager.when(() -> TitleManager.getProvinces(title)).thenReturn(List.of(11, 12));
+
+			DeJureTitleOption option = DeJureAnnexEligibility.evaluate(attacker, defender, title);
+			assertFalse(option.eligible());
+			assertEquals("§cYou must hold a province in this unowned title, or border it by land or sea.",
+					option.blockReason());
 		}
 	}
 

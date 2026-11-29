@@ -77,8 +77,9 @@ public final class DeJureAnnexEligibility {
 			if (owner != null) {
 				return blocked(title, "§cYou do not own this title.");
 			}
-			if (!attackerOwnsProvinceInTitle(attacker, title)) {
-				return blocked(title, "§cYou do not own a province in this unowned title.");
+			if (!attackerReachesTitle(attacker, title)) {
+				return blocked(title,
+						"§cYou must hold a province in this unowned title, or border it by land or sea.");
 			}
 		}
 
@@ -252,15 +253,23 @@ public final class DeJureAnnexEligibility {
 		return false;
 	}
 
-	private static boolean attackerOwnsProvinceInTitle(Faction attacker, Title title) {
+	/**
+	 * The attacker holds a province in the title, or could claim one of its provinces under the
+	 * normal claim rules: bordering its realm by land, across water, or by a sea route.
+	 */
+	private static boolean attackerReachesTitle(Faction attacker, Title title) {
 		List<Integer> attackerProvinces = attacker.getProvinces();
 		List<Integer> titleProvinces = TitleManager.getProvinces(title);
+		if (titleProvinces == null || attackerProvinces == null) {
+			return false;
+		}
 		for (Integer provinceId : titleProvinces) {
 			if (provinceId != null && attackerProvinces.contains(provinceId)) {
 				return true;
 			}
 		}
-		return false;
+		ProvinceHandler handler = attacker.getProvinceHandler();
+		return handler != null && handler.canClaimAny(titleProvinces);
 	}
 
 	static boolean inDefenderRealm(Faction holder, Faction defender) {
