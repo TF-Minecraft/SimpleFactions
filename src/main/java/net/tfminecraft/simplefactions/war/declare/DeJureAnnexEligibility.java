@@ -259,10 +259,8 @@ public final class DeJureAnnexEligibility {
 	 */
 	private static boolean attackerReachesTitle(Faction attacker, Title title) {
 		List<Integer> attackerProvinces = attacker.getProvinces();
+		// evaluate() only gets here once the title has incoming land, so its province list exists.
 		List<Integer> titleProvinces = TitleManager.getProvinces(title);
-		if (titleProvinces == null || attackerProvinces == null) {
-			return false;
-		}
 		for (Integer provinceId : titleProvinces) {
 			if (provinceId != null && attackerProvinces.contains(provinceId)) {
 				return true;
