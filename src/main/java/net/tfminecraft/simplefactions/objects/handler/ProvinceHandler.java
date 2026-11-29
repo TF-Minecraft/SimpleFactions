@@ -162,13 +162,16 @@ public class ProvinceHandler {
 
 		Set<Integer> capitalCoasts = seaReachableCoasts(pm, capitalLandBlob(pm));
 		// Land touching a sea reachable from the sea claim sources: what isSeaAdjacentFromSet accepts.
-		Set<Integer> sailingCoasts = seaReachableCoasts(pm, seaClaimSources(pm));
+		Set<Integer> seaSources = seaClaimSources(pm);
+		Set<Integer> sailingCoasts = seaReachableCoasts(pm, seaSources);
 		Set<Integer> sources = claimSources(pm);
 		for (Integer provinceId : targets) {
 			if (provinceId == null || provinces.contains(provinceId)) continue;
 			Province target = pm.get(provinceId);
 			if (target == null || !target.isValid()) continue;
 			if (capitalCoasts.contains(provinceId) || sailingCoasts.contains(provinceId)) return true;
+			// The coast sets hold only land, so a sea province in the list takes the per-target check.
+			if (target.isSea() && isSeaAdjacentFromSet(pm, target, seaSources)) return true;
 			for (int ownedId : sources) {
 				if (isEffectivelyAdjacent(pm, ownedId, provinceId, capitalCoasts)) return true;
 			}

@@ -220,6 +220,23 @@ class ProvinceHandlerSeaClaimTest {
 	}
 
 	@Test
+	void canClaimAnyAcceptsASeaProvinceTheRealmCanSailTo() {
+		Province capital = land(1);
+		Province nearSea = sea(2);
+		Province midSea = sea(3);
+		Province farSea = sea(4);
+		link(capital, nearSea);
+		link(nearSea, midSea);
+		link(midSea, farSea);
+		load(capital, nearSea, midSea, farSea);
+
+		ProvinceHandler handler = handler(1, 1);
+
+		assertTrue(handler.canClaim(4, true));
+		assertTrue(handler.canClaimAny(List.of(4)));
+	}
+
+	@Test
 	void canClaimAnyReachesNothingWithoutLand() {
 		Province target = land(1);
 		load(target);
