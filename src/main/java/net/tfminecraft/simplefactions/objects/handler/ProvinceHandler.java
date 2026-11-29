@@ -150,6 +150,36 @@ public class ProvinceHandler {
 	}
 
 	/**
+	 * Whether a sea-mode claim ({@code canClaim(id, true)}) could take any of {@code targets} that
+	 * this faction does not already hold. Unlike {@code canClaim}, a faction with no land reaches
+	 * nothing. The realm's reach is worked out once for every target.
+	 */
+	public boolean canClaimAny(java.util.Collection<Integer> targets) {
+		if (provinces.isEmpty() || targets == null || targets.isEmpty()) return false;
+		SimpleFactions plugin = SimpleFactions.getInstance();
+		ProvinceManager pm = plugin == null ? null : plugin.getProvinceManager();
+		if (pm == null) return false;
+
+		Set<Integer> capitalCoasts = seaReachableCoasts(pm, capitalLandBlob(pm));
+		// Land touching a sea reachable from the sea claim sources: what isSeaAdjacentFromSet accepts.
+		Set<Integer> seaSources = seaClaimSources(pm);
+		Set<Integer> sailingCoasts = seaReachableCoasts(pm, seaSources);
+		Set<Integer> sources = claimSources(pm);
+		for (Integer provinceId : targets) {
+			if (provinceId == null || provinces.contains(provinceId)) continue;
+			Province target = pm.get(provinceId);
+			if (target == null || !target.isValid()) continue;
+			if (capitalCoasts.contains(provinceId) || sailingCoasts.contains(provinceId)) return true;
+			// The coast sets hold only land, so a sea province in the list takes the per-target check.
+			if (target.isSea() && isSeaAdjacentFromSet(pm, target, seaSources)) return true;
+			for (int ownedId : sources) {
+				if (isEffectivelyAdjacent(pm, ownedId, provinceId, capitalCoasts)) return true;
+			}
+		}
+		return false;
+	}
+
+	/**
 	 * Effective adjacency (land, one water tile, or a sea route from the capital's land blob) to land
 	 * this faction holds, or to vassal land that connects back to its capital.
 	 */

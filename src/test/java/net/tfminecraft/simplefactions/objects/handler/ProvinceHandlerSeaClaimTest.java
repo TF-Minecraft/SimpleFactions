@@ -179,6 +179,71 @@ class ProvinceHandlerSeaClaimTest {
 				owned.previewLegalProvinces(List.of(1, 5, 6)));
 	}
 
+	@Test
+	void canClaimAnyAcceptsTargetsBorderingByLandOrSea() {
+		Province capital = land(1);
+		Province neighbour = land(2);
+		Province sea = sea(3);
+		Province overseas = land(4);
+		Province far = land(5);
+		link(capital, neighbour);
+		link(capital, sea);
+		link(sea, overseas);
+		link(overseas, far);
+		load(capital, neighbour, sea, overseas, far);
+
+		ProvinceHandler handler = handler(1, 1);
+
+		assertTrue(handler.canClaimAny(List.of(5, 2)));
+		assertTrue(handler.canClaimAny(List.of(5, 4)));
+		assertFalse(handler.canClaimAny(List.of(5)));
+	}
+
+	@Test
+	void canClaimAnyMatchesCanClaimForEveryTarget() {
+		Province capital = land(1);
+		Province inland = land(2);
+		Province holding = land(5);
+		Province sea = sea(6);
+		Province target = land(7);
+		link(capital, inland);
+		link(holding, sea);
+		link(sea, target);
+		load(capital, inland, holding, sea, target);
+
+		ProvinceHandler handler = handler(1, 1, 2, 5);
+
+		for (int id : List.of(1, 2, 5, 7)) {
+			org.junit.jupiter.api.Assertions.assertEquals(handler.canClaim(id, true),
+					handler.canClaimAny(List.of(id)), "province " + id);
+		}
+	}
+
+	@Test
+	void canClaimAnyAcceptsASeaProvinceTheRealmCanSailTo() {
+		Province capital = land(1);
+		Province nearSea = sea(2);
+		Province midSea = sea(3);
+		Province farSea = sea(4);
+		link(capital, nearSea);
+		link(nearSea, midSea);
+		link(midSea, farSea);
+		load(capital, nearSea, midSea, farSea);
+
+		ProvinceHandler handler = handler(1, 1);
+
+		assertTrue(handler.canClaim(4, true));
+		assertTrue(handler.canClaimAny(List.of(4)));
+	}
+
+	@Test
+	void canClaimAnyReachesNothingWithoutLand() {
+		Province target = land(1);
+		load(target);
+
+		assertFalse(handler(-1).canClaimAny(List.of(1)));
+	}
+
 	private ProvinceHandler handler(int capital, int... owned) {
 		Faction faction = mock(Faction.class);
 		List<Integer> provinces = new java.util.ArrayList<>();
