@@ -38,6 +38,8 @@ public final class WarAdminRisks {
 			case "truce" -> truce(lower(args[2]));
 			case "history" -> lower(args[2]).equals("upload-battles") ? WarHistoryAdmin.UPLOAD_RISK : null;
 			case "forceinstallation" -> WarForceInstallation.risk(args);
+			case "goal" -> args.length >= 4 && knownWar(args[2])
+					? "replaces the war's main goal and rebuilds its campaign route; both sides are told." : null;
 			default -> null;
 		};
 	}

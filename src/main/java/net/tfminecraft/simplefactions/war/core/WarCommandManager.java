@@ -39,6 +39,9 @@ import net.tfminecraft.simplefactions.war.truce.TruceService;
 import net.tfminecraft.simplefactions.war.history.WarHistoryAdmin;
 import net.tfminecraft.simplefactions.war.declare.WarDeclareRequest;
 import net.tfminecraft.simplefactions.war.declare.WarDemandRules;
+import net.tfminecraft.simplefactions.war.declare.WarGoalChangeService;
+import net.tfminecraft.simplefactions.war.campaign.runtime.BattleSideMembers;
+import net.tfminecraft.simplefactions.war.notice.WarNotices;
 import net.tfminecraft.simplefactions.war.declare.WarValidationResult;
 
 public class WarCommandManager implements CommandExecutor {
@@ -54,23 +57,24 @@ public class WarCommandManager implements CommandExecutor {
 		if (args.length < 1) {
 			player.sendMessage("§eUsage: §a/war list§e, §a/war vote <war id>§e, §a/war installations <war id>§e, §a/war calls§e, §a/war call accept|decline <war id>");
 			if (Permissions.isAdmin(sender)) {
-				player.sendMessage("§7Staff: §e/war admin declare|demand|end|win|status|path|time|schedule|buildup|devmode|raid|reparations|truce|history|factions|forceinstallation §7...");
+				player.sendMessage("§7Staff: §e/war admin declare|demand|goal|end|win|status|path|time|schedule|buildup|devmode|raid|reparations|truce|history|factions|forceinstallation §7...");
 			}
 			return true;
 		}
 		return handle(player, args);
 	}
 
-	/** The console may declare wars, set second demands and read a buildup; other subcommands need a player. */
+	/** The console may declare wars, set demands and goals, and run a buildup; other subcommands need a player. */
 	private boolean handleConsole(CommandSender sender, String[] args) {
 		String sub = args.length >= 2 && args[0].equalsIgnoreCase("admin")
 				? args[1].toLowerCase(java.util.Locale.ROOT) : "";
 		return switch (sub) {
 			case "declare" -> handleDeclare(sender, args);
 			case "demand" -> handleDemand(sender, args);
+			case "goal" -> handleGoal(sender, args);
 			case "buildup" -> handleBuildup(sender, args);
 			default -> {
-				sender.sendMessage("§cFrom the console: /war admin declare|demand|buildup ...");
+				sender.sendMessage("§cFrom the console: /war admin declare|demand|goal|buildup ...");
 				yield true;
 			}
 		};
@@ -151,13 +155,14 @@ public class WarCommandManager implements CommandExecutor {
 			return true;
 		}
 		if (args.length < 2) {
-			player.sendMessage("§cUsage: /war admin declare|demand|end|win|status|path|time|schedule|buildup|devmode|raid|reparations|truce|history|factions|forceinstallation|losses|army|wounds ...");
+			player.sendMessage("§cUsage: /war admin declare|demand|goal|end|win|status|path|time|schedule|buildup|devmode|raid|reparations|truce|history|factions|forceinstallation|losses|army|wounds ...");
 			return true;
 		}
 		String subcommand = args[1].toLowerCase(java.util.Locale.ROOT);
 		return switch (subcommand) {
 			case "declare" -> handleDeclare(player, args);
 			case "demand" -> handleDemand(player, args);
+			case "goal" -> handleGoal(player, args);
 			case "end" -> handleEnd(player, args);
 			case "win" -> handleWin(player, args);
 			case "status" -> handleStatus(player, args);
@@ -191,7 +196,7 @@ public class WarCommandManager implements CommandExecutor {
 				yield true;
 			}
 			default -> {
-				player.sendMessage("§cUnknown admin subcommand. Use: declare, demand, end, win, status, path, time, schedule, devmode, raid, reparations, truce, history, factions, forceinstallation, losses, army, wounds");
+				player.sendMessage("§cUnknown admin subcommand. Use: declare, demand, goal, end, win, status, path, time, schedule, devmode, raid, reparations, truce, history, factions, forceinstallation, losses, army, wounds");
 				yield true;
 			}
 		};
@@ -202,6 +207,8 @@ public class WarCommandManager implements CommandExecutor {
 			+ "pillage <settlementId>, change_government <governmentLaw> <leadershipLaw>";
 	private static final String DECLARE_USAGE =
 			"§cUsage: /war admin declare <attacker> <defender> [goal] [goal args] " + GOAL_ARGS;
+	static final String GOAL_USAGE =
+			"§cUsage: /war admin goal <warId> <goal> [goal args] " + GOAL_ARGS;
 	static final String DEMAND_USAGE =
 			"§cUsage: /war admin demand <warId> attacker|defender <goal> [goal args] " + GOAL_ARGS;
 
@@ -359,6 +366,41 @@ public class WarCommandManager implements CommandExecutor {
 			leader.sendMessage("§7Staff set your second demand in war §e#" + war.getId() + "§7: §f"
 					+ demand.describeGoal() + " §7of " + target.getName() + "§7.");
 		}
+		return true;
+	}
+
+	/**
+	 * Swaps a war's main goal as staff or from the console, before its first battle. The attacker
+	 * leader demands it of the defender leader under the goal's own rules.
+	 */
+	private boolean handleGoal(CommandSender sender, String[] args) {
+		if (args.length < 4) {
+			sender.sendMessage(GOAL_USAGE);
+			return true;
+		}
+		War war = WarCommandHelper.parseWarId(args[2]).map(WarManager::getById).orElse(null);
+		if (war == null || !war.isActive()) {
+			sender.sendMessage("§cNo active war by that id");
+			return true;
+		}
+		Faction attacker = FactionManager.getByString(war.getAttackerLeaderId());
+		Faction defender = FactionManager.getByString(war.getDefenderLeaderId());
+		if (attacker == null || defender == null) {
+			sender.sendMessage("§cThat war has no leading nation on both sides.");
+			return true;
+		}
+		WarDeclareRequest request = parseGoal(sender, args, 3, attacker, defender, null, GOAL_USAGE);
+		if (request == null) {
+			return true;
+		}
+		String refusal = WarGoalChangeService.change(war, request);
+		if (refusal != null) {
+			sender.sendMessage(refusal);
+			return true;
+		}
+		LogManager.war("ADMIN_GOAL warId=%d by=%s goal=%s", war.getId(), sender.getName(), request.getGoal().toJson());
+		sender.sendMessage("§aWar §e#" + war.getId() + "§a now has the goal §f"
+				+ WarDemand.fromRequest(request).describeGoal() + "§a. Its campaign route was rebuilt.");
 		return true;
 	}
 
@@ -718,7 +760,8 @@ public class WarCommandManager implements CommandExecutor {
 			"skipday", "sethour", "setscheduled", "battlecreate", "battlestart", "winbattle", "choice", "battlechoice",
 			"defenderchoice", "pushchoice", "holdchoice");
 
-	private static final String BUILDUP_USAGE = "§cUsage: /war admin buildup <warId> status|end|setday <yyyy-MM-dd>";
+	private static final String BUILDUP_USAGE =
+			"§cUsage: /war admin buildup <warId> status|end|setday <yyyy-MM-dd>|earliest <yyyy-MM-dd>";
 
 	private boolean handleBuildup(CommandSender player, String[] args) {
 		if (args.length < 4) {
@@ -752,6 +795,25 @@ public class WarCommandManager implements CommandExecutor {
 				player.sendMessage((result.success() ? "§a" : "§c") + result.message());
 				if (!result.success()) {
 					return true;
+				}
+			}
+			case "earliest" -> {
+				if (args.length < 5) {
+					player.sendMessage(BUILDUP_USAGE);
+					return true;
+				}
+				WarScheduleAdminResult result = WarScheduleAdminService.setEarliestDay(w, args[4], now);
+				player.sendMessage((result.success() ? "§a" : "§c") + result.message());
+				if (!result.success()) {
+					return true;
+				}
+				String news = "§eWar §f#" + w.getId() + " §ecan now be fought from §f" + args[4].trim()
+						+ "§e. Mark the days and times you can fight with §f/war vote " + w.getId() + "§e.";
+				for (String member : BattleSideMembers.collectEligibleMemberNames(w.getAttackers())) {
+					WarNotices.send(member, news);
+				}
+				for (String member : BattleSideMembers.collectEligibleMemberNames(w.getDefenders())) {
+					WarNotices.send(member, news);
 				}
 			}
 			default -> {

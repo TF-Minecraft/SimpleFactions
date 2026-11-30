@@ -412,7 +412,7 @@ class WarCommandsCoverageTest {
     ConsoleCommandSender console = mock(ConsoleCommandSender.class);
     War running = war(1);
     assertTrue(commands.onCommand(console, command, "war", new String[] {"admin", "end", "1"}));
-    verify(console).sendMessage("§cFrom the console: /war admin declare|demand|buildup ...");
+    verify(console).sendMessage("§cFrom the console: /war admin declare|demand|goal|buildup ...");
     assertTrue(running.isActive());
     assertTrue(run());
     verify(alice).sendMessage("§eUsage: §a/war list§e, §a/war vote <war id>§e, §a/war installations <war id>§e, §a/war calls§e, §a/war call accept|decline <war id>");
@@ -555,7 +555,11 @@ class WarCommandsCoverageTest {
         Arguments.of("admin buildup 1 closevote", "Usage: /war admin buildup"),
         Arguments.of("admin buildup 1 setday", "Usage: /war admin buildup <warId> status|end|setday"),
         Arguments.of("admin buildup 1 setday never", "Day must be yyyy-MM-dd"),
-        Arguments.of("admin buildup 1 setday 2020-01-01", "That day is in the past."));
+        Arguments.of("admin buildup 1 setday 2020-01-01", "That day is in the past."),
+        Arguments.of("admin buildup 1 earliest", "Usage: /war admin buildup"),
+        Arguments.of("admin goal 1", "Usage: /war admin goal"),
+        Arguments.of("admin goal 404 war", "No active war by that id"),
+        Arguments.of("admin goal 1 conquest", "Unknown war goal: conquest"));
   }
 
   @ParameterizedTest
@@ -721,6 +725,66 @@ class WarCommandsCoverageTest {
     assertTrue(commands.onCommand(console, command, "war", new String[] {"admin", "buildup", "58", "status"}));
     verify(console).sendMessage(startsWith("§eWar 58 buildup: "));
     assertTrue(war.isBuildupFrozen());
+  }
+
+  @Test
+  void theConsoleSwapsAWarsGoalThroughTheGoalChangeService() {
+    War war = war(12);
+    ConsoleCommandSender console = mock(ConsoleCommandSender.class);
+    when(console.getName()).thenReturn("CONSOLE");
+    try (MockedStatic<net.tfminecraft.simplefactions.war.declare.WarGoalChangeService> change =
+        mockStatic(net.tfminecraft.simplefactions.war.declare.WarGoalChangeService.class)) {
+      change
+          .when(() -> net.tfminecraft.simplefactions.war.declare.WarGoalChangeService.change(eq(war), any()))
+          .thenReturn("§cA war's goal is locked once its first battle begins.", (String) null);
+      String[] args = {"admin", "goal", "12", "de_jure_annex", "county_x"};
+      assertTrue(commands.onCommand(console, command, "war", args));
+      verify(console).sendMessage("§cA war's goal is locked once its first battle begins.");
+      assertTrue(commands.onCommand(console, command, "war", args));
+      change.verify(
+          () ->
+              net.tfminecraft.simplefactions.war.declare.WarGoalChangeService.change(
+                  eq(war),
+                  argThat(
+                      request ->
+                          request.getGoal() == WarGoalType.DE_JURE_ANNEX
+                              && "county_x".equals(request.getTargetTitleId())
+                              && request.getAttacker() == attacker
+                              && request.getDefender() == defender)),
+          times(2));
+    }
+    verify(console).sendMessage(startsWith("§aWar §e#12§a now has the goal §f"));
+  }
+
+  @Test
+  void aGoalSwapNeedsALeadingNationOnBothSides() {
+    war(13);
+    FactionManager.factions.remove(defender);
+    try {
+      assertTrue(run("admin", "goal", "13", "war"));
+    } finally {
+      FactionManager.factions.add(defender);
+    }
+    verify(alice).sendMessage("§cThat war has no leading nation on both sides.");
+  }
+
+  @Test
+  void theEarliestBuildupDayMovesAndBothSidesAreTold() {
+    War war = inBuildup(59);
+    LocalDate day = war.getAvailability().getEarliestBattleDay().minusDays(1);
+    try (MockedStatic<net.tfminecraft.simplefactions.war.notice.WarNotices> notices =
+        mockStatic(net.tfminecraft.simplefactions.war.notice.WarNotices.class)) {
+      assertTrue(run("admin", "buildup", "59", "earliest", day.toString()));
+      notices.verify(
+          () ->
+              net.tfminecraft.simplefactions.war.notice.WarNotices.send(
+                  anyString(), contains("can now be fought from §f" + day)),
+          atLeastOnce());
+    }
+    assertEquals(day, war.getAvailability().getEarliestBattleDay());
+    verify(alice).sendMessage("§aWar 59 can now be fought from " + day + ".");
+    assertTrue(run("admin", "buildup", "59", "earliest", "never"));
+    verify(alice).sendMessage(startsWith("§cDay must be yyyy-MM-dd"));
   }
 
   @Test
@@ -1126,13 +1190,18 @@ class WarCommandsCoverageTest {
         Arguments.of("call accept ", List.of()),
         Arguments.of("call accept 1 ", List.of()),
         Arguments.of("admin buildup ", List.of("1", "2")),
-        Arguments.of("admin buildup 1 ", List.of("status", "end", "setday")),
+        Arguments.of("admin buildup 1 ", List.of("status", "end", "setday", "earliest")),
         Arguments.of("admin buildup 1 s", List.of("status", "setday")),
+        Arguments.of("admin goal ", List.of("1", "2")),
+        Arguments.of("admin goal 1 de", List.of("de_jure_annex")),
+        Arguments.of("admin goal 1 transfer_subject r", List.of("river")),
+        Arguments.of("admin goal 1 de_jure_annex ", List.of()),
         Arguments.of(
             "admin ",
             List.of(
                 "declare",
                 "demand",
+                "goal",
                 "end",
                 "win",
                 "status",

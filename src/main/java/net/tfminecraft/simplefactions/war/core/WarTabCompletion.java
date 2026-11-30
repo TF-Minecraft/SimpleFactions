@@ -70,6 +70,7 @@ public class WarTabCompletion implements TabCompleter {
 			List<String> completions = new ArrayList<>();
 			addIfPrefix(completions, args[1], "declare");
 			addIfPrefix(completions, args[1], "demand");
+			addIfPrefix(completions, args[1], "goal");
 			addIfPrefix(completions, args[1], "end");
 			addIfPrefix(completions, args[1], "win");
 			addIfPrefix(completions, args[1], "status");
@@ -106,6 +107,9 @@ public class WarTabCompletion implements TabCompleter {
 		}
 		if (args[1].equalsIgnoreCase("demand")) {
 			return demandCompletions(args);
+		}
+		if (args[1].equalsIgnoreCase("goal")) {
+			return goalCompletions(args);
 		}
 		if (args.length == 4 && args[1].equalsIgnoreCase("reparations")) {
 			return factionIds(args[3]);
@@ -178,6 +182,7 @@ public class WarTabCompletion implements TabCompleter {
 			addIfPrefix(completions, args[3], "status");
 			addIfPrefix(completions, args[3], "end");
 			addIfPrefix(completions, args[3], "setday");
+			addIfPrefix(completions, args[3], "earliest");
 			return completions;
 		}
 		if (args.length == 4 && args[1].equalsIgnoreCase("win")) {
@@ -254,7 +259,8 @@ public class WarTabCompletion implements TabCompleter {
 		if (args.length == 5 && args[1].equalsIgnoreCase("schedule") && isDayArgument(args[3])) {
 			return upcomingDays(args[4]);
 		}
-		if (args.length == 5 && args[1].equalsIgnoreCase("buildup") && args[3].equalsIgnoreCase("setday")) {
+		if (args.length == 5 && args[1].equalsIgnoreCase("buildup")
+				&& (args[3].equalsIgnoreCase("setday") || args[3].equalsIgnoreCase("earliest"))) {
 			return upcomingDays(args[4]);
 		}
 		if (args.length == 5 && args[1].equalsIgnoreCase("schedule") && args[3].equalsIgnoreCase("sethour")) {
@@ -317,6 +323,25 @@ public class WarTabCompletion implements TabCompleter {
 		}
 		if (args.length == 6 && WarGoalType.fromJson(args[4]) == WarGoalType.TRANSFER_SUBJECT) {
 			return factionIds(args[5]);
+		}
+		return List.of();
+	}
+
+	private static List<String> goalCompletions(String[] args) {
+		if (args.length == 3) {
+			return activeWarIds(args[2]);
+		}
+		if (args.length == 4) {
+			List<String> completions = new ArrayList<>();
+			for (WarGoalType goal : WarGoalType.values()) {
+				if (!goal.isMovementOrigin()) {
+					addIfPrefix(completions, args[3], goal.toJson());
+				}
+			}
+			return completions;
+		}
+		if (args.length == 5 && WarGoalType.fromJson(args[3]) == WarGoalType.TRANSFER_SUBJECT) {
+			return factionIds(args[4]);
 		}
 		return List.of();
 	}

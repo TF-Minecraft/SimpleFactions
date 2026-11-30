@@ -12,6 +12,7 @@ import java.util.List;
 
 
 
+import net.tfminecraft.simplefactions.war.history.WarHistoryEvents;
 import net.tfminecraft.simplefactions.Cache;
 import net.tfminecraft.simplefactions.managers.WarManager;
 import net.tfminecraft.simplefactions.war.core.War;
@@ -120,6 +121,30 @@ public final class WarScheduleAdminService {
 		return refusal != null ? WarScheduleAdminResult.error(refusal)
 				: WarScheduleAdminResult.ok("Battle day " + day + " locked. Its start time is decided "
 						+ AvailabilityCalendar.timeLockAt(day) + " unless you set it with sethour.");
+	}
+
+	/**
+	 * Moves the first date a war in its buildup can be fought on, earlier or later. Players can mark
+	 * dates from it on; the date's day lock must still be ahead.
+	 */
+	public static WarScheduleAdminResult setEarliestDay(War war, String dayArg, Instant now) {
+		WarScheduleAdminResult invalid = requireScheduling(war);
+		if (invalid != null) {
+			return invalid;
+		}
+		if (!war.isBuildupFrozen()) {
+			return WarScheduleAdminResult.error("War " + war.getId() + " is not in its buildup.");
+		}
+		LocalDate day = parseDay(dayArg);
+		if (day == null) {
+			return WarScheduleAdminResult.error(DAY_FORMAT);
+		}
+		if (!now.isBefore(AvailabilityCalendar.dayLockAt(day))) {
+			return WarScheduleAdminResult.error("That day's vote has already closed.");
+		}
+		war.getAvailability().setEarliestBattleDay(day);
+		WarHistoryEvents.votesChanged(war);
+		return WarScheduleAdminResult.ok("War " + war.getId() + " can now be fought from " + day + ".");
 	}
 
 	/** Takes a battle day (yyyy-MM-dd) back. */

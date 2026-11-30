@@ -118,6 +118,34 @@ class WarScheduleAdminServiceTest {
 	}
 
 	@Test
+	void setEarliestDay_movesTheFirstDateABuildupCanBeFoughtOn() {
+		War war = votingWar();
+		Instant now = Instant.parse("2026-08-21T10:00:00Z");
+		boolean buildup = Cache.warBuildupEnabled;
+		int dayLock = Cache.warAvailabilityDayLockHours;
+		try {
+			Cache.warBuildupEnabled = true;
+			Cache.warAvailabilityDayLockHours = 48;
+			assertEquals("War 1 is not in its buildup.",
+					WarScheduleAdminService.setEarliestDay(war, "2026-08-26", now).message());
+			assertTrue(net.tfminecraft.simplefactions.war.campaign.buildup.BuildupService.start(war, now));
+			assertEquals(WarScheduleAdminService.DAY_FORMAT,
+					WarScheduleAdminService.setEarliestDay(war, "soon", now).message());
+			assertEquals("That day's vote has already closed.",
+					WarScheduleAdminService.setEarliestDay(war, "2026-08-22", now).message());
+			WarScheduleAdminResult moved = WarScheduleAdminService.setEarliestDay(war, "2026-08-26", now);
+			assertTrue(moved.success(), moved.message());
+			assertEquals("War 1 can now be fought from 2026-08-26.", moved.message());
+			assertEquals(LocalDate.of(2026, 8, 26), war.getAvailability().getEarliestBattleDay());
+			war.end(net.tfminecraft.simplefactions.war.enums.WarEndReason.ADMIN_END);
+			assertFalse(WarScheduleAdminService.setEarliestDay(war, "2026-08-27", now).success());
+		} finally {
+			Cache.warBuildupEnabled = buildup;
+			Cache.warAvailabilityDayLockHours = dayLock;
+		}
+	}
+
+	@Test
 	void lockDayAndUnlockDay_turnADateIntoABattleDayAndBack() {
 		War war = votingWar();
 		Instant now = Instant.parse("2026-08-21T10:00:00Z");
