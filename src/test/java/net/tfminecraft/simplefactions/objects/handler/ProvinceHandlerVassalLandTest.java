@@ -96,12 +96,71 @@ class ProvinceHandlerVassalLandTest {
 	}
 
 	@Test
-	void vassalLandCutOffFromTheOverlordsCapitalIsNoClaimSource() {
+	void vassalLandAwayFromTheOverlordsCapitalAnchorsClaimsToo() {
 		load(Map.of(1, Terrain.PLAINS, 5, Terrain.PLAINS, 6, Terrain.PLAINS));
 		link(5, 6);
 		vassalProvinces.add(5);
 		ProvinceHandler handler = new ProvinceHandler(overlord, 1, List.of(1));
 
+		assertTrue(handler.canClaim(6, false));
+		assertEquals("Success", handler.getClaimDeniedReason(6, false));
+	}
+
+	@Test
+	void ownLandJoinedOnlyToADistantVassalStaysClaimed() {
+		load(Map.of(1, Terrain.PLAINS, 5, Terrain.PLAINS, 6, Terrain.PLAINS, 7, Terrain.PLAINS));
+		link(5, 6);
+		vassalProvinces.add(5);
+		ProvinceHandler handler = new ProvinceHandler(overlord, 1, List.of(1, 6, 7));
+
+		handler.revalidateClaims();
+
+		assertEquals(List.of(1, 6), handler.getProvinces());
+		assertEquals(Set.of(1, 6), handler.previewLegalProvinces(List.of(1, 6)));
+	}
+
+	@Test
+	void aLandlockedOverlordMaySailFromItsVassalsCapital() {
+		// 1 is inland; the vassal's capital 5 and its island 7 share the sea 20, which also touches 8.
+		load(Map.of(1, Terrain.PLAINS, 5, Terrain.PLAINS, 7, Terrain.PLAINS, 8, Terrain.PLAINS,
+				20, Terrain.SEA));
+		link(5, 20); link(7, 20); link(8, 20);
+		vassalProvinces.add(5);
+		vassalProvinces.add(7);
+		when(vassal.getCapital()).thenReturn(5);
+		ProvinceHandler handler = new ProvinceHandler(overlord, 1, List.of(1));
+
+		assertTrue(handler.canClaim(8, false));
+		assertTrue(handler.canClaimAny(List.of(8)));
+	}
+
+	@Test
+	void aVassalsOverseasLandSetsSailOnlyInSeaMode() {
+		load(Map.of(1, Terrain.PLAINS, 5, Terrain.PLAINS, 7, Terrain.PLAINS, 8, Terrain.PLAINS,
+				20, Terrain.SEA));
+		link(7, 20); link(8, 20);
+		vassalProvinces.add(5);
+		vassalProvinces.add(7);
+		when(vassal.getCapital()).thenReturn(5);
+		ProvinceHandler handler = new ProvinceHandler(overlord, 1, List.of(1));
+
+		assertFalse(handler.canClaim(8, false));
+		assertTrue(handler.canClaim(8, true));
+	}
+
+	@Test
+	void withoutTheVassalItsDistantLandIsOutOfReachAgain() {
+		load(Map.of(1, Terrain.PLAINS, 5, Terrain.PLAINS, 6, Terrain.PLAINS, 7, Terrain.PLAINS));
+		link(5, 6); link(6, 7);
+		vassalProvinces.add(5);
+		ProvinceHandler handler = new ProvinceHandler(overlord, 1, List.of(1, 6));
+		ProvinceHandler.Connection before = handler.connection();
+
+		assertTrue(handler.canClaim(7, false));
+		relationsStatic.when(() -> RelationManager.getSubjects(overlord)).thenReturn(List.of());
+		handler.dropCutOffSince(before);
+
+		assertEquals(List.of(1), handler.getProvinces());
 		assertFalse(handler.canClaim(6, false));
 	}
 
@@ -157,6 +216,66 @@ class ProvinceHandlerVassalLandTest {
 		ProvinceHandler handler = new ProvinceHandler(overlord, 1, List.of(1, 3, 8));
 
 		assertTrue(handler.canClaim(4, false, moving));
+	}
+
+	@Test
+	void aGuildRelocationCheckIsAnchoredByADistantVassal() {
+		load(Map.of(1, Terrain.PLAINS, 5, Terrain.PLAINS, 6, Terrain.PLAINS, 7, Terrain.PLAINS,
+				8, Terrain.PLAINS));
+		link(5, 6); link(6, 7);
+		vassalProvinces.add(5);
+		Guild moving = guild(overlord, "moving", 8);
+		when(moving.getFaction()).thenReturn(overlord);
+		when(overlord.getCapital()).thenReturn(1);
+		ProvinceHandler handler = new ProvinceHandler(overlord, 1, List.of(1, 6, 8));
+
+		assertTrue(handler.canClaim(7, false, moving));
+	}
+
+	@Test
+	void aRelocationCheckWithoutASeatedCapitalIgnoresVassalAnchors() {
+		load(Map.of(1, Terrain.PLAINS, 5, Terrain.PLAINS, 6, Terrain.PLAINS, 9, Terrain.PLAINS));
+		link(5, 6);
+		vassalProvinces.add(5);
+		Guild moving = guild(overlord, "moving", 9);
+		when(moving.getFaction()).thenReturn(overlord);
+		when(overlord.getCapital()).thenReturn(1);
+		ProvinceHandler handler = new ProvinceHandler(overlord, 1, List.of(9));
+
+		assertFalse(handler.canClaim(6, false, moving));
+	}
+
+	@Test
+	void aRelocationCheckMaySailFromAVassalsCapital() {
+		load(Map.of(1, Terrain.PLAINS, 5, Terrain.PLAINS, 8, Terrain.PLAINS, 9, Terrain.PLAINS,
+				20, Terrain.SEA));
+		link(5, 20); link(8, 20);
+		vassalProvinces.add(5);
+		when(vassal.getCapital()).thenReturn(5);
+		Guild moving = guild(overlord, "moving", 9);
+		when(moving.getFaction()).thenReturn(overlord);
+		when(overlord.getCapital()).thenReturn(1);
+		ProvinceHandler handler = new ProvinceHandler(overlord, 1, List.of(1, 9));
+
+		assertTrue(handler.canClaim(8, false, moving));
+	}
+
+	@Test
+	void aGuildCapitalJoinedToVassalLandStaysSeated() {
+		// The vassal's capital 5 and its province 7 do not touch; the guild capital 8 touches only 7.
+		load(Map.of(1, Terrain.PLAINS, 5, Terrain.PLAINS, 7, Terrain.PLAINS, 8, Terrain.PLAINS));
+		link(7, 8);
+		vassalProvinces.add(5);
+		vassalProvinces.add(7);
+		when(vassal.getCapital()).thenReturn(5);
+		Guild outpost = guild(overlord, "outpost", 8);
+		ProvinceHandler handler = new ProvinceHandler(overlord, 1, List.of(1, 8));
+
+		handler.revalidateClaims();
+
+		assertEquals(List.of(1, 8), handler.getProvinces());
+		assertEquals(Set.of(1, 8), handler.previewLegalProvinces(List.of(1, 8)));
+		verify(outpost, never()).setCapital(anyInt());
 	}
 
 	@Test
