@@ -74,12 +74,15 @@ public final class DeJureAnnexEligibility {
 
 		if (!attackerOwnsTitle(attacker, title)) {
 			Faction owner = TitleManager.getOwner(title);
-			if (owner != null) {
-				return blocked(title, "§cYou do not own this title.");
+			if (owner != null && !inDefenderRealm(owner, defender)) {
+				return blocked(title, "§cThis title is held by " + owner.getName()
+						+ "§c, outside the realm you are declaring on.");
 			}
+			// An unowned title, or one held in the defender's realm: the attacker has to reach it.
 			if (!attackerReachesTitle(attacker, title)) {
-				return blocked(title,
-						"§cYou must hold a province in this unowned title, or border it by land or sea.");
+				return blocked(title, owner == null
+						? "§cYou must hold a province in this unowned title, or border it by land or sea."
+						: "§cYou must hold a province in this title, or border it by land or sea.");
 			}
 		}
 
@@ -270,7 +273,7 @@ public final class DeJureAnnexEligibility {
 		return handler != null && handler.canClaimAny(titleProvinces);
 	}
 
-	static boolean inDefenderRealm(Faction holder, Faction defender) {
+	public static boolean inDefenderRealm(Faction holder, Faction defender) {
 		if (holder.getId().equalsIgnoreCase(defender.getId())) {
 			return true;
 		}

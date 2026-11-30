@@ -1,5 +1,6 @@
 package net.tfminecraft.simplefactions.war.core;
 
+import net.tfminecraft.simplefactions.war.declare.WarDemandRules;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -68,6 +69,7 @@ public class WarTabCompletion implements TabCompleter {
 		if (args.length == 2) {
 			List<String> completions = new ArrayList<>();
 			addIfPrefix(completions, args[1], "declare");
+			addIfPrefix(completions, args[1], "demand");
 			addIfPrefix(completions, args[1], "end");
 			addIfPrefix(completions, args[1], "win");
 			addIfPrefix(completions, args[1], "status");
@@ -101,6 +103,9 @@ public class WarTabCompletion implements TabCompleter {
 		}
 		if (args[1].equalsIgnoreCase("declare")) {
 			return declareCompletions(args);
+		}
+		if (args[1].equalsIgnoreCase("demand")) {
+			return demandCompletions(args);
 		}
 		if (args.length == 4 && args[1].equalsIgnoreCase("reparations")) {
 			return factionIds(args[3]);
@@ -305,6 +310,31 @@ public class WarTabCompletion implements TabCompleter {
 			List<String> completions = new ArrayList<>();
 			for (WarGoalType goal : WarGoalType.values()) {
 				if (!goal.isMovementOrigin()) {
+					addIfPrefix(completions, args[4], goal.toJson());
+				}
+			}
+			return completions;
+		}
+		if (args.length == 6 && WarGoalType.fromJson(args[4]) == WarGoalType.TRANSFER_SUBJECT) {
+			return factionIds(args[5]);
+		}
+		return List.of();
+	}
+
+	private static List<String> demandCompletions(String[] args) {
+		if (args.length == 3) {
+			return activeWarIds(args[2]);
+		}
+		if (args.length == 4) {
+			List<String> completions = new ArrayList<>();
+			addIfPrefix(completions, args[3], "attacker");
+			addIfPrefix(completions, args[3], "defender");
+			return completions;
+		}
+		if (args.length == 5) {
+			List<String> completions = new ArrayList<>();
+			for (WarGoalType goal : WarGoalType.values()) {
+				if (WarDemandRules.isDemandable(goal)) {
 					addIfPrefix(completions, args[4], goal.toJson());
 				}
 			}

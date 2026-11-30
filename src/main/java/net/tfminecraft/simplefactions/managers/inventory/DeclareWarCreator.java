@@ -104,9 +104,10 @@ public class DeclareWarCreator {
 	public ItemStack createDeJureGoalItem() {
 		return createGoalItem(WarGoalType.DE_JURE_ANNEX, "§lDe Jure Annex", List.of(
 				"§7Take land in a title you own,",
-				"§7or an unowned title you hold",
-				"§7a province in or border by",
-				"§7land or sea."));
+				"§7or in one the defender holds",
+				"§7or nobody holds, if you hold",
+				"§7a province in it or border it",
+				"§7by land or sea."));
 	}
 
 	public ItemStack createTransferSubjectGoalItem() {

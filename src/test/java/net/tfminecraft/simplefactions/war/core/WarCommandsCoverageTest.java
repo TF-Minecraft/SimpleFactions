@@ -410,8 +410,10 @@ class WarCommandsCoverageTest {
   @Test
   void consoleUsagePermissionsAndPlayerListRouteThroughPublicCommandEntry() {
     ConsoleCommandSender console = mock(ConsoleCommandSender.class);
+    War running = war(1);
     assertTrue(commands.onCommand(console, command, "war", new String[] {"admin", "end", "1"}));
-    verifyNoInteractions(console);
+    verify(console).sendMessage("§cFrom the console: /war admin declare|demand|buildup ...");
+    assertTrue(running.isActive());
     assertTrue(run());
     verify(alice).sendMessage("§eUsage: §a/war list§e, §a/war vote <war id>§e, §a/war installations <war id>§e, §a/war calls§e, §a/war call accept|decline <war id>");
     verify(alice).sendMessage(contains("Staff:"));
@@ -523,6 +525,8 @@ class WarCommandsCoverageTest {
         Arguments.of("admin declare iron river overthrow", "wars start from movements"),
         Arguments.of(
             "admin declare iron river transfer_subject nowhere", "Unknown subject faction: nowhere"),
+        Arguments.of("admin demand 1 attacker conquest", "Unknown war goal: conquest"),
+        Arguments.of("admin demand 1 defender war", "Set a counter goal before adding a second demand."),
         Arguments.of("admin schedule 1 setscheduled", "Usage:"),
         Arguments.of("admin schedule 1 setscheduled invalid", "Could not parse instant"),
         Arguments.of("admin schedule 1 winbattle", "Usage:"),
@@ -645,6 +649,106 @@ class WarCommandsCoverageTest {
     }
     verify(alice).sendMessage(contains("§aDeclared war §e#7"));
     verify(alice).sendMessage(contains("Battle day: §e2026-10-10"));
+  }
+
+  @Test
+  void theConsoleDeclaresThroughTheSameDeclarePath() {
+    ConsoleCommandSender console = mock(ConsoleCommandSender.class);
+    when(console.getName()).thenReturn("CONSOLE");
+    War declared = war(7);
+    try (MockedStatic<WarManager> manager = mockStatic(WarManager.class)) {
+      manager
+          .when(
+              () ->
+                  WarManager.declareWar(
+                      any(), any(), any(), any(), any(), any(), any(), any(), any()))
+          .thenReturn(declared);
+      assertTrue(
+          commands.onCommand(
+              console,
+              command,
+              "war",
+              new String[] {"admin", "declare", "iron", "river", "de_jure_annex", "county_x"}));
+      manager.verify(
+          () ->
+              WarManager.declareWar(
+                  attacker, defender, WarGoalType.DE_JURE_ANNEX, "county_x", null, null, null, null,
+                  null));
+    }
+    verify(console).sendMessage(contains("§aDeclared war §e#7"));
+  }
+
+  @Test
+  void aSecondDemandCanBeSetForASideByStaffOrTheConsole() {
+    War war = war(9);
+    ConsoleCommandSender console = mock(ConsoleCommandSender.class);
+    when(console.getName()).thenReturn("CONSOLE");
+    try (MockedStatic<net.tfminecraft.simplefactions.war.declare.WarDemandRules> rules =
+        mockStatic(
+            net.tfminecraft.simplefactions.war.declare.WarDemandRules.class, CALLS_REAL_METHODS)) {
+      rules
+          .when(
+              () ->
+                  net.tfminecraft.simplefactions.war.declare.WarDemandRules.editBlock(
+                      war, attacker, true))
+          .thenReturn(null);
+      rules
+          .when(
+              () ->
+                  net.tfminecraft.simplefactions.war.declare.WarDemandRules.validate(
+                      eq(war), eq(true), any()))
+          .thenReturn(net.tfminecraft.simplefactions.war.declare.WarValidationResult.ok());
+      assertTrue(
+          commands.onCommand(
+              console,
+              command,
+              "war",
+              new String[] {"admin", "demand", "9", "attacker", "de_jure_annex", "county_y"}));
+    }
+    WarDemand demand = war.getSecondDemand(true);
+    assertNotNull(demand);
+    assertEquals(WarGoalType.DE_JURE_ANNEX, demand.getGoal());
+    assertEquals("county_y", demand.getTargetTitleId());
+    assertEquals(defender, demand.getTarget());
+    verify(console).sendMessage(startsWith("§aSecond demand set: "));
+    verify(alice).sendMessage(startsWith("§7Staff set your second demand in war §e#9"));
+  }
+
+  @Test
+  void theConsoleCanReadABuildup() {
+    War war = inBuildup(58);
+    ConsoleCommandSender console = mock(ConsoleCommandSender.class);
+    assertTrue(commands.onCommand(console, command, "war", new String[] {"admin", "buildup", "58", "status"}));
+    verify(console).sendMessage(startsWith("§eWar 58 buildup: "));
+    assertTrue(war.isBuildupFrozen());
+  }
+
+  @Test
+  void aSecondDemandNeedsALeadingNationOnBothSides() {
+    War war = war(11);
+    FactionManager.factions.remove(defender);
+    try {
+      assertTrue(run("admin", "demand", "11", "attacker", "war"));
+    } finally {
+      FactionManager.factions.add(defender);
+    }
+    verify(alice).sendMessage("§cThat war has no leading nation on both sides.");
+    assertNull(war.getSecondDemand(true));
+  }
+
+  @Test
+  void aSecondDemandFollowsTheDemandRules() {
+    War war = war(10);
+    // A de jure annex without a title fails the goal's own rules, so nothing is set.
+    assertTrue(run("admin", "demand", "10", "attacker", "de_jure_annex"));
+    verify(alice).sendMessage("§cSpecify a de jure title to annex.");
+    assertNull(war.getSecondDemand(true));
+    assertTrue(run("admin", "demand", "10", "sideways", "war"));
+    verify(alice).sendMessage("§cSide must be attacker or defender.");
+    assertTrue(run("admin", "demand", "404", "attacker", "war"));
+    verify(alice).sendMessage("§cNo active war by that id");
+    assertTrue(run("admin", "demand", "10"));
+    verify(alice).sendMessage(WarCommandManager.DEMAND_USAGE);
   }
 
   @Test
@@ -1028,6 +1132,7 @@ class WarCommandsCoverageTest {
             "admin ",
             List.of(
                 "declare",
+                "demand",
                 "end",
                 "win",
                 "status",
@@ -1045,6 +1150,11 @@ class WarCommandsCoverageTest {
                 "losses",
                 "army",
                 "wounds")),
+        Arguments.of("admin demand ", List.of("1", "2")),
+        Arguments.of("admin demand 1 ", List.of("attacker", "defender")),
+        Arguments.of("admin demand 1 attacker de", List.of("de_jure_annex")),
+        Arguments.of("admin demand 1 attacker transfer_subject r", List.of("river")),
+        Arguments.of("admin demand 1 attacker de_jure_annex ", List.of()),
         Arguments.of("admin history ", List.of("status", "upload-battles")),
         Arguments.of("admin history u", List.of("upload-battles")),
         Arguments.of("admin history status ", List.of()),

@@ -37,6 +37,9 @@ import net.tfminecraft.simplefactions.war.enums.WarEndReason;
 import net.tfminecraft.simplefactions.war.enums.WarGoalType;
 import net.tfminecraft.simplefactions.war.truce.TruceService;
 import net.tfminecraft.simplefactions.war.history.WarHistoryAdmin;
+import net.tfminecraft.simplefactions.war.declare.WarDeclareRequest;
+import net.tfminecraft.simplefactions.war.declare.WarDemandRules;
+import net.tfminecraft.simplefactions.war.declare.WarValidationResult;
 
 public class WarCommandManager implements CommandExecutor {
 	public static final String CMD = "war";
@@ -46,16 +49,31 @@ public class WarCommandManager implements CommandExecutor {
 	@Override
 	public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
 		if (!(sender instanceof Player player)) {
-			return true;
+			return handleConsole(sender, args);
 		}
 		if (args.length < 1) {
 			player.sendMessage("§eUsage: §a/war list§e, §a/war vote <war id>§e, §a/war installations <war id>§e, §a/war calls§e, §a/war call accept|decline <war id>");
 			if (Permissions.isAdmin(sender)) {
-				player.sendMessage("§7Staff: §e/war admin declare|end|win|status|path|time|schedule|buildup|devmode|raid|reparations|truce|history|factions|forceinstallation §7...");
+				player.sendMessage("§7Staff: §e/war admin declare|demand|end|win|status|path|time|schedule|buildup|devmode|raid|reparations|truce|history|factions|forceinstallation §7...");
 			}
 			return true;
 		}
 		return handle(player, args);
+	}
+
+	/** The console may declare wars, set second demands and read a buildup; other subcommands need a player. */
+	private boolean handleConsole(CommandSender sender, String[] args) {
+		String sub = args.length >= 2 && args[0].equalsIgnoreCase("admin")
+				? args[1].toLowerCase(java.util.Locale.ROOT) : "";
+		return switch (sub) {
+			case "declare" -> handleDeclare(sender, args);
+			case "demand" -> handleDemand(sender, args);
+			case "buildup" -> handleBuildup(sender, args);
+			default -> {
+				sender.sendMessage("§cFrom the console: /war admin declare|demand|buildup ...");
+				yield true;
+			}
+		};
 	}
 
 	private boolean handle(Player player, String[] args) {
@@ -133,12 +151,13 @@ public class WarCommandManager implements CommandExecutor {
 			return true;
 		}
 		if (args.length < 2) {
-			player.sendMessage("§cUsage: /war admin declare|end|win|status|path|time|schedule|buildup|devmode|raid|reparations|truce|history|factions|forceinstallation|losses|army|wounds ...");
+			player.sendMessage("§cUsage: /war admin declare|demand|end|win|status|path|time|schedule|buildup|devmode|raid|reparations|truce|history|factions|forceinstallation|losses|army|wounds ...");
 			return true;
 		}
 		String subcommand = args[1].toLowerCase(java.util.Locale.ROOT);
 		return switch (subcommand) {
 			case "declare" -> handleDeclare(player, args);
+			case "demand" -> handleDemand(player, args);
 			case "end" -> handleEnd(player, args);
 			case "win" -> handleWin(player, args);
 			case "status" -> handleStatus(player, args);
@@ -172,19 +191,75 @@ public class WarCommandManager implements CommandExecutor {
 				yield true;
 			}
 			default -> {
-				player.sendMessage("§cUnknown admin subcommand. Use: declare, end, win, status, path, time, schedule, devmode, raid, reparations, truce, history, factions, forceinstallation, losses, army, wounds");
+				player.sendMessage("§cUnknown admin subcommand. Use: declare, demand, end, win, status, path, time, schedule, devmode, raid, reparations, truce, history, factions, forceinstallation, losses, army, wounds");
 				yield true;
 			}
 		};
 	}
 
+	private static final String GOAL_ARGS = "§7— goals needing args: "
+			+ "de_jure_annex <titleId>, subjugate <relationType>, transfer_subject <subjectFaction>, "
+			+ "pillage <settlementId>, change_government <governmentLaw> <leadershipLaw>";
 	private static final String DECLARE_USAGE =
-			"§cUsage: /war admin declare <attacker> <defender> [goal] [goal args] §7— goals needing args: "
-					+ "de_jure_annex <titleId>, subjugate <relationType>, transfer_subject <subjectFaction>, "
-					+ "pillage <settlementId>, change_government <governmentLaw> <leadershipLaw>";
+			"§cUsage: /war admin declare <attacker> <defender> [goal] [goal args] " + GOAL_ARGS;
+	static final String DEMAND_USAGE =
+			"§cUsage: /war admin demand <warId> attacker|defender <goal> [goal args] " + GOAL_ARGS;
 
-	/** Declares a war between two factions as staff, through the same validation as the declare GUI. */
-	private boolean handleDeclare(Player player, String[] args) {
+	/**
+	 * A goal and its arguments read from {@code args[from]} on, as a declare request between
+	 * {@code attacker} and {@code defender}. Null after telling the sender what is wrong.
+	 */
+	private static WarDeclareRequest parseGoal(CommandSender sender, String[] args, int from,
+			Faction attacker, Faction defender, WarGoalType fallback, String usage) {
+		WarGoalType goal = args.length > from ? WarGoalType.fromJson(args[from]) : fallback;
+		if (goal == null) {
+			if (args.length > from) {
+				sender.sendMessage("§cUnknown war goal: " + args[from]);
+			}
+			sender.sendMessage(usage);
+			return null;
+		}
+		if (goal.isMovementOrigin()) {
+			sender.sendMessage("§c" + goal.getDisplayName() + " wars start from movements, not from a declaration.");
+			return null;
+		}
+		int goalArgs = switch (goal) {
+			case DE_JURE_ANNEX, SUBJUGATE, TRANSFER_SUBJECT, PILLAGE -> 1;
+			case CHANGE_GOVERNMENT -> 2;
+			default -> 0;
+		};
+		if (args.length > from + 1 + goalArgs) {
+			sender.sendMessage(usage);
+			return null;
+		}
+		String arg1 = args.length > from + 1 ? args[from + 1] : null;
+		String arg2 = args.length > from + 2 ? args[from + 2] : null;
+		String subjectFactionId = null;
+		if (goal == WarGoalType.TRANSFER_SUBJECT && arg1 != null) {
+			Faction subject = FactionManager.getByString(arg1);
+			if (subject == null) {
+				sender.sendMessage("§cUnknown subject faction: " + arg1);
+				return null;
+			}
+			subjectFactionId = subject.getId();
+		}
+		return new WarDeclareRequest(
+				attacker,
+				defender,
+				goal,
+				goal == WarGoalType.DE_JURE_ANNEX ? arg1 : null,
+				subjectFactionId,
+				goal == WarGoalType.SUBJUGATE ? arg1 : null,
+				goal == WarGoalType.CHANGE_GOVERNMENT ? arg1 : null,
+				goal == WarGoalType.CHANGE_GOVERNMENT ? arg2 : null,
+				goal == WarGoalType.PILLAGE ? arg1 : null);
+	}
+
+	/**
+	 * Declares a war between two factions as staff or from the console, through the same
+	 * validation and announcements as the declare GUI.
+	 */
+	private boolean handleDeclare(CommandSender player, String[] args) {
 		if (args.length < 4) {
 			player.sendMessage(DECLARE_USAGE);
 			return true;
@@ -195,51 +270,21 @@ public class WarCommandManager implements CommandExecutor {
 			player.sendMessage("§cUnknown faction: " + (attacker == null ? args[2] : args[3]));
 			return true;
 		}
-		WarGoalType goal = args.length >= 5 ? WarGoalType.fromJson(args[4]) : WarGoalType.WAR;
-		if (goal == null) {
-			player.sendMessage("§cUnknown war goal: " + args[4]);
-			player.sendMessage(DECLARE_USAGE);
+		WarDeclareRequest request = parseGoal(player, args, 4, attacker, defender, WarGoalType.WAR, DECLARE_USAGE);
+		if (request == null) {
 			return true;
 		}
-		if (goal.isMovementOrigin()) {
-			player.sendMessage("§c" + goal.getDisplayName() + " wars start from movements, not from a declaration.");
-			return true;
-		}
-		int maxArgs = switch (goal) {
-			case DE_JURE_ANNEX, SUBJUGATE, TRANSFER_SUBJECT, PILLAGE -> 6;
-			case CHANGE_GOVERNMENT -> 7;
-			default -> 5;
-		};
-		if (args.length > maxArgs) {
-			player.sendMessage(DECLARE_USAGE);
-			return true;
-		}
-		String arg1 = args.length >= 6 ? args[5] : null;
-		String arg2 = args.length >= 7 ? args[6] : null;
-		String titleId = goal == WarGoalType.DE_JURE_ANNEX ? arg1 : null;
-		String relationTypeId = goal == WarGoalType.SUBJUGATE ? arg1 : null;
-		String settlementId = goal == WarGoalType.PILLAGE ? arg1 : null;
-		String governmentLawId = goal == WarGoalType.CHANGE_GOVERNMENT ? arg1 : null;
-		String leadershipLawId = goal == WarGoalType.CHANGE_GOVERNMENT ? arg2 : null;
-		String subjectFactionId = null;
-		if (goal == WarGoalType.TRANSFER_SUBJECT && arg1 != null) {
-			Faction subject = FactionManager.getByString(arg1);
-			if (subject == null) {
-				player.sendMessage("§cUnknown subject faction: " + arg1);
-				return true;
-			}
-			subjectFactionId = subject.getId();
-		}
+		WarGoalType goal = request.getGoal();
 		War war = WarManager.declareWar(
 				attacker,
 				defender,
 				goal,
-				titleId,
-				subjectFactionId,
-				relationTypeId,
-				governmentLawId,
-				leadershipLawId,
-				settlementId);
+				request.getTargetTitleId(),
+				request.getSubjectFactionId(),
+				request.getRelationTypeId(),
+				request.getGovernmentLawId(),
+				request.getLeadershipLawId(),
+				request.getTargetSettlementId());
 		if (war == null) {
 			String error = WarManager.getLastDeclareError();
 			player.sendMessage(error != null ? error : "§cCould not declare war.");
@@ -258,6 +303,62 @@ public class WarCommandManager implements CommandExecutor {
 						? " In its buildup; the first battle can be on §e"
 								+ war.getAvailability().getEarliestBattleDay() + " §aat the earliest."
 						: war.getBattleDay() == null ? "" : " Battle day: §e" + war.getBattleDay()));
+		return true;
+	}
+
+	/**
+	 * Sets a side's second demand as staff or from the console, as its leading nation would in the
+	 * war's demands menu: the side leader demands it of the enemy side leader, under the same rules.
+	 */
+	private boolean handleDemand(CommandSender sender, String[] args) {
+		if (args.length < 5) {
+			sender.sendMessage(DEMAND_USAGE);
+			return true;
+		}
+		War war = WarCommandHelper.parseWarId(args[2]).map(WarManager::getById).orElse(null);
+		if (war == null || !war.isActive()) {
+			sender.sendMessage("§cNo active war by that id");
+			return true;
+		}
+		BelligerentRole role = WarCommandHelper.parseBelligerentRoleArg(args[3]);
+		if (role == null) {
+			sender.sendMessage("§cSide must be attacker or defender.");
+			return true;
+		}
+		boolean attackerSide = role == BelligerentRole.ATTACKER;
+		Faction beneficiary = FactionManager.getByString(attackerSide ? war.getAttackerLeaderId() : war.getDefenderLeaderId());
+		Faction target = FactionManager.getByString(attackerSide ? war.getDefenderLeaderId() : war.getAttackerLeaderId());
+		if (beneficiary == null || target == null) {
+			sender.sendMessage("§cThat war has no leading nation on both sides.");
+			return true;
+		}
+		String block = WarDemandRules.editBlock(war, beneficiary, attackerSide);
+		if (block != null) {
+			sender.sendMessage(block);
+			return true;
+		}
+		WarDeclareRequest request = parseGoal(sender, args, 4, beneficiary, target, null, DEMAND_USAGE);
+		if (request == null) {
+			return true;
+		}
+		request = request.asDemand();
+		WarValidationResult validation = WarDemandRules.validate(war, attackerSide, request);
+		if (!validation.isValid()) {
+			sender.sendMessage(validation.getMessage());
+			return true;
+		}
+		WarDemand demand = WarDemand.fromRequest(request);
+		war.setSecondDemand(attackerSide, demand);
+		WarManager.persist(war);
+		LogManager.war("ADMIN_DEMAND warId=%d by=%s side=%s goal=%s target=%s", war.getId(), sender.getName(),
+				attackerSide ? "attacker" : "defender", demand.getGoal().toJson(), target.getId());
+		sender.sendMessage("§aSecond demand set: §f" + demand.describeGoal() + " §aof " + target.getName()
+				+ " §afor " + beneficiary.getName() + "§a.");
+		Player leader = Members.player(beneficiary.getLeader());
+		if (leader != null && leader.isOnline()) {
+			leader.sendMessage("§7Staff set your second demand in war §e#" + war.getId() + "§7: §f"
+					+ demand.describeGoal() + " §7of " + target.getName() + "§7.");
+		}
 		return true;
 	}
 
@@ -619,7 +720,7 @@ public class WarCommandManager implements CommandExecutor {
 
 	private static final String BUILDUP_USAGE = "§cUsage: /war admin buildup <warId> status|end|setday <yyyy-MM-dd>";
 
-	private boolean handleBuildup(Player player, String[] args) {
+	private boolean handleBuildup(CommandSender player, String[] args) {
 		if (args.length < 4) {
 			player.sendMessage(BUILDUP_USAGE);
 			return true;

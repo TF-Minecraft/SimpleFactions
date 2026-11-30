@@ -126,7 +126,31 @@ class WarGoalValidatorTest {
 	}
 
 	@Test
-	void deJureAnnex_rejectsWhenDefenderOwnsTitle() {
+	void deJureAnnex_allowedWhenDefenderHoldsTitleTheAttackerReaches() {
+		Faction attacker = mockFaction("attacker", 4);
+		Faction defender = mockFaction("defender", 2);
+		when(attacker.getPrestige()).thenReturn(100.0);
+		when(attacker.getProvinces()).thenReturn(List.of(10));
+		when(defender.getProvinces()).thenReturn(List.of(11));
+		Title title = mockTitle("county_x", 2);
+		FactionManager.factions.add(attacker);
+		FactionManager.factions.add(defender);
+
+		try (MockedStatic<TitleLoader> titleLoader = mockStatic(TitleLoader.class);
+				MockedStatic<TitleManager> titleManager = mockStatic(TitleManager.class)) {
+			titleLoader.when(() -> TitleLoader.getById("county_x")).thenReturn(title);
+			titleManager.when(() -> TitleManager.getOwner(title)).thenReturn(defender);
+			titleManager.when(() -> TitleManager.getProvinces(title)).thenReturn(List.of(10, 11));
+
+			WarDeclareRequest request = new WarDeclareRequest(
+					attacker, defender, WarGoalType.DE_JURE_ANNEX, "county_x", null);
+
+			assertTrue(validator.validate(request).isValid());
+		}
+	}
+
+	@Test
+	void deJureAnnex_rejectsATitleTheDefenderHoldsOutOfReach() {
 		Faction attacker = mockFaction("attacker", 4);
 		Faction defender = mockFaction("defender", 2);
 		when(defender.getProvinces()).thenReturn(List.of(11));
@@ -145,7 +169,36 @@ class WarGoalValidatorTest {
 
 			WarValidationResult result = validator.validate(request);
 			assertFalse(result.isValid());
-			assertEquals("§cYou do not own this title.", result.getMessage());
+			assertEquals("§cYou must hold a province in this title, or border it by land or sea.", result.getMessage());
+		}
+	}
+
+	@Test
+	void deJureAnnex_rejectsATitleHeldOutsideTheDefendersRealm() {
+		Faction attacker = mockFaction("attacker", 4);
+		Faction defender = mockFaction("defender", 2);
+		Faction bystander = mockFaction("bystander", 2);
+		when(bystander.getName()).thenReturn("Bystander");
+		when(attacker.getProvinces()).thenReturn(List.of(10));
+		when(defender.getProvinces()).thenReturn(List.of(11));
+		Title title = mockTitle("county_x", 2);
+		FactionManager.factions.add(attacker);
+		FactionManager.factions.add(defender);
+		FactionManager.factions.add(bystander);
+
+		try (MockedStatic<TitleLoader> titleLoader = mockStatic(TitleLoader.class);
+				MockedStatic<TitleManager> titleManager = mockStatic(TitleManager.class)) {
+			titleLoader.when(() -> TitleLoader.getById("county_x")).thenReturn(title);
+			titleManager.when(() -> TitleManager.getOwner(title)).thenReturn(bystander);
+			titleManager.when(() -> TitleManager.getProvinces(title)).thenReturn(List.of(10, 11));
+
+			WarDeclareRequest request = new WarDeclareRequest(
+					attacker, defender, WarGoalType.DE_JURE_ANNEX, "county_x", null);
+
+			WarValidationResult result = validator.validate(request);
+			assertFalse(result.isValid());
+			assertEquals("§cThis title is held by Bystander§c, outside the realm you are declaring on.",
+					result.getMessage());
 		}
 	}
 
