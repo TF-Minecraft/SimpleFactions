@@ -410,8 +410,10 @@ class WarCommandsCoverageTest {
   @Test
   void consoleUsagePermissionsAndPlayerListRouteThroughPublicCommandEntry() {
     ConsoleCommandSender console = mock(ConsoleCommandSender.class);
+    War running = war(1);
     assertTrue(commands.onCommand(console, command, "war", new String[] {"admin", "end", "1"}));
-    verifyNoInteractions(console);
+    verify(console).sendMessage("§cFrom the console: /war admin declare|demand|buildup ...");
+    assertTrue(running.isActive());
     assertTrue(run());
     verify(alice).sendMessage("§eUsage: §a/war list§e, §a/war vote <war id>§e, §a/war installations <war id>§e, §a/war calls§e, §a/war call accept|decline <war id>");
     verify(alice).sendMessage(contains("Staff:"));
@@ -645,6 +647,83 @@ class WarCommandsCoverageTest {
     }
     verify(alice).sendMessage(contains("§aDeclared war §e#7"));
     verify(alice).sendMessage(contains("Battle day: §e2026-10-10"));
+  }
+
+  @Test
+  void theConsoleDeclaresThroughTheSameDeclarePath() {
+    ConsoleCommandSender console = mock(ConsoleCommandSender.class);
+    when(console.getName()).thenReturn("CONSOLE");
+    War declared = war(7);
+    try (MockedStatic<WarManager> manager = mockStatic(WarManager.class)) {
+      manager
+          .when(
+              () ->
+                  WarManager.declareWar(
+                      any(), any(), any(), any(), any(), any(), any(), any(), any()))
+          .thenReturn(declared);
+      assertTrue(
+          commands.onCommand(
+              console,
+              command,
+              "war",
+              new String[] {"admin", "declare", "iron", "river", "de_jure_annex", "county_x"}));
+      manager.verify(
+          () ->
+              WarManager.declareWar(
+                  attacker, defender, WarGoalType.DE_JURE_ANNEX, "county_x", null, null, null, null,
+                  null));
+    }
+    verify(console).sendMessage(contains("§aDeclared war §e#7"));
+  }
+
+  @Test
+  void aSecondDemandCanBeSetForASideByStaffOrTheConsole() {
+    War war = war(9);
+    ConsoleCommandSender console = mock(ConsoleCommandSender.class);
+    when(console.getName()).thenReturn("CONSOLE");
+    try (MockedStatic<net.tfminecraft.simplefactions.war.declare.WarDemandRules> rules =
+        mockStatic(
+            net.tfminecraft.simplefactions.war.declare.WarDemandRules.class, CALLS_REAL_METHODS)) {
+      rules
+          .when(
+              () ->
+                  net.tfminecraft.simplefactions.war.declare.WarDemandRules.editBlock(
+                      war, attacker, true))
+          .thenReturn(null);
+      rules
+          .when(
+              () ->
+                  net.tfminecraft.simplefactions.war.declare.WarDemandRules.validate(
+                      eq(war), eq(true), any()))
+          .thenReturn(net.tfminecraft.simplefactions.war.declare.WarValidationResult.ok());
+      assertTrue(
+          commands.onCommand(
+              console,
+              command,
+              "war",
+              new String[] {"admin", "demand", "9", "attacker", "de_jure_annex", "county_y"}));
+    }
+    WarDemand demand = war.getSecondDemand(true);
+    assertNotNull(demand);
+    assertEquals(WarGoalType.DE_JURE_ANNEX, demand.getGoal());
+    assertEquals("county_y", demand.getTargetTitleId());
+    assertEquals(defender, demand.getTarget());
+    verify(console).sendMessage(startsWith("§aSecond demand set: "));
+  }
+
+  @Test
+  void aSecondDemandFollowsTheDemandRules() {
+    War war = war(10);
+    // A de jure annex without a title fails the goal's own rules, so nothing is set.
+    assertTrue(run("admin", "demand", "10", "attacker", "de_jure_annex"));
+    verify(alice).sendMessage("§cSpecify a de jure title to annex.");
+    assertNull(war.getSecondDemand(true));
+    assertTrue(run("admin", "demand", "10", "sideways", "war"));
+    verify(alice).sendMessage("§cSide must be attacker or defender.");
+    assertTrue(run("admin", "demand", "404", "attacker", "war"));
+    verify(alice).sendMessage("§cNo active war by that id");
+    assertTrue(run("admin", "demand", "10"));
+    verify(alice).sendMessage(WarCommandManager.DEMAND_USAGE);
   }
 
   @Test

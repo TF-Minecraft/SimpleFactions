@@ -464,6 +464,42 @@ class WarOutcomeServiceTest {
 	}
 
 	@Test
+	void attackerVictory_deJure_takesATitleTheDefenderNoLongerHoldsLandIn() {
+		DeJureLandFixture land = deJureLandFixture();
+		Title title = mock(Title.class);
+		when(title.getId()).thenReturn("county_x");
+		when(title.canBeHeld(land.fx.attacker)).thenReturn(true);
+		try (MockedStatic<TitleLoader> titles = mockStatic(TitleLoader.class);
+				MockedStatic<TitleManager> titleManager = mockStatic(TitleManager.class)) {
+			titles.when(() -> TitleLoader.getById("county_x")).thenReturn(title);
+			// The defender holds it until it is destroyed for a lack of land.
+			titleManager.when(() -> TitleManager.getOwner(title)).thenReturn(land.fx.defender, (Faction) null);
+			titleManager.when(() -> TitleManager.getProvinces(title)).thenReturn(List.of(20));
+			WarOutcomeService.apply(land.fx.war, WarEndReason.ATTACKER_VICTORY);
+		}
+		assertEquals(List.of(10, 20), land.attackerProvinces);
+		verify(title).destroy(eq(land.fx.defender), any(), any());
+		verify(land.fx.attacker).addTitle(title);
+	}
+
+	@Test
+	void attackerVictory_deJure_leavesAHeldTitleWithAHolderThatKeptLandInIt() {
+		DeJureLandFixture land = deJureLandFixture();
+		Title title = mock(Title.class);
+		when(title.getId()).thenReturn("county_x");
+		when(title.canBeHeld(land.fx.attacker)).thenReturn(true);
+		try (MockedStatic<TitleLoader> titles = mockStatic(TitleLoader.class);
+				MockedStatic<TitleManager> titleManager = mockStatic(TitleManager.class)) {
+			titles.when(() -> TitleLoader.getById("county_x")).thenReturn(title);
+			titleManager.when(() -> TitleManager.getOwner(title)).thenReturn(land.fx.defender);
+			titleManager.when(() -> TitleManager.getProvinces(title)).thenReturn(List.of(20));
+			WarOutcomeService.apply(land.fx.war, WarEndReason.ATTACKER_VICTORY);
+		}
+		verify(title).destroy(eq(land.fx.defender), any(), any());
+		verify(land.fx.attacker, never()).addTitle(any());
+	}
+
+	@Test
 	void whitePeace_deJure_doesNotMoveLand() {
 		DeJureLandFixture land = deJureLandFixture();
 		Title title = mock(Title.class);

@@ -9,7 +9,9 @@ import net.tfminecraft.simplefactions.diplomacy.RelationType;
 import net.tfminecraft.simplefactions.loaders.RelationLoader;
 import net.tfminecraft.simplefactions.loaders.TitleLoader;
 import net.tfminecraft.simplefactions.managers.FactionManager;
+import net.tfminecraft.simplefactions.managers.LogManager;
 import net.tfminecraft.simplefactions.managers.RelationManager;
+import net.tfminecraft.simplefactions.managers.TitleManager;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.objects.handler.ProvinceHandler;
 import net.tfminecraft.simplefactions.tiers.Title;
@@ -267,6 +269,7 @@ public final class WarOutcomeService {
 		if (title == null) {
 			return;
 		}
+		Faction titleHolder = TitleManager.getOwner(title);
 		Set<Faction> formerHolders = new LinkedHashSet<>();
 		// Holders keep their settlements, capitals and the road between them.
 		for (Integer provinceId : DeJureAnnexEligibility.partition(attacker, defender, title).taken()) {
@@ -281,6 +284,24 @@ public final class WarOutcomeService {
 			if (handler != null) {
 				handler.revalidateClaims();
 			}
+		}
+		takeHeldTitle(attacker, defender, title, titleHolder);
+	}
+
+	/**
+	 * A title the defender's realm held goes to the attacker once its holder has no land left in it.
+	 * A holder that kept land there, such as a settlement, keeps the title.
+	 */
+	static void takeHeldTitle(Faction attacker, Faction defender, Title title, Faction holder) {
+		if (holder == null || attacker == null || defender == null
+				|| holder.getId().equalsIgnoreCase(attacker.getId())
+				|| !DeJureAnnexEligibility.inDefenderRealm(holder, defender)) {
+			return;
+		}
+		title.destroy(holder, TitleManager.getProvinces(holder), TitleManager.getTitles(holder));
+		if (TitleManager.getOwner(title) == null && title.canBeHeld(attacker)) {
+			attacker.addTitle(title);
+			LogManager.war("ANNEX_TITLE id=%s from=%s to=%s", title.getId(), holder.getId(), attacker.getId());
 		}
 	}
 
