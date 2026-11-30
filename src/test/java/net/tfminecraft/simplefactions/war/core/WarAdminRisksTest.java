@@ -48,6 +48,14 @@ class WarAdminRisksTest {
 	}
 
 	@Test
+	void swappingAWarsGoalAsksFirst() {
+		assertEquals("replaces the war's main goal and rebuilds its campaign route; both sides are told.",
+				risk("admin", "goal", "1", "de_jure_annex", "COUNTY_21"));
+		assertNull(risk("admin", "goal", "2", "de_jure_annex", "COUNTY_21"));
+		assertNull(risk("admin", "goal", "1"));
+	}
+
+	@Test
 	void shortOrSafeCommandsRunWithoutAsking() {
 		assertNull(WarAdminRisks.describe(null));
 		assertNull(risk("admin", "end"));
