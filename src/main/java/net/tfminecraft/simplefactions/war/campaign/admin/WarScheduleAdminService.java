@@ -125,7 +125,7 @@ public final class WarScheduleAdminService {
 
 	/**
 	 * Moves the first date a war in its buildup can be fought on, earlier or later. Players can mark
-	 * dates from it on; the date's day lock must still be ahead.
+	 * dates from it on; the date's day lock must still be ahead, and no battle day may come before it.
 	 */
 	public static WarScheduleAdminResult setEarliestDay(War war, String dayArg, Instant now) {
 		WarScheduleAdminResult invalid = requireScheduling(war);
@@ -141,6 +141,12 @@ public final class WarScheduleAdminService {
 		}
 		if (!now.isBefore(AvailabilityCalendar.dayLockAt(day))) {
 			return WarScheduleAdminResult.error("That day's vote has already closed.");
+		}
+		for (LockedBattleDay locked : war.getAvailability().battleDays()) {
+			if (locked.date().isBefore(day)) {
+				return WarScheduleAdminResult.error("Battle day " + locked.date() + " is before that. Unlock it first"
+						+ " with /war admin schedule " + war.getId() + " unlockday " + locked.date() + ".");
+			}
 		}
 		war.getAvailability().setEarliestBattleDay(day);
 		WarHistoryEvents.votesChanged(war);

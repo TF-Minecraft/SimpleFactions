@@ -137,6 +137,11 @@ class WarScheduleAdminServiceTest {
 			assertTrue(moved.success(), moved.message());
 			assertEquals("War 1 can now be fought from 2026-08-26.", moved.message());
 			assertEquals(LocalDate.of(2026, 8, 26), war.getAvailability().getEarliestBattleDay());
+			war.getAvailability().putBattleDay(LockedBattleDay.open(LocalDate.of(2026, 8, 27), false));
+			assertEquals("Battle day 2026-08-27 is before that. Unlock it first with /war admin schedule 1 unlockday"
+					+ " 2026-08-27.", WarScheduleAdminService.setEarliestDay(war, "2026-08-28", now).message());
+			assertEquals(LocalDate.of(2026, 8, 26), war.getAvailability().getEarliestBattleDay());
+			assertTrue(WarScheduleAdminService.setEarliestDay(war, "2026-08-27", now).success());
 			war.end(net.tfminecraft.simplefactions.war.enums.WarEndReason.ADMIN_END);
 			assertFalse(WarScheduleAdminService.setEarliestDay(war, "2026-08-27", now).success());
 		} finally {

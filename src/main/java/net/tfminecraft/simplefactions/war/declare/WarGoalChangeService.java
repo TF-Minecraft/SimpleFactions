@@ -2,6 +2,7 @@ package net.tfminecraft.simplefactions.war.declare;
 
 import net.tfminecraft.simplefactions.managers.LogManager;
 import net.tfminecraft.simplefactions.managers.WarManager;
+import net.tfminecraft.simplefactions.war.battle.engine.core.BattleManager;
 import net.tfminecraft.simplefactions.war.campaign.runtime.BattleSideMembers;
 import net.tfminecraft.simplefactions.war.core.War;
 import net.tfminecraft.simplefactions.war.core.WarDeclareHelper;
@@ -12,7 +13,7 @@ import net.tfminecraft.simplefactions.war.history.WarHistoryEvents;
 import net.tfminecraft.simplefactions.war.notice.WarNotices;
 
 /**
- * Staff swap the attacker's main goal of a war before its first battle. The new goal passes the
+ * Staff swap the attacker's main goal of a war before it has a battle day. The new goal passes the
  * same goal rules as a declaration of it, the campaign route is rebuilt for it, and both sides are
  * told. The buildup and the players' availability marks stay.
  */
@@ -20,6 +21,7 @@ public final class WarGoalChangeService {
 	static final String NOT_ACTIVE = "§cNo active war by that id";
 	static final String NOT_CHANGEABLE = "§cThis war's goal cannot be changed: raids and civil wars keep theirs.";
 	static final String LOCKED = "§cA war's goal is locked once its first battle begins.";
+	static final String HAS_BATTLE_DAY = "§cThis war already has a battle day. Unlock it before changing the goal.";
 	static final String SAME_AS_SECOND = "§cThat is already the attacker's second demand. Change the second demand first.";
 	static final String NO_ROUTE = "§cNo campaign route fits that goal, so the war keeps its goal.";
 
@@ -39,6 +41,10 @@ public final class WarGoalChangeService {
 		if (war.hasFirstBattleStarted()) {
 			return LOCKED;
 		}
+		// The route decides where a prepared battle is fought, so a battle day already set keeps the goal.
+		if (!war.getAvailability().battleDays().isEmpty() || BattleManager.getByWarId(war.getId()) != null) {
+			return HAS_BATTLE_DAY;
+		}
 		// Inside a war both sides already fight, so only the goal's own rules apply, as for a demand.
 		WarValidationResult validation = new WarGoalValidator().validate(request.asDemand());
 		if (!validation.isValid()) {
@@ -51,8 +57,8 @@ public final class WarGoalChangeService {
 		Goal before = Goal.of(war);
 		Goal.of(request).applyTo(war);
 		if (!WarManager.regenerateCampaign(war)) {
+			// A route that cannot be built leaves the campaign untouched; only the goal goes back.
 			before.applyTo(war);
-			WarManager.regenerateCampaign(war);
 			return NO_ROUTE;
 		}
 		LogManager.war("GOAL_CHANGE warId=%d from=%s to=%s", war.getId(), before.goal().toJson(),

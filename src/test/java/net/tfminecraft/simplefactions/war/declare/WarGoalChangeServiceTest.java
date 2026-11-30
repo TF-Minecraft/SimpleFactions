@@ -104,7 +104,17 @@ class WarGoalChangeServiceTest {
 		assertEquals(WarType.PILLAGE, war.getWarType());
 		assertEquals("Neo_Nordbaum", war.getTargetSettlementId());
 		assertNull(war.getTargetTitleId());
+		wars.verify(() -> WarManager.regenerateCampaign(war), org.mockito.Mockito.times(1));
 		notices.verify(() -> WarNotices.send(anyString(), anyString()), never());
+	}
+
+	@Test
+	void aWarWithABattleDayKeepsItsGoal() {
+		war.getAvailability().putBattleDay(net.tfminecraft.simplefactions.war.campaign.availability.LockedBattleDay
+				.open(java.time.LocalDate.of(2026, 12, 6), false));
+
+		assertEquals(WarGoalChangeService.HAS_BATTLE_DAY, WarGoalChangeService.change(war, annex("COUNTY_21")));
+		assertEquals(WarGoalType.PILLAGE, war.getGoal());
 	}
 
 	@Test
