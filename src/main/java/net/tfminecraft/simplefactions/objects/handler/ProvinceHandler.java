@@ -181,7 +181,7 @@ public class ProvinceHandler {
 
 	/**
 	 * Effective adjacency (land, one water tile, or a sea route from the capital's land blob) to land
-	 * this faction holds, or to vassal land that connects back to its capital.
+	 * this faction holds, or to its vassals' land.
 	 */
 	private boolean bordersRealm(ProvinceManager pm, int provinceId) {
 		Set<Integer> seaCoasts = seaReachableCoasts(pm, capitalLandBlob(pm));
@@ -193,7 +193,7 @@ public class ProvinceHandler {
 		return false;
 	}
 
-	/** Land a claim may border: everything this faction holds, plus vassal land connected to its capital. */
+	/** Land a claim may border: everything this faction holds, plus its vassals' land, which anchors the realm. */
 	private Set<Integer> claimSources(ProvinceManager pm) {
 		Set<Integer> sources = new java.util.LinkedHashSet<>(provinces);
 		if (provinces.contains(capital)) {
@@ -203,21 +203,31 @@ public class ProvinceHandler {
 	}
 
 	/**
-	 * Land held by this faction's vassals and their vassals. It connects the realm (claims may border
-	 * it and the claim check may pass through it) but is never this faction's own.
+	 * Land held by this faction's vassals and their vassals. It anchors the realm like the capital:
+	 * claims may border it and own land joined to it stays claimed, even where it does not touch the
+	 * capital. It is never this faction's own.
 	 */
 	private Set<Integer> vassalLand() {
 		Set<Integer> land = new HashSet<>();
-		collectVassalLand(f, land, new HashSet<>());
+		for (Faction subject : allSubjects()) {
+			land.addAll(subject.getProvinces());
+		}
 		land.removeAll(provinces);
 		return land;
 	}
 
-	private static void collectVassalLand(Faction liege, Set<Integer> out, Set<Faction> seen) {
+	/** This faction's vassals and their vassals, each once. */
+	private Set<Faction> allSubjects() {
+		Set<Faction> seen = new java.util.LinkedHashSet<>();
+		collectSubjects(f, seen);
+		seen.remove(f);
+		return seen;
+	}
+
+	private static void collectSubjects(Faction liege, Set<Faction> seen) {
 		for (Faction subject : RelationManager.getSubjects(liege)) {
 			if (!seen.add(subject)) continue;
-			out.addAll(subject.getProvinces());
-			collectVassalLand(subject, out, seen);
+			collectSubjects(subject, seen);
 		}
 	}
 
@@ -284,10 +294,15 @@ public class ProvinceHandler {
 
 		int excludedCapital = guild.hasCapital() ? guild.getCapital() : -1;
 
-		// 1) Flood from faction capital (if exists and is not the excluded capital)
+		// 1) Flood from faction capital (if exists and is not the excluded capital), and from
+		// vassal land, which anchors the realm the same way
 		if (hasCapital() && capital != excludedCapital) {
 			legal.add(capital);
 			floodLandExcluding(pm, capital, legal, excludedCapital);
+			for (int anchor : vassalLand()) {
+				if (legal.contains(anchor) || anchor == excludedCapital) continue;
+				floodLandExcluding(pm, anchor, legal, excludedCapital);
+			}
 		}
 
 		// 2) Flood from other guild capitals (excluding the specified guild's capital)
@@ -535,6 +550,7 @@ public class ProvinceHandler {
 		Set<Integer> seeds = new HashSet<>(legalGuildCapitals(pm, factionCapital, capitals, capitalBlob));
 		if (provinces.contains(factionCapital)) {
 			seeds.add(factionCapital);
+			seeds.addAll(vassalLand());
 		}
 		return expandLegal(pm, seeds, capitalBlob);
 	}
@@ -578,6 +594,7 @@ public class ProvinceHandler {
 		}
 
 		Set<Integer> seeds = new HashSet<>(Set.of(factionCapital));
+		seeds.addAll(vassalLand());
 		boolean changed = true;
 		while (changed) {
 			changed = false;
@@ -726,8 +743,9 @@ public class ProvinceHandler {
 	}
 
 	/**
-	 * Owned land provinces reachable from the faction capital without crossing sea.
-	 * A sea crossing is allowed from any province in this blob, not only the capital itself.
+	 * Realm land reachable without crossing sea from the faction capital, or from a vassal's capital,
+	 * since vassals anchor the realm too. A sea crossing is allowed from any province in this blob,
+	 * not only the capitals themselves. Empty while the faction capital is not seated.
 	 */
 	private Set<Integer> capitalLandBlob(ProvinceManager pm) {
 		return capitalLandBlob(pm, capital);
@@ -739,6 +757,12 @@ public class ProvinceHandler {
 			return blob;
 		}
 		floodLand(pm, factionCapital, blob);
+		for (Faction subject : allSubjects()) {
+			int seat = subject.getCapital();
+			if (seat != -1 && !blob.contains(seat) && subject.getProvinces().contains(seat)) {
+				floodLand(pm, seat, blob);
+			}
+		}
 		return blob;
 	}
 
