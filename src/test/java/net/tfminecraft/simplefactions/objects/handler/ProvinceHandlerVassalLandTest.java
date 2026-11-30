@@ -233,6 +233,52 @@ class ProvinceHandlerVassalLandTest {
 	}
 
 	@Test
+	void aRelocationCheckWithoutASeatedCapitalIgnoresVassalAnchors() {
+		load(Map.of(1, Terrain.PLAINS, 5, Terrain.PLAINS, 6, Terrain.PLAINS, 9, Terrain.PLAINS));
+		link(5, 6);
+		vassalProvinces.add(5);
+		Guild moving = guild(overlord, "moving", 9);
+		when(moving.getFaction()).thenReturn(overlord);
+		when(overlord.getCapital()).thenReturn(1);
+		ProvinceHandler handler = new ProvinceHandler(overlord, 1, List.of(9));
+
+		assertFalse(handler.canClaim(6, false, moving));
+	}
+
+	@Test
+	void aRelocationCheckMaySailFromAVassalsCapital() {
+		load(Map.of(1, Terrain.PLAINS, 5, Terrain.PLAINS, 8, Terrain.PLAINS, 9, Terrain.PLAINS,
+				20, Terrain.SEA));
+		link(5, 20); link(8, 20);
+		vassalProvinces.add(5);
+		when(vassal.getCapital()).thenReturn(5);
+		Guild moving = guild(overlord, "moving", 9);
+		when(moving.getFaction()).thenReturn(overlord);
+		when(overlord.getCapital()).thenReturn(1);
+		ProvinceHandler handler = new ProvinceHandler(overlord, 1, List.of(1, 9));
+
+		assertTrue(handler.canClaim(8, false, moving));
+	}
+
+	@Test
+	void aGuildCapitalJoinedToVassalLandStaysSeated() {
+		// The vassal's capital 5 and its province 7 do not touch; the guild capital 8 touches only 7.
+		load(Map.of(1, Terrain.PLAINS, 5, Terrain.PLAINS, 7, Terrain.PLAINS, 8, Terrain.PLAINS));
+		link(7, 8);
+		vassalProvinces.add(5);
+		vassalProvinces.add(7);
+		when(vassal.getCapital()).thenReturn(5);
+		Guild outpost = guild(overlord, "outpost", 8);
+		ProvinceHandler handler = new ProvinceHandler(overlord, 1, List.of(1, 8));
+
+		handler.revalidateClaims();
+
+		assertEquals(List.of(1, 8), handler.getProvinces());
+		assertEquals(Set.of(1, 8), handler.previewLegalProvinces(List.of(1, 8)));
+		verify(outpost, never()).setCapital(anyInt());
+	}
+
+	@Test
 	void losingVassalLandDropsOnlyWhatReliedOnIt() {
 		load(Map.of(1, Terrain.PLAINS, 2, Terrain.PLAINS, 3, Terrain.PLAINS, 9, Terrain.PLAINS));
 		link(1, 2); link(2, 3);

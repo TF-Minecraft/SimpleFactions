@@ -269,6 +269,14 @@ public class ProvinceHandler {
 		if (hasCapital() && capital != guild.getCapital()) {
 			capitalBlob.add(capital);
 			floodLandExcluding(pm, capital, capitalBlob, guild.getCapital());
+			if (provinces.contains(capital)) {
+				// Vassal capitals open the sea too, as in capitalLandBlob.
+				for (int seat : subjectSeats()) {
+					if (seat != guild.getCapital() && !capitalBlob.contains(seat)) {
+						floodLandExcluding(pm, seat, capitalBlob, guild.getCapital());
+					}
+				}
+			}
 		}
 		Set<Integer> seaCoasts = seaReachableCoasts(pm, capitalBlob);
 		for (int ownedId : legalWithoutGuildCapital) {
@@ -294,14 +302,16 @@ public class ProvinceHandler {
 
 		int excludedCapital = guild.hasCapital() ? guild.getCapital() : -1;
 
-		// 1) Flood from faction capital (if exists and is not the excluded capital), and from
-		// vassal land, which anchors the realm the same way
+		// 1) Flood from faction capital (if exists and is not the excluded capital), and, while it
+		// is seated, from vassal land, which anchors the realm the same way
 		if (hasCapital() && capital != excludedCapital) {
 			legal.add(capital);
 			floodLandExcluding(pm, capital, legal, excludedCapital);
-			for (int anchor : vassalLand()) {
-				if (legal.contains(anchor) || anchor == excludedCapital) continue;
-				floodLandExcluding(pm, anchor, legal, excludedCapital);
+			if (provinces.contains(capital)) {
+				for (int anchor : vassalLand()) {
+					if (legal.contains(anchor) || anchor == excludedCapital) continue;
+					floodLandExcluding(pm, anchor, legal, excludedCapital);
+				}
 			}
 		}
 
@@ -594,14 +604,21 @@ public class ProvinceHandler {
 		}
 
 		Set<Integer> seeds = new HashSet<>(Set.of(factionCapital));
-		seeds.addAll(vassalLand());
+		// Vassal land anchors guild capitals as the faction capital does: over land, or by water.
+		Set<Integer> anchors = vassalLand();
+		seeds.addAll(anchors);
+		Set<Integer> anchoredLand = new HashSet<>();
+		for (int anchor : anchors) {
+			if (!anchoredLand.contains(anchor)) floodLand(pm, anchor, anchoredLand);
+		}
 		boolean changed = true;
 		while (changed) {
 			changed = false;
 			Set<Integer> reached = expandLegal(pm, seeds, capitalBlob);
 			for (java.util.Iterator<Integer> it = pending.iterator(); it.hasNext();) {
 				int cap = it.next();
-				if (capitalBlob.contains(cap) || isSeaAdjacentFromSet(pm, pm.get(cap), reached)) {
+				if (capitalBlob.contains(cap) || anchoredLand.contains(cap)
+						|| isSeaAdjacentFromSet(pm, pm.get(cap), reached)) {
 					legal.add(cap);
 					seeds.add(cap);
 					it.remove();
@@ -757,13 +774,24 @@ public class ProvinceHandler {
 			return blob;
 		}
 		floodLand(pm, factionCapital, blob);
-		for (Faction subject : allSubjects()) {
-			int seat = subject.getCapital();
-			if (seat != -1 && !blob.contains(seat) && subject.getProvinces().contains(seat)) {
+		for (int seat : subjectSeats()) {
+			if (!blob.contains(seat)) {
 				floodLand(pm, seat, blob);
 			}
 		}
 		return blob;
+	}
+
+	/** The capitals this faction's vassals and their vassals hold. */
+	private List<Integer> subjectSeats() {
+		List<Integer> seats = new ArrayList<>();
+		for (Faction subject : allSubjects()) {
+			int seat = subject.getCapital();
+			if (seat != -1 && subject.getProvinces().contains(seat)) {
+				seats.add(seat);
+			}
+		}
+		return seats;
 	}
 
 	/** Shores reachable through SEA/WATER, without crossing any intervening land. */
