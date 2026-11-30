@@ -219,6 +219,20 @@ class ProvinceHandlerVassalLandTest {
 	}
 
 	@Test
+	void aGuildRelocationCheckIsAnchoredByADistantVassal() {
+		load(Map.of(1, Terrain.PLAINS, 5, Terrain.PLAINS, 6, Terrain.PLAINS, 7, Terrain.PLAINS,
+				8, Terrain.PLAINS));
+		link(5, 6); link(6, 7);
+		vassalProvinces.add(5);
+		Guild moving = guild(overlord, "moving", 8);
+		when(moving.getFaction()).thenReturn(overlord);
+		when(overlord.getCapital()).thenReturn(1);
+		ProvinceHandler handler = new ProvinceHandler(overlord, 1, List.of(1, 6, 8));
+
+		assertTrue(handler.canClaim(7, false, moving));
+	}
+
+	@Test
 	void losingVassalLandDropsOnlyWhatReliedOnIt() {
 		load(Map.of(1, Terrain.PLAINS, 2, Terrain.PLAINS, 3, Terrain.PLAINS, 9, Terrain.PLAINS));
 		link(1, 2); link(2, 3);
