@@ -42,6 +42,8 @@ import net.tfminecraft.tlibs.character.CharacterInfo;
  */
 public final class InactiveKicks {
 	private static final File FILE = new File("plugins/SimpleFactions/Cache", "inactivity-kicks.json");
+	/** Notices not yet on disk, kept for the next pass. Server thread. */
+	private static final Map<String, List<String>> pending = new HashMap<>();
 	/** Whether a member is alive; replaced in tests. */
 	static Predicate<String> alive = key -> Members.info(key).map(CharacterInfo::alive).orElse(false);
 
@@ -67,7 +69,7 @@ public final class InactiveKicks {
 				log(Level.SEVERE, "Inactivity kicks failed for " + faction.getId(), error);
 			}
 		}
-		if (!notices.isEmpty()) addNotices(notices);
+		if (!notices.isEmpty() || !pending.isEmpty()) addNotices(notices);
 	}
 
 	private static void kick(Faction faction, long now, Path dataFolder, Map<UUID, Integer> seen,
@@ -75,6 +77,11 @@ public final class InactiveKicks {
 		if (faction == null || faction.getGuildHandler() == null) return;
 		if (HeldRealms.isHeld(faction) || HeldRealms.isClosing(faction)) return;
 		Set<String> members = new LinkedHashSet<>(faction.getMembers());
+		// A realm already empty closes too; this also retries a closure whose first save failed.
+		if (members.isEmpty()) {
+			if (!WarManager.isAtWar(faction)) HeldRealms.closeAbandoned(faction, now, dataFolder);
+			return;
+		}
 		Set<String> leaving = new LinkedHashSet<>();
 		for (String member : members) {
 			int days = AccountActivity.daysOffline(member, now, seen);
@@ -186,12 +193,11 @@ public final class InactiveKicks {
 	}
 
 	private static void addNotices(Map<String, List<String>> added) {
+		added.forEach((account, lines) -> pending.computeIfAbsent(account, id -> new ArrayList<>()).addAll(lines));
 		Saved saved = read();
 		if (saved == null) return;
-		for (Map.Entry<String, List<String>> entry : added.entrySet()) {
-			saved.notices.computeIfAbsent(entry.getKey(), id -> new ArrayList<>()).addAll(entry.getValue());
-		}
-		write(saved);
+		pending.forEach((account, lines) -> saved.notices.computeIfAbsent(account, id -> new ArrayList<>()).addAll(lines));
+		if (write(saved)) pending.clear();
 	}
 
 	private static Saved read() {
@@ -225,6 +231,7 @@ public final class InactiveKicks {
 	}
 
 	public static void resetForTests() {
+		pending.clear();
 		alive = key -> Members.info(key).map(CharacterInfo::alive).orElse(false);
 	}
 

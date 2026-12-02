@@ -232,6 +232,20 @@ class InactiveKicksTest {
   }
 
   @Test
+  void anAlreadyEmptyRealmClosesAtPeace() throws Exception {
+    Faction faction = fixture.saved("empty", "Ghost");
+    faction.forceRemoveMember("Ghost");
+    atWar(faction);
+    run();
+    assertTrue(FactionManager.factions.contains(faction));
+    Field wars = WarManager.class.getDeclaredField("wars");
+    wars.setAccessible(true);
+    ((List<?>) wars.get(null)).clear();
+    run();
+    assertFalse(FactionManager.factions.contains(faction));
+  }
+
+  @Test
   void aRealmWithNobodyAwayIsLeftUntouched() {
     Faction faction = realm("Alice");
     days("Alice", 3);
@@ -246,8 +260,10 @@ class InactiveKicksTest {
     when(broken.getGuildHandler()).thenReturn(mock(GuildHandler.class));
     when(broken.getMembers()).thenThrow(new IllegalStateException("boom"));
     Faction faction = realm("Alice", "Bob");
+    // Ranks are compared across every realm, so the broken one ranks like the real one.
+    when(broken.getRank()).thenReturn(faction.getRank());
+    when(broken.getPrestige()).thenReturn(0.0);
     FactionManager.factions.add(0, broken);
-    FactionManager.factions.add(0, null);
     days("Alice", 1);
     days("Bob", 40);
     try (var databases = mockConstruction(net.tfminecraft.simplefactions.database.Database.class,
@@ -264,6 +280,11 @@ class InactiveKicksTest {
     disk.write("Cache", "occupied");
     assertDoesNotThrow(this::run);
     assertEquals(List.of("Alice"), faction.getMembers());
+
+    // The notice waits for the next pass that can write it.
+    disk.remove("Cache");
+    run();
+    assertTrue(Files.readString(disk.root.resolve("Cache/inactivity-kicks.json")).contains(account("Carl").toString()));
   }
 
   @Test
@@ -360,6 +381,10 @@ class InactiveKicksTest {
     assertEquals("marker", Files.readString(disk.root.resolve("Cache/logins.json")), "Nothing changed, nothing written");
     assertTrue(before > 0);
     FactionCleanup.syncAccounts(null, NOW);
+    onlineAccounts.add("Alice");
+    FactionCleanup.syncAccounts(List.of(faction), NOW);
+    assertEquals("marker", Files.readString(disk.root.resolve("Cache/logins.json")), "An online account is left to its login");
+    onlineAccounts.clear();
 
     days("Alice", 7);
     disk.remove("Cache");

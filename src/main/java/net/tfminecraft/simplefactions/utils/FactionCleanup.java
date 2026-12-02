@@ -61,8 +61,8 @@ public class FactionCleanup {
     }
 
     /**
-     * Sets each member's count to its account's days offline where that is known, so a member
-     * whose player is on with another character is not marked inactive. Server thread.
+     * Sets each member's count to its account's days offline where that is known and the account
+     * is away, so a member whose player played another character is not marked inactive. Server thread.
      */
     public static void syncAccounts(List<Faction> factions, long now) {
         if (factions == null || !ensureLoaded()) return;
@@ -72,7 +72,8 @@ public class FactionCleanup {
             if (faction == null) continue;
             for (String member : faction.getMembers()) {
                 int account = AccountActivity.daysOffline(member, now, seen);
-                if (account == AccountActivity.UNKNOWN) continue;
+                // An account on now is left to the login, which reads the count before resetting it.
+                if (account == AccountActivity.UNKNOWN || account == 0) continue;
                 Integer before = offlineDays.put(member, account);
                 if (before == null || before != account) changed = true;
             }
