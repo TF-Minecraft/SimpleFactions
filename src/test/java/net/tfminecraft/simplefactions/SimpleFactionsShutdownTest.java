@@ -28,7 +28,7 @@ class SimpleFactionsShutdownTest {
             manager.when(FactionManager::getTimer).thenReturn(100);
             manager.when(FactionManager::getDay).thenReturn(4);
             plugin.saveLoadedFactions();
-            verify(database).saveTimer(100, 4);
+            verify(database).saveTimer(100, 4, FactionManager.lastNewDay);
             verify(database).saveFaction(faction);
         } finally { FactionManager.factions = previous; }
     }

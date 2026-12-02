@@ -32,6 +32,9 @@ class RealmSettlementEffectsTest {
     @Test void partialFactionSaveKeepsClaimsAndClockPendingAndReplaysExactAfterValues() throws Exception {
         try (var fixture = new FactionDomainFixture()) {
             FactionManager.day = 0;
+            FactionManager.lastNewDay = 0;
+            int previousTimer = FactionManager.timer;
+            FactionManager.timer = 1234;
             UUID character = UUID.randomUUID();
             var faction = fixture.saved("realm", UUID.randomUUID().toString());
             var capital = faction.getOrCreateMainGuild();
@@ -57,8 +60,14 @@ class RealmSettlementEffectsTest {
             effects.apply(plan);
             assertEquals(owed, loan.getTotalOwed());
             assertEquals(10, economy.getLedger(character).getNetDaily());
-            assertEquals(3, JsonUtil.GSON.fromJson(java.nio.file.Files.readString(folder.resolve("Cache/data.json")), TimerData.class).day);
+            var saved = JsonUtil.GSON.fromJson(java.nio.file.Files.readString(folder.resolve("Cache/data.json")), TimerData.class);
+            assertEquals(3, saved.day);
             assertEquals(3, FactionManager.day);
+            assertEquals(NewDaySchedule.latestAtOrBefore(System.currentTimeMillis()), saved.lastNewDay);
+            assertEquals(saved.lastNewDay, FactionManager.lastNewDay);
+            assertEquals(1234, saved.time, "the cadence counter is saved, not reset");
+            assertEquals(1234, FactionManager.timer);
+            FactionManager.timer = previousTimer;
             verify(deaths, times(2)).apply("sf:settle:2", Map.of());
             assertEquals(10, guild.getBank().getWealth(), "Effects never perform money movement");
         }

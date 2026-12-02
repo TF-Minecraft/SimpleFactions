@@ -43,6 +43,5 @@ public final class RealmSettlementService {
         if (result != Result.APPLIED) throw new IOException("Realm settlement " + day + " remains " + result);
         preparation.complete(day);
         FactionManager.day = Math.max(FactionManager.day, Math.toIntExact(day + 1));
-        FactionManager.timer = 0;
     }
 }

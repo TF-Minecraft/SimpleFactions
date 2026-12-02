@@ -1,6 +1,7 @@
 package net.tfminecraft.simplefactions.managers;
 
 import net.tfminecraft.simplefactions.identity.Members;
+import net.tfminecraft.simplefactions.economy.settlement.NewDaySchedule;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Comparator;
@@ -62,10 +63,13 @@ import net.tfminecraft.denareconomy.DenarEconomy;
 import net.tfminecraft.denareconomy.enums.Accounts;
 
 public class FactionManager implements Listener{
-	private static final int DAY_LENGTH_SECONDS = 86400;
+	/** Seconds of uptime, saved across restarts, for the hourly and five-minute cadences. A new day leaves it alone. */
 	public static int timer = 0;
-	/** Completed day rollovers. Counts server uptime, not calendar days. */
+	/** Completed day rollovers. */
 	public static int day = 0;
+	/** When the realm last settled a new day, in epoch milliseconds; see {@link NewDaySchedule}. */
+	public static long lastNewDay = 0;
+	private static java.time.Clock clock = java.time.Clock.systemUTC();
 	private static boolean loaded = false;
 	/** True while Database.loadFactions is populating the list. See updateAllPrestige. */
 	public static boolean loading = false;
@@ -85,8 +89,26 @@ public class FactionManager implements Listener{
 		return timer;
 	}
 
+	public static void useClock(java.time.Clock replacement) {
+		clock = replacement;
+	}
+
+	public static long now() {
+		return clock.millis();
+	}
+
+	/** When the next new day starts, in epoch milliseconds. */
+	public static long getNextNewDay() {
+		return NewDaySchedule.nextAfter(lastNewDay);
+	}
+
+	/** Zero while a due new day waits to settle. */
 	public static int getSecondsUntilNewDay() {
-		return DAY_LENGTH_SECONDS - Math.clamp(timer, 0, DAY_LENGTH_SECONDS);
+		return (int) Math.max(0L, Math.ceilDiv(getNextNewDay() - now(), 1000L));
+	}
+
+	public static int getDayProgressSeconds() {
+		return (int) Math.max(0L, (now() - lastNewDay) / 1000L);
 	}
 
 	public static int getDay(){
@@ -537,7 +559,7 @@ public class FactionManager implements Listener{
 			SimpleFactions.getInstance().getVehicleUpkeepService()
 					.warnBankShortfalls(Bukkit.getOnlinePlayers(), getSecondsUntilNewDay());
 		}
-        if (timer >= DAY_LENGTH_SECONDS) settleIncome();
+        if (now() >= getNextNewDay()) settleIncome();
     }
 
     public void settleIncome() {
@@ -555,6 +577,9 @@ public class FactionManager implements Listener{
         Database database = new Database();
         timer = database.getTimer();
         day = database.getDay();
+        lastNewDay = database.getLastNewDay();
+        // A timer saved before new days followed the calendar: the day in progress began timer seconds ago.
+        if (lastNewDay <= 0) lastNewDay = NewDaySchedule.latestAtOrBefore(now() - timer * 1000L);
         loadRelations();
         for (Faction f : factions) {
             f.getLawHandler().apply();

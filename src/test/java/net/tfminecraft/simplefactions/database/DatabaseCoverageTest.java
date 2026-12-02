@@ -60,12 +60,14 @@ class DatabaseCoverageTest {
   }
 
   @Test void timerAndDayRoundTripAndMissingNullOrMalformedDataUseZero() throws Exception {
-    assertEquals(0,database.getTimer());assertEquals(0,database.getDay());
-    database.saveTimer(543,7);assertEquals(543,database.getTimer());assertEquals(7,database.getDay());
-    disk.write("Cache/data.json","null");assertEquals(0,database.getTimer());assertEquals(0,database.getDay());
-    disk.write("Cache/data.json","not-json{");assertEquals(0,database.getTimer());assertEquals(0,database.getDay());
+    assertEquals(0,database.getTimer());assertEquals(0,database.getDay());assertEquals(0,database.getLastNewDay());
+    database.saveTimer(543,7,1_796_036_400_000L);assertEquals(543,database.getTimer());assertEquals(7,database.getDay());
+    assertEquals(1_796_036_400_000L,database.getLastNewDay());
+    disk.write("Cache/data.json","{\"time\":5,\"day\":3}");assertEquals(0,database.getLastNewDay(),"a file saved before calendar days");
+    disk.write("Cache/data.json","null");assertEquals(0,database.getTimer());assertEquals(0,database.getDay());assertEquals(0,database.getLastNewDay());
+    disk.write("Cache/data.json","not-json{");assertEquals(0,database.getTimer());assertEquals(0,database.getDay());assertEquals(0,database.getLastNewDay());
     disk.remove("Cache/data.json");Files.createDirectory(disk.root.resolve("Cache/data.json"));
-    assertDoesNotThrow(() -> database.saveTimer(10,2));
+    assertDoesNotThrow(() -> database.saveTimer(10,2,0));
     assertTrue(Files.isDirectory(disk.root.resolve("Cache/data.json")));
   }
 

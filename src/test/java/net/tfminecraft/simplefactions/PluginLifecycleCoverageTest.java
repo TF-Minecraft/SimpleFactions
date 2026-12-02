@@ -296,7 +296,7 @@ class PluginLifecycleCoverageTest {
                 UUID.randomUUID(), "cart-1", "cart", OwnershipMode.PERSONAL, "dock"));
     plugin.onDisable();
     Database db = dependency("db", Database.class);
-    verify(db).saveTimer(100, 4);
+    verify(db).saveTimer(eq(100), eq(4), anyLong());
     verify(db).saveFaction(faction);
     verify(db).saveWar(war);
     verify(dependency("sessionManager", SessionManager.class)).end();
@@ -497,7 +497,7 @@ class PluginLifecycleCoverageTest {
       verify(dependency("inventoryManager", InventoryManager.class), never()).start();
       plugin.onDisable();
       assertSavedStateUnchanged(saved);
-      verify(dependency("db", Database.class), never()).saveTimer(anyInt(), anyInt());
+      verify(dependency("db", Database.class), never()).saveTimer(anyInt(), anyInt(), anyLong());
       verify(dependency("db", Database.class), never()).saveFaction(any());
       verify(dependency("db", Database.class), never()).saveWar(any());
       scoped(BattlePersistenceService.class).verify(BattlePersistenceService::saveAll, never());

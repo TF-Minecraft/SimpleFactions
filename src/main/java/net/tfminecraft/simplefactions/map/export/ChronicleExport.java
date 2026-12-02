@@ -33,7 +33,7 @@ public final class ChronicleExport {
 		return ChronicleSnapshot.build(
 				FactionManager.factions,
 				FactionManager.getDay(),
-				FactionManager.getTimer(),
+				FactionManager.getDayProgressSeconds(),
 				Instant.now());
 	}
 }
