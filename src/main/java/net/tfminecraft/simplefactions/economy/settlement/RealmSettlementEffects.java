@@ -93,8 +93,11 @@ public final class RealmSettlementEffects implements SettlementJournal.Effects {
                 economy.getLedger(character).add(PlayerCashflow.valueOf(source), amount)));
         TimerData timer = new TimerData();
         timer.day = Math.toIntExact(plan.day() + 1);
+        // The day settles for the latest noon already passed, so the next one is the coming noon.
+        timer.lastNewDay = Math.max(FactionManager.lastNewDay, NewDaySchedule.latestAtOrBefore(FactionManager.now()));
         DurableJson.write(folder.resolve("Cache/data.json"), timer);
         FactionManager.day = Math.max(FactionManager.day, timer.day);
+        FactionManager.lastNewDay = timer.lastNewDay;
         FactionManager.timer = 0;
         notices.forEach(Runnable::run);
     }

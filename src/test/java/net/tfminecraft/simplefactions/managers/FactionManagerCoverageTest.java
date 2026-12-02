@@ -90,6 +90,8 @@ class FactionManagerCoverageTest {
     fixture = new FactionDomainFixture();
     replace(FactionManager.class, "timer", 0);
     replace(FactionManager.class, "day", 0);
+    replace(FactionManager.class, "lastNewDay", NOON);
+    replace(FactionManager.class, "clock", at(0));
     replace(FactionManager.class, "loaded", false);
     replace(FactionManager.class, "dbRelations", new HashMap<>());
     replace(FactionManager.class, "dbTradeRelations", new HashMap<>());
@@ -110,6 +112,13 @@ class FactionManagerCoverageTest {
     } finally {
       fixture.close();
     }
+  }
+
+  /** Noon CET on 2026-12-01. */
+  private static final long NOON = java.time.Instant.parse("2026-12-01T11:00:00Z").toEpochMilli();
+
+  private static java.time.Clock at(long millisAfterNoon) {
+    return java.time.Clock.fixed(java.time.Instant.ofEpochMilli(NOON + millisAfterNoon), java.time.ZoneOffset.UTC);
   }
 
   private void replace(Class<?> owner, String name, Object value) throws Exception {
@@ -1029,6 +1038,7 @@ class FactionManagerCoverageTest {
     try (DailyServices daily = new DailyServices(); MockedStatic<TitleManager> titles = mockStatic(TitleManager.class)) {
       titles.when(() -> TitleManager.overProvinceCap(home)).thenReturn(true);
       FactionManager.timer = 3599;
+      FactionManager.useClock(at(3_600_000L));
       manager.time();
       assertEquals(3600, FactionManager.getTimer());
       assertEquals(82800, FactionManager.getSecondsUntilNewDay());
@@ -1041,21 +1051,29 @@ class FactionManagerCoverageTest {
       verify(daily.upkeep).warnBankShortfalls(fixture.online.values(), 82800);
       daily.inactivity.verify(() -> InactivityService.tickIfDue(FactionManager.factions));
     }
-    FactionManager.timer = -4;
-    assertEquals(86400, FactionManager.getSecondsUntilNewDay());
-    FactionManager.timer = 90000;
-    assertEquals(0, FactionManager.getSecondsUntilNewDay());
+    FactionManager.useClock(at(1));
+    assertEquals(86400, FactionManager.getSecondsUntilNewDay(), "a part second still counts");
+    assertEquals(0, FactionManager.getDayProgressSeconds());
+    FactionManager.useClock(at(90_000_000L));
+    assertEquals(0, FactionManager.getSecondsUntilNewDay(), "an overdue day waits at zero");
+    assertEquals(90000, FactionManager.getDayProgressSeconds());
+    FactionManager.useClock(at(-5_000L));
+    assertEquals(0, FactionManager.getDayProgressSeconds());
   }
 
   @Test
   void dayRolloverAdvancesOnlyAfterTheJournalCompletesAndDoesNotPayAgainNextSecond() throws Exception {
     var service = mock(net.tfminecraft.simplefactions.economy.settlement.RealmSettlementService.class);
     when(fixture.ui.plugin.getRealmSettlementService()).thenReturn(service);
-    doAnswer(call -> { FactionManager.day = 6; FactionManager.timer = 0; return null; }).when(service).settle(5);
+    doAnswer(call -> { FactionManager.day = 6; FactionManager.timer = 0; FactionManager.lastNewDay = NOON + 86_400_000L; return null; }).when(service).settle(5);
     try (DailyServices daily = new DailyServices(); var runtime = mockStatic(net.tfminecraft.simplefactions.economy.EconomyRuntime.class)) {
       runtime.when(net.tfminecraft.simplefactions.economy.EconomyRuntime::ready).thenReturn(true);
       FactionManager.timer = 86399;
       FactionManager.day = 5;
+      FactionManager.useClock(at(86_399_999L));
+      manager.time();
+      verifyNoInteractions(service);
+      FactionManager.useClock(at(86_400_000L));
       manager.time();
       assertEquals(0, FactionManager.timer);
       assertEquals(6, FactionManager.day);
@@ -1084,6 +1102,8 @@ class FactionManagerCoverageTest {
       assertTrue(FactionManager.isLoaded());
       assertEquals(42, FactionManager.getTimer());
       assertEquals(9, FactionManager.getDay());
+      // A file saved before calendar days: its day began 42 seconds ago, just before today's noon.
+      assertEquals(NOON - 86_400_000L, FactionManager.lastNewDay);
       verify(home.getLawHandler()).apply();
       verify(home).countyCheck();
       verify(home.getGovernment()).loadMovements();
@@ -1271,6 +1291,7 @@ class FactionManagerCoverageTest {
     assertTrue(FactionManager.getAllGuilds().isEmpty());
     try (DailyServices daily = new DailyServices()) {
       FactionManager.timer = 3599;
+      FactionManager.useClock(at(3_600_000L));
       assertDoesNotThrow(manager::time);
       assertEquals(3600, FactionManager.getTimer());
       verify(daily.upkeep).warnBankShortfalls(fixture.online.values(), 82800);

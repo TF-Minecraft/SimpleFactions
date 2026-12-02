@@ -660,7 +660,7 @@ public class SimpleFactions extends JavaPlugin{
     void saveLoadedFactions() {
         // An early enable failure must not overwrite partially restored faction state.
         if (!FactionManager.isLoaded()) return;
-        db.saveTimer(FactionManager.getTimer(), FactionManager.getDay());
+        db.saveTimer(FactionManager.getTimer(), FactionManager.getDay(), FactionManager.lastNewDay);
         for (Faction faction : FactionManager.factions) db.saveFaction(faction);
     }
 

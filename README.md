@@ -10,7 +10,7 @@ Players shape a world of provinces and titles, organise settlements and guilds, 
 
 - **Provinces and titles** — govern territories with natural-shaped borders and titles such as duchies and kingdoms.
 - **Layered diplomacy** — form alliances, establish subject and overlord relationships, negotiate treaties, and impose trade embargoes.
-- **National economies** — manage wealth and taxation, including income moving through relationships between members, nations, and overlords.
+- **National economies** — manage wealth and taxation, including income moving through relationships between members, nations, and overlords. A new day, when banks take their daily income and pay upkeep, starts every day at 12:00 CET (Europe/Paris, so CEST in summer). If the server is down at noon, the day settles as soon as it is back up; several missed noons settle as one day.
 - **Settlements and guilds** — establish named cities and capitals and organise groups within a nation.
 - **Military infrastructure** — construct forts, ports, airports, and train stations; transport networks extend guild trade and production.
 - **Espionage** — appoint a Spymaster, keep regiments and vehicles secret, and obtain shared daily intelligence estimates.

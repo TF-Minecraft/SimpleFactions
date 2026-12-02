@@ -45,34 +45,33 @@ import net.tfminecraft.simplefactions.laws.LawGroup;
 public class Database {
 
 	public int getTimer() {
-		try {
-			File file = new File("plugins/SimpleFactions/Cache", "data.json");
-			if (!file.exists()) return 0;
-
-			TimerData data = JsonUtil.readJson(file, TimerData.class);
-			return data != null ? data.time : 0;
-
-		} catch (Exception e) {
-			e.printStackTrace();
-			return 0;
-		}
+		TimerData data = readTimerData();
+		return data != null ? data.time : 0;
 	}
 
 	public int getDay() {
+		TimerData data = readTimerData();
+		return data != null ? data.day : 0;
+	}
+
+	/** Zero when no new day has been settled since new days followed the calendar. */
+	public long getLastNewDay() {
+		TimerData data = readTimerData();
+		return data != null ? data.lastNewDay : 0;
+	}
+
+	private TimerData readTimerData() {
 		try {
 			File file = new File("plugins/SimpleFactions/Cache", "data.json");
-			if (!file.exists()) return 0;
-
-			TimerData data = JsonUtil.readJson(file, TimerData.class);
-			return data != null ? data.day : 0;
-
+			if (!file.exists()) return null;
+			return JsonUtil.readJson(file, TimerData.class);
 		} catch (Exception e) {
 			e.printStackTrace();
-			return 0;
+			return null;
 		}
 	}
 
-	public void saveTimer(int time, int day) {
+	public void saveTimer(int time, int day, long lastNewDay) {
 		try {
 			File folder = new File("plugins/SimpleFactions/Cache");
 			if (!folder.exists()) folder.mkdirs();
@@ -82,6 +81,7 @@ public class Database {
 			TimerData data = new TimerData();
 			data.time = time;
 			data.day = day;
+			data.lastNewDay = lastNewDay;
 
 			JsonUtil.writeJson(file, data);
 

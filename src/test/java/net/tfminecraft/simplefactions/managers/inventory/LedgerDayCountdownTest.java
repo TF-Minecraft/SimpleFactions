@@ -24,17 +24,20 @@ class LedgerDayCountdownTest {
         "86400, 0, 0h 0m",
         "86401, 0, 0h 0m"
     })
-    void countdownUsesPluginTimer(int elapsed, int remaining, String display) {
-        int previous = FactionManager.timer;
+    void countdownRunsToTheNextNoon(int elapsed, int remaining, String display) {
+        long previous = FactionManager.lastNewDay;
+        long noon = java.time.Instant.parse("2026-12-01T11:00:00Z").toEpochMilli();
         try {
-            FactionManager.timer = elapsed;
+            FactionManager.lastNewDay = noon;
+            FactionManager.useClock(java.time.Clock.fixed(java.time.Instant.ofEpochMilli(noon + elapsed * 1000L), java.time.ZoneOffset.UTC));
             assertEquals(remaining, FactionManager.getSecondsUntilNewDay());
             String expected = "New day in: " + display;
             assertEquals(expected, ChatColor.stripColor(LedgerDayCountdown.loreLine()));
             assertTrue(new PlayerLedgerCreator().buildLore(new PlayerLedger()).stream()
                     .map(ChatColor::stripColor).anyMatch(expected::equals));
         } finally {
-            FactionManager.timer = previous;
+            FactionManager.lastNewDay = previous;
+            FactionManager.useClock(java.time.Clock.systemUTC());
         }
     }
 }
