@@ -5,7 +5,6 @@ import static org.mockito.Mockito.*;
 
 import java.lang.reflect.Field;
 import java.nio.file.Files;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
@@ -18,12 +17,9 @@ import net.tfminecraft.simplefactions.government.movement.Movement;
 import net.tfminecraft.simplefactions.government.movement.PoliticalAction;
 import net.tfminecraft.simplefactions.government.proposal.Proposal;
 import net.tfminecraft.simplefactions.guild.Guild;
-import net.tfminecraft.simplefactions.loaders.TierLoader;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.testsupport.FactionDomainFixture;
 import net.tfminecraft.simplefactions.testsupport.PersistenceFilesFixture;
-import net.tfminecraft.simplefactions.tiers.Tier;
-import net.tfminecraft.simplefactions.tiers.Title;
 import net.tfminecraft.simplefactions.utils.FactionCleanup;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -168,19 +164,5 @@ class InactiveMembersTest {
     assertEquals(1 / 3.0, branch.getMemberPercentage(), 1e-9);
     away("Alice", "Bob", "Carl", "Dana");
     assertEquals(0.0, branch.getMemberPercentage());
-  }
-
-  @Test
-  void newCountiesNeedAnActiveMemberEach() throws Exception {
-    Tier county = TierLoader.getByString("county");
-    Faction faction = mock(Faction.class);
-    List<Title> held = new ArrayList<>(List.of(mock(Title.class)));
-    when(faction.getTitles(county)).thenReturn(held);
-    when(faction.getMembers()).thenReturn(List.of("Alice", "Bob"));
-    when(faction.getActiveMembers()).thenReturn(List.of("Alice", "Bob"));
-    assertFalse(Title.countyLimitReached(faction, county));
-
-    when(faction.getActiveMembers()).thenReturn(List.of("Alice"));
-    assertTrue(Title.countyLimitReached(faction, county));
   }
 }

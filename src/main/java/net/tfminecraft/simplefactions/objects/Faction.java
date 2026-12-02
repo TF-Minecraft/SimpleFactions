@@ -9,7 +9,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Random;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -872,14 +871,6 @@ public class Faction {
 	
 	//Titles
 	public void countyCheck() {
-		List<Title> counties = getTitles(TierLoader.getByString("county"));
-		Random rand = new Random();
-
-		while (counties.size() > guildHandler.getAllMembers().size()) {
-			int index = rand.nextInt(counties.size()); // pick random index
-			removeTitle(counties.get(index));          // remove that county
-			counties.remove(index);                    // keep local list in sync
-		}
 		for(Title t : new ArrayList<>(getTitles())) {
 			if(!hasTitle(t)) continue;
 			t.destroy(this, TitleManager.getProvinces(this), TitleManager.getTitles(this));

@@ -7,20 +7,18 @@ import java.io.IOException;
 import java.lang.reflect.Type;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
+import java.util.UUID;
 import java.util.function.IntPredicate;
-import java.util.logging.Level;
 
 import org.bukkit.Bukkit;
 
 import com.google.gson.Gson;
 import com.google.gson.reflect.TypeToken;
 
-import net.tfminecraft.simplefactions.SimpleFactions;
 import net.tfminecraft.simplefactions.identity.Members;
+import net.tfminecraft.simplefactions.inactivity.AccountActivity;
 import net.tfminecraft.simplefactions.inactivity.InactivityRules;
 import net.tfminecraft.simplefactions.objects.Faction;
 
@@ -30,45 +28,13 @@ public class FactionCleanup {
     private static Map<String, Integer> offlineDays;
 
     /**
-     * Counts a day offline for members (keyed by character) whose character is
-     * not being played. Members who
-     * reach {@link InactivityRules#DAYS_UNTIL_INACTIVE} stay in the guild and
-     * are marked inactive. They are not kicked, and a lone inactive leader
-     * does not dissolve the faction.
+     * The new day's count for every member: the whole days since its player's account was last
+     * on with any character ({@link AccountActivity}). A member whose account is unknown counts a
+     * day for each new day its own character is not played, as before.
      */
     public static void advanceOfflineDays(List<Faction> factions) {
         try {
-            if (!ensureLoaded()) return;
-            Set<String> members = new HashSet<>();
-
-            if (factions != null) {
-                for (Faction faction : factions) {
-                    if (faction == null) continue;
-                    for (String member : faction.getMembers()) {
-                        if (!InactivityRules.isTrackedMember(member)) continue;
-                        offlineDays.putIfAbsent(member, 0);
-                        members.add(member);
-                    }
-                }
-            }
-
-            for (Map.Entry<String, Integer> entry : new HashMap<>(offlineDays).entrySet()) {
-                String name = entry.getKey();
-                int before = entry.getValue() == null ? 0 : entry.getValue();
-                if (isOnline(name)) {
-                    offlineDays.put(name, 0);
-                    continue;
-                }
-                int after = before + 1;
-                offlineDays.put(name, after);
-                if (members.contains(name)
-                        && !InactivityRules.isInactive(before)
-                        && InactivityRules.isInactive(after)) {
-                    log(Members.display(name) + " (" + name + ") is inactive after " + after + " days offline and stays in their guild");
-                }
-            }
-
-            saveOfflineDays(offlineDays);
+            restoreOfflineDays(planOfflineDays(factions == null ? List.of() : factions));
         } catch (IOException e) {
             e.printStackTrace();
         }
@@ -79,12 +45,44 @@ public class FactionCleanup {
         if (!ensureLoaded()) throw new IOException("Cannot read offline days");
         Map<String, Integer> result = new HashMap<>(offlineDays);
         for (Faction faction : factions) {
+            if (faction == null) continue;
             for (String member : faction.getMembers()) {
                 if (InactivityRules.isTrackedMember(member)) result.putIfAbsent(member, 0);
             }
         }
-        result.replaceAll((member, days) -> isOnline(member) ? 0 : Math.addExact(days == null ? 0 : days, 1));
+        long now = System.currentTimeMillis();
+        Map<UUID, Integer> seen = new HashMap<>();
+        result.replaceAll((member, days) -> {
+            int account = AccountActivity.daysOffline(member, now, seen);
+            if (account != AccountActivity.UNKNOWN) return account;
+            return isOnline(member) ? 0 : Math.addExact(days == null ? 0 : days, 1);
+        });
         return result;
+    }
+
+    /**
+     * Sets each member's count to its account's days offline where that is known, so a member
+     * whose player is on with another character is not marked inactive. Server thread.
+     */
+    public static void syncAccounts(List<Faction> factions, long now) {
+        if (factions == null || !ensureLoaded()) return;
+        Map<UUID, Integer> seen = new HashMap<>();
+        boolean changed = false;
+        for (Faction faction : factions) {
+            if (faction == null) continue;
+            for (String member : faction.getMembers()) {
+                int account = AccountActivity.daysOffline(member, now, seen);
+                if (account == AccountActivity.UNKNOWN) continue;
+                Integer before = offlineDays.put(member, account);
+                if (before == null || before != account) changed = true;
+            }
+        }
+        if (!changed) return;
+        try {
+            saveOfflineDays(offlineDays);
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
     }
 
     public static void restoreOfflineDays(Map<String, Integer> values) throws IOException {
@@ -108,6 +106,20 @@ public class FactionCleanup {
             if (days.test(count == null ? 0 : count)) members.add(entry.getKey());
         }
         return members;
+    }
+
+    /** Every character of an account that just came on counts as active again. */
+    public static void ping(java.util.Collection<String> members) {
+        if (members == null || members.isEmpty()) return;
+        try {
+            if (!ensureLoaded()) return;
+            for (String member : members) {
+                if (member != null && !member.isBlank()) offlineDays.put(member, 0);
+            }
+            saveOfflineDays(offlineDays);
+        } catch (IOException e) {
+            e.printStackTrace();
+        }
     }
 
     public static void ping(String member) {
@@ -163,13 +175,6 @@ public class FactionCleanup {
         }
         try (FileWriter writer = new FileWriter(LOGIN_FILE)) {
             new Gson().toJson(data, writer);
-        }
-    }
-
-    private static void log(String message) {
-        SimpleFactions plugin = SimpleFactions.getInstance();
-        if (plugin != null && plugin.getLogger() != null) {
-            plugin.getLogger().log(Level.INFO, message);
         }
     }
 }

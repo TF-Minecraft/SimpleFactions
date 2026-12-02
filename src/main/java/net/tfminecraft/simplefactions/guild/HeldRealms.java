@@ -44,6 +44,7 @@ public final class HeldRealms {
 
     private HeldRealms() {}
 
+    private static final String HELD_REASON = "its last member died and nobody took it on within " + HOLD.toDays() + " days";
     public static final String CLOSING = "§cThis faction's week ran out and it is being closed.";
 
     /** Whether the realm's closure has begun; it then always finishes. */
@@ -110,22 +111,28 @@ public final class HeldRealms {
     public static void closeExpired(long now, Path dataFolder) {
         for (var entry : new ArrayList<>(unclosed.entrySet())) {
             // A realm still loaded is decided below; a new realm that took the name is left alone.
-            if (FactionManager.getByString(entry.getKey()) == null) close(null, entry.getKey(), entry.getValue(), now, dataFolder);
+            if (FactionManager.getByString(entry.getKey()) == null) close(null, entry.getKey(), entry.getValue(), now, dataFolder, "finishing an earlier closure");
             else unclosed.remove(entry.getKey());
         }
         for (Faction faction : new ArrayList<>(FactionManager.factions)) {
             Guild main = faction == null ? null : faction.getGuildHandler().getGuild(faction.getId());
             if (main != null && main.getClosingSince() > 0) {
-                close(faction, faction.getId(), main.getIncarnationId(), now, dataFolder);
+                close(faction, faction.getId(), main.getIncarnationId(), now, dataFolder, "finishing an earlier closure");
                 continue;
             }
             if (main == null || !main.isHeld() || restore(faction, main) != Restore.NOT_ELIGIBLE
                     || inherit(faction, main, now, null) != Restore.NOT_ELIGIBLE) continue;
             if (main.trackEmpty(now, faction.getMembers().isEmpty())) save(faction);
             if (weekOver(faction, main, now) && !WarManager.isAtWar(faction)) {
-                close(faction, faction.getId(), main.getIncarnationId(), now, dataFolder);
+                close(faction, faction.getId(), main.getIncarnationId(), now, dataFolder, HELD_REASON);
             }
         }
+    }
+
+    /** Closes a realm whose members all left for inactivity; the caller checks that it is at peace. */
+    public static void closeAbandoned(Faction faction, long now, Path dataFolder) {
+        close(faction, faction.getId(), faction.getOrCreateMainGuild().getIncarnationId(), now, dataFolder,
+                "every member was away for " + net.tfminecraft.simplefactions.inactivity.InactivityRules.DAYS_UNTIL_KICKED + " days");
     }
 
     /**
@@ -134,7 +141,7 @@ public final class HeldRealms {
      * partial closure never leaves them for a new realm of the same name; then the realm and its file.
      * {@code faction} is null when it already left memory.
      */
-    private static void close(Faction faction, String id, UUID incarnation, long now, Path dataFolder) {
+    private static void close(Faction faction, String id, UUID incarnation, long now, Path dataFolder, String reason) {
         try {
             Guild main = faction == null ? null : faction.getOrCreateMainGuild();
             if (main != null && main.getClosingSince() == 0) {
@@ -157,8 +164,7 @@ public final class HeldRealms {
                 directory.force(true);
             }
             unclosed.remove(id);
-            Logger.getLogger("SimpleFactions").info("Closed " + id + ": its last member died and nobody took it on within "
-                    + HOLD.toDays() + " days");
+            Logger.getLogger("SimpleFactions").info("Closed " + id + ": " + reason);
         } catch (IOException error) {
             unclosed.put(id, incarnation);
             Logger.getLogger("SimpleFactions").severe("Could not finish closing " + id + " (" + error.getMessage()

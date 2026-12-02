@@ -982,7 +982,7 @@ class FactionCoverageTest {
   }
 
   @Test
-  void countyLimitKeepsOnlyAsManyTitlesAsMembersAndDropsClaimsWithoutTerritory() {
+  void aOneMemberRealmKeepsEveryCountyAndDropsOnlyClaimsWithoutTerritory() {
     Faction faction = fixture.saved("home", "Alice");
     faction.addProvince(7);
     faction.addProvince(8);
@@ -991,8 +991,7 @@ class FactionCoverageTest {
     faction.addTitle(first);
     faction.addTitle(second);
     faction.countyCheck();
-    assertEquals(1, faction.getTitles().size());
-    assertTrue(List.of(first, second).contains(faction.getTitles().getFirst()));
+    assertEquals(List.of(first, second), faction.getTitles());
     faction.removeProvince(7, false);
     faction.removeProvince(8, false);
     faction.countyCheck();
