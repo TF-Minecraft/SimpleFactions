@@ -237,6 +237,45 @@ class ProvinceHandlerSeaClaimTest {
 	}
 
 	@Test
+	void anOverseasHoldingDoesNotStartASecondCrossing() {
+		// 5 was reached over the capital's sea 2; the sea 4 behind it touches only 5 and 7.
+		Province capital = land(1);
+		Province nearSea = sea(2);
+		Province holding = land(5);
+		Province farSea = sea(4);
+		Province target = land(7);
+		link(capital, nearSea);
+		link(nearSea, holding);
+		link(holding, farSea);
+		link(farSea, target);
+		load(capital, nearSea, holding, farSea, target);
+
+		ProvinceHandler handler = handler(1, 1, 5);
+
+		assertFalse(handler.canClaim(7, false));
+		assertFalse(handler.canClaim(7, true));
+		assertFalse(handler.canClaimAny(List.of(7)));
+	}
+
+	@Test
+	void seaModeWithoutASeatedCapitalSailsFromOwnedLand() {
+		Province owned = land(1);
+		Province nearSea = sea(2);
+		Province farSea = sea(3);
+		Province target = land(4);
+		link(owned, nearSea);
+		link(nearSea, farSea);
+		link(farSea, target);
+		load(owned, nearSea, farSea, target);
+
+		ProvinceHandler handler = handler(-1, 1);
+
+		assertFalse(handler.canClaim(4, false));
+		assertTrue(handler.canClaim(4, true));
+		assertTrue(handler.getClaimDeniedReason(4, true).contains("Success"));
+	}
+
+	@Test
 	void canClaimAnyReachesNothingWithoutLand() {
 		Province target = land(1);
 		load(target);
