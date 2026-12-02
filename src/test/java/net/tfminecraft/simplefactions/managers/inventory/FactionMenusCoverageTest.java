@@ -366,11 +366,11 @@ class FactionMenusCoverageTest {
 
   @Test
   void releasePreviewKeepsTheLaterGuildCapitalReachableThroughOrdinarySeaClaims() {
-    // Realm capital 1. Colony 4 lies two sea tiles away; colony 6 two more sea tiles beyond 4,
-    // on a separate sea. Ordinary sea claims now keep 4 legal even after its guild leaves.
+    // Realm capital 1. Colony 4 lies two sea tiles away; colony 6 two more sea tiles beyond 4, on
+    // water the capital's sea also reaches. Ordinary sea claims keep both legal after a guild leaves.
     for (int id : List.of(1, 4, 6)) province(id, "PLAINS");
     for (int id : List.of(2, 3, 5, 7)) province(id, "SEA");
-    link(1, 2); link(2, 3); link(3, 4); link(4, 5); link(5, 7); link(7, 6);
+    link(1, 2); link(2, 3); link(3, 4); link(4, 5); link(3, 5); link(5, 7); link(7, 6);
     faction.getProvinceHandler().getProvinces().addAll(List.of(1, 4, 6));
     faction.setCapital(1, true, false);
     fixture.guild(faction, "Anchor", "One");

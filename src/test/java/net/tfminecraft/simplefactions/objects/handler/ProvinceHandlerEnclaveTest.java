@@ -92,20 +92,34 @@ class ProvinceHandlerEnclaveTest {
 	}
 
 	@Test
-	void aColonyCanAnchorAnotherColonyAcrossADifferentSea() {
+	void aColonyCannotAnchorAnotherColonyAcrossADifferentSea() {
 		load(Map.of(1, Terrain.PLAINS, 2, Terrain.SEA, 3, Terrain.SEA, 4, Terrain.PLAINS,
 				6, Terrain.SEA, 7, Terrain.SEA, 8, Terrain.PLAINS));
 		link(1, 2); link(2, 3); link(3, 4); link(4, 6); link(6, 7); link(7, 8);
-		// Listed far colony first so it only becomes legal once the near one is traced.
+		// Only the capital's land sets sail, and its sea stops at the near colony 4.
 		Guild far = guild("far", 8);
 		Guild near = guild("near", 4);
 		ProvinceHandler handler = new ProvinceHandler(faction, 1, List.of(1, 4, 8));
 
 		handler.revalidateClaims();
 
-		assertEquals(List.of(1, 4, 8), handler.getProvinces());
-		verify(far, never()).setCapital(anyInt());
+		assertEquals(List.of(1, 4), handler.getProvinces());
+		verify(far).setCapital(-1);
 		verify(near, never()).setCapital(anyInt());
+	}
+
+	@Test
+	void aColonyAcrossOneRiverFromTracedLandKeepsItsSeat() {
+		load(Map.of(1, Terrain.PLAINS, 2, Terrain.SEA, 4, Terrain.PLAINS, 5, Terrain.WATER,
+				8, Terrain.PLAINS));
+		link(1, 2); link(2, 4); link(4, 5); link(5, 8);
+		Guild river = guild("river", 8);
+		ProvinceHandler handler = new ProvinceHandler(faction, 1, List.of(1, 4, 8));
+
+		handler.revalidateClaims();
+
+		assertEquals(List.of(1, 4, 8), handler.getProvinces());
+		verify(river, never()).setCapital(anyInt());
 	}
 
 	@Test

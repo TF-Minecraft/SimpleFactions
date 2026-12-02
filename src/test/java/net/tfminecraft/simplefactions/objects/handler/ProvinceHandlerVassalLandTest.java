@@ -120,7 +120,7 @@ class ProvinceHandlerVassalLandTest {
 	}
 
 	@Test
-	void aLandlockedOverlordMaySailFromItsVassalsCapital() {
+	void aLandlockedOverlordCannotSailFromADistantVassalsCapital() {
 		// 1 is inland; the vassal's capital 5 and its island 7 share the sea 20, which also touches 8.
 		load(Map.of(1, Terrain.PLAINS, 5, Terrain.PLAINS, 7, Terrain.PLAINS, 8, Terrain.PLAINS,
 				20, Terrain.SEA));
@@ -130,12 +130,45 @@ class ProvinceHandlerVassalLandTest {
 		when(vassal.getCapital()).thenReturn(5);
 		ProvinceHandler handler = new ProvinceHandler(overlord, 1, List.of(1));
 
-		assertTrue(handler.canClaim(8, false));
-		assertTrue(handler.canClaimAny(List.of(8)));
+		assertFalse(handler.canClaim(8, false));
+		assertFalse(handler.canClaim(8, true));
+		assertFalse(handler.canClaimAny(List.of(8)));
+		assertEquals("§cThis province must be connected to your realm by land or by sea.",
+				handler.getClaimDeniedReason(8, true));
 	}
 
 	@Test
-	void aVassalsOverseasLandSetsSailOnlyInSeaMode() {
+	void ownLandOverseasFromADistantVassalIsDroppedOnRevalidation() {
+		// The overlord took 8 by sailing from its vassal's coast 5, which does not touch its capital 1.
+		load(Map.of(1, Terrain.PLAINS, 5, Terrain.PLAINS, 8, Terrain.PLAINS, 9, Terrain.PLAINS,
+				20, Terrain.SEA));
+		link(5, 20); link(8, 20); link(8, 9);
+		vassalProvinces.add(5);
+		when(vassal.getCapital()).thenReturn(5);
+		ProvinceHandler handler = new ProvinceHandler(overlord, 1, List.of(1, 8, 9));
+
+		assertEquals(Set.of(1), handler.previewLegalProvinces(List.of(1, 8, 9)));
+		handler.revalidateClaims();
+
+		assertEquals(List.of(1), handler.getProvinces());
+	}
+
+	@Test
+	void vassalLandJoinedToTheCapitalByLandOpensTheSea() {
+		// The vassal's coast 2 touches the capital 1, so the sea 20 it borders is the realm's sea.
+		load(Map.of(1, Terrain.PLAINS, 2, Terrain.PLAINS, 8, Terrain.PLAINS, 20, Terrain.SEA,
+				21, Terrain.SEA));
+		link(1, 2); link(2, 20); link(20, 21); link(21, 8);
+		vassalProvinces.add(2);
+		ProvinceHandler handler = new ProvinceHandler(overlord, 1, List.of(1));
+
+		assertTrue(handler.canClaim(8, false));
+		assertTrue(handler.canClaimAny(List.of(8)));
+		assertEquals(Set.of(1, 8), handler.previewLegalProvinces(List.of(1, 8)));
+	}
+
+	@Test
+	void aVassalsOverseasLandDoesNotSetSailEvenInSeaMode() {
 		load(Map.of(1, Terrain.PLAINS, 5, Terrain.PLAINS, 7, Terrain.PLAINS, 8, Terrain.PLAINS,
 				20, Terrain.SEA));
 		link(7, 20); link(8, 20);
@@ -145,7 +178,18 @@ class ProvinceHandlerVassalLandTest {
 		ProvinceHandler handler = new ProvinceHandler(overlord, 1, List.of(1));
 
 		assertFalse(handler.canClaim(8, false));
-		assertTrue(handler.canClaim(8, true));
+		assertFalse(handler.canClaim(8, true));
+	}
+
+	@Test
+	void aVassalsShoreProvinceStillAnchorsClaimsAlongItByLand() {
+		// Once the vassal holds the shore 7, the overlord may claim land next to it.
+		load(Map.of(1, Terrain.PLAINS, 7, Terrain.PLAINS, 8, Terrain.PLAINS, 20, Terrain.SEA));
+		link(7, 20); link(7, 8);
+		vassalProvinces.add(7);
+		ProvinceHandler handler = new ProvinceHandler(overlord, 1, List.of(1));
+
+		assertTrue(handler.canClaim(8, false));
 	}
 
 	@Test
@@ -246,7 +290,7 @@ class ProvinceHandlerVassalLandTest {
 	}
 
 	@Test
-	void aRelocationCheckMaySailFromAVassalsCapital() {
+	void aRelocationCheckCannotSailFromADistantVassalsCapital() {
 		load(Map.of(1, Terrain.PLAINS, 5, Terrain.PLAINS, 8, Terrain.PLAINS, 9, Terrain.PLAINS,
 				20, Terrain.SEA));
 		link(5, 20); link(8, 20);
@@ -257,7 +301,36 @@ class ProvinceHandlerVassalLandTest {
 		when(overlord.getCapital()).thenReturn(1);
 		ProvinceHandler handler = new ProvinceHandler(overlord, 1, List.of(1, 9));
 
+		assertFalse(handler.canClaim(8, false, moving));
+		assertFalse(handler.canClaim(8, true, moving));
+	}
+
+	@Test
+	void aRelocationCheckSailsFromTheCapitalsCoast() {
+		load(Map.of(1, Terrain.PLAINS, 8, Terrain.PLAINS, 9, Terrain.PLAINS, 20, Terrain.SEA,
+				21, Terrain.SEA));
+		link(1, 20); link(20, 21); link(21, 8);
+		Guild moving = guild(overlord, "moving", 9);
+		when(moving.getFaction()).thenReturn(overlord);
+		when(overlord.getCapital()).thenReturn(1);
+		ProvinceHandler handler = new ProvinceHandler(overlord, 1, List.of(1, 9));
+
 		assertTrue(handler.canClaim(8, false, moving));
+	}
+
+	@Test
+	void aRelocationCheckWithoutASeatedCapitalSailsOnlyInSeaMode() {
+		load(Map.of(1, Terrain.PLAINS, 8, Terrain.PLAINS, 9, Terrain.PLAINS, 10, Terrain.PLAINS,
+				20, Terrain.SEA));
+		link(10, 20); link(20, 8);
+		Guild moving = guild(overlord, "moving", 9);
+		guild(overlord, "staying", 10);
+		when(moving.getFaction()).thenReturn(overlord);
+		when(overlord.getCapital()).thenReturn(1);
+		ProvinceHandler handler = new ProvinceHandler(overlord, 1, List.of(9, 10));
+
+		assertFalse(handler.canClaim(8, false, moving));
+		assertTrue(handler.canClaim(8, true, moving));
 	}
 
 	@Test
