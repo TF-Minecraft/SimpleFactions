@@ -1065,7 +1065,7 @@ class FactionManagerCoverageTest {
   void dayRolloverAdvancesOnlyAfterTheJournalCompletesAndDoesNotPayAgainNextSecond() throws Exception {
     var service = mock(net.tfminecraft.simplefactions.economy.settlement.RealmSettlementService.class);
     when(fixture.ui.plugin.getRealmSettlementService()).thenReturn(service);
-    doAnswer(call -> { FactionManager.day = 6; FactionManager.timer = 0; FactionManager.lastNewDay = NOON + 86_400_000L; return null; }).when(service).settle(5);
+    doAnswer(call -> { FactionManager.day = 6; FactionManager.lastNewDay = NOON + 86_400_000L; return null; }).when(service).settle(5);
     try (DailyServices daily = new DailyServices(); var runtime = mockStatic(net.tfminecraft.simplefactions.economy.EconomyRuntime.class)) {
       runtime.when(net.tfminecraft.simplefactions.economy.EconomyRuntime::ready).thenReturn(true);
       FactionManager.timer = 86399;
@@ -1075,10 +1075,10 @@ class FactionManagerCoverageTest {
       verifyNoInteractions(service);
       FactionManager.useClock(at(86_400_000L));
       manager.time();
-      assertEquals(0, FactionManager.timer);
+      assertEquals(86401, FactionManager.timer, "a new day keeps the cadence counter running");
       assertEquals(6, FactionManager.day);
       manager.time();
-      assertEquals(1, FactionManager.timer);
+      assertEquals(86402, FactionManager.timer);
       verify(service, times(1)).settle(5);
     }
   }

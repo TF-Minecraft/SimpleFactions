@@ -63,7 +63,7 @@ import net.tfminecraft.denareconomy.DenarEconomy;
 import net.tfminecraft.denareconomy.enums.Accounts;
 
 public class FactionManager implements Listener{
-	/** Seconds since the last new day or since the server started, for the hourly and five-minute cadences. */
+	/** Seconds of uptime, saved across restarts, for the hourly and five-minute cadences. A new day leaves it alone. */
 	public static int timer = 0;
 	/** Completed day rollovers. */
 	public static int day = 0;

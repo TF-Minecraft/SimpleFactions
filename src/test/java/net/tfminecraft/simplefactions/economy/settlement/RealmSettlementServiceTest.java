@@ -38,7 +38,6 @@ class RealmSettlementServiceTest {
                 var service = new RealmSettlementService(disk.root, database);
                 service.recover();
                 assertEquals(6, FactionManager.day);
-                assertEquals(0, FactionManager.timer);
                 verify(fixture.provinces).recalculate();
                 service.settle(5);
                 verify(fixture.provinces, times(1)).recalculate();
