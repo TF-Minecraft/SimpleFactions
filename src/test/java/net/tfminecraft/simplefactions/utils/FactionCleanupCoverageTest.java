@@ -40,7 +40,7 @@ class FactionCleanupCoverageTest {
       disk.write("Cache/logins.json",contents);daysField.set(null,null);
       assertEquals(0,FactionCleanup.daysOffline("Alice"));
     }
-    FactionCleanup.ping(null);FactionCleanup.ping(" ");
+    FactionCleanup.ping((String) null);FactionCleanup.ping(" ");
     assertEquals("null",Files.readString(disk.root.resolve("Cache/logins.json")));
     FactionCleanup.ping("ALICE");
     assertEquals(0,FactionCleanup.daysOffline("ALICE"));
@@ -57,7 +57,6 @@ class FactionCleanupCoverageTest {
     assertEquals(31,FactionCleanup.daysOffline("Cara"));assertEquals(6,FactionCleanup.daysOffline("former"));
     assertEquals(1,FactionCleanup.daysOffline("New"));assertEquals(0,FactionCleanup.daysOffline("dummy_guard"));
     verify(faction,never()).forceRemoveMember(anyString());
-    verify(ui.plugin.getLogger()).log(eq(Level.INFO),contains("Alice (Alice) is inactive after 28 days"));
     FactionCleanup.ping("Alice");assertEquals(0,FactionCleanup.daysOffline("Alice"));
   }
 

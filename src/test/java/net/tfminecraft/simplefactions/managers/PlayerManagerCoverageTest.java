@@ -51,6 +51,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentMatchers;
 import org.mockito.MockedStatic;
 
 /** Player event workflows with actual books, guilds and financial handlers. */
@@ -133,7 +134,8 @@ class PlayerManagerCoverageTest {
     try (MockedStatic<FactionCleanup> cleanup = mockStatic(FactionCleanup.class)) {
       listener.joinEvent(new PlayerJoinEvent(leader, "joined"));
       cleanup.verify(() -> FactionCleanup.daysOffline("Leader"));
-      cleanup.verify(() -> FactionCleanup.ping("Leader"));
+      cleanup.verify(
+          () -> FactionCleanup.ping(ArgumentMatchers.<java.util.Collection<String>>argThat(keys -> keys.contains("Leader"))));
     }
   }
 

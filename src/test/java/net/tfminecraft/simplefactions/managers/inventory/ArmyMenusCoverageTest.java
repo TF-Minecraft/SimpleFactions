@@ -419,16 +419,11 @@ class ArmyMenusCoverageTest {
   }
 
   @Test
-  void newCountiesAreLimitedByMembersAndNewHigherTitlesByTheLiege() {
+  void aOneMemberRealmMayFormAnotherCountyButNotRiseAboveItsLiege() {
     Tier county = configureTier("county", 2, 1);
     Title home = fixture.title("Home", "county", 10);
     faction.addTitle(home);
     faction.addProvince(11);
-    titles.titleTypeView(null, player, faction, county, true, 0);
-    titles.click(fixture.ui.click(player, 52), top(), player);
-    verify(player).sendMessage("§cYou need more active members to form more counties!");
-    assertFalse(TitleManager.isFormingTitle.containsKey(player));
-    faction.addMember("Citizen");
     Faction liege = fixture.saved("liege", "Liege");
     liege.addProvince(20);
     fixture.subject(liege, faction);
@@ -436,41 +431,24 @@ class ArmyMenusCoverageTest {
     titles.click(fixture.ui.click(player, 52), top(), player);
     verify(player)
         .sendMessage("§cForming a new county title would make you a higher tier than your liege!");
+    verify(player, never()).sendMessage(contains("active members"));
     assertFalse(TitleManager.isFormingTitle.containsKey(player));
   }
 
   @Test
-  void countyButtonsSayWhenTheOneCountyPerMemberLimitBlocksThem() {
+  void countyButtonsDoNotDependOnHowManyMembersTheRealmHas() {
     Tier county = configureTier("county", 2, 1);
     Title home = fixture.title("Home", "county", 10);
     Title east = fixture.title("East", "county", 11);
-    Title foreign = fixture.title("Foreign", "county", 40);
     faction.addTitle(home);
     faction.addProvince(11);
     faction.addProvince(12);
-    Faction other = fixture.saved("other", "Other");
-    other.addProvince(40);
-    other.addTitle(foreign);
 
-    List<ItemStack> rendered =
-        titles.creator.getSortedTitleItems(player, faction, List.of(home, east, foreign));
-    String limit = "County limit reached: 1/1 (one per active member)";
-    assertEquals(Material.RED_CONCRETE, rendered.get(1).getType());
-    assertTrue(lore(rendered.get(1)).contains("Unavailable\n" + limit));
-    assertTrue(lore(rendered.get(1)).contains("Recruit members, or bring inactive ones back, to hold another county."));
-    assertFalse(lore(rendered.get(0)).contains(limit));
-    assertFalse(lore(rendered.get(2)).contains(limit));
-    ItemStack create = titles.creator.createNewTitleItem(faction, county);
-    assertTrue(lore(create).contains(limit));
-    assertTrue(lore(create).contains("Unavailable"));
-    assertFalse(lore(create).contains("Click to create"));
-
-    faction.addMember("Citizen");
-    rendered = titles.creator.getSortedTitleItems(player, faction, List.of(home, east));
+    List<ItemStack> rendered = titles.creator.getSortedTitleItems(player, faction, List.of(home, east));
     assertEquals(Material.YELLOW_CONCRETE, rendered.get(1).getType());
-    assertFalse(lore(rendered.get(1)).contains(limit));
-    create = titles.creator.createNewTitleItem(faction, county);
-    assertFalse(lore(create).contains(limit));
+    assertFalse(lore(rendered.get(1)).contains("County limit"));
+    ItemStack create = titles.creator.createNewTitleItem(faction, county);
+    assertFalse(lore(create).contains("County limit"));
     assertTrue(lore(create).contains("Click to create"));
   }
 

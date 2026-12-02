@@ -176,31 +176,36 @@ public final class InactivityService {
 		ensureLoaded();
 		String name = Members.key(player);
 		if (name == null) return;
-		boolean wasInactive = InactivityRules.isInactive(FactionCleanup.daysOffline(name));
-		FactionCleanup.ping(name);
-		if (!wasInactive) return;
-
-		Faction faction = FactionManager.getByMember(name);
-		if (faction == null) {
-			player.sendMessage("§aYou are active again.");
-			return;
+		InactiveKicks.tellReturning(player);
+		// Inactivity is per account: coming on with one character makes all of its characters active.
+		Set<String> keys = AccountActivity.accountKeys(player, name);
+		Set<String> returning = new java.util.LinkedHashSet<>();
+		for (String key : keys) {
+			if (InactivityRules.isInactive(FactionCleanup.daysOffline(key))) returning.add(key);
 		}
-		Guild guild = faction.getGuild(name);
-		boolean outputCleared = guild != null && clearClock(guildClocks, guild.getId());
-		boolean prestigeCleared = clearClock(factionClocks, faction.getId());
-		// The returning member counts toward prestige again, with or without a penalty to clear.
-		faction.updatePrestige();
-		if (outputCleared || prestigeCleared) {
+		FactionCleanup.ping(keys);
+		if (returning.isEmpty()) return;
+
+		boolean outputCleared = false;
+		boolean anyCleared = false;
+		StringBuilder message = new StringBuilder("§aYou are active again.");
+		for (String key : returning) {
+			Faction faction = FactionManager.getByMember(key);
+			if (faction == null) continue;
+			Guild guild = faction.getGuild(key);
+			boolean guildCleared = guild != null && clearClock(guildClocks, guild.getId());
+			boolean prestigeCleared = clearClock(factionClocks, faction.getId());
+			// The returning member counts toward prestige again, with or without a penalty to clear.
+			faction.updatePrestige();
+			outputCleared |= guildCleared;
+			anyCleared |= guildCleared || prestigeCleared;
+			if (guildCleared) message.append(" §7").append(guild.getName()).append(" output penalty cleared.");
+			if (prestigeCleared) message.append(" §7").append(faction.getName()).append(" prestige penalty cleared.");
+		}
+		if (anyCleared) {
 			recomputeEarliest();
 			save();
 			if (outputCleared) refreshEconomy();
-		}
-		StringBuilder message = new StringBuilder("§aYou are active again.");
-		if (outputCleared && guild != null) {
-			message.append(" §7").append(guild.getName()).append(" output penalty cleared.");
-		}
-		if (prestigeCleared) {
-			message.append(" §7").append(faction.getName()).append(" prestige penalty cleared.");
 		}
 		player.sendMessage(message.toString());
 	}

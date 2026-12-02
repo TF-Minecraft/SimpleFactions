@@ -600,6 +600,7 @@ public class SimpleFactions extends JavaPlugin{
             catch (Exception error) { net.tfminecraft.simplefactions.economy.EconomyRuntime.failClosed(error); return; }
             net.tfminecraft.simplefactions.guild.LeaderlessGuilds.closeExpired(System.currentTimeMillis());
             net.tfminecraft.simplefactions.guild.HeldRealms.closeExpired(System.currentTimeMillis(), getDataFolder().toPath());
+            net.tfminecraft.simplefactions.inactivity.InactiveKicks.run(System.currentTimeMillis(), getDataFolder().toPath());
         }, FIRST_DEATH_RECONCILE_TICKS, DEATH_RECONCILE_TICKS);
         getServer().getScheduler().runTaskTimer(this,
                 net.tfminecraft.simplefactions.diplomacy.coalition.CoalitionService::tick, 1200L, 1200L);

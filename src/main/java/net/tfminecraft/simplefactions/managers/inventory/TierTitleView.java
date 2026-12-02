@@ -197,10 +197,6 @@ public class TierTitleView {
 				int current = 0;
 				Tier lower = TierLoader.getByLevel(tier.getTier()-1);
 				if(tier.getId().equalsIgnoreCase("county")) {
-					if(Title.countyLimitReached(f, tier)) {
-						p.sendMessage("§cYou need more active members to form more counties!");
-						return;
-					}
 					current = CountyLand.countyAt(f, RestServer.getProvince(p)).size();
 					if(current == 0) {
 						p.sendMessage(TitleManager.STAND_IN_COUNTY_LAND);

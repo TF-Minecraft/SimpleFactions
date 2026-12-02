@@ -130,7 +130,6 @@ public class TierTitleCreator {
 	        lore.add(StringFormatter.formatHex("#28ed70Click to claim"));
 	    } else {
 	        lore.add(StringFormatter.formatHex("#9e4c4fUnavailable"));
-	        if (FactionManager.getTitleOwner(t) == null && t.countyLimitReached(f)) addCountyLimitLore(f, t.getTier(), lore);
 	    }
 	    if(t.getTier().getPrestige() > 0) {
 	    	lore.add(""); // Spacer
@@ -159,12 +158,6 @@ public class TierTitleCreator {
 	    i.setItemMeta(m);
 
 	    return i;
-	}
-	
-	private static void addCountyLimitLore(Faction f, Tier county, List<String> lore) {
-		lore.add(StringFormatter.formatHex("#e07373County limit reached: #f5f5f5" + f.getTitles(county).size() + "/" + f.getActiveMembers().size()
-				+ " #e07373(one per active member)"));
-		lore.add(StringFormatter.formatHex("#767a77Recruit members, or bring inactive ones back, to hold another county."));
 	}
 	
 	public int getNewTitleCost(Faction f, Tier t) {
@@ -209,9 +202,7 @@ public class TierTitleCreator {
 				lore.add(StringFormatter.formatHex("#767a77Stand in the land the new "+t.getName()+" #767a77should take."));
 			}
 			lore.add("");
-			boolean limited = t.getId().equalsIgnoreCase("county") && Title.countyLimitReached(f, t);
-			if(limited) addCountyLimitLore(f, t, lore);
-			if(current >= cost && !limited) {
+			if(current >= cost) {
 				lore.add(StringFormatter.formatHex("#28ed70Click to create"));
 			} else {
 				lore.add(StringFormatter.formatHex("#9e4c4fUnavailable"));

@@ -122,21 +122,7 @@ public class Title {
 	
 	public boolean canBeHeld(Faction f, List<Integer> ownedProvinces, List<Title> ownedTitles) {
 		int current = getCurrentAmount(f, ownedProvinces, ownedTitles);
-		if(current <= 0) return false;
-		if(tier.getTier() == 2 && f.getTitles(tier).size() > f.getMembers().size()) return false;
-		return true;
-	}
-	
-	/**
-	 * A realm forms at most one county per active member; at the limit it can't claim or form another.
-	 * Counties it already holds are kept while it has one per member, active or not.
-	 */
-	public static boolean countyLimitReached(Faction f, Tier tier) {
-		return tier.getTier() == 2 && f.getTitles(tier).size() >= f.getActiveMembers().size();
-	}
-	
-	public boolean countyLimitReached(Faction f) {
-		return countyLimitReached(f, tier);
+		return current > 0;
 	}
 	
 	public boolean canBeCreatedBy(Faction f, List<Integer> ownedProvinces, List<Title> ownedTitles, double deJure) {
@@ -144,7 +130,6 @@ public class Title {
 	    int requiredTitles = getDeJureNeeded(deJure);
 	    int ownedNestedProvinces = nestedProvinceCheck(ownedProvinces, TitleManager.getProvinces(this));
 	    int requiredProvinces = compositeNeeded(deJure);
-		if(countyLimitReached(f)) return false;
 	    if (!composite) {
 	        if(titleComplete) return titleCount >= provinces.size();
 	        return titleCount >= getDeJureNeeded(deJure);
