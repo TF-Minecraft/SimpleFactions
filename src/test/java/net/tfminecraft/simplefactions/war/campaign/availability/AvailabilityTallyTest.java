@@ -86,6 +86,42 @@ class AvailabilityTallyTest {
 	}
 
 	@Test
+	void whoMarkedNamesEachSideAlphabeticallyAndUnknownAccountsAreLeftOut() {
+		war.getAvailability().setMarks(spoof("Bob"), DAY, Set.of(21, 25));
+		war.getAvailability().setMarks(spoof("Alice"), DAY, Set.of(21));
+		war.getAvailability().setMarks(spoof("Fay"), DAY, Set.of(21));
+		war.getAvailability().setMarks(UUID.randomUUID(), DAY, Set.of(21));
+		Map<UUID, String> names = AvailabilityTally.accountNames(war);
+		assertEquals("Alice", names.get(spoof("Alice")));
+		assertEquals("Fay", names.get(spoof("Fay")));
+
+		Map<Integer, AvailabilityTally.HourNames> who = AvailabilityTally.whoMarked(war, DAY, AvailabilityTally.sides(war), names);
+
+		assertEquals(new AvailabilityTally.HourNames(List.of("Alice", "Bob"), List.of("Fay")), who.get(21));
+		assertEquals(new AvailabilityTally.HourNames(List.of(), List.of()), who.get(22));
+		assertEquals(new AvailabilityTally.HourNames(List.of("Bob"), List.of()), who.get(25));
+		assertEquals(Set.of(spoof("Alice"), spoof("Bob"), spoof("Cid"), spoof("Dot")),
+				AvailabilityTally.sideAccounts(war, BelligerentRole.ATTACKER));
+		assertTrue(AvailabilityTally.sideAccounts(war, null).isEmpty(), "No side, nobody");
+	}
+
+	@Test
+	void aHiredMercenaryIsNamedForTheSideThatHiredThem() {
+		MercenaryCompany company = mock(MercenaryCompany.class);
+		when(company.getEnlisted()).thenReturn(List.of("Merc"));
+		try (MockedStatic<MercenaryEngagements> engagements = mockStatic(MercenaryEngagements.class)) {
+			net.tfminecraft.simplefactions.mercenary.contract.MercenaryContract contract =
+					mock(net.tfminecraft.simplefactions.mercenary.contract.MercenaryContract.class);
+			Faction hirer = war.getDefenders().getMainParticipants().get(0).getLeader();
+			when(contract.getHirer()).thenReturn(hirer);
+			engagements.when(() -> MercenaryEngagements.on(war, war.getDefenders()))
+					.thenReturn(List.of(new MercenaryEngagements.Engagement(company, contract)));
+			engagements.when(() -> MercenaryEngagements.on(war, war.getAttackers())).thenReturn(List.of());
+			assertEquals("Merc", AvailabilityTally.accountNames(war).get(spoof("Merc")));
+		}
+	}
+
+	@Test
 	void aSideLookupIsMadeOncePerAccount() {
 		AtomicInteger lookups = new AtomicInteger();
 		war.getAvailability().setMarks(spoof("Alice"), DAY, Set.of(21));

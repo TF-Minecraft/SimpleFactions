@@ -101,6 +101,14 @@ public final class AvailabilityTally {
 	 * count for this side (an account with characters on both sides marks for one of them).
 	 */
 	public static int sideSize(War war, BelligerentRole role) {
+		return sideAccounts(war, role).size();
+	}
+
+	/** The accounts {@link #sideSize} counts, in roster order; none for no side. */
+	public static Set<UUID> sideAccounts(War war, BelligerentRole role) {
+		if (role == null) {
+			return Set.of();
+		}
 		Side side = role == BelligerentRole.ATTACKER ? war.getAttackers() : war.getDefenders();
 		Function<String, UUID> accounts = BattleScheduleLookups.memberNameToUuid();
 		Function<UUID, BelligerentRole> sideOf = sides(war);
@@ -113,7 +121,74 @@ public final class AvailabilityTally {
 				addAccount(counted, accounts.apply(enlisted), role, sideOf);
 			}
 		}
-		return counted.size();
+		return counted;
+	}
+
+	/**
+	 * The name others see for each account that may mark: its character on the side its marks count
+	 * for, members before mercenaries. An alias hides the real name, as everywhere else.
+	 */
+	public static Map<UUID, String> accountNames(War war) {
+		Function<String, UUID> accounts = BattleScheduleLookups.memberNameToUuid();
+		Function<UUID, BelligerentRole> sideOf = sides(war);
+		Map<UUID, String> names = new HashMap<>();
+		for (BelligerentRole role : BelligerentRole.values()) {
+			Side side = role == BelligerentRole.ATTACKER ? war.getAttackers() : war.getDefenders();
+			for (String member : BattleSideMembers.collectEligibleMemberNames(side)) {
+				addName(names, member, accounts.apply(member), role, sideOf);
+			}
+		}
+		for (BelligerentRole role : BelligerentRole.values()) {
+			Side side = role == BelligerentRole.ATTACKER ? war.getAttackers() : war.getDefenders();
+			for (MercenaryEngagements.Engagement engagement : MercenaryEngagements.on(war, side)) {
+				for (String enlisted : new ArrayList<>(engagement.company().getEnlisted())) {
+					addName(names, enlisted, accounts.apply(enlisted), role, sideOf);
+				}
+			}
+		}
+		return names;
+	}
+
+	/** Names the member's account, and the stand-in account staff {@code castvote} marks with. */
+	private static void addName(Map<UUID, String> names, String member, UUID account, BelligerentRole role,
+			Function<UUID, BelligerentRole> sideOf) {
+		for (UUID id : new UUID[] {account, BattleScheduleLookups.spoofMemberUuid(member)}) {
+			if (id != null && !names.containsKey(id) && sideOf.apply(id) == role) {
+				names.put(id, Members.display(member));
+			}
+		}
+	}
+
+	/** Who marked one start hour, per side, by name in alphabetical order. */
+	public record HourNames(List<String> attackers, List<String> defenders) {
+	}
+
+	/** Who marked each start hour of the date; an account without a known name shows as "Unknown". */
+	public static Map<Integer, HourNames> whoMarked(War war, LocalDate date, Function<UUID, BelligerentRole> sideOf,
+			Map<UUID, String> names) {
+		Map<Integer, HourNames> who = new LinkedHashMap<>();
+		for (int hour : BattleWindowService.listValidHours()) {
+			who.put(hour, new HourNames(new ArrayList<>(), new ArrayList<>()));
+		}
+		for (Map.Entry<UUID, Map<LocalDate, Set<Integer>>> entry : war.getAvailability().marks().entrySet()) {
+			Set<Integer> marked = entry.getValue().get(date);
+			BelligerentRole side = marked == null ? null : sideOf.apply(entry.getKey());
+			if (side == null) {
+				continue;
+			}
+			String name = names.getOrDefault(entry.getKey(), "Unknown");
+			for (int hour : marked) {
+				HourNames hourNames = who.get(hour);
+				if (hourNames != null) {
+					(side == BelligerentRole.ATTACKER ? hourNames.attackers() : hourNames.defenders()).add(name);
+				}
+			}
+		}
+		for (HourNames hourNames : who.values()) {
+			hourNames.attackers().sort(String.CASE_INSENSITIVE_ORDER);
+			hourNames.defenders().sort(String.CASE_INSENSITIVE_ORDER);
+		}
+		return who;
 	}
 
 	private static void addAccount(Set<UUID> counted, UUID account, BelligerentRole role,

@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
@@ -13,11 +14,14 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
+import java.util.function.Function;
 
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
@@ -40,8 +44,10 @@ import net.tfminecraft.simplefactions.managers.WarManager;
 import net.tfminecraft.simplefactions.managers.holder.AvailabilityHolder;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.testsupport.FactionDomainFixture;
+import net.tfminecraft.simplefactions.war.campaign.availability.AvailabilityTally.HourCount;
 import net.tfminecraft.simplefactions.war.campaign.availability.BattleAvailability;
 import net.tfminecraft.simplefactions.war.campaign.availability.LockedBattleDay;
+import net.tfminecraft.simplefactions.war.campaign.runtime.BattleScheduleLookups;
 import net.tfminecraft.simplefactions.war.campaign.runtime.CampaignClock;
 import net.tfminecraft.simplefactions.war.core.War;
 import net.tfminecraft.simplefactions.war.enums.BattleSchedulePhase;
@@ -69,6 +75,7 @@ class AvailabilityViewTest {
 		saved.addAll(List.of(Cache.warBattleWindowStartHour, Cache.warBattleWindowEndHour, Cache.warAvailabilityDaysShown,
 				Cache.warAvailabilityDayLockHours, Cache.warAvailabilityTimeLockHours, Cache.warAvailabilityMaxDaysWithoutBattle));
 		saved.add(Cache.warAvailabilityVoteUrl);
+		saved.add(Cache.warAvailabilityMinPerSide);
 		Cache.warBattleWindowStartHour = 21;
 		Cache.warBattleWindowEndHour = 26;
 		Cache.warAvailabilityDaysShown = 7;
@@ -106,6 +113,7 @@ class AvailabilityViewTest {
 			Cache.warAvailabilityTimeLockHours = (Integer) saved.get(4);
 			Cache.warAvailabilityMaxDaysWithoutBattle = (Integer) saved.get(5);
 			Cache.warAvailabilityVoteUrl = (String) saved.get(6);
+			Cache.warAvailabilityMinPerSide = (Integer) saved.get(7);
 			fixture.close();
 		}
 	}
@@ -145,7 +153,8 @@ class AvailabilityViewTest {
 		assertEquals("01:00 CET", name(grid.getItem(45)));
 		assertEquals("Fri 20/11", name(grid.getItem(1)));
 		assertEquals(Material.PAPER, grid.getItem(1).getType());
-		assertEquals("Battle or not is decided 18/11/2026 21:00 CET / 15:00 EST\nClick: mark every time", lore(grid.getItem(1)));
+		assertEquals("Battle or not is decided 18/11/2026 21:00 CET / 15:00 EST\nSo far: nobody marked this day\n"
+				+ "Click: mark every time", lore(grid.getItem(1)));
 		assertEquals(Material.WHITE_STAINED_GLASS_PANE, grid.getItem(10).getType());
 		assertEquals("Fri 20/11 21:00 CET", name(grid.getItem(10)));
 		assertEquals("21:00 CET / 15:00 EST\nAttackers 0 · Defenders 0\nClick: I can fight then", lore(grid.getItem(10)));
@@ -157,7 +166,11 @@ class AvailabilityViewTest {
 				+ "A day becomes a battle when 1 of each side can come at the same time.\n"
 				+ "It's decided 2 days before. The time is decided 1 day before.\n"
 				+ "After 3 days without a battle, the last one is a battle anyway.\n"
-				+ "Green: you can fight then. Click a day at the top to mark all of it.", lore(grid.getItem(17)));
+				+ "✔ and a glow: you can fight then.\n"
+				+ "White: nobody yet. Yellow: not enough yet.\n"
+				+ "Light green: enough of both sides. Green ★: that day's best time.\n"
+				+ "Orange ⚔: the battle's start time.\n"
+				+ "Hover a time to see who can come. Click a day at the top to mark all of it.", lore(grid.getItem(17)));
 		assertEquals("None of these days work for me", name(grid.getItem(26)));
 		assertEquals(Material.COMPASS, grid.getItem(35).getType());
 		assertEquals(Material.ARROW, grid.getItem(53).getType());
@@ -170,7 +183,8 @@ class AvailabilityViewTest {
 		InventoryClickEvent first = click(10);
 		assertTrue(first.isCancelled());
 		assertEquals(Set.of(21), marks(FRI));
-		assertEquals(Material.LIME_STAINED_GLASS_PANE, top().getItem(10).getType());
+		assertEquals(Material.YELLOW_STAINED_GLASS_PANE, top().getItem(10).getType(), "Marked, but no defender yet");
+		assertTrue(top().getItem(10).getItemMeta().getEnchantmentGlintOverride(), "The player's own time glows");
 		assertEquals("✔ Fri 20/11 21:00 CET", name(top().getItem(10)));
 		assertEquals("✔ You marked when you can fight", name(top().getItem(8)));
 		wars.verify(() -> WarManager.persist(war));
@@ -245,7 +259,11 @@ class AvailabilityViewTest {
 		assertEquals(Material.GRAY_DYE, grid.getItem(2).getType());
 		assertEquals("Sat 21/11: no battle", name(grid.getItem(2)));
 		assertEquals("Not enough people could come at the same time.\nDecided. It can't change.", lore(grid.getItem(2)));
-		assertEquals(Material.GREEN_STAINED_GLASS_PANE, grid.getItem(20).getType(), "Marked, but decided");
+		assertEquals(Material.GRAY_STAINED_GLASS_PANE, grid.getItem(20).getType(), "Marked, but decided");
+		assertTrue(grid.getItem(20).getItemMeta().getEnchantmentGlintOverride());
+		assertEquals(Material.ORANGE_STAINED_GLASS_PANE, grid.getItem(22).getType(), "Monday's start time");
+		assertEquals("⚔ Mon 23/11 22:00 CET", name(grid.getItem(22)));
+		assertTrue(lore(grid.getItem(22)).contains("⚔ The battle starts at this time"));
 		assertEquals(Material.GRAY_STAINED_GLASS_PANE, grid.getItem(11).getType());
 		assertEquals("Next battle: Fri 20/11, start time decided 19/11/2026 21:00 CET / 15:00 EST",
 				lore(grid.getItem(8)).lines().findFirst().orElseThrow().replace("⚔ ", ""));
@@ -313,6 +331,74 @@ class AvailabilityViewTest {
 		assertTrue(lore(top().getItem(1)).startsWith("It was decided too late to plan a battle."));
 		assertTrue(lore(top().getItem(2)).startsWith("Battles were already planned."));
 		assertEquals("Not enough people could come at the same time.", AvailabilityView.noBattleText(null));
+	}
+
+	@Test
+	void theGridShowsEveryonesTimesLikeAPoll() {
+		Faction attacker = war.getAttackers().getMainParticipants().get(0).getLeader();
+		Faction defender = war.getDefenders().getMainParticipants().get(0).getLeader();
+		attacker.addMember("Ann");
+		attacker.addMember("Bob");
+		defender.addMember("Dan");
+		try (MockedStatic<BattleScheduleLookups> lookups = mockStatic(BattleScheduleLookups.class, CALLS_REAL_METHODS)) {
+			// Each test player's account is the UUID of its name, as the GUI fixture hands it out.
+			lookups.when(BattleScheduleLookups::memberNameToUuid).thenReturn(
+					(Function<String, UUID>) key -> UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8)));
+			Cache.warAvailabilityMinPerSide = 2;
+			mark("Leader", FRI, 21, 22, 24);
+			mark("Ann", FRI, 21, 24);
+			mark("Defender", FRI, 21, 24);
+			mark("Dan", FRI, 21, 24);
+			mark("Dan", FRI.plusDays(1), 23);
+			view.open(player, war);
+			Inventory grid = top();
+
+			assertEquals(Material.GREEN_STAINED_GLASS_PANE, grid.getItem(10).getType(), "Two of each side: the best time");
+			assertEquals("✔ ★ Fri 20/11 21:00 CET", name(grid.getItem(10)));
+			assertTrue(grid.getItem(10).getItemMeta().getEnchantmentGlintOverride());
+			assertEquals("21:00 CET / 15:00 EST\nAttackers 2 · Defenders 2\n  Attackers: Ann, Leader\n"
+					+ "  Defenders: Dan, Defender\n★ Best time on this day so far\nClick: I can't make it", lore(grid.getItem(10)));
+			assertEquals(Material.YELLOW_STAINED_GLASS_PANE, grid.getItem(19).getType());
+			assertTrue(lore(grid.getItem(19)).contains("Not enough yet: needs 2 of each side"));
+			assertEquals(Material.WHITE_STAINED_GLASS_PANE, grid.getItem(28).getType());
+			assertFalse(grid.getItem(28).getItemMeta().hasEnchantmentGlintOverride(), "Not the player's time");
+			assertEquals(Material.LIME_STAINED_GLASS_PANE, grid.getItem(37).getType(), "As many, but later: not the best");
+			assertTrue(lore(grid.getItem(37)).contains("Enough of both sides"));
+
+			assertEquals("Battle or not is decided 18/11/2026 21:00 CET / 15:00 EST\n✔ So far: enough for a battle\n"
+					+ "★ Best time: 21:00 CET (2 attackers, 2 defenders)\nClick: mark every time", lore(grid.getItem(1)));
+			assertTrue(lore(grid.getItem(2)).contains("So far: not enough at one time\n"
+					+ "Needs 2 of each side. Most so far: 23:00 CET (0 attackers, 1 defender)"));
+
+			assertTrue(lore(grid.getItem(8)).endsWith("Your side: 2 of 3 have answered\nNot yet: Bob"), lore(grid.getItem(8)));
+
+			// Once Friday is a battle day, its header gives the start time it would get now.
+			war.getAvailability().putBattleDay(LockedBattleDay.open(FRI, false));
+			view.open(player, war);
+			assertTrue(lore(top().getItem(1)).contains("★ Best start time so far: 21:00 CET (2 attackers, 2 defenders)"));
+		}
+	}
+
+	@Test
+	void aBattleDayLeadsWithTheTimeItsDecisionWouldPick() {
+		var counts = List.of(new HourCount(21, 3, 0), new HourCount(22, 1, 1));
+		var need = new AvailabilityView.Need(1, 1);
+		war.getAvailability().putBattleDay(LockedBattleDay.open(FRI, true));
+		assertEquals(21, AvailabilityView.leadingHour(war, FRI, counts, need), "Forced: the most marks, either side");
+		war.getAvailability().putBattleDay(LockedBattleDay.open(FRI, false));
+		assertEquals(22, AvailabilityView.leadingHour(war, FRI, counts, need), "Otherwise the most of both sides at once");
+		war.getAvailability().putBattleDay(LockedBattleDay.open(FRI, false).withHour(21, false));
+		assertNull(AvailabilityView.leadingHour(war, FRI, counts, need), "Its time is fixed");
+	}
+
+	private void mark(String name, LocalDate date, Integer... hours) {
+		war.getAvailability().setMarks(UUID.nameUUIDFromBytes(name.getBytes(StandardCharsets.UTF_8)), date, Set.of(hours));
+	}
+
+	@Test
+	void longNameListsAreCut() {
+		assertEquals("A, B", AvailabilityView.nameList(List.of("A", "B")));
+		assertEquals("A, B, C, D, E, +2 more", AvailabilityView.nameList(List.of("A", "B", "C", "D", "E", "F", "G")));
 	}
 
 	@Test
