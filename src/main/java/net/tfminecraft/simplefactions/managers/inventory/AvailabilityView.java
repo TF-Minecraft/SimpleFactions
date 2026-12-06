@@ -313,8 +313,7 @@ public class AvailabilityView {
 		if (lock != null) {
 			lore.add(CampaignUiCopy.LABEL + "Next decision: " + CampaignUiCopy.VALUE + CampaignUiTimeFormatter.formatDateTime(lock));
 		}
-		BelligerentRole side = sides.apply(account);
-		Set<UUID> team = side == null ? Set.of() : AvailabilityTally.sideAccounts(war, side);
+		Set<UUID> team = AvailabilityTally.sideAccounts(war, sides.apply(account));
 		if (!team.isEmpty()) {
 			List<String> missing = new ArrayList<>();
 			for (UUID member : team) {

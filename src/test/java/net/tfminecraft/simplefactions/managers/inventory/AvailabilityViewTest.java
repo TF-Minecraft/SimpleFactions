@@ -44,6 +44,7 @@ import net.tfminecraft.simplefactions.managers.WarManager;
 import net.tfminecraft.simplefactions.managers.holder.AvailabilityHolder;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.testsupport.FactionDomainFixture;
+import net.tfminecraft.simplefactions.war.campaign.availability.AvailabilityTally.HourCount;
 import net.tfminecraft.simplefactions.war.campaign.availability.BattleAvailability;
 import net.tfminecraft.simplefactions.war.campaign.availability.LockedBattleDay;
 import net.tfminecraft.simplefactions.war.campaign.runtime.BattleScheduleLookups;
@@ -344,10 +345,10 @@ class AvailabilityViewTest {
 			lookups.when(BattleScheduleLookups::memberNameToUuid).thenReturn(
 					(Function<String, UUID>) key -> UUID.nameUUIDFromBytes(key.getBytes(StandardCharsets.UTF_8)));
 			Cache.warAvailabilityMinPerSide = 2;
-			mark("Leader", FRI, 21, 22);
-			mark("Ann", FRI, 21);
-			mark("Defender", FRI, 21);
-			mark("Dan", FRI, 21);
+			mark("Leader", FRI, 21, 22, 24);
+			mark("Ann", FRI, 21, 24);
+			mark("Defender", FRI, 21, 24);
+			mark("Dan", FRI, 21, 24);
 			mark("Dan", FRI.plusDays(1), 23);
 			view.open(player, war);
 			Inventory grid = top();
@@ -361,6 +362,8 @@ class AvailabilityViewTest {
 			assertTrue(lore(grid.getItem(19)).contains("Not enough yet: needs 2 of each side"));
 			assertEquals(Material.WHITE_STAINED_GLASS_PANE, grid.getItem(28).getType());
 			assertFalse(grid.getItem(28).getItemMeta().hasEnchantmentGlintOverride(), "Not the player's time");
+			assertEquals(Material.LIME_STAINED_GLASS_PANE, grid.getItem(37).getType(), "As many, but later: not the best");
+			assertTrue(lore(grid.getItem(37)).contains("Enough of both sides"));
 
 			assertEquals("Battle or not is decided 18/11/2026 21:00 CET / 15:00 EST\n✔ So far: enough for a battle\n"
 					+ "★ Best time: 21:00 CET (2 attackers, 2 defenders)\nClick: mark every time", lore(grid.getItem(1)));
@@ -374,6 +377,18 @@ class AvailabilityViewTest {
 			view.open(player, war);
 			assertTrue(lore(top().getItem(1)).contains("★ Best start time so far: 21:00 CET (2 attackers, 2 defenders)"));
 		}
+	}
+
+	@Test
+	void aBattleDayLeadsWithTheTimeItsDecisionWouldPick() {
+		var counts = List.of(new HourCount(21, 3, 0), new HourCount(22, 1, 1));
+		var need = new AvailabilityView.Need(1, 1);
+		war.getAvailability().putBattleDay(LockedBattleDay.open(FRI, true));
+		assertEquals(21, AvailabilityView.leadingHour(war, FRI, counts, need), "Forced: the most marks, either side");
+		war.getAvailability().putBattleDay(LockedBattleDay.open(FRI, false));
+		assertEquals(22, AvailabilityView.leadingHour(war, FRI, counts, need), "Otherwise the most of both sides at once");
+		war.getAvailability().putBattleDay(LockedBattleDay.open(FRI, false).withHour(21, false));
+		assertNull(AvailabilityView.leadingHour(war, FRI, counts, need), "Its time is fixed");
 	}
 
 	private void mark(String name, LocalDate date, Integer... hours) {

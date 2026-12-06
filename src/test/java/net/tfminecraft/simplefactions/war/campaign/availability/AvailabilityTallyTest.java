@@ -102,6 +102,23 @@ class AvailabilityTallyTest {
 		assertEquals(new AvailabilityTally.HourNames(List.of("Bob"), List.of()), who.get(25));
 		assertEquals(Set.of(spoof("Alice"), spoof("Bob"), spoof("Cid"), spoof("Dot")),
 				AvailabilityTally.sideAccounts(war, BelligerentRole.ATTACKER));
+		assertTrue(AvailabilityTally.sideAccounts(war, null).isEmpty(), "No side, nobody");
+	}
+
+	@Test
+	void aHiredMercenaryIsNamedForTheSideThatHiredThem() {
+		MercenaryCompany company = mock(MercenaryCompany.class);
+		when(company.getEnlisted()).thenReturn(List.of("Merc"));
+		try (MockedStatic<MercenaryEngagements> engagements = mockStatic(MercenaryEngagements.class)) {
+			net.tfminecraft.simplefactions.mercenary.contract.MercenaryContract contract =
+					mock(net.tfminecraft.simplefactions.mercenary.contract.MercenaryContract.class);
+			Faction hirer = war.getDefenders().getMainParticipants().get(0).getLeader();
+			when(contract.getHirer()).thenReturn(hirer);
+			engagements.when(() -> MercenaryEngagements.on(war, war.getDefenders()))
+					.thenReturn(List.of(new MercenaryEngagements.Engagement(company, contract)));
+			engagements.when(() -> MercenaryEngagements.on(war, war.getAttackers())).thenReturn(List.of());
+			assertEquals("Merc", AvailabilityTally.accountNames(war).get(spoof("Merc")));
+		}
 	}
 
 	@Test

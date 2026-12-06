@@ -104,8 +104,11 @@ public final class AvailabilityTally {
 		return sideAccounts(war, role).size();
 	}
 
-	/** The accounts {@link #sideSize} counts, in roster order. */
+	/** The accounts {@link #sideSize} counts, in roster order; none for no side. */
 	public static Set<UUID> sideAccounts(War war, BelligerentRole role) {
+		if (role == null) {
+			return Set.of();
+		}
 		Side side = role == BelligerentRole.ATTACKER ? war.getAttackers() : war.getDefenders();
 		Function<String, UUID> accounts = BattleScheduleLookups.memberNameToUuid();
 		Function<UUID, BelligerentRole> sideOf = sides(war);
