@@ -519,6 +519,15 @@ public final class GuiTestFixture implements AutoCloseable {
                     yield !Objects.equals(previous, call.getArgument(1));
                   }
                   case "removeEnchant" -> state.enchantments.remove(call.getArgument(0)) != null;
+                  case "hasEnchantmentGlintOverride" -> state.glint != null;
+                  case "getEnchantmentGlintOverride" -> {
+                    if (state.glint == null) throw new IllegalStateException("No glint override");
+                    yield state.glint;
+                  }
+                  case "setEnchantmentGlintOverride" -> {
+                    state.glint = call.getArgument(0);
+                    yield null;
+                  }
                   case "getItemFlags" -> Set.copyOf(state.flags);
                   case "hasItemFlag" -> state.flags.contains(call.getArgument(0));
                   case "addItemFlags", "removeItemFlags" -> {
@@ -643,6 +652,7 @@ public final class GuiTestFixture implements AutoCloseable {
     String author;
     final List<String> pages = new ArrayList<>();
     Integer model;
+    Boolean glint;
     final Map<NamespacedKey, StoredValue> data = new LinkedHashMap<>();
     final Map<Enchantment, Integer> enchantments = new LinkedHashMap<>();
     final Set<org.bukkit.inventory.ItemFlag> flags = new java.util.HashSet<>();
@@ -660,6 +670,7 @@ public final class GuiTestFixture implements AutoCloseable {
       copy.author = author;
       copy.pages.addAll(pages);
       copy.model = model;
+      copy.glint = glint;
       copy.enchantments.putAll(enchantments);
       copy.flags.addAll(flags);
       copy.modelFloats = List.copyOf(modelFloats);
@@ -680,6 +691,7 @@ public final class GuiTestFixture implements AutoCloseable {
           && Objects.equals(author, other.author)
           && pages.equals(other.pages)
           && Objects.equals(model, other.model)
+          && Objects.equals(glint, other.glint)
           && enchantments.equals(other.enchantments)
           && flags.equals(other.flags)
           && modelFloats.equals(other.modelFloats)

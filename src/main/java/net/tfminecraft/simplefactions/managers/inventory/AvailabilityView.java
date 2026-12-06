@@ -4,7 +4,10 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 
 import org.bukkit.Material;
 import org.bukkit.Sound;
@@ -28,6 +31,7 @@ import net.tfminecraft.simplefactions.war.campaign.availability.AvailabilityMark
 import net.tfminecraft.simplefactions.war.campaign.availability.AvailabilityScheduler;
 import net.tfminecraft.simplefactions.war.campaign.availability.AvailabilityTally;
 import net.tfminecraft.simplefactions.war.campaign.availability.AvailabilityTally.HourCount;
+import net.tfminecraft.simplefactions.war.campaign.availability.AvailabilityTally.HourNames;
 import net.tfminecraft.simplefactions.war.campaign.availability.BattleAvailability;
 import net.tfminecraft.simplefactions.war.campaign.availability.LockedBattleDay;
 import net.tfminecraft.simplefactions.war.campaign.progression.BelligerentRole;
@@ -45,6 +49,8 @@ import net.tfminecraft.tlibs.objects.api.subapi.StringFormatter;
  * "When can you fight?": one column per date, one row per start hour. The top row holds the dates
  * (a click marks or clears the whole date), the left column the start times, the right column the
  * player's status, how it works, "none of these days work", the website link and the way back.
+ * Like a shared availability poll, each time is coloured by how many of both sides can come, the
+ * player's own times glow, and hovering a time names who marked it.
  */
 public class AvailabilityView {
 	public static final int DATE_COLUMNS = 7;
@@ -54,6 +60,8 @@ public class AvailabilityView {
 	static final int NONE_SLOT = 26;
 	static final int WEBSITE_SLOT = 35;
 	static final int BACK_SLOT = 53;
+	/** Names listed per side on a time before "+N more". */
+	static final int NAMES_SHOWN = 5;
 
 	public InventoryManager inv;
 
@@ -96,6 +104,9 @@ public class AvailabilityView {
 					: inv.getFiller(Material.GRAY_STAINED_GLASS_PANE));
 		}
 		var sides = AvailabilityTally.sides(war);
+		Map<UUID, String> names = AvailabilityTally.accountNames(war);
+		Need need = new Need(AvailabilityTally.need(war, BelligerentRole.ATTACKER),
+				AvailabilityTally.need(war, BelligerentRole.DEFENDER));
 		for (int column = 1; column <= DATE_COLUMNS; column++) {
 			if (column - 1 >= dates.size()) {
 				for (int row = 0; row <= HOUR_ROWS; row++) {
@@ -105,15 +116,18 @@ public class AvailabilityView {
 			}
 			LocalDate date = dates.get(column - 1);
 			boolean editable = AvailabilityCalendar.editable(war, date, now);
-			inventory.setItem(column, header(war, date, account, editable));
 			List<HourCount> counts = AvailabilityTally.count(war, date, sides);
+			Integer leading = leadingHour(war, date, counts, need);
+			inventory.setItem(column, header(war, date, account, editable, counts, leading, need));
+			Map<Integer, HourNames> who = AvailabilityTally.whoMarked(war, date, sides, names);
 			for (int row = 1; row <= HOUR_ROWS; row++) {
 				inventory.setItem(row * 9 + column, row - 1 < counts.size()
-						? cell(war, date, counts.get(row - 1), account, editable)
+						? cell(war, date, counts.get(row - 1), who.get(counts.get(row - 1).hour()), account, editable,
+								leading, need)
 						: inv.getFiller(Material.GRAY_STAINED_GLASS_PANE));
 			}
 		}
-		inventory.setItem(STATUS_SLOT, status(war, dates, account, now));
+		inventory.setItem(STATUS_SLOT, status(war, dates, account, now, sides, names));
 		inventory.setItem(HELP_SLOT, help(war));
 		inventory.setItem(NONE_SLOT, none(war, account, first));
 		inventory.setItem(WEBSITE_SLOT, BattleVoteReminders.voteUrl(war) != null
@@ -123,7 +137,37 @@ public class AvailabilityView {
 		inventory.setItem(BACK_SLOT, item(Material.ARROW, "§cBack", List.of(CampaignUiCopy.LABEL + "Back to the campaign.")));
 	}
 
-	private ItemStack header(War war, LocalDate date, UUID account, boolean editable) {
+	/** How many of each side must be able to come at one time. */
+	record Need(int attackers, int defenders) {
+		boolean metBy(HourCount count) {
+			return count.attackers() >= attackers && count.defenders() >= defenders;
+		}
+	}
+
+	/**
+	 * The start time the date would get if it were decided now, by the same rules the decision uses;
+	 * null when it would get none: not enough people yet, nobody marked, or its time is already fixed.
+	 */
+	static Integer leadingHour(War war, LocalDate date, List<HourCount> counts, Need need) {
+		if (counts.isEmpty() || counts.stream().allMatch(count -> count.total() == 0)) {
+			return null;
+		}
+		DateState state = AvailabilityCalendar.state(war, date);
+		if (state == DateState.BATTLE) {
+			LockedBattleDay day = war.getAvailability().battleDay(date);
+			if (day.hour() != null) {
+				return null;
+			}
+			return day.forced() ? AvailabilityTally.pickForcedHour(counts) : AvailabilityTally.pickHour(counts);
+		}
+		if (state == DateState.OPEN && AvailabilityTally.meetsNeed(counts, need.attackers(), need.defenders())) {
+			return AvailabilityTally.pickHour(counts);
+		}
+		return null;
+	}
+
+	private ItemStack header(War war, LocalDate date, UUID account, boolean editable, List<HourCount> counts,
+			Integer leading, Need need) {
 		DateState state = AvailabilityCalendar.state(war, date);
 		String label = AvailabilityCalendar.label(date);
 		List<String> lore = new ArrayList<>();
@@ -134,6 +178,9 @@ public class AvailabilityView {
 			name = CampaignUiCopy.STATUS_HIGHLIGHT + "⚔ " + label + ": battle day";
 			lore.add(CampaignUiCopy.LABEL + "Start time decided " + CampaignUiTimeFormatter.formatDateTime(
 					AvailabilityCalendar.timeLockAt(date)));
+			if (editable && leading != null) {
+				lore.add(CampaignUiCopy.SELECT + "★ Best start time so far: " + timeAndCount(counts, leading));
+			}
 		} else if (state == DateState.NO_BATTLE) {
 			material = Material.GRAY_DYE;
 			name = CampaignUiCopy.MUTED + label + ": no battle";
@@ -143,6 +190,9 @@ public class AvailabilityView {
 			name = CampaignUiCopy.VALUE + label;
 			lore.add(CampaignUiCopy.LABEL + "Battle or not is decided "
 					+ CampaignUiTimeFormatter.formatDateTime(AvailabilityCalendar.dayLockAt(date)));
+			if (editable) {
+				lore.addAll(soFar(counts, leading, need));
+			}
 		}
 		if (editable) {
 			boolean full = war.getAvailability().marksOn(account, date).containsAll(BattleWindowService.listValidHours());
@@ -153,23 +203,95 @@ public class AvailabilityView {
 		return item(material, name, lore);
 	}
 
-	private ItemStack cell(War war, LocalDate date, HourCount count, UUID account, boolean editable) {
+	/** Where an undecided date stands: a battle if it stays like this, or what it still lacks. */
+	private static List<String> soFar(List<HourCount> counts, Integer leading, Need need) {
+		if (leading != null) {
+			return List.of(CampaignUiCopy.SELECT + "✔ So far: enough for a battle",
+					CampaignUiCopy.SELECT + "★ Best time: " + timeAndCount(counts, leading));
+		}
+		if (counts.stream().allMatch(count -> count.total() == 0)) {
+			return List.of(CampaignUiCopy.LABEL + "So far: nobody marked this day");
+		}
+		return List.of(CampaignUiCopy.WARNING + "So far: not enough at one time",
+				CampaignUiCopy.LABEL + "Needs " + needText(need.attackers(), need.defenders()) + ". Most so far: "
+						+ timeAndCount(counts, AvailabilityTally.pickHour(counts)));
+	}
+
+	/** {@code 21:00 CET (3 attackers, 1 defender)}. */
+	private static String timeAndCount(List<HourCount> counts, int hour) {
+		HourCount count = counts.stream().filter(c -> c.hour() == hour).findFirst().orElse(new HourCount(hour, 0, 0));
+		return BattleWindowService.formatHourLabel(hour) + " (" + plural(count.attackers(), "attacker") + ", "
+				+ plural(count.defenders(), "defender") + ")";
+	}
+
+	private static String plural(int count, String noun) {
+		return count + " " + noun + (count == 1 ? "" : "s");
+	}
+
+	// Keep the existing legacy text representation, formatting, and exact-string comparisons.
+	@SuppressWarnings("deprecation")
+	private ItemStack cell(War war, LocalDate date, HourCount count, HourNames who, UUID account, boolean editable,
+			Integer leading, Need need) {
 		boolean marked = war.getAvailability().marksOn(account, date).contains(count.hour());
-		Material material = editable
-				? (marked ? Material.LIME_STAINED_GLASS_PANE : Material.WHITE_STAINED_GLASS_PANE)
-				: (marked ? Material.GREEN_STAINED_GLASS_PANE : Material.GRAY_STAINED_GLASS_PANE);
+		LockedBattleDay day = war.getAvailability().battleDay(date);
+		boolean battleTime = day != null && day.hour() != null && day.hour() == count.hour();
+		boolean best = editable && leading != null && leading == count.hour();
+		boolean enough = need.metBy(count);
 		List<String> lore = new ArrayList<>();
 		lore.add(CampaignUiCopy.VALUE + CampaignUiTimeFormatter.formatUtcHour(date, count.hour()));
 		lore.add(CampaignUiCopy.LABEL + "Attackers " + CampaignUiCopy.VALUE + count.attackers()
 				+ CampaignUiCopy.LABEL + " · Defenders " + CampaignUiCopy.VALUE + count.defenders());
+		if (who != null) {
+			if (!who.attackers().isEmpty()) {
+				lore.add(CampaignUiCopy.LABEL + "  Attackers: " + CampaignUiCopy.VALUE + nameList(who.attackers()));
+			}
+			if (!who.defenders().isEmpty()) {
+				lore.add(CampaignUiCopy.LABEL + "  Defenders: " + CampaignUiCopy.VALUE + nameList(who.defenders()));
+			}
+		}
+		Material material;
+		if (battleTime) {
+			material = Material.ORANGE_STAINED_GLASS_PANE;
+			lore.add(CampaignUiCopy.STATUS_HIGHLIGHT + "⚔ The battle starts at this time");
+		} else if (!editable) {
+			material = Material.GRAY_STAINED_GLASS_PANE;
+		} else if (best) {
+			material = Material.GREEN_STAINED_GLASS_PANE;
+			lore.add(CampaignUiCopy.SELECT + "★ Best time on this day so far");
+		} else if (enough) {
+			material = Material.LIME_STAINED_GLASS_PANE;
+			lore.add(CampaignUiCopy.SELECT + "Enough of both sides");
+		} else if (count.total() > 0) {
+			material = Material.YELLOW_STAINED_GLASS_PANE;
+			lore.add(CampaignUiCopy.WARNING + "Not enough yet: needs " + needText(need.attackers(), need.defenders()));
+		} else {
+			material = Material.WHITE_STAINED_GLASS_PANE;
+		}
 		if (editable) {
 			lore.add(marked ? CampaignUiCopy.REMOVE + "Click: I can't make it" : CampaignUiCopy.SELECT + "Click: I can fight then");
 		}
-		return item(material, (marked ? CampaignUiCopy.SELECT + "✔ " : CampaignUiCopy.LABEL)
+		String mark = battleTime ? "⚔ " : best ? "★ " : "";
+		ItemStack item = item(material, (marked ? CampaignUiCopy.SELECT + "✔ " : CampaignUiCopy.LABEL) + mark
 				+ AvailabilityCalendar.label(date) + " " + BattleWindowService.formatHourLabel(count.hour()), lore);
+		if (marked) {
+			// The player's own times glow, whatever colour the whole group gives them.
+			ItemMeta meta = item.getItemMeta();
+			meta.setEnchantmentGlintOverride(true);
+			item.setItemMeta(meta);
+		}
+		return item;
 	}
 
-	private ItemStack status(War war, List<LocalDate> dates, UUID account, Instant now) {
+	/** {@code Ann, Bob, Cid}, or the first {@value #NAMES_SHOWN} and {@code +3 more}. */
+	static String nameList(List<String> names) {
+		if (names.size() <= NAMES_SHOWN) {
+			return String.join(", ", names);
+		}
+		return String.join(", ", names.subList(0, NAMES_SHOWN)) + ", +" + (names.size() - NAMES_SHOWN) + " more";
+	}
+
+	private ItemStack status(War war, List<LocalDate> dates, UUID account, Instant now,
+			Function<UUID, BelligerentRole> sides, Map<UUID, String> names) {
 		BattleAvailability availability = war.getAvailability();
 		boolean any = dates.stream().anyMatch(date -> availability.hasMarksOn(account, date));
 		String name = any ? CampaignUiCopy.SELECT + "✔ You marked when you can fight"
@@ -191,7 +313,30 @@ public class AvailabilityView {
 		if (lock != null) {
 			lore.add(CampaignUiCopy.LABEL + "Next decision: " + CampaignUiCopy.VALUE + CampaignUiTimeFormatter.formatDateTime(lock));
 		}
+		BelligerentRole side = sides.apply(account);
+		Set<UUID> team = side == null ? Set.of() : AvailabilityTally.sideAccounts(war, side);
+		if (!team.isEmpty()) {
+			List<String> missing = new ArrayList<>();
+			for (UUID member : team) {
+				if (!answered(war, member, dates)) {
+					missing.add(names.getOrDefault(member, "Unknown"));
+				}
+			}
+			missing.sort(String.CASE_INSENSITIVE_ORDER);
+			lore.add(CampaignUiCopy.LABEL + "Your side: " + CampaignUiCopy.VALUE + (team.size() - missing.size()) + " of "
+					+ team.size() + CampaignUiCopy.LABEL + " have answered");
+			if (!missing.isEmpty()) {
+				lore.add(CampaignUiCopy.LABEL + "Not yet: " + CampaignUiCopy.VALUE + nameList(missing));
+			}
+		}
 		return item(Material.NETHER_STAR, name, lore);
+	}
+
+	/** Marked a shown date, or said none of them work. */
+	private static boolean answered(War war, UUID account, List<LocalDate> dates) {
+		BattleAvailability availability = war.getAvailability();
+		return dates.stream().anyMatch(date -> availability.hasMarksOn(account, date))
+				|| AvailabilityMarks.saidNone(war, account, dates.get(0));
 	}
 
 	private ItemStack help(War war) {
@@ -207,7 +352,11 @@ public class AvailabilityView {
 			lore.add(CampaignUiCopy.VALUE + "After " + Cache.warAvailabilityMaxDaysWithoutBattle
 					+ " days without a battle, the last one is a battle anyway.");
 		}
-		lore.add(CampaignUiCopy.LABEL + "Green: you can fight then. Click a day at the top to mark all of it.");
+		lore.add(CampaignUiCopy.LABEL + "✔ and a glow: you can fight then.");
+		lore.add(CampaignUiCopy.LABEL + "White: nobody yet. Yellow: not enough yet.");
+		lore.add(CampaignUiCopy.LABEL + "Light green: enough of both sides. Green ★: that day's best time.");
+		lore.add(CampaignUiCopy.LABEL + "Orange ⚔: the battle's start time.");
+		lore.add(CampaignUiCopy.LABEL + "Hover a time to see who can come. Click a day at the top to mark all of it.");
 		return item(Material.BOOK, CampaignUiCopy.VALUE + "How it works", lore);
 	}
 

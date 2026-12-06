@@ -86,6 +86,25 @@ class AvailabilityTallyTest {
 	}
 
 	@Test
+	void whoMarkedNamesEachSideAlphabeticallyAndUnknownAccountsAreLeftOut() {
+		war.getAvailability().setMarks(spoof("Bob"), DAY, Set.of(21, 25));
+		war.getAvailability().setMarks(spoof("Alice"), DAY, Set.of(21));
+		war.getAvailability().setMarks(spoof("Fay"), DAY, Set.of(21));
+		war.getAvailability().setMarks(UUID.randomUUID(), DAY, Set.of(21));
+		Map<UUID, String> names = AvailabilityTally.accountNames(war);
+		assertEquals("Alice", names.get(spoof("Alice")));
+		assertEquals("Fay", names.get(spoof("Fay")));
+
+		Map<Integer, AvailabilityTally.HourNames> who = AvailabilityTally.whoMarked(war, DAY, AvailabilityTally.sides(war), names);
+
+		assertEquals(new AvailabilityTally.HourNames(List.of("Alice", "Bob"), List.of("Fay")), who.get(21));
+		assertEquals(new AvailabilityTally.HourNames(List.of(), List.of()), who.get(22));
+		assertEquals(new AvailabilityTally.HourNames(List.of("Bob"), List.of()), who.get(25));
+		assertEquals(Set.of(spoof("Alice"), spoof("Bob"), spoof("Cid"), spoof("Dot")),
+				AvailabilityTally.sideAccounts(war, BelligerentRole.ATTACKER));
+	}
+
+	@Test
 	void aSideLookupIsMadeOncePerAccount() {
 		AtomicInteger lookups = new AtomicInteger();
 		war.getAvailability().setMarks(spoof("Alice"), DAY, Set.of(21));
