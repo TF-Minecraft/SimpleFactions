@@ -146,10 +146,13 @@ public final class AvailabilityTally {
 		return names;
 	}
 
+	/** Names the member's account, and the stand-in account staff {@code castvote} marks with. */
 	private static void addName(Map<UUID, String> names, String member, UUID account, BelligerentRole role,
 			Function<UUID, BelligerentRole> sideOf) {
-		if (account != null && !names.containsKey(account) && sideOf.apply(account) == role) {
-			names.put(account, Members.display(member));
+		for (UUID id : new UUID[] {account, BattleScheduleLookups.spoofMemberUuid(member)}) {
+			if (id != null && !names.containsKey(id) && sideOf.apply(id) == role) {
+				names.put(id, Members.display(member));
+			}
 		}
 	}
 
