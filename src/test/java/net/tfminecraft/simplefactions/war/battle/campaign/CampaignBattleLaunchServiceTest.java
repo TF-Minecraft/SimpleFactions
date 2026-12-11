@@ -530,10 +530,10 @@ class CampaignBattleLaunchServiceTest {
 				verify(logger, times(1)).warning(contains("Could not start scheduled battle:"));
 
 				Battle battle = BattleManager.getByWarId(war.getId());
-				CampaignBattleLaunchService.broadcastStartFailure(war, battle, "Defender jail is not set.");
+				assertTrue(CampaignBattleLaunchService.broadcastStartFailure(war, battle, "Defender jail is not set."));
+				assertFalse(CampaignBattleLaunchService.broadcastStartFailure(war, battle, "Defender jail is not set."));
 				verify(alice, times(1)).sendMessage(contains("could not start"));
 				verify(admin, times(2)).sendMessage(contains("could not start"));
-				verify(logger, times(2)).warning(contains("Could not start scheduled battle:"));
 				assertFalse(battle.hasStarted());
 
 				// A replacement battle keeps the id but is a new occurrence, so it alerts again.
@@ -541,7 +541,7 @@ class CampaignBattleLaunchServiceTest {
 				CampaignBattleLaunchService.prepareScheduledBattle(war);
 				assertFalse(CampaignBattleLaunchService.tryStartScheduledBattle(war, startAt));
 				verify(alice, times(2)).sendMessage(contains("could not start"));
-				verify(logger, times(3)).warning(contains("Could not start scheduled battle:"));
+				verify(logger, times(2)).warning(contains("Could not start scheduled battle:"));
 			}
 		});
 	}
