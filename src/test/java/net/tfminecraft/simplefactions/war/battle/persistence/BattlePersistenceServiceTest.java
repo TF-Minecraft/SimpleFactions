@@ -177,6 +177,48 @@ class BattlePersistenceServiceTest {
 		assertTrue(BattleManager.hasManualBattle());
 	}
 
+	@Test
+	void saveBattle_skipsByteIdenticalRewriteAndDeleteWarbandClearsPublished() throws Exception {
+		Battle battle = BattleFactory.createBlank(BattleType.FIELD, "skip_field");
+		battle.setLocked(false);
+		net.tfminecraft.simplefactions.database.Database db = new net.tfminecraft.simplefactions.database.Database();
+		try (MockedStatic<net.tfminecraft.simplefactions.database.JsonUtil> json =
+				mockStatic(net.tfminecraft.simplefactions.database.JsonUtil.class, org.mockito.Mockito.CALLS_REAL_METHODS)) {
+			db.saveBattle(battle);
+			db.saveBattle(battle);
+			json.verify(() -> net.tfminecraft.simplefactions.database.JsonUtil.writeJson(any(File.class), any()),
+					org.mockito.Mockito.times(1));
+
+			battle.setLocked(true);
+			db.saveBattle(battle);
+			json.verify(() -> net.tfminecraft.simplefactions.database.JsonUtil.writeJson(any(File.class), any()),
+					org.mockito.Mockito.times(2));
+
+			try (MockedStatic<java.nio.file.Files> files =
+					mockStatic(java.nio.file.Files.class, org.mockito.Mockito.CALLS_REAL_METHODS)) {
+				files.when(() -> java.nio.file.Files.readAllBytes(any(java.nio.file.Path.class)))
+						.thenThrow(new java.io.IOException("unreadable"));
+				db.saveBattle(battle);
+			}
+			json.verify(() -> net.tfminecraft.simplefactions.database.JsonUtil.writeJson(any(File.class), any()),
+					org.mockito.Mockito.times(3));
+		}
+
+		Warband warband = Warband.createWithMemberIds("del_band", UUID.randomUUID(), true);
+		try (MockedStatic<java.nio.channels.FileChannel> channels =
+				mockStatic(java.nio.channels.FileChannel.class, org.mockito.Mockito.CALLS_REAL_METHODS)) {
+			channels.when(() -> java.nio.channels.FileChannel.open(any(java.nio.file.Path.class), any(java.nio.file.OpenOption[].class)))
+					.thenAnswer(call -> java.util.Arrays.asList(call.getArguments()).contains(java.nio.file.StandardOpenOption.READ)
+							? mock(java.nio.channels.FileChannel.class)
+							: call.callRealMethod());
+			db.saveWarband(warband);
+		}
+		java.nio.file.Path warbandPath = new File("plugins/SimpleFactions/Warbands/warband_del_band.json").toPath();
+		assertTrue(net.tfminecraft.simplefactions.database.DurableJson.isPublished(warbandPath));
+		db.deleteWarbandFile("del_band");
+		assertFalse(net.tfminecraft.simplefactions.database.DurableJson.isPublished(warbandPath));
+	}
+
 	private void writeManualBattleFile(String id, boolean started) {
 		File folder = new File("plugins/SimpleFactions/Battles");
 		folder.mkdirs();

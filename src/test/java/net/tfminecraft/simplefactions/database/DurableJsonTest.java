@@ -191,6 +191,62 @@ class DurableJsonTest {
         assertEquals(1, thrown.getSuppressed().length, "The second cleanup failure rides on the first");
     }
 
+    @Test
+    void publishedTracksCompletedWritesAndClearsOnFailureBatchOrForget() throws Exception {
+        Path folder = directory.toAbsolutePath().resolve("published");
+        Path file = folder.resolve("a.json");
+        Path untracked = folder.resolve("intent.json");
+        List<Path> synced = new ArrayList<>();
+        boolean[] failDir = {false};
+        try (var channels = syncedDirectories(synced, path -> failDir[0] && path.equals(folder))) {
+            assertFalse(DurableJson.isPublished(file));
+            DurableJson.write(untracked, Map.of("n", 0));
+            assertFalse(DurableJson.isPublished(untracked), "Untracked writes do not populate the cache");
+
+            DurableJson.writeTracked(file, Map.of("n", 1), JsonUtil.GSON);
+            assertTrue(DurableJson.isPublished(file));
+
+            DurableJson.forgetPublished(file);
+            assertFalse(DurableJson.isPublished(file));
+
+            DurableJson.writeTracked(file, Map.of("n", 2), JsonUtil.GSON);
+            assertTrue(DurableJson.isPublished(file));
+
+            failDir[0] = true;
+            assertThrows(IOException.class, () -> DurableJson.writeTracked(file, Map.of("n", 3), JsonUtil.GSON));
+            assertFalse(DurableJson.isPublished(file), "A failed tracked write clears published status");
+
+            failDir[0] = false;
+            DurableJson.writeTracked(file, Map.of("n", 4), JsonUtil.GSON);
+            assertTrue(DurableJson.isPublished(file));
+
+            DurableJson.write(file, Map.of("n", 5));
+            assertFalse(DurableJson.isPublished(file), "An untracked write invalidates a prior tracked mark");
+
+            DurableJson.writeTracked(file, Map.of("n", 6), JsonUtil.GSON);
+            assertTrue(DurableJson.isPublished(file));
+
+            var batch = new DurableJson.Batch();
+            batch.write(file, Map.of("n", 7));
+            batch.commit();
+            assertFalse(DurableJson.isPublished(file), "A batch write invalidates a prior tracked mark");
+
+            Path nested = folder.resolve("nested.json");
+            com.google.gson.Gson nesting = new com.google.gson.GsonBuilder()
+                    .registerTypeAdapter(String.class, (com.google.gson.JsonSerializer<String>) (src, type, ctx) -> {
+                        if ("nest".equals(src)) {
+                            try { DurableJson.writeTracked(nested, Map.of("inner", 1), JsonUtil.GSON); }
+                            catch (IOException error) { throw new java.io.UncheckedIOException(error); }
+                        }
+                        return new com.google.gson.JsonPrimitive(src);
+                    })
+                    .create();
+            DurableJson.writeTracked(file, Map.of("v", "nest"), nesting);
+            assertTrue(DurableJson.isPublished(nested));
+            assertTrue(DurableJson.isPublished(file));
+        }
+    }
+
     private static void assertUntouched(Path folder, List<Path> synced) throws IOException {
         assertEquals("{\"n\":0}", Files.readString(folder.resolve("a.json")));
         assertTrue(synced.isEmpty(), "No directory is synced after a failed content sync");

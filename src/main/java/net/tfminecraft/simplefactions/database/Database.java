@@ -689,6 +689,16 @@ public class Database {
 			File file = new File(folder, "battle_" + battle.getId() + ".json");
 			net.tfminecraft.simplefactions.database.BattleData data =
 					net.tfminecraft.simplefactions.war.battle.persistence.BattleMapper.toData(battle);
+			java.nio.file.Path path = file.toPath();
+			byte[] next = JsonUtil.GSON.toJson(data).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+			try {
+				if (java.nio.file.Files.isRegularFile(path, java.nio.file.LinkOption.NOFOLLOW_LINKS)
+						&& java.util.Arrays.equals(java.nio.file.Files.readAllBytes(path), next)) {
+					return;
+				}
+			} catch (java.io.IOException ignored) {
+				// Fall through to overwrite when the existing battle file cannot be read.
+			}
 			JsonUtil.writeJson(file, data);
 		} catch (Exception e) {
 			e.printStackTrace();
@@ -727,6 +737,7 @@ public class Database {
 		}
 		File file = new File("plugins/SimpleFactions/Warbands", "warband_" + warbandId + ".json");
 		if (net.tfminecraft.simplefactions.war.battle.persistence.WarbandCharacters.isHeld(file)) return;
+		DurableJson.forgetPublished(file.toPath());
 		if (file.exists()) {
 			file.delete();
 		}

@@ -20,11 +20,16 @@ import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicLong;
 
 /** Durable intent files: sync the new content and the directory entry before any dependent effect. */
 public final class DurableJson {
     /** Directories whose own entry and every parent entry this process has already synced. */
     private static final Set<Path> syncedParents = ConcurrentHashMap.newKeySet();
+    /** Per-path publication state: negative = write in progress, positive = fully synced token. */
+    private static final ConcurrentHashMap<Path, Long> publishState = new ConcurrentHashMap<>();
+    private static final AtomicLong publishSeq = new AtomicLong();
+    private static final ThreadLocal<Boolean> tracking = new ThreadLocal<>();
     /** Contents a batch syncs at the same time, so the filesystem can share journal commits between them. */
     static final int PARALLEL_SYNCS = 8;
     /** Temporary files a batch keeps open at once. */
@@ -36,9 +41,53 @@ public final class DurableJson {
         write(file, data, JsonUtil.GSON);
     }
 
+    public static boolean isPublished(Path file) {
+        Long state = publishState.get(canonicalKey(file));
+        return state != null && state > 0;
+    }
+
+    public static void forgetPublished(Path file) {
+        publishState.remove(canonicalKey(file));
+    }
+
+    private static Path canonicalKey(Path file) {
+        return file.toAbsolutePath().normalize();
+    }
+
+    private static long beginPublish(Path key) {
+        long token = publishSeq.incrementAndGet();
+        publishState.put(key, -token);
+        return token;
+    }
+
+    private static void finishPublish(Path key, long token) {
+        publishState.replace(key, -token, token);
+    }
+
     /** A raw-document writer may retain explicit null fields without changing intent schemas. */
     public static void write(Path file, Object data, com.google.gson.Gson serializer) throws IOException {
+        Path key = canonicalKey(file);
+        if (Boolean.TRUE.equals(tracking.get())) {
+            long token = beginPublish(key);
+            syncDirectory(replace(file, data, serializer));
+            finishPublish(key, token);
+            return;
+        }
+        // Untracked callers (e.g. one-shot economy intents) invalidate any prior mark without growing the cache.
+        publishState.remove(key);
         syncDirectory(replace(file, data, serializer));
+    }
+
+    /** Writes durably through {@link #write} and records publication for callers that skip identical rewrites. */
+    public static void writeTracked(Path file, Object data, com.google.gson.Gson serializer) throws IOException {
+        Boolean previous = tracking.get();
+        tracking.set(Boolean.TRUE);
+        try {
+            write(file, data, serializer);
+        } finally {
+            if (previous == null) tracking.remove();
+            else tracking.set(previous);
+        }
     }
 
     /**
@@ -67,6 +116,7 @@ public final class DurableJson {
         }
 
         private void replaceAll(List<Path> files) throws IOException {
+            for (Path file : files) publishState.remove(canonicalKey(file));
             List<Path> temporary = new ArrayList<>(files.size());
             Throwable failed = null;
             try {
@@ -90,9 +140,10 @@ public final class DurableJson {
                     closeAll(channels, writeFailed);
                 }
                 for (int i = 0; i < files.size(); i++) {
-                    Files.move(temporary.get(i), files.get(i), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-                    directories.add(files.get(i).getParent());
-                    pending.remove(files.get(i));
+                    Path moved = files.get(i);
+                    Files.move(temporary.get(i), moved, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+                    directories.add(moved.getParent());
+                    pending.remove(moved);
                 }
             } catch (Throwable failure) {
                 failed = failure;

@@ -139,8 +139,9 @@ public final class CampaignBattleLaunchService {
 		}
 		String startError = startPreparedBattle(war, battle);
 		if (startError != null) {
-			logWarning("Could not start scheduled battle: " + startError);
-			broadcastStartFailure(war, battle, startError);
+			if (broadcastStartFailure(war, battle, startError)) {
+				logWarning("Could not start scheduled battle: " + startError);
+			}
 			return false;
 		}
 		return true;
@@ -159,6 +160,7 @@ public final class CampaignBattleLaunchService {
 		CampaignBattleRosterService.ensureEnrolledForced(war, battle);
 		String error = battle.start();
 		if (error == null) {
+			clearStartFailureAlerts(war, battle.getId());
 			war.setFirstBattleStarted(true);
 			WarManager.persist(war);
 		}
@@ -210,7 +212,7 @@ public final class CampaignBattleLaunchService {
 		return "campaign_w" + warId + "_p" + provinceId;
 	}
 
-	static void broadcastStartFailure(War war, Battle battle, String error) {
+	static boolean broadcastStartFailure(War war, Battle battle, String error) {
 		String battleName = battle != null ? battle.getDisplayName() : "The scheduled battle";
 		String message = "§c" + battleName + " could not start: §7" + error;
 		String key = failureKey(war, battle);
@@ -220,7 +222,9 @@ public final class CampaignBattleLaunchService {
 		String previousAdmin = adminStartFailure.put(key, error);
 		if (!error.equals(previousAdmin)) {
 			sendToOnlineAdmins(message);
+			return true;
 		}
+		return false;
 	}
 
 	private static void clearStartFailureAlerts(War war, String battleId) {
