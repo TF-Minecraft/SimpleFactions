@@ -25,6 +25,8 @@ import java.util.concurrent.Executors;
 public final class DurableJson {
     /** Directories whose own entry and every parent entry this process has already synced. */
     private static final Set<Path> syncedParents = ConcurrentHashMap.newKeySet();
+    /** Paths whose latest write in this process finished every sync; only these may skip an identical rewrite. */
+    private static final Set<Path> published = ConcurrentHashMap.newKeySet();
     /** Contents a batch syncs at the same time, so the filesystem can share journal commits between them. */
     static final int PARALLEL_SYNCS = 8;
     /** Temporary files a batch keeps open at once. */
@@ -36,9 +38,24 @@ public final class DurableJson {
         write(file, data, JsonUtil.GSON);
     }
 
+    public static boolean isPublished(Path file) {
+        return published.contains(canonicalKey(file));
+    }
+
+    public static void forgetPublished(Path file) {
+        published.remove(canonicalKey(file));
+    }
+
+    private static Path canonicalKey(Path file) {
+        return file.toAbsolutePath().normalize();
+    }
+
     /** A raw-document writer may retain explicit null fields without changing intent schemas. */
     public static void write(Path file, Object data, com.google.gson.Gson serializer) throws IOException {
+        Path key = canonicalKey(file);
+        published.remove(key);
         syncDirectory(replace(file, data, serializer));
+        published.add(key);
     }
 
     /**
@@ -52,6 +69,7 @@ public final class DurableJson {
     public static final class Batch {
         private final Map<Path, byte[]> pending = new LinkedHashMap<>();
         private final Set<Path> directories = new LinkedHashSet<>();
+        private final Map<Path, Set<Path>> pendingPublished = new LinkedHashMap<>();
 
         public void write(Path file, Object data) throws IOException {
             pending.put(file.toAbsolutePath(), JsonUtil.GSON.toJson(data).getBytes(StandardCharsets.UTF_8));
@@ -62,11 +80,18 @@ public final class DurableJson {
             for (int start = 0; start < files.size(); start += OPEN_FILES) {
                 replaceAll(files.subList(start, Math.min(files.size(), start + OPEN_FILES)));
             }
-            for (Path directory : directories) syncDirectory(directory);
-            directories.clear();
+            var iterator = directories.iterator();
+            while (iterator.hasNext()) {
+                Path directory = iterator.next();
+                syncDirectory(directory);
+                Set<Path> syncedFiles = pendingPublished.remove(directory);
+                if (syncedFiles != null) published.addAll(syncedFiles);
+                iterator.remove();
+            }
         }
 
         private void replaceAll(List<Path> files) throws IOException {
+            for (Path file : files) published.remove(canonicalKey(file));
             List<Path> temporary = new ArrayList<>(files.size());
             Throwable failed = null;
             try {
@@ -90,9 +115,12 @@ public final class DurableJson {
                     closeAll(channels, writeFailed);
                 }
                 for (int i = 0; i < files.size(); i++) {
-                    Files.move(temporary.get(i), files.get(i), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-                    directories.add(files.get(i).getParent());
-                    pending.remove(files.get(i));
+                    Path moved = files.get(i);
+                    Files.move(temporary.get(i), moved, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+                    Path parent = moved.getParent();
+                    directories.add(parent);
+                    pendingPublished.computeIfAbsent(parent, ignored -> new LinkedHashSet<>()).add(canonicalKey(moved));
+                    pending.remove(moved);
                 }
             } catch (Throwable failure) {
                 failed = failure;

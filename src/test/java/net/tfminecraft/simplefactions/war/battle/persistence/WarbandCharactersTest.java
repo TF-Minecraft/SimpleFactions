@@ -376,4 +376,48 @@ class WarbandCharactersTest {
         assertEquals(entries.get(orphan.toString()), JsonParser.parseString(Files.readString(file)).getAsJsonObject()
                 .getAsJsonObject("memberCharacters").get(orphan.toString()));
     }
+
+    @Test
+    void unchangedSavePublishesOncePerProcessThenSkipsDurableWritesUntilChangedOrForgotten() throws Exception {
+        Path file = source();
+        AtomicInteger writes = new AtomicInteger();
+        try (MockedStatic<java.nio.channels.FileChannel> channels = mockStatic(java.nio.channels.FileChannel.class, CALLS_REAL_METHODS);
+                MockedStatic<DurableJson> durable = mockStatic(DurableJson.class, CALLS_REAL_METHODS)) {
+            channels.when(() -> java.nio.channels.FileChannel.open(any(Path.class), any(java.nio.file.OpenOption[].class)))
+                    .thenAnswer(call -> java.util.Arrays.asList(call.getArguments()).contains(java.nio.file.StandardOpenOption.READ)
+                            ? mock(java.nio.channels.FileChannel.class)
+                            : call.callRealMethod());
+            Warband band = read(file);
+            // Simulate a fresh server boot loading an already-migrated warband not yet published in this process.
+            DurableJson.forgetPublished(file);
+            assertFalse(DurableJson.isPublished(file));
+
+            durable.when(() -> DurableJson.write(any(Path.class), any(), any())).thenAnswer(call -> {
+                writes.incrementAndGet();
+                return call.callRealMethod();
+            });
+
+            // First save in this process publishes durably even if bytes match.
+            WarbandCharacters.save(file.toFile(), band);
+            assertEquals(1, writes.get());
+            assertTrue(DurableJson.isPublished(file));
+
+            // Subsequent unchanged saves skip DurableJson.write completely.
+            WarbandCharacters.save(file.toFile(), band);
+            WarbandCharacters.save(file.toFile(), band);
+            assertEquals(1, writes.get());
+
+            // A real mutation writes durably again, then another unchanged save skips again.
+            band.addMember(UUID.randomUUID());
+            WarbandCharacters.save(file.toFile(), band);
+            assertEquals(2, writes.get());
+            WarbandCharacters.save(file.toFile(), band);
+            assertEquals(2, writes.get());
+
+            // Forgetting publication forces the next save to publish durably again.
+            DurableJson.forgetPublished(file);
+            WarbandCharacters.save(file.toFile(), band);
+            assertEquals(3, writes.get());
+        }
+    }
 }

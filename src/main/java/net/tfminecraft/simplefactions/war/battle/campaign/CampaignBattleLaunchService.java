@@ -116,7 +116,6 @@ public final class CampaignBattleLaunchService {
 		}
 		String mismatch = preparedSiegeMismatch(war, battle);
 		if (mismatch != null) {
-			logWarning(mismatch);
 			broadcastStartFailure(war, battle, mismatch);
 			return false;
 		}
@@ -139,7 +138,6 @@ public final class CampaignBattleLaunchService {
 		}
 		String startError = startPreparedBattle(war, battle);
 		if (startError != null) {
-			logWarning("Could not start scheduled battle: " + startError);
 			broadcastStartFailure(war, battle, startError);
 			return false;
 		}
@@ -159,6 +157,7 @@ public final class CampaignBattleLaunchService {
 		CampaignBattleRosterService.ensureEnrolledForced(war, battle);
 		String error = battle.start();
 		if (error == null) {
+			clearStartFailureAlerts(war, battle.getId());
 			war.setFirstBattleStarted(true);
 			WarManager.persist(war);
 		}
@@ -219,6 +218,7 @@ public final class CampaignBattleLaunchService {
 		}
 		String previousAdmin = adminStartFailure.put(key, error);
 		if (!error.equals(previousAdmin)) {
+			logWarning("Could not start scheduled battle: " + error);
 			sendToOnlineAdmins(message);
 		}
 	}

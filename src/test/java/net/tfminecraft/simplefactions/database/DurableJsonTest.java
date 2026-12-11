@@ -191,6 +191,43 @@ class DurableJsonTest {
         assertEquals(1, thrown.getSuppressed().length, "The second cleanup failure rides on the first");
     }
 
+    @Test
+    void publishedTracksCompletedWritesAndClearsOnFailureBatchOrForget() throws Exception {
+        Path folder = directory.toAbsolutePath().resolve("published");
+        Path file = folder.resolve("a.json");
+        List<Path> synced = new ArrayList<>();
+        boolean[] failDir = {false};
+        try (var channels = syncedDirectories(synced, path -> failDir[0] && path.equals(folder))) {
+            assertFalse(DurableJson.isPublished(file));
+            DurableJson.write(file, Map.of("n", 1));
+            assertTrue(DurableJson.isPublished(file));
+
+            DurableJson.forgetPublished(file);
+            assertFalse(DurableJson.isPublished(file));
+
+            DurableJson.write(file, Map.of("n", 2));
+            assertTrue(DurableJson.isPublished(file));
+
+            failDir[0] = true;
+            assertThrows(IOException.class, () -> DurableJson.write(file, Map.of("n", 3)));
+            assertFalse(DurableJson.isPublished(file), "A failed write clears published status");
+
+            failDir[0] = false;
+            DurableJson.write(file, Map.of("n", 4));
+            assertTrue(DurableJson.isPublished(file));
+
+            var batch = new DurableJson.Batch();
+            batch.write(file, Map.of("n", 5));
+            failDir[0] = true;
+            assertThrows(IOException.class, batch::commit);
+            assertFalse(DurableJson.isPublished(file), "A batch with unsynced directory is not published");
+
+            failDir[0] = false;
+            batch.commit();
+            assertTrue(DurableJson.isPublished(file), "Retrying the batch commit marks the file published");
+        }
+    }
+
     private static void assertUntouched(Path folder, List<Path> synced) throws IOException {
         assertEquals("{\"n\":0}", Files.readString(folder.resolve("a.json")));
         assertTrue(synced.isEmpty(), "No directory is synced after a failed content sync");

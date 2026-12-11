@@ -508,7 +508,8 @@ class CampaignBattleLaunchServiceTest {
 		when(admin.isOnline()).thenReturn(true);
 		when(admin.hasPermission(anyString())).thenReturn(true);
 		SimpleFactions plugin = mock(SimpleFactions.class);
-		when(plugin.getLogger()).thenReturn(Logger.getLogger("test-start-failure"));
+		Logger logger = mock(Logger.class);
+		when(plugin.getLogger()).thenReturn(logger);
 		SimpleFactions.plugin = plugin;
 		Instant startAt = war.getScheduledBattleAt();
 
@@ -526,11 +527,13 @@ class CampaignBattleLaunchServiceTest {
 				assertFalse(CampaignBattleLaunchService.tryStartScheduledBattle(war, startAt));
 				verify(alice, times(1)).sendMessage(contains("could not start"));
 				verify(admin, times(1)).sendMessage(contains("could not start"));
+				verify(logger, times(1)).warning(contains("Could not start scheduled battle:"));
 
 				Battle battle = BattleManager.getByWarId(war.getId());
 				CampaignBattleLaunchService.broadcastStartFailure(war, battle, "Defender jail is not set.");
 				verify(alice, times(1)).sendMessage(contains("could not start"));
 				verify(admin, times(2)).sendMessage(contains("could not start"));
+				verify(logger, times(2)).warning(contains("Could not start scheduled battle:"));
 				assertFalse(battle.hasStarted());
 
 				// A replacement battle keeps the id but is a new occurrence, so it alerts again.
@@ -538,6 +541,7 @@ class CampaignBattleLaunchServiceTest {
 				CampaignBattleLaunchService.prepareScheduledBattle(war);
 				assertFalse(CampaignBattleLaunchService.tryStartScheduledBattle(war, startAt));
 				verify(alice, times(2)).sendMessage(contains("could not start"));
+				verify(logger, times(3)).warning(contains("Could not start scheduled battle:"));
 			}
 		});
 	}

@@ -2,9 +2,12 @@ package net.tfminecraft.simplefactions.war.battle.persistence;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -218,13 +221,16 @@ public final class WarbandCharacters {
         if (!file.exists() && !band.getStoredFields().keySet().isEmpty()) {
             throw new IOException("Loaded warband source disappeared: " + file);
         }
-        JsonObject raw = file.isFile()
-                ? parse(Files.readString(file.toPath(), StandardCharsets.UTF_8))
+        Path path = file.toPath();
+        boolean existed = file.isFile();
+        byte[] existingBytes = existed ? Files.readAllBytes(path) : null;
+        JsonObject raw = existed
+                ? parse(decodeUtf8(existingBytes))
                 : band.getStoredFields();
         validate(raw);
         JsonObject known = FIELDS.toJsonTree(WarbandMapper.toData(band)).getAsJsonObject();
         JsonObject previous = raw.deepCopy();
-        if (file.isFile()) {
+        if (existed) {
             JsonObject expected = band.getStoredFields();
             for (String field : known.keySet()) {
                 if (!java.util.Objects.equals(expected.get(field), raw.get(field))) {
@@ -240,9 +246,21 @@ public final class WarbandCharacters {
                         previous.getAsJsonArray(field.equals("memberCharacters") ? "memberIds" : "invitedIds"));
             } else raw.add(field, entry.getValue());
         }
-        if (!file.isFile()) raw.addProperty(VERSION, 1);
-        DurableJson.write(file.toPath(), raw, FIELDS);
+        if (!existed) raw.addProperty(VERSION, 1);
+        // Skip byte-identical replacement only after this process fully published this path itself.
+        if (existed
+                && DurableJson.isPublished(path)
+                && Files.isRegularFile(path, LinkOption.NOFOLLOW_LINKS)
+                && Arrays.equals(existingBytes, FIELDS.toJson(raw).getBytes(StandardCharsets.UTF_8))) {
+            band.restoreStoredFields(raw);
+            return;
+        }
+        DurableJson.write(path, raw, FIELDS);
         band.restoreStoredFields(raw);
+    }
+
+    private static String decodeUtf8(byte[] bytes) throws IOException {
+        return StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString();
     }
 
     private static void patchRefs(JsonObject raw, String field, JsonObject known,
