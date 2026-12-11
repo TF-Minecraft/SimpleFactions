@@ -691,9 +691,13 @@ public class Database {
 					net.tfminecraft.simplefactions.war.battle.persistence.BattleMapper.toData(battle);
 			java.nio.file.Path path = file.toPath();
 			byte[] next = JsonUtil.GSON.toJson(data).getBytes(java.nio.charset.StandardCharsets.UTF_8);
-			if (java.nio.file.Files.isRegularFile(path, java.nio.file.LinkOption.NOFOLLOW_LINKS)
-					&& java.util.Arrays.equals(java.nio.file.Files.readAllBytes(path), next)) {
-				return;
+			try {
+				if (java.nio.file.Files.isRegularFile(path, java.nio.file.LinkOption.NOFOLLOW_LINKS)
+						&& java.util.Arrays.equals(java.nio.file.Files.readAllBytes(path), next)) {
+					return;
+				}
+			} catch (java.io.IOException ignored) {
+				// Fall through to overwrite when the existing battle file cannot be read.
 			}
 			JsonUtil.writeJson(file, data);
 		} catch (Exception e) {

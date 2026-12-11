@@ -392,7 +392,7 @@ class WarbandCharactersTest {
             DurableJson.forgetPublished(file);
             assertFalse(DurableJson.isPublished(file));
 
-            durable.when(() -> DurableJson.write(any(Path.class), any(), any())).thenAnswer(call -> {
+            durable.when(() -> DurableJson.writeTracked(any(Path.class), any(), any())).thenAnswer(call -> {
                 writes.incrementAndGet();
                 return call.callRealMethod();
             });

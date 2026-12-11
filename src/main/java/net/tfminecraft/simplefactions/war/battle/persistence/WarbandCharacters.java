@@ -255,7 +255,7 @@ public final class WarbandCharacters {
             band.restoreStoredFields(raw);
             return;
         }
-        DurableJson.write(path, raw, FIELDS);
+        DurableJson.writeTracked(path, raw, FIELDS);
         band.restoreStoredFields(raw);
     }
 
