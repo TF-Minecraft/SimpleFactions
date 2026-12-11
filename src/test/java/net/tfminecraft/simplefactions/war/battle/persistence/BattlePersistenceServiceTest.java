@@ -193,6 +193,15 @@ class BattlePersistenceServiceTest {
 			db.saveBattle(battle);
 			json.verify(() -> net.tfminecraft.simplefactions.database.JsonUtil.writeJson(any(File.class), any()),
 					org.mockito.Mockito.times(2));
+
+			try (MockedStatic<java.nio.file.Files> files =
+					mockStatic(java.nio.file.Files.class, org.mockito.Mockito.CALLS_REAL_METHODS)) {
+				files.when(() -> java.nio.file.Files.readAllBytes(any(java.nio.file.Path.class)))
+						.thenThrow(new java.io.IOException("unreadable"));
+				db.saveBattle(battle);
+			}
+			json.verify(() -> net.tfminecraft.simplefactions.database.JsonUtil.writeJson(any(File.class), any()),
+					org.mockito.Mockito.times(3));
 		}
 
 		Warband warband = Warband.createWithMemberIds("del_band", UUID.randomUUID(), true);

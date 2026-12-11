@@ -230,6 +230,20 @@ class DurableJsonTest {
             batch.write(file, Map.of("n", 7));
             batch.commit();
             assertFalse(DurableJson.isPublished(file), "A batch write invalidates a prior tracked mark");
+
+            Path nested = folder.resolve("nested.json");
+            com.google.gson.Gson nesting = new com.google.gson.GsonBuilder()
+                    .registerTypeAdapter(String.class, (com.google.gson.JsonSerializer<String>) (src, type, ctx) -> {
+                        if ("nest".equals(src)) {
+                            try { DurableJson.writeTracked(nested, Map.of("inner", 1), JsonUtil.GSON); }
+                            catch (IOException error) { throw new java.io.UncheckedIOException(error); }
+                        }
+                        return new com.google.gson.JsonPrimitive(src);
+                    })
+                    .create();
+            DurableJson.writeTracked(file, Map.of("v", "nest"), nesting);
+            assertTrue(DurableJson.isPublished(nested));
+            assertTrue(DurableJson.isPublished(file));
         }
     }
 
