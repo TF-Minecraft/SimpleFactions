@@ -29,6 +29,7 @@ public final class DurableJson {
     /** Per-path publication state: negative = write in progress, positive = fully synced token. */
     private static final ConcurrentHashMap<Path, Long> publishState = new ConcurrentHashMap<>();
     private static final AtomicLong publishSeq = new AtomicLong();
+    private static final ThreadLocal<Boolean> tracking = new ThreadLocal<>();
     /** Contents a batch syncs at the same time, so the filesystem can share journal commits between them. */
     static final int PARALLEL_SYNCS = 8;
     /** Temporary files a batch keeps open at once. */
@@ -65,17 +66,28 @@ public final class DurableJson {
 
     /** A raw-document writer may retain explicit null fields without changing intent schemas. */
     public static void write(Path file, Object data, com.google.gson.Gson serializer) throws IOException {
+        Path key = canonicalKey(file);
+        if (Boolean.TRUE.equals(tracking.get())) {
+            long token = beginPublish(key);
+            syncDirectory(replace(file, data, serializer));
+            finishPublish(key, token);
+            return;
+        }
         // Untracked callers (e.g. one-shot economy intents) invalidate any prior mark without growing the cache.
-        publishState.remove(canonicalKey(file));
+        publishState.remove(key);
         syncDirectory(replace(file, data, serializer));
     }
 
-    /** Writes durably and records publication so repeated callers can safely skip byte-identical rewrites. */
+    /** Writes durably through {@link #write} and records publication for callers that skip identical rewrites. */
     public static void writeTracked(Path file, Object data, com.google.gson.Gson serializer) throws IOException {
-        Path key = canonicalKey(file);
-        long token = beginPublish(key);
-        syncDirectory(replace(file, data, serializer));
-        finishPublish(key, token);
+        Boolean previous = tracking.get();
+        tracking.set(Boolean.TRUE);
+        try {
+            write(file, data, serializer);
+        } finally {
+            if (previous == null) tracking.remove();
+            else tracking.set(previous);
+        }
     }
 
     /**
