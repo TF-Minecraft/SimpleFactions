@@ -145,6 +145,27 @@ class DisbandLeftoverBankTest {
         assertEquals(List.of("confirm"), tab.onTabComplete(rulerPlayer, fCmd, "faction", new String[] {"delete", "realm", "co"}));
         assertEquals(List.of("confirm"), tab.onTabComplete(guildLeaderPlayer, gCmd, "guild", new String[] {"delete", "smiths", "co"}));
         assertTrue(tab.onTabComplete(rulerPlayer, fCmd, "faction", new String[] {"delete", "realm", "no"}).isEmpty());
+        assertTrue(tab.onTabComplete(guildLeaderPlayer, gCmd, "guild", new String[] {"delete", "smiths", "no"}).isEmpty());
+
+        // Zero-wealth faction tab completion hits hasLeftoverBankWealth false branch.
+        TestTreasuries.set(realm.getBank(), 0.0);
+        TestTreasuries.set(smiths.getBank(), 0.0);
+        assertTrue(tab.onTabComplete(rulerPlayer, fCmd, "faction", new String[] {"delete", "realm", "co"}).isEmpty());
+        TestTreasuries.set(realm.getBank(), 15.0);
+        TestTreasuries.set(smiths.getBank(), 20.0);
+
+        // Burn returning false aborts both faction delete and forcedelete.
+        try (var actions = org.mockito.Mockito.mockStatic(net.tfminecraft.simplefactions.economy.TreasuryActions.class)) {
+            actions.when(() -> net.tfminecraft.simplefactions.economy.TreasuryActions.burn(
+                    org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.anyString(), org.mockito.ArgumentMatchers.anyMap()))
+                    .thenReturn(false);
+            assertTrue(run(rulerPlayer, "faction", "delete", "realm", "confirm"));
+            assertNotNull(FactionManager.getByString("realm"));
+            when(rulerPlayer.hasPermission("simplefactions.admin")).thenReturn(true);
+            assertTrue(run(rulerPlayer, "faction", "forcedelete", "realm"));
+            assertNotNull(FactionManager.getByString("realm"));
+            when(rulerPlayer.hasPermission("simplefactions.admin")).thenReturn(false);
+        }
 
         // Invalid 3rd arg on faction delete.
         assertTrue(run(rulerPlayer, "faction", "delete", "realm", "nope"));
