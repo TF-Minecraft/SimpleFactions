@@ -13,6 +13,7 @@ import org.bukkit.event.Listener;
 import net.tfminecraft.simplefactions.SimpleFactions;
 import net.tfminecraft.simplefactions.identity.Members;
 import net.tfminecraft.simplefactions.war.freeze.PreparationFreeze;
+import net.tfminecraft.simplefactions.war.campaign.runtime.CampaignClock;
 import net.tfminecraft.simplefactions.vehicles.registry.PlayerVehicleRegistry;
 import net.tfminecraft.vfbuilders.core.Blueprint;
 import net.tfminecraft.vfbuilders.events.BeginVehicleConstructionEvent;
@@ -28,14 +29,17 @@ public final class VehicleIntegrationListener implements Listener {
         if (constructor == null) {
             return;
         }
-        String frozen = PreparationFreeze.refusalForMember(Members.key(constructor), "vehicles");
+        Blueprint blueprint = event.getBlueprint();
+        var now = CampaignClock.now();
+        var freeze = PreparationFreeze.freeze(Members.key(constructor), now,
+                blueprint != null && CivilianVehicles.isCivilian(blueprint.getVehicle()));
+        String frozen = PreparationFreeze.refusal(freeze, "vehicles", now);
         if (frozen != null) {
             event.setCancelled(true);
             constructor.sendMessage("§c" + frozen);
             return;
         }
 
-        Blueprint blueprint = event.getBlueprint();
         String vehicleTypeId = blueprint == null ? null : resolveVehicleTypeId(blueprint);
         CanBuildResult result = VehicleSlotGuard.checkCanBuild(constructor, vehicleTypeId);
         if (result != CanBuildResult.OK) {

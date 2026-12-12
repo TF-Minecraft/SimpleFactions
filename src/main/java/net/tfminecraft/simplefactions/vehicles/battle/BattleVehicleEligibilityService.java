@@ -1,7 +1,8 @@
 package net.tfminecraft.simplefactions.vehicles.battle;
 
 import net.tfminecraft.simplefactions.identity.Members;
-
+import net.tfminecraft.simplefactions.vehicles.CivilianVehicles;
+import net.tfminecraft.simplefactions.vehicles.VehicleRemovals;
 
 import net.tfminecraft.simplefactions.vehicles.registry.PlayerVehicleRegistry;
 import net.tfminecraft.simplefactions.vehicles.registry.PlayerVehicleRecord;
@@ -13,7 +14,9 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 
+import net.tfminecraft.vehicleframework.VehicleFramework;
 import net.tfminecraft.vehicleframework.events.VehiclePreInteractEvent;
+import net.tfminecraft.simplefactions.war.battle.events.BattleStartedEvent;
 
 import net.tfminecraft.simplefactions.managers.FactionManager;
 import net.tfminecraft.simplefactions.managers.WarManager;
@@ -94,14 +97,25 @@ public final class BattleVehicleEligibilityService {
 			return BattleVehicleEligibilityResult.ALLOWED;
 		}
 
-		if (WarbandVehicleRules.blocksVehicleEntry(player)) {
+		Battle battle = BattleManager.getBattleByMemberId(player.getUniqueId());
+		var gate = WarbandVehicleRules.entryGate(player);
+		if (gate != WarbandVehicleRules.EntryGate.NONE) {
+			// A signed-up player can already be on the roster before combat begins.
+			if (gate == WarbandVehicleRules.EntryGate.MUSTER && CivilianVehicles.isCivilian(vehicle)
+					&& !VehicleRemovals.isServer(vehicle)
+					&& (battle == null || !battle.hasStarted())) {
+				return BattleVehicleEligibilityResult.NOT_CAMPAIGN_BATTLE;
+			}
 			return BattleVehicleEligibilityResult.DENIED_PRE_BATTLE_WARBAND;
 		}
+		return checkBattle(player, vehicle, registry, battle);
+	}
 
-		Battle battle = BattleManager.getBattleByMemberId(player.getUniqueId());
+	static BattleVehicleEligibilityResult checkBattle(Player player, ActiveVehicle vehicle,
+			PlayerVehicleRegistry registry, Battle battle) {
 		// Upkeep-only vehicles never fight in any battle, staff and event battles included,
 		// whatever staff opened for it.
-		if (!net.tfminecraft.simplefactions.vehicles.VehicleRemovals.isServer(vehicle) && battle != null && registry.getByVehicleUuid(vehicle.getUUID())
+		if (!VehicleRemovals.isServer(vehicle) && battle != null && registry.getByVehicleUuid(vehicle.getUUID())
 				.filter(record -> record.getMode() == OwnershipMode.UPKEEP).isPresent()) {
 			return BattleVehicleEligibilityResult.DENIED_UPKEEP_ONLY;
 		}
@@ -110,7 +124,7 @@ public final class BattleVehicleEligibilityService {
 		}
 		BattleVehicleEligibilityResult override = campaignOverride(player, vehicle, battle);
 		if (override != null) return override;
-		if (net.tfminecraft.simplefactions.vehicles.VehicleRemovals.isServer(vehicle)) {
+		if (VehicleRemovals.isServer(vehicle)) {
 			return BattleVehicleEligibilityResult.DENIED_SERVER_UNASSIGNED;
 		}
 
@@ -204,7 +218,7 @@ public final class BattleVehicleEligibilityService {
 	}
 
 	/**
-	 * Blocks boarding only. It never removes a vehicle, because a removed vehicle loses its
+	 * Checks riders without removing the vehicle, because a removed vehicle loses its
 	 * faction or installation record and drops out of its faction.
 	 */
 	public static final class Listener implements org.bukkit.event.Listener {
@@ -212,6 +226,28 @@ public final class BattleVehicleEligibilityService {
 
 		public Listener(PlayerVehicleRegistry registry) {
 			this.registry = registry;
+		}
+
+		@EventHandler(priority = EventPriority.MONITOR)
+		public void onBattleStarted(BattleStartedEvent event) {
+			if (event.getWarId() == null) return;
+			Battle battle = BattleManager.getByString(event.getBattleId());
+			if (battle == null || !battle.hasStarted() || !event.getWarId().equals(battle.getWarId())) return;
+			var manager = VehicleFramework.getVehicleManager();
+			if (manager == null) return;
+			for (Player player : battle.getAllParticipants()) {
+				var vehicle = manager.getByPassenger(player);
+				if (!CivilianVehicles.isCivilian(vehicle) || VehicleRemovals.isServer(vehicle)) continue;
+				// Raid launch can still report MUSTER here. Apply the starting battle's rules directly.
+				var result = checkBattle(player, vehicle, registry, battle);
+				if (!result.isDenied()) continue;
+				if (vehicle.isAirborne()) {
+					new AirborneBattleExit(battle, player, vehicle, registry).start(result);
+				} else {
+					vehicle.dismountPassenger(player, false);
+					player.sendMessage(Messages.forResult(result));
+				}
+			}
 		}
 
 		@EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)

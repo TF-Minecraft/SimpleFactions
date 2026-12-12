@@ -52,6 +52,7 @@ public class Battle {
 	// Off by default: a death in battle must not hand a full mana bar back.
 	private boolean manaRefillOnRespawn;
 	private boolean teleport;
+	private final transient Map<Player, Runnable> launchArrivals = new LinkedHashMap<>();
 	private boolean started;
 	private Instant startedAt;
 	private boolean locked;
@@ -520,7 +521,7 @@ public class Battle {
 				if (side == null || side.getSpawn() == null) {
 					continue;
 				}
-				p.teleport(side.getSpawn());
+				teleportAtLaunch(p, side.getSpawn());
 				if(battleType == BattleType.FIELD && pm.getPoints().size() > 0) {
 					Battle b = this;
 					new BukkitRunnable()
@@ -535,6 +536,26 @@ public class Battle {
 			}
 		}
 		return null;
+	}
+
+	/** Vehicle seats must be released synchronously after a successful launch move, before remount. */
+	public void onLaunchArrival(Player player, Runnable action) {
+		launchArrivals.put(player, action);
+	}
+
+	public void forgetLaunchArrival(Player player, Runnable action) {
+		launchArrivals.remove(player, action);
+	}
+
+	public void teleportAtLaunch(Player player, Location destination) {
+		Runnable arrival = launchArrivals.remove(player);
+		if (player.teleport(destination) && arrival != null && arrivedAt(player, destination)) arrival.run();
+	}
+
+	public static boolean arrivedAt(Player player, Location destination) {
+		Location actual = player.getLocation();
+		return actual != null && destination.isWorldLoaded() && actual.getWorld() == destination.getWorld()
+				&& actual.distanceSquared(destination) < 0.0001;
 	}
 
 	private void fireStartedEvent() {

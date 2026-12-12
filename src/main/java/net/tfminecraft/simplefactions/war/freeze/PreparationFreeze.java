@@ -51,18 +51,22 @@ public final class PreparationFreeze {
 
 	/** The freeze on this faction, or null when it is free to build. A buildup outranks a postponement. */
 	public static Freeze freeze(Faction faction, Instant now) {
+		return freeze(faction, now, false);
+	}
+
+	private static Freeze freeze(Faction faction, Instant now, boolean ignoreBuildup) {
 		if (faction == null || faction.getId() == null) {
 			return null;
 		}
 		Freeze latest = null;
 		for (War war : activeWars.get()) {
-			if (war == null || !war.isPreparationFrozen(now)) {
+			if (war == null || !(ignoreBuildup ? war.isPostponementFrozen(now) : war.isPreparationFrozen(now))) {
 				continue;
 			}
 			if (!participantIds(war).contains(faction.getId().toLowerCase())) {
 				continue;
 			}
-			latest = stronger(latest, of(war, now));
+			latest = stronger(latest, of(war, ignoreBuildup));
 		}
 		return latest;
 	}
@@ -73,13 +77,17 @@ public final class PreparationFreeze {
 
 	/** A company freezes with its host faction and with every faction it is serving. */
 	public static Freeze freeze(MercenaryCompany company, Instant now) {
+		return freeze(company, now, false);
+	}
+
+	private static Freeze freeze(MercenaryCompany company, Instant now, boolean ignoreBuildup) {
 		if (company == null || !anyWarFrozen(now)) {
 			return null;
 		}
 		Guild guild = company.getGuild();
-		Freeze latest = guild != null ? freeze(guild.getFaction(), now) : null;
+		Freeze latest = guild != null ? freeze(guild.getFaction(), now, ignoreBuildup) : null;
 		for (MercenaryContract contract : company.getContractHandler().getActive()) {
-			latest = stronger(latest, freeze(contract.getHirer(), now));
+			latest = stronger(latest, freeze(contract.getHirer(), now, ignoreBuildup));
 		}
 		return latest;
 	}
@@ -90,11 +98,15 @@ public final class PreparationFreeze {
 
 	/** Freeze covering a player's own projects, through their faction or their company. */
 	public static Freeze freeze(String memberKey, Instant now) {
+		return freeze(memberKey, now, false);
+	}
+
+	public static Freeze freeze(String memberKey, Instant now, boolean ignoreBuildup) {
 		if (memberKey == null || !anyWarFrozen(now)) {
 			return null;
 		}
-		Freeze latest = freeze(FactionManager.getByMember(memberKey), now);
-		return stronger(latest, freeze(MercenaryCompanies.findByMember(memberKey), now));
+		Freeze latest = freeze(FactionManager.getByMember(memberKey), now, ignoreBuildup);
+		return stronger(latest, freeze(MercenaryCompanies.findByMember(memberKey), now, ignoreBuildup));
 	}
 
 	/** Refusal, without colour, for starting something new while frozen; null when it may start. */
@@ -149,8 +161,8 @@ public final class PreparationFreeze {
 		return mins + "m";
 	}
 
-	private static Freeze of(War war, Instant now) {
-		if (war.isBuildupFrozen()) {
+	private static Freeze of(War war, boolean ignoreBuildup) {
+		if (!ignoreBuildup && war.isBuildupFrozen()) {
 			return new Freeze(Reason.BUILDUP, null);
 		}
 		return new Freeze(Reason.POSTPONED, war.getPreparationFrozenUntil());

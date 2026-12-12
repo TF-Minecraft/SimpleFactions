@@ -48,26 +48,34 @@ public final class WarbandVehicleRules {
 		return null;
 	}
 
+	/** FIGHTING with a missing or ended battle must never reopen muster. */
+	public enum EntryGate { NONE, MUSTER, BLOCKED }
+
 	public static boolean blocksVehicleEntry(Player player) {
-		if (player == null) {
-			return false;
-		}
-		Warband warband = WarbandManager.getByMemberId(player.getUniqueId());
-		return blocksVehicleEntryForWarband(warband);
+		return entryGate(player) != EntryGate.NONE;
+	}
+
+	public static EntryGate entryGate(Player player) {
+		return player == null ? EntryGate.NONE : gateFor(WarbandManager.getByMemberId(player.getUniqueId()));
 	}
 
 	public static boolean blocksVehicleEntryForWarband(Warband warband) {
-		if (!isCampaignAutoWarband(warband)) {
-			return false;
-		}
-		if (CampaignRaidWarbandService.isRaidWarband(warband)) {
-			return blocksRaidWarbandVehicleEntry(warband);
-		}
-		CampaignBattleContext ctx = CampaignBattleJoinService.findCampaignBattleForWarband(warband);
-		return ctx != null && !ctx.battle().hasStarted();
+		return gateFor(warband) != EntryGate.NONE;
 	}
 
-	private static boolean blocksRaidWarbandVehicleEntry(Warband warband) {
+	static EntryGate gateFor(Warband warband) {
+		if (!isCampaignAutoWarband(warband)) {
+			return EntryGate.NONE;
+		}
+		if (CampaignRaidWarbandService.isRaidWarband(warband)) {
+			return raidGate(warband);
+		}
+		CampaignBattleContext ctx = CampaignBattleJoinService.findCampaignBattleForWarband(warband);
+		if (ctx == null || ctx.battle().hasStarted()) return EntryGate.NONE;
+		return ctx.battle().getStartedAt() == null ? EntryGate.MUSTER : EntryGate.BLOCKED;
+	}
+
+	private static EntryGate raidGate(Warband warband) {
 		for (War war : net.tfminecraft.simplefactions.managers.WarManager.getActive()) {
 			CampaignRaid raid = CampaignRaidService.getActive(war);
 			if (raid == null) {
@@ -79,18 +87,19 @@ public final class WarbandVehicleRules {
 				continue;
 			}
 			if (raid.getState() == CampaignRaidState.MUSTER) {
-				return true;
+				return EntryGate.MUSTER;
 			}
 			if (raid.getState() == CampaignRaidState.FIGHTING) {
 				String battleId = raid.getBattleId();
 				if (battleId == null || battleId.isBlank()) {
-					return true;
+					return EntryGate.BLOCKED;
 				}
 				Battle battle = BattleManager.getByString(battleId);
-				return !CampaignRaidBattleService.isCampaignRaidBattle(war, battle) || !battle.hasStarted();
+				return CampaignRaidBattleService.isCampaignRaidBattle(war, battle) && battle.hasStarted()
+						? EntryGate.NONE : EntryGate.BLOCKED;
 			}
 		}
-		return false;
+		return EntryGate.NONE;
 	}
 
 	public static boolean isCampaignAutoWarband(Warband warband) {
