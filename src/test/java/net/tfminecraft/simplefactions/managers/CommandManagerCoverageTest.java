@@ -1580,7 +1580,8 @@ class CommandManagerCoverageTest {
     when(faction.getBank()).thenReturn(bank);
     when(bank.getWealth()).thenReturn(1.0);
     assertTrue(run("faction", "delete", "realm"));
-    verify(player).sendMessage(contains("bank balance is above 0"));
+    verify(player).sendMessage(contains("forfeit this balance"));
+    verify(player).sendMessage(contains("/faction delete realm confirm"));
     factions.verify(() -> FactionManager.deleteFaction(any()), never());
   }
 
