@@ -197,12 +197,14 @@ public class CommandManager implements Listener, CommandExecutor{
 					}
 				}
 				if(leftover > 0) {
+					boolean burned = false;
 					if(net.tfminecraft.simplefactions.economy.EconomyRuntime.ready() || !Permissions.isAdmin(sender)) {
 						if(!TreasuryActions.burn(p, "Guild disband forfeiture", java.util.Map.of(guild, leftover))) {
 							return true;
 						}
+						burned = true;
 					}
-					logDisbandForfeiture("Guild", guild.getId(), guild.getName(), p, leftover);
+					logDisbandForfeiture("Guild", guild.getId(), guild.getName(), p, leftover, burned);
 				}
 				net.tfminecraft.simplefactions.vehicles.upkeep.UpkeepGuildChanges.disbanded(guild);
 				guild.getFaction().getGuildHandler().removeGuild(guild.getId());
@@ -1026,28 +1028,26 @@ public class CommandManager implements Listener, CommandExecutor{
 						return true;
 					}
 				}
+				if(totalLeftover > 0 && !Permissions.isAdmin(sender)
+						&& !net.tfminecraft.simplefactions.economy.EconomyRuntime.ready()) {
+					p.sendMessage("§cThe treasury is not ready. Please try again later.");
+					return true;
+				}
 				FactionDeleteEvent factionDeleteEvent = new FactionDeleteEvent(p, f);
 				Bukkit.getPluginManager().callEvent(factionDeleteEvent);
 				if(!factionDeleteEvent.isCancelled()) {
 					if(totalLeftover > 0) {
+						boolean burned = false;
 						if(net.tfminecraft.simplefactions.economy.EconomyRuntime.ready() || !Permissions.isAdmin(sender)) {
 							if(!TreasuryActions.burn(p, "Faction disband forfeiture", leftoverByGuild)) {
 								return true;
 							}
+							burned = true;
 						}
-						logDisbandForfeiture("Faction", f.getId(), f.getName(), p, totalLeftover);
+						logDisbandForfeiture("Faction", f.getId(), f.getName(), p, totalLeftover, burned);
 					}
 					FactionManager.deleteFaction(f);
-					if(f.getBank() != null) {
-						BankManager.banks.remove(f.getBank());
-					}
-					if(f.getGuildHandler() != null) {
-						for(Guild g : f.getGuildHandler().getGuilds()) {
-							if(g != null && g.getBank() != null) {
-								BankManager.banks.remove(g.getBank());
-							}
-						}
-					}
+					removeFactionBanks(f);
 					for(Faction fac : FactionManager.factions) {
 						if(fac.getRelations().containsKey(f.getId())) fac.getRelations().remove(f.getId());
 					}
@@ -1488,13 +1488,27 @@ public class CommandManager implements Listener, CommandExecutor{
 					p.sendMessage("§a[SimpleFactions]§c Error! faction does not exist!");
 					return true;
 				}
+				java.util.Map<Guild, Double> leftoverByGuild = collectFactionLeftoverBanks(f);
+				double totalLeftover = 0.0;
+				for(double amount : leftoverByGuild.values()) {
+					totalLeftover += amount;
+				}
+				totalLeftover = Formatter.formatDouble(totalLeftover);
 				FactionDeleteEvent factionDeleteEvent = new FactionDeleteEvent(p, f);
 				Bukkit.getPluginManager().callEvent(factionDeleteEvent);
 				if(!factionDeleteEvent.isCancelled()) {
-					FactionManager.deleteFaction(f);
-					if(f.getBank() != null) {
-						BankManager.banks.remove(f.getBank());
+					if(totalLeftover > 0) {
+						boolean burned = false;
+						if(net.tfminecraft.simplefactions.economy.EconomyRuntime.ready()) {
+							if(!TreasuryActions.burn(p, "Faction force-delete forfeiture", leftoverByGuild)) {
+								return true;
+							}
+							burned = true;
+						}
+						logDisbandForfeiture("Faction", f.getId(), f.getName(), p, totalLeftover, burned);
 					}
+					FactionManager.deleteFaction(f);
+					removeFactionBanks(f);
 					p.sendMessage("§aFaction "+f.getName()+" §adeleted!");
 				}
 				return true;
@@ -2222,7 +2236,20 @@ public class CommandManager implements Listener, CommandExecutor{
 		return leftovers;
 	}
 
-	private static void logDisbandForfeiture(String kind, String id, String name, Player actor, double amount) {
+	private static void removeFactionBanks(Faction f) {
+		if(f.getBank() != null) {
+			BankManager.banks.remove(f.getBank());
+		}
+		if(f.getGuildHandler() != null) {
+			for(Guild g : f.getGuildHandler().getGuilds()) {
+				if(g != null && g.getBank() != null) {
+					BankManager.banks.remove(g.getBank());
+				}
+			}
+		}
+	}
+
+	private static void logDisbandForfeiture(String kind, String id, String name, Player actor, double amount, boolean burned) {
 		SimpleFactions instance = SimpleFactions.getInstance();
 		if(instance == null || instance.getLogger() == null) return;
 		String actorName = actor == null ? "unknown" : actor.getName();
@@ -2230,8 +2257,9 @@ public class CommandManager implements Listener, CommandExecutor{
 		String actorLabel = actorKey != null && !actorKey.equals(actorName)
 				? actorName + " (" + actorKey + ")"
 				: actorName;
+		String outcome = burned ? "forfeited from bank." : "left unburned in ledger (economy offline).";
 		instance.getLogger().info("[Disband] " + kind + " " + id + " (" + name + ") disbanded by "
-				+ actorLabel + " with " + Formatter.formatMoney(amount) + "d forfeited from bank.");
+				+ actorLabel + " with " + Formatter.formatMoney(amount) + "d " + outcome);
 	}
 
 	private boolean addGuildBank(CommandSender sender, String[] args) {
