@@ -177,7 +177,7 @@ public final class CampaignRaidBattleService {
 		war.setFirstBattleStarted(true);
 		WarManager.persist(war);
 
-		teleportAttackerWarband(attackerWarband, sourceCenter);
+		teleportAttackerWarband(battle, attackerWarband, sourceCenter);
 		alertDefenders(war, raid, target);
 		raid.setBattleId(battleId);
 		CampaignRaidBossBarService.onFightStarted(battle, raid);
@@ -225,10 +225,10 @@ public final class CampaignRaidBattleService {
 		}
 	}
 
-	private static void teleportAttackerWarband(Warband warband, Location destination) {
+	private static void teleportAttackerWarband(Battle battle, Warband warband, Location destination) {
 		for (Player player : warband.getPlayers()) {
 			if (player != null && player.isOnline()) {
-				player.teleport(destination);
+				battle.teleportAtLaunch(player, destination);
 			}
 		}
 	}

@@ -77,6 +77,30 @@ class AirborneBattleExitTest {
         verify(craft, times(pilot ? 1 : 0)).stabilizeOnPilotDisconnect();
     }
 
+    @Test void redirectedSpawnDoesNotReleaseTheSeat() {
+        when(rider.teleport(spawn)).thenReturn(true);
+        var elsewhere = mock(Location.class);
+        when(elsewhere.getWorld()).thenReturn(world);
+        when(elsewhere.distanceSquared(spawn)).thenReturn(25.0);
+        when(rider.getLocation()).thenReturn(elsewhere);
+        assertFalse(exit.moveDefender(side, DENIED_UPKEEP_ONLY));
+        verify(craft, never()).dismountPassenger(any(), anyBoolean());
+    }
+
+    @Test void launchArrivalRunsOnceOnlyForAnActualArrival() {
+        Battle launch = new Battle("launch");
+        Runnable arrival = mock(Runnable.class);
+        launch.onLaunchArrival(rider, arrival);
+        launch.teleportAtLaunch(rider, spawn);
+        verifyNoInteractions(arrival);
+        when(rider.teleport(spawn)).thenReturn(true);
+        launch.teleportAtLaunch(rider, spawn);
+        verifyNoInteractions(arrival);
+        launch.onLaunchArrival(rider, arrival);
+        launch.teleportAtLaunch(rider, spawn);
+        verify(arrival).run();
+    }
+
     @Test void noExtraTeleportForAttackersOrCampaignsOrCancelledMoves() {
         when(side.getId()).thenReturn(BattleTemplate.ATTACKER_SIDE);
         assertFalse(exit.moveDefender(side, DENIED_UPKEEP_ONLY));
@@ -88,6 +112,47 @@ class AirborneBattleExitTest {
         assertFalse(exit.moveDefender(side, DENIED_UPKEEP_ONLY));
         verify(rider).teleport(spawn);
         verify(craft, never()).dismountPassenger(any(), anyBoolean());
+    }
+
+    @Test void highDeckLandingUsesOnlyTheClearColumnBelowTheRider() {
+        var manager = mock(VehicleManager.class);
+        try (var battles = mockStatic(BattleManager.class); var vf = mockStatic(VehicleFramework.class);
+                var bukkit = mockStatic(Bukkit.class)) {
+            var uid = java.util.UUID.randomUUID();
+            when(world.getUID()).thenReturn(uid);
+            bukkit.when(() -> Bukkit.getWorld(uid)).thenReturn(world);
+            when(world.getWorldBorder().isInside(any(Location.class))).thenReturn(true);
+            Material empty = mock(Material.class);
+            when(air.getType()).thenReturn(empty);
+            battles.when(() -> BattleManager.getByString("raid")).thenReturn(battle);
+            vf.when(VehicleFramework::getVehicleManager).thenReturn(manager);
+            when(manager.getByPassenger(rider)).thenReturn(craft);
+            when(craft.isAirborne()).thenReturn(false);
+            when(craft.getLocation()).thenReturn(spawn);
+            Location deck = mock(Location.class);
+            when(deck.getWorld()).thenReturn(world);
+            when(deck.getBlockY()).thenReturn(68);
+            when(deck.clone()).thenReturn(new Location(world, 0.5, 68, 0.5));
+            when(rider.getLocation()).thenReturn(deck, spawn, spawn);
+            when(world.getBlockAt(any(Location.class))).thenReturn(air);
+            for (int y = 66; y <= 69; y++) when(world.getBlockAt(0, y, 0)).thenReturn(air);
+            when(rider.teleport(any(Location.class))).thenReturn(true);
+            assertFalse(exit.pending(side, false));
+            verify(rider).teleport(new Location(world, 0.5, 64, 0.5));
+            verify(craft).dismountPassenger(rider, false);
+        }
+    }
+
+    @Test void normalLaunchReleasesSeatEvenOnNonOccludingTerrain() {
+        var manager = mock(VehicleManager.class);
+        try (var battles = mockStatic(BattleManager.class); var vf = mockStatic(VehicleFramework.class)) {
+            battles.when(() -> BattleManager.getByString("raid")).thenReturn(battle);
+            vf.when(VehicleFramework::getVehicleManager).thenReturn(manager);
+            when(manager.getByPassenger(rider)).thenReturn(craft);
+            when(floor.getType()).thenReturn(Material.GLASS);
+            assertFalse(exit.pending(side, true));
+            verify(craft).dismountPassenger(rider, false);
+        }
     }
 
     @Test void unsafeMissingOrUnloadedSpawnWaitsForSafeLandingAndRechecksPermission() {
@@ -105,27 +170,27 @@ class AirborneBattleExitTest {
             battles.when(() -> BattleManager.getByString("raid")).thenReturn(battle);
             vf.when(VehicleFramework::getVehicleManager).thenReturn(manager);
             when(manager.getByPassenger(rider)).thenReturn(craft);
-            assertTrue(exit.pending(side));
+            assertTrue(exit.pending(side, false));
             when(craft.isAirborne()).thenReturn(false);
-            assertTrue(exit.pending(side));
+            assertTrue(exit.pending(side, false));
             when(world.getBlockAt(0, 65, 0)).thenReturn(air);
             when(battle.isAllVehiclesUsable()).thenReturn(true);
             var allowed = new AirborneBattleExit(battle, rider, craft, new PlayerVehicleRegistry());
-            assertFalse(allowed.pending(side));
+            assertFalse(allowed.pending(side, false));
             when(rider.isOnline()).thenReturn(false);
-            assertFalse(exit.pending(side));
+            assertFalse(exit.pending(side, false));
             when(rider.isOnline()).thenReturn(true);
             when(battle.hasStarted()).thenReturn(false);
-            assertFalse(exit.pending(side));
+            assertFalse(exit.pending(side, false));
             when(battle.hasStarted()).thenReturn(true);
             when(battle.getSideByPlayer(rider)).thenReturn(null);
-            assertFalse(exit.pending(side));
+            assertFalse(exit.pending(side, false));
             when(battle.getSideByPlayer(rider)).thenReturn(side);
             when(manager.getByPassenger(rider)).thenReturn(null);
-            assertFalse(exit.pending(side));
+            assertFalse(exit.pending(side, false));
             verify(craft, never()).dismountPassenger(any(), anyBoolean());
             when(manager.getByPassenger(rider)).thenReturn(craft);
-            assertFalse(exit.pending(side));
+            assertFalse(exit.pending(side, false));
             verify(craft).dismountPassenger(rider, false);
         }
     }

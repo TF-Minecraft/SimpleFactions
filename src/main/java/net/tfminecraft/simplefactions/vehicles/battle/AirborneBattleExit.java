@@ -26,8 +26,13 @@ record AirborneBattleExit(Battle battle, Player player, ActiveVehicle vehicle, P
 
         // Campaign players and raid attackers have their own launch teleport, after BattleStartedEvent.
         var round = battle.getStats();
+        Runnable arrival = () -> {
+            if (battle.getStats() == round) pending(side, true);
+        };
+        battle.onLaunchArrival(player, arrival);
         Bukkit.getScheduler().runTaskTimer(SimpleFactions.getInstance(), task -> {
-            if (battle.getStats() != round || !pending(side)) task.cancel();
+            battle.forgetLaunchArrival(player, arrival);
+            if (battle.getStats() != round || !pending(side, false)) task.cancel();
         }, 1L, 10L);
     }
 
@@ -37,13 +42,13 @@ record AirborneBattleExit(Battle battle, Player player, ActiveVehicle vehicle, P
         if (!safe(spawn, 0) || player.getWorld() != spawn.getWorld()) return false;
         boolean pilot = vehicle.isPassenger(player, SeatType.CAPTAIN);
         // Keep the seat until the move succeeds. A cancelled teleport must not drop the rider.
-        if (!player.teleport(spawn)) return false;
+        if (!player.teleport(spawn) || !Battle.arrivedAt(player, spawn) || !safe(player.getLocation(), 0)) return false;
         if (pilot) vehicle.stabilizeOnPilotDisconnect();
         finish(denial);
         return true;
     }
 
-    boolean pending(BattleSide side) {
+    boolean pending(BattleSide side, boolean arrived) {
         if (!player.isOnline() || player.isDead() || !battle.hasStarted()
                 || BattleManager.getByString(battle.getId()) != battle || battle.getSideByPlayer(player) != side
                 || vehicle.isDestroyed() || VehicleRemovals.isServer(vehicle)
@@ -51,17 +56,29 @@ record AirborneBattleExit(Battle battle, Player player, ActiveVehicle vehicle, P
                 || VehicleFramework.getVehicleManager().getByPassenger(player) != vehicle) return false;
         var result = BattleVehicleEligibilityService.checkBattle(player, vehicle, registry, battle);
         if (!result.isDenied()) return false;
-        Location feet = player.getLocation();
-        if (vehicle.isAirborne()) {
-            Location spawn = side.getSpawn();
-            if (battle.isCampaignRaid() && BattleTemplate.DEFENDER_SIDE.equals(side.getId())) return true;
-            if (spawn == null || !spawn.isWorldLoaded() || spawn.getWorld() != feet.getWorld() || spawn.distanceSquared(feet) > 0.25
-                    || !safe(feet, 0)) return true;
-            if (vehicle.isPassenger(player, SeatType.CAPTAIN)) vehicle.stabilizeOnPilotDisconnect();
-        } else if (!safe(feet, 2)) {
-            return true;
+        if (!arrived) {
+            if (vehicle.isAirborne() || !landedSafely()) return true;
+        } else if (vehicle.isAirborne() && vehicle.isPassenger(player, SeatType.CAPTAIN)) {
+            vehicle.stabilizeOnPilotDisconnect();
         }
         finish(result);
+        return false;
+    }
+
+    private boolean landedSafely() {
+        Location feet = player.getLocation();
+        if (safe(feet, 2)) return true;
+        // A high deck can be several blocks above the ground. Follow the clear column under
+        // the rider down to the landed craft's base, never through an obstacle or into a cave.
+        Location base = vehicle.getLocation();
+        if (base == null || base.getWorld() != feet.getWorld()) return false;
+        Location point = feet.clone();
+        while (point.getBlockY() > base.getBlockY() && point.getBlock().isEmpty()) {
+            point.setY(point.getBlockY() - 1);
+            if (safe(point, 0)) {
+                return player.teleport(point) && Battle.arrivedAt(player, point) && safe(player.getLocation(), 0);
+            }
+        }
         return false;
     }
 
