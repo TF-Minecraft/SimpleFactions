@@ -533,7 +533,8 @@ public class TabCompletion implements TabCompleter{
 			if(sender instanceof Player){
 				Player p = (Player) sender;
 				Faction f = FactionManager.getByString(args[1]);
-				if(f != null && (Permissions.isAdmin(sender) || Members.is(p, f.getLeader()))
+				if(f != null && !Permissions.isAdmin(sender) && Members.is(p, f.getLeader())
+						&& hasLeftoverBankWealth(f)
 						&& "confirm".startsWith(args[2].toLowerCase(java.util.Locale.ROOT))) {
 					return List.of("confirm");
 				}
@@ -562,7 +563,8 @@ public class TabCompletion implements TabCompleter{
 			if(sender instanceof Player){
 				Player p = (Player) sender;
 				Guild g = FactionManager.getGuildByString(Formatter.formatId(args[1]));
-				if(g != null && !g.isBase() && (Permissions.isAdmin(sender) || Members.is(p, g.getLeader()))
+				if(g != null && !g.isBase() && !Permissions.isAdmin(sender) && Members.is(p, g.getLeader())
+						&& g.getBank() != null && g.getBank().getWealth() > 0
 						&& "confirm".startsWith(args[2].toLowerCase(java.util.Locale.ROOT))) {
 					return List.of("confirm");
 				}
@@ -1116,4 +1118,15 @@ public class TabCompletion implements TabCompleter{
 		}
         return List.of();
     }
+
+	private static boolean hasLeftoverBankWealth(Faction f) {
+		if (f.getGuildHandler() != null) {
+			for (Guild g : f.getGuildHandler().getGuilds()) {
+				if (g != null && g.getBank() != null && g.getBank().getWealth() > 0) {
+					return true;
+				}
+			}
+		}
+		return f.getBank() != null && f.getBank().getWealth() > 0;
+	}
 }
