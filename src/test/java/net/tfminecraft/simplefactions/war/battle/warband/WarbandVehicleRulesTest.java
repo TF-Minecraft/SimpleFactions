@@ -112,6 +112,9 @@ class WarbandVehicleRulesTest {
 			BattleManager.addBattle(battle);
 
 			assertTrue(WarbandVehicleRules.blocksVehicleEntryForWarband(warband));
+			assertEquals(WarbandVehicleRules.EntryGate.MUSTER, WarbandVehicleRules.gateFor(warband));
+			battle.setStartedAt(java.time.Instant.now());
+			assertEquals(WarbandVehicleRules.EntryGate.BLOCKED, WarbandVehicleRules.gateFor(warband));
 		}
 	}
 

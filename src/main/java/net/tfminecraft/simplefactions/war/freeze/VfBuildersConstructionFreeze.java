@@ -12,6 +12,8 @@ import net.tfminecraft.simplefactions.identity.Members;
 import net.tfminecraft.simplefactions.war.campaign.runtime.CampaignClock;
 import net.tfminecraft.tlibs.character.Characters;
 import net.tfminecraft.vfbuilders.api.ConstructionFreeze;
+import net.tfminecraft.vfbuilders.core.Blueprint;
+import net.tfminecraft.vfbuilders.loaders.BlueprintLoader;
 
 /** Holds VFBuilders projects of players whose war is in its buildup or had a battle postponed. */
 public final class VfBuildersConstructionFreeze implements ConstructionFreeze {
@@ -28,7 +30,7 @@ public final class VfBuildersConstructionFreeze implements ConstructionFreeze {
 
 	@Override
 	public String freezeReason(UUID constructorUuid) {
-		return reason(constructorKey(constructorUuid));
+		return freezeReason(constructorUuid, null, null);
 	}
 
 	/**
@@ -37,19 +39,25 @@ public final class VfBuildersConstructionFreeze implements ConstructionFreeze {
 	 */
 	@Override
 	public String freezeReason(UUID constructorUuid, UUID constructorCharacterId) {
-		if (constructorCharacterId == null) {
-			return freezeReason(constructorUuid);
-		}
-		return reason(Members.key(constructorCharacterId));
+		return freezeReason(constructorUuid, constructorCharacterId, null);
 	}
 
-	private static String reason(String key) {
+	@Override
+	public String freezeReason(UUID constructorUuid, UUID constructorCharacterId, String blueprintId) {
+		String key = constructorCharacterId == null ? constructorKey(constructorUuid) : Members.key(constructorCharacterId);
+		Blueprint blueprint = blueprintId == null || blueprintId.isBlank() ? null : BlueprintLoader.getByString(blueprintId);
 		Instant now = CampaignClock.now();
-		PreparationFreeze.Freeze freeze = PreparationFreeze.freeze(key, now);
+		PreparationFreeze.Freeze freeze = PreparationFreeze.freeze(key, now, isCivilian(blueprint));
 		if (freeze == null) {
 			return null;
 		}
 		return PreparationFreeze.reasonText(freeze, now);
+	}
+
+	/** Only a resolved vehicle definition can exempt a build from buildup. */
+	public static boolean isCivilian(Blueprint blueprint) {
+		var vehicle = blueprint == null ? null : blueprint.getVehicle();
+		return vehicle != null && vehicle.isCivilian();
 	}
 
 	/** Projects belong to accounts: the character playing now, else the account's legacy heir. */

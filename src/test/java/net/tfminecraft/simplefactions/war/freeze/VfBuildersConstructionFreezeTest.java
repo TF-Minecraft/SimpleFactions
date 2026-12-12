@@ -82,12 +82,12 @@ class VfBuildersConstructionFreezeTest {
 		try (MockedStatic<PreparationFreeze> freeze = mockStatic(PreparationFreeze.class,
 				org.mockito.Mockito.CALLS_REAL_METHODS)) {
 			freeze.when(() -> PreparationFreeze.freeze(org.mockito.ArgumentMatchers.eq(Members.key(character)),
-					any(Instant.class))).thenReturn(new PreparationFreeze.Freeze(
+					any(Instant.class), org.mockito.ArgumentMatchers.eq(false))).thenReturn(new PreparationFreeze.Freeze(
 							PreparationFreeze.Reason.POSTPONED, Instant.now().plusSeconds(3600)));
 			String reason = new VfBuildersConstructionFreeze().freezeReason(account, character);
 			assertEquals(true, reason.startsWith("battle postponed ("));
 			freeze.when(() -> PreparationFreeze.freeze(org.mockito.ArgumentMatchers.eq(Members.key(character)),
-					any(Instant.class))).thenReturn(new PreparationFreeze.Freeze(PreparationFreeze.Reason.BUILDUP, null));
+					any(Instant.class), org.mockito.ArgumentMatchers.eq(false))).thenReturn(new PreparationFreeze.Freeze(PreparationFreeze.Reason.BUILDUP, null));
 			assertEquals("war buildup, until the first battle",
 					new VfBuildersConstructionFreeze().freezeReason(account, character));
 			assertNull(new VfBuildersConstructionFreeze().freezeReason(account, null),

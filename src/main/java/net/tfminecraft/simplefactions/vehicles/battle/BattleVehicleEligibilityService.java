@@ -94,11 +94,17 @@ public final class BattleVehicleEligibilityService {
 			return BattleVehicleEligibilityResult.ALLOWED;
 		}
 
-		if (WarbandVehicleRules.blocksVehicleEntry(player)) {
+		Battle battle = BattleManager.getBattleByMemberId(player.getUniqueId());
+		var gate = WarbandVehicleRules.entryGate(player);
+		if (gate != WarbandVehicleRules.EntryGate.NONE) {
+			// A signed-up player can already be on the roster before combat begins.
+			if (gate == WarbandVehicleRules.EntryGate.MUSTER && vehicle.isCivilian()
+					&& !net.tfminecraft.simplefactions.vehicles.VehicleRemovals.isServer(vehicle)
+					&& (battle == null || !battle.hasStarted())) {
+				return BattleVehicleEligibilityResult.NOT_CAMPAIGN_BATTLE;
+			}
 			return BattleVehicleEligibilityResult.DENIED_PRE_BATTLE_WARBAND;
 		}
-
-		Battle battle = BattleManager.getBattleByMemberId(player.getUniqueId());
 		// Upkeep-only vehicles never fight in any battle, staff and event battles included,
 		// whatever staff opened for it.
 		if (!net.tfminecraft.simplefactions.vehicles.VehicleRemovals.isServer(vehicle) && battle != null && registry.getByVehicleUuid(vehicle.getUUID())

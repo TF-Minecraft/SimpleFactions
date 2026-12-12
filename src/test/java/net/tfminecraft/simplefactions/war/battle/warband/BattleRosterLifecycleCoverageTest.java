@@ -370,6 +370,7 @@ class BattleRosterLifecycleCoverageTest {
             rig.war, rig.alice.getUniqueId(), "Alice", rig.attacker, raid.getId(), rig.now()));
     assertTrue(WarbandVehicleRules.isCampaignAutoWarband(band));
     assertTrue(WarbandVehicleRules.blocksVehicleEntry(rig.alice));
+    assertEquals(WarbandVehicleRules.EntryGate.MUSTER, WarbandVehicleRules.entryGate(rig.alice));
     CampaignRaidLaunchService.startFight(rig.war, raid.getMusterEndsAt());
     assertEquals(CampaignRaidState.FIGHTING, raid.getState());
     assertFalse(WarbandVehicleRules.blocksVehicleEntryForWarband(band));
@@ -385,6 +386,7 @@ class BattleRosterLifecycleCoverageTest {
     assertTrue(WarbandVehicleRules.blocksVehicleEntryForWarband(band));
     BattleManager.get().remove(fighting);
     assertTrue(WarbandVehicleRules.blocksVehicleEntryForWarband(band));
+    assertEquals(WarbandVehicleRules.EntryGate.BLOCKED, WarbandVehicleRules.gateFor(band));
   }
 
   @Test

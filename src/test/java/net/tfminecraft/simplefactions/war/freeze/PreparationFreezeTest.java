@@ -8,7 +8,17 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import static org.mockito.Mockito.mockStatic;
+
 import java.time.Instant;
+import java.util.UUID;
+
+import net.tfminecraft.simplefactions.managers.FactionManager;
+import net.tfminecraft.simplefactions.identity.Members;
+import net.tfminecraft.simplefactions.mercenary.company.MercenaryCompanies;
+import net.tfminecraft.vehicleframework.vehicles.Vehicle;
+import net.tfminecraft.vfbuilders.core.Blueprint;
+import net.tfminecraft.vfbuilders.loaders.BlueprintLoader;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
@@ -154,6 +164,39 @@ class PreparationFreezeTest {
 		assertTrue(PreparationFreeze.refusal(attacker, "regiments").contains("No new regiments"));
 		assertNull(PreparationFreeze.refusal(outsider, "regiments"));
 		assertNull(PreparationFreeze.freeze((Faction) null, NOW));
+	}
+
+	@Test
+	void onlyResolvedCivilianProjectsIgnoreBuildupAndNeverPostponement() {
+		War war = war();
+		war.setBuildup(true);
+		UUID account = UUID.randomUUID();
+		UUID character = UUID.randomUUID();
+		var provider = new VfBuildersConstructionFreeze();
+		Blueprint plan = mock(Blueprint.class);
+		Vehicle vehicle = mock(Vehicle.class);
+		try (var factions = mockStatic(FactionManager.class);
+				var companies = mockStatic(MercenaryCompanies.class);
+				var plans = mockStatic(BlueprintLoader.class)) {
+			factions.when(() -> FactionManager.getByMember(Members.key(character))).thenReturn(attacker);
+			plans.when(() -> BlueprintLoader.getByString("plan")).thenReturn(plan);
+			assertNotNull(provider.freezeReason(account, character));
+			assertNotNull(provider.freezeReason(account, character, "unknown"));
+			assertNotNull(provider.freezeReason(account, character, "plan"));
+			when(plan.getVehicle()).thenReturn(vehicle);
+			assertNotNull(provider.freezeReason(account, character, "plan"));
+			when(vehicle.isCivilian()).thenReturn(true);
+			assertNull(provider.freezeReason(account, character, "plan"));
+			postpone(war, Instant.now());
+			assertTrue(provider.freezeReason(account, character, "plan").startsWith("battle postponed"));
+			war.setPreparationFrozenUntil(null);
+			War other = war();
+			postpone(other, Instant.now());
+			assertTrue(provider.freezeReason(account, character, "plan").startsWith("battle postponed"));
+			other.setPreparationFrozenUntil(null);
+			war.setFirstBattleStarted(true);
+			assertNull(provider.freezeReason(account, character, "unknown"));
+		}
 	}
 
 	private War war() {

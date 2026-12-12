@@ -15,6 +15,31 @@ import net.tfminecraft.vehicleframework.events.ServerVehicleUseEvent;
 import java.util.UUID;
 
 class ServerVehicleUseTest {
+    @Test void civilianMusterEndsAtCombatAndCannotReopenOnBrokenRaid() {
+        Player player = mock(Player.class);
+        ActiveVehicle vehicle = mock(ActiveVehicle.class);
+        when(vehicle.getUUID()).thenReturn("cart");
+        PlayerVehicleRegistry registry = new PlayerVehicleRegistry();
+        registry.register(new PlayerVehicleRecord(null, "cart", "cart", OwnershipMode.UPKEEP, null, "red"));
+        Battle battle = mock(Battle.class);
+        try (var battles = mockStatic(BattleManager.class); var warbands = mockStatic(WarbandVehicleRules.class)) {
+            warbands.when(() -> WarbandVehicleRules.entryGate(player)).thenReturn(WarbandVehicleRules.EntryGate.MUSTER);
+            assertTrue(BattleVehicleEligibilityService.check(player, vehicle, registry).isDenied());
+            when(vehicle.isCivilian()).thenReturn(true);
+            assertFalse(BattleVehicleEligibilityService.check(player, vehicle, registry).isDenied());
+            battles.when(() -> BattleManager.getBattleByMemberId(player.getUniqueId())).thenReturn(battle);
+            assertFalse(BattleVehicleEligibilityService.check(player, vehicle, registry).isDenied());
+            when(battle.hasStarted()).thenReturn(true);
+            assertTrue(BattleVehicleEligibilityService.check(player, vehicle, registry).isDenied());
+            warbands.when(() -> WarbandVehicleRules.entryGate(player)).thenReturn(WarbandVehicleRules.EntryGate.NONE);
+            assertEquals(BattleVehicleEligibilityService.BattleVehicleEligibilityResult.DENIED_UPKEEP_ONLY,
+                    BattleVehicleEligibilityService.check(player, vehicle, registry));
+            when(battle.hasStarted()).thenReturn(false);
+            warbands.when(() -> WarbandVehicleRules.entryGate(player)).thenReturn(WarbandVehicleRules.EntryGate.BLOCKED);
+            assertTrue(BattleVehicleEligibilityService.check(player, vehicle, registry).isDenied());
+        }
+    }
+
     @Test void optionalRegistration() {
         PluginManager plugins = mock(PluginManager.class);
         Plugin plugin = mock(Plugin.class);
@@ -39,6 +64,7 @@ class ServerVehicleUseTest {
         registry.register(new PlayerVehicleRecord(null, "server-vehicle", "ship", OwnershipMode.UPKEEP, null, "red"));
         Battle battle = mock(Battle.class);
         try (var battles = mockStatic(BattleManager.class); var warbands = mockStatic(WarbandVehicleRules.class)) {
+            warbands.when(() -> WarbandVehicleRules.entryGate(player)).thenReturn(WarbandVehicleRules.EntryGate.NONE);
             assertFalse(BattleVehicleEligibilityService.mayUseServer(player, vehicle));
             assertEquals(BattleVehicleEligibilityService.BattleVehicleEligibilityResult.NOT_CAMPAIGN_BATTLE,
                     BattleVehicleEligibilityService.check(player, vehicle, registry));
@@ -65,6 +91,8 @@ class ServerVehicleUseTest {
             when(side.getId()).thenReturn("ATTACK");
             assertTrue(BattleVehicleEligibilityService.mayUseServer(player, vehicle));
             warbands.when(() -> WarbandVehicleRules.blocksVehicleEntry(player)).thenReturn(true);
+            warbands.when(() -> WarbandVehicleRules.entryGate(player)).thenReturn(WarbandVehicleRules.EntryGate.MUSTER);
+            when(vehicle.isCivilian()).thenReturn(true);
             assertFalse(BattleVehicleEligibilityService.mayUseServer(player, vehicle));
             assertEquals(BattleVehicleEligibilityService.BattleVehicleEligibilityResult.DENIED_PRE_BATTLE_WARBAND,
                     BattleVehicleEligibilityService.check(player, vehicle, registry));
