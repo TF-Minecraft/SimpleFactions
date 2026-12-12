@@ -1,7 +1,8 @@
 package net.tfminecraft.simplefactions.vehicles.battle;
 
 import net.tfminecraft.simplefactions.identity.Members;
-
+import net.tfminecraft.simplefactions.vehicles.CivilianVehicles;
+import net.tfminecraft.simplefactions.vehicles.VehicleRemovals;
 
 import net.tfminecraft.simplefactions.vehicles.registry.PlayerVehicleRegistry;
 import net.tfminecraft.simplefactions.vehicles.registry.PlayerVehicleRecord;
@@ -98,8 +99,8 @@ public final class BattleVehicleEligibilityService {
 		var gate = WarbandVehicleRules.entryGate(player);
 		if (gate != WarbandVehicleRules.EntryGate.NONE) {
 			// A signed-up player can already be on the roster before combat begins.
-			if (gate == WarbandVehicleRules.EntryGate.MUSTER && vehicle.isCivilian()
-					&& !net.tfminecraft.simplefactions.vehicles.VehicleRemovals.isServer(vehicle)
+			if (gate == WarbandVehicleRules.EntryGate.MUSTER && CivilianVehicles.isCivilian(vehicle)
+					&& !VehicleRemovals.isServer(vehicle)
 					&& (battle == null || !battle.hasStarted())) {
 				return BattleVehicleEligibilityResult.NOT_CAMPAIGN_BATTLE;
 			}
@@ -107,7 +108,7 @@ public final class BattleVehicleEligibilityService {
 		}
 		// Upkeep-only vehicles never fight in any battle, staff and event battles included,
 		// whatever staff opened for it.
-		if (!net.tfminecraft.simplefactions.vehicles.VehicleRemovals.isServer(vehicle) && battle != null && registry.getByVehicleUuid(vehicle.getUUID())
+		if (!VehicleRemovals.isServer(vehicle) && battle != null && registry.getByVehicleUuid(vehicle.getUUID())
 				.filter(record -> record.getMode() == OwnershipMode.UPKEEP).isPresent()) {
 			return BattleVehicleEligibilityResult.DENIED_UPKEEP_ONLY;
 		}
@@ -116,7 +117,7 @@ public final class BattleVehicleEligibilityService {
 		}
 		BattleVehicleEligibilityResult override = campaignOverride(player, vehicle, battle);
 		if (override != null) return override;
-		if (net.tfminecraft.simplefactions.vehicles.VehicleRemovals.isServer(vehicle)) {
+		if (VehicleRemovals.isServer(vehicle)) {
 			return BattleVehicleEligibilityResult.DENIED_SERVER_UNASSIGNED;
 		}
 

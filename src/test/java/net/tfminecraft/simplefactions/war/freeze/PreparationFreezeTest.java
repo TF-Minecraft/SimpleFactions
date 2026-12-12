@@ -185,7 +185,8 @@ class PreparationFreezeTest {
 			assertNotNull(provider.freezeReason(account, character, "plan"));
 			when(plan.getVehicle()).thenReturn(vehicle);
 			assertNotNull(provider.freezeReason(account, character, "plan"));
-			when(vehicle.isCivilian()).thenReturn(true);
+			when(vehicle.isCivilian()).thenThrow(new NoSuchMethodError()).thenReturn(true);
+			assertNotNull(provider.freezeReason(account, character, "plan"));
 			assertNull(provider.freezeReason(account, character, "plan"));
 			postpone(war, Instant.now());
 			assertTrue(provider.freezeReason(account, character, "plan").startsWith("battle postponed"));

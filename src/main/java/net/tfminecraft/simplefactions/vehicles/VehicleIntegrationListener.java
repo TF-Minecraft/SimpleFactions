@@ -13,7 +13,6 @@ import org.bukkit.event.Listener;
 import net.tfminecraft.simplefactions.SimpleFactions;
 import net.tfminecraft.simplefactions.identity.Members;
 import net.tfminecraft.simplefactions.war.freeze.PreparationFreeze;
-import net.tfminecraft.simplefactions.war.freeze.VfBuildersConstructionFreeze;
 import net.tfminecraft.simplefactions.war.campaign.runtime.CampaignClock;
 import net.tfminecraft.simplefactions.vehicles.registry.PlayerVehicleRegistry;
 import net.tfminecraft.vfbuilders.core.Blueprint;
@@ -33,7 +32,7 @@ public final class VehicleIntegrationListener implements Listener {
         Blueprint blueprint = event.getBlueprint();
         var now = CampaignClock.now();
         var freeze = PreparationFreeze.freeze(Members.key(constructor), now,
-                VfBuildersConstructionFreeze.isCivilian(blueprint));
+                blueprint != null && CivilianVehicles.isCivilian(blueprint.getVehicle()));
         String frozen = PreparationFreeze.refusal(freeze, "vehicles", now);
         if (frozen != null) {
             event.setCancelled(true);

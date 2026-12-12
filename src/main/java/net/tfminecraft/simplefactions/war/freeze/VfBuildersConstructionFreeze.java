@@ -9,6 +9,7 @@ import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.ServicePriority;
 
 import net.tfminecraft.simplefactions.identity.Members;
+import net.tfminecraft.simplefactions.vehicles.CivilianVehicles;
 import net.tfminecraft.simplefactions.war.campaign.runtime.CampaignClock;
 import net.tfminecraft.tlibs.character.Characters;
 import net.tfminecraft.vfbuilders.api.ConstructionFreeze;
@@ -47,17 +48,12 @@ public final class VfBuildersConstructionFreeze implements ConstructionFreeze {
 		String key = constructorCharacterId == null ? constructorKey(constructorUuid) : Members.key(constructorCharacterId);
 		Blueprint blueprint = blueprintId == null || blueprintId.isBlank() ? null : BlueprintLoader.getByString(blueprintId);
 		Instant now = CampaignClock.now();
-		PreparationFreeze.Freeze freeze = PreparationFreeze.freeze(key, now, isCivilian(blueprint));
+		boolean civilian = blueprint != null && CivilianVehicles.isCivilian(blueprint.getVehicle());
+		PreparationFreeze.Freeze freeze = PreparationFreeze.freeze(key, now, civilian);
 		if (freeze == null) {
 			return null;
 		}
 		return PreparationFreeze.reasonText(freeze, now);
-	}
-
-	/** Only a resolved vehicle definition can exempt a build from buildup. */
-	public static boolean isCivilian(Blueprint blueprint) {
-		var vehicle = blueprint == null ? null : blueprint.getVehicle();
-		return vehicle != null && vehicle.isCivilian();
 	}
 
 	/** Projects belong to accounts: the character playing now, else the account's legacy heir. */

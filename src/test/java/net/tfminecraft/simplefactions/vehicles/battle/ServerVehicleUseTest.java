@@ -25,7 +25,8 @@ class ServerVehicleUseTest {
         try (var battles = mockStatic(BattleManager.class); var warbands = mockStatic(WarbandVehicleRules.class)) {
             warbands.when(() -> WarbandVehicleRules.entryGate(player)).thenReturn(WarbandVehicleRules.EntryGate.MUSTER);
             assertTrue(BattleVehicleEligibilityService.check(player, vehicle, registry).isDenied());
-            when(vehicle.isCivilian()).thenReturn(true);
+            when(vehicle.isCivilian()).thenThrow(new NoSuchMethodError()).thenReturn(true);
+            assertTrue(BattleVehicleEligibilityService.check(player, vehicle, registry).isDenied());
             assertFalse(BattleVehicleEligibilityService.check(player, vehicle, registry).isDenied());
             battles.when(() -> BattleManager.getBattleByMemberId(player.getUniqueId())).thenReturn(battle);
             assertFalse(BattleVehicleEligibilityService.check(player, vehicle, registry).isDenied());
