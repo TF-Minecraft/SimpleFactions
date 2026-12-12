@@ -111,7 +111,7 @@ public final class BattleVehicleEligibilityService {
 		return checkBattle(player, vehicle, registry, battle);
 	}
 
-	private static BattleVehicleEligibilityResult checkBattle(Player player, ActiveVehicle vehicle,
+	static BattleVehicleEligibilityResult checkBattle(Player player, ActiveVehicle vehicle,
 			PlayerVehicleRegistry registry, Battle battle) {
 		// Upkeep-only vehicles never fight in any battle, staff and event battles included,
 		// whatever staff opened for it.
@@ -240,9 +240,13 @@ public final class BattleVehicleEligibilityService {
 				if (!CivilianVehicles.isCivilian(vehicle) || VehicleRemovals.isServer(vehicle)) continue;
 				// Raid launch can still report MUSTER here. Apply the starting battle's rules directly.
 				var result = checkBattle(player, vehicle, registry, battle);
-				if (!result.isDenied() || vehicle.isAirborne()) continue;
-				vehicle.dismountPassenger(player, false);
-				player.sendMessage(Messages.forResult(result));
+				if (!result.isDenied()) continue;
+				if (vehicle.isAirborne()) {
+					new AirborneBattleExit(battle, player, vehicle, registry).start(result);
+				} else {
+					vehicle.dismountPassenger(player, false);
+					player.sendMessage(Messages.forResult(result));
+				}
 			}
 		}
 
