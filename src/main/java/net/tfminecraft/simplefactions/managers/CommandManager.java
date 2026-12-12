@@ -110,6 +110,9 @@ public class CommandManager implements Listener, CommandExecutor{
 			if (Members.key(p) != null && net.tfminecraft.simplefactions.guild.LeaderlessGuilds.handles(cmd.getName(), args)) {
 				return net.tfminecraft.simplefactions.guild.LeaderlessGuilds.handle(p, args);
 			}
+			if (Members.key(p) != null && net.tfminecraft.simplefactions.guild.GuildAssignments.handles(cmd.getName(), args)) {
+				return net.tfminecraft.simplefactions.guild.GuildAssignments.handle(p, args);
+			}
 			if((cmd.getName().equalsIgnoreCase(cmd1) || cmd.getName().equalsIgnoreCase(cmd2)) && args.length < 1) {
 				p.sendMessage("§a[SimpleFactions]§c Error with command format, use the gameplay guide for a list of commands");
 				return true;
@@ -149,7 +152,12 @@ public class CommandManager implements Listener, CommandExecutor{
 				f.getGuildHandler().addGuild(guild);
 				p.sendMessage("§aGuild "+guild.getName()+" §acreated!");
 				return true;
-			} else if(cmd.getName().equalsIgnoreCase(cmd2) && args[0].equalsIgnoreCase("delete") && args.length == 2) {
+			} else if(cmd.getName().equalsIgnoreCase(cmd2) && args[0].equalsIgnoreCase("delete") && (args.length == 2 || args.length == 3)) {
+				if(args.length == 3 && !args[2].equalsIgnoreCase("confirm")) {
+					p.sendMessage("§cUsage: §e/guild delete <guild id> [confirm]");
+					return true;
+				}
+				boolean confirmed = args.length == 3;
 				String id = Formatter.formatId(args[1]);
 				Guild guild = FactionManager.getGuildByString(id);
 				if(guild == null) {
@@ -164,6 +172,7 @@ public class CommandManager implements Listener, CommandExecutor{
 					p.sendMessage("§cYou cannot delete the base guild of a faction");
 					return true;
 				}
+				double leftover = guild.getBank() != null ? guild.getBank().getWealth() : 0.0;
 				// Administrators may remove an unsettled guild, but leaders must settle it first.
 				if(!Permissions.isAdmin(sender)) {
 					if(net.tfminecraft.simplefactions.vehicles.upkeep.UpkeepGuildChanges.holdsVehicles(guild)) {
@@ -176,17 +185,30 @@ public class CommandManager implements Listener, CommandExecutor{
 						p.sendMessage("§cCannot delete a guild that is in bankruptcy!");
 						return true;
 					}
-					if(guild.getBank() != null && guild.getBank().getWealth() > 0) {
-						p.sendMessage("§cCannot delete a guild while the bank balance is above 0");
-						return true;
-					}
 					if(!guild.getLoanHandler().getLoansTaken().isEmpty()) {
 						p.sendMessage("§cCannot delete a guild with active loans");
 						return true;
 					}
+					if(leftover > 0 && !confirmed) {
+						p.sendMessage("§cWarning: §e" + guild.getName() + " §cstill has §e"
+								+ Formatter.formatMoney(leftover) + "d §cin its bank! Disbanding will permanently forfeit this balance.");
+						p.sendMessage("§cRun §e/guild delete " + guild.getId() + " confirm §cto disband anyway.");
+						return true;
+					}
+				}
+				if(leftover > 0) {
+					if(net.tfminecraft.simplefactions.economy.EconomyRuntime.ready() || !Permissions.isAdmin(sender)) {
+						if(!TreasuryActions.burn(p, "Guild disband forfeiture", java.util.Map.of(guild, leftover))) {
+							return true;
+						}
+					}
+					logDisbandForfeiture("Guild", guild.getId(), guild.getName(), p, leftover);
 				}
 				net.tfminecraft.simplefactions.vehicles.upkeep.UpkeepGuildChanges.disbanded(guild);
 				guild.getFaction().getGuildHandler().removeGuild(guild.getId());
+				if(guild.getBank() != null) {
+					BankManager.banks.remove(guild.getBank());
+				}
 				guild.getFaction().getProvinceHandler().revalidateClaims();
 				for(String member : guild.getMembers()) {
 					Player pl = Members.player(member);
@@ -197,6 +219,9 @@ public class CommandManager implements Listener, CommandExecutor{
 					guild.getFaction().addMember(member);
 				}
 				p.sendMessage("§cGuild "+guild.getName()+" §cdeleted!");
+				if(leftover > 0) {
+					p.sendMessage("§e" + Formatter.formatMoney(leftover) + "d §cwas forfeited from its bank.");
+				}
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd2) && args[0].equalsIgnoreCase("dummyLeader") && args.length == 1) {
 				Guild guild = FactionManager.getGuildByMember(Members.key(p));
@@ -958,12 +983,23 @@ public class CommandManager implements Listener, CommandExecutor{
 			        p.sendMessage("§cYou need to be a faction leader to change colour");
 			    }
 			    return true;
-			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("delete") && args.length == 2) {
+			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("delete") && (args.length == 2 || args.length == 3)) {
+				if(args.length == 3 && !args[2].equalsIgnoreCase("confirm")) {
+					p.sendMessage("§cUsage: §e/faction delete <faction id> [confirm]");
+					return true;
+				}
+				boolean confirmed = args.length == 3;
 				Faction f = FactionManager.getByString(args[1]);
 				if(f == null) {
 					p.sendMessage("§a[SimpleFactions]§c Error! faction does not exist!");
 					return true;
 				}
+				java.util.Map<Guild, Double> leftoverByGuild = collectFactionLeftoverBanks(f);
+				double totalLeftover = 0.0;
+				for(double amount : leftoverByGuild.values()) {
+					totalLeftover += amount;
+				}
+				totalLeftover = Formatter.formatDouble(totalLeftover);
 				if(!Permissions.isAdmin(sender)) {
 					if(!f.getMembers().contains(Members.key(p))) {
 						p.sendMessage("§cCannot delete a faction you are not part of!");
@@ -981,22 +1017,44 @@ public class CommandManager implements Listener, CommandExecutor{
 						p.sendMessage("§cOnly the faction leader can delete the faction!");
 						return true;
 					}
-					if(f.getBank() != null && f.getBank().getWealth() > 0){
-						p.sendMessage("§cCannot delete a faction while the bank balance is above 0");
+					if(totalLeftover > 0 && !confirmed) {
+						p.sendMessage("§cWarning: §e" + f.getName() + " §cstill has §e"
+								+ Formatter.formatMoney(totalLeftover) + "d §cin its bank"
+								+ (leftoverByGuild.size() > 1 ? "s" : "")
+								+ "! Disbanding will permanently forfeit this balance.");
+						p.sendMessage("§cRun §e/faction delete " + f.getId() + " confirm §cto disband anyway.");
 						return true;
 					}
 				}
 				FactionDeleteEvent factionDeleteEvent = new FactionDeleteEvent(p, f);
 				Bukkit.getPluginManager().callEvent(factionDeleteEvent);
 				if(!factionDeleteEvent.isCancelled()) {
+					if(totalLeftover > 0) {
+						if(net.tfminecraft.simplefactions.economy.EconomyRuntime.ready() || !Permissions.isAdmin(sender)) {
+							if(!TreasuryActions.burn(p, "Faction disband forfeiture", leftoverByGuild)) {
+								return true;
+							}
+						}
+						logDisbandForfeiture("Faction", f.getId(), f.getName(), p, totalLeftover);
+					}
 					FactionManager.deleteFaction(f);
 					if(f.getBank() != null) {
 						BankManager.banks.remove(f.getBank());
+					}
+					if(f.getGuildHandler() != null) {
+						for(Guild g : f.getGuildHandler().getGuilds()) {
+							if(g != null && g.getBank() != null) {
+								BankManager.banks.remove(g.getBank());
+							}
+						}
 					}
 					for(Faction fac : FactionManager.factions) {
 						if(fac.getRelations().containsKey(f.getId())) fac.getRelations().remove(f.getId());
 					}
 					p.sendMessage("§aFaction "+f.getName()+" §adeleted!");
+					if(totalLeftover > 0) {
+						p.sendMessage("§e" + Formatter.formatMoney(totalLeftover) + "d §awas forfeited from bank.");
+					}
 				}
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("list") && args.length == 1) {
@@ -1361,6 +1419,8 @@ public class CommandManager implements Listener, CommandExecutor{
 					p.sendMessage("§cYou need to be a faction leader to withdraw from the faction bank");
 				}
 				return true;
+			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("donate")) {
+				return donateToGuild(p, args);
 			}
 			if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("addprestigemodifier") && args.length == 4) {
 				if(!Permissions.isAdmin(sender)) {
@@ -2069,6 +2129,109 @@ public class CommandManager implements Listener, CommandExecutor{
 			p.sendMessage("§a[SimpleFactions]§c Error with command format, use the gameplay guide for a list of commands");
 		}
 		return false;
+	}
+
+	private boolean donateToGuild(Player p, String[] args) {
+		if(args.length != 3) {
+			p.sendMessage("§cUsage: §e/faction donate <guild id> <amount>");
+			return true;
+		}
+		Faction f = FactionManager.getByLeader(Members.key(p));
+		if(f == null) {
+			p.sendMessage("§cYou need to be a faction leader to donate to a guild");
+			return true;
+		}
+		String guildId = Formatter.formatId(args[1]);
+		Guild found = FactionManager.getGuildByString(guildId);
+		if(found == null && !guildId.equals(args[1])) {
+			found = FactionManager.getGuildByString(args[1]);
+		}
+		final Guild target = found;
+		if(target == null) {
+			p.sendMessage("§cNo guild by the id " + args[1]);
+			return true;
+		}
+		if(target.getFaction() != f) {
+			p.sendMessage("§c" + target.getName() + " §cis not a guild in your faction");
+			return true;
+		}
+		if(target.isBase()) {
+			p.sendMessage("§cCannot donate to the faction's own base guild");
+			return true;
+		}
+		Bank factionBank = f.getBank();
+		if(factionBank == null) {
+			p.sendMessage("§cYour faction has not established a bank");
+			return true;
+		}
+		Bank guildBank = target.getBank();
+		if(guildBank == null) {
+			p.sendMessage("§c" + target.getName() + " §chas not established a bank");
+			return true;
+		}
+		Double parsed = BankAmount.parse(args[2]);
+		if(parsed == null) {
+			p.sendMessage("§cEnter a positive amount in whole cents, such as 10 or 2.50");
+			return true;
+		}
+		double amount = parsed;
+		if(factionBank.getWealth() < amount) {
+			p.sendMessage("§cNot enough funds in the faction bank");
+			return true;
+		}
+		if(!net.tfminecraft.simplefactions.guild.income.FactionGuildDonation.donate(
+				p, f.getOrCreateMainGuild(), target, amount)) {
+			return true;
+		}
+		p.sendMessage("§e============§6[Bank Report]§e==============");
+		p.sendMessage(StringFormatter.formatHex("#6ab05aDonated to " + target.getName() + ": #b39122"
+				+ Formatter.formatMoney(amount) + "#dbaf1dd"));
+		p.sendMessage(StringFormatter.formatHex("#3ce8c9New Faction Balance: #b39122"
+				+ Formatter.formatMoney(factionBank.getWealth()) + "#dbaf1dd"));
+		p.sendMessage(StringFormatter.formatHex("#3ce8c9New Guild Balance: #b39122"
+				+ Formatter.formatMoney(guildBank.getWealth()) + "#dbaf1dd"));
+		p.sendMessage("§e=====================================");
+		p.playSound(p, Sound.BLOCK_NOTE_BLOCK_CHIME, 1f, 1f);
+		String targetLeader = target.getLeader();
+		if(targetLeader != null && !targetLeader.isBlank() && !Members.is(p, targetLeader)) {
+			Members.online(targetLeader).ifPresent(online -> online.sendMessage(
+					"§a" + f.getName() + " §adonated §e" + Formatter.formatMoney(amount)
+							+ "d §ato " + target.getName() + "§a's bank."));
+		}
+		return true;
+	}
+
+	private static java.util.Map<Guild, Double> collectFactionLeftoverBanks(Faction f) {
+		java.util.Map<Guild, Double> leftovers = new java.util.LinkedHashMap<>();
+		if(f.getGuildHandler() != null) {
+			for(Guild g : f.getGuildHandler().getGuilds()) {
+				if(g != null && g.getBank() != null) {
+					double wealth = g.getBank().getWealth();
+					if(wealth > 0) {
+						leftovers.put(g, wealth);
+					}
+				}
+			}
+		}
+		if(leftovers.isEmpty() && f.getBank() != null && f.getBank().getWealth() > 0) {
+			Guild main = f.getOrCreateMainGuild();
+			if(main != null) {
+				leftovers.put(main, f.getBank().getWealth());
+			}
+		}
+		return leftovers;
+	}
+
+	private static void logDisbandForfeiture(String kind, String id, String name, Player actor, double amount) {
+		SimpleFactions instance = SimpleFactions.getInstance();
+		if(instance == null || instance.getLogger() == null) return;
+		String actorName = actor == null ? "unknown" : actor.getName();
+		String actorKey = actor == null ? null : Members.key(actor);
+		String actorLabel = actorKey != null && !actorKey.equals(actorName)
+				? actorName + " (" + actorKey + ")"
+				: actorName;
+		instance.getLogger().info("[Disband] " + kind + " " + id + " (" + name + ") disbanded by "
+				+ actorLabel + " with " + Formatter.formatMoney(amount) + "d forfeited from bank.");
 	}
 
 	private boolean addGuildBank(CommandSender sender, String[] args) {

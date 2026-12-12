@@ -45,12 +45,23 @@ public class PlayerManager implements Listener{
     /** A character is active once it is played, which is usually after the join. */
     @EventHandler
     public void characterStart(net.tfminecraft.tlibs.character.CharacterSessionStartEvent e) {
+        FactionManager.clearOverProvinceCapWarning(e.getPlayer().getUniqueId());
         net.tfminecraft.simplefactions.inactivity.InactivityService.onLogin(e.getPlayer());
         net.tfminecraft.simplefactions.war.notice.WarNotices.deliver(e.getPlayer());
         net.tfminecraft.simplefactions.war.campaign.vote.BattleVoteReminders.onCharacterStart(
                 e.getPlayer(), net.tfminecraft.simplefactions.war.campaign.runtime.CampaignClock.now());
         net.tfminecraft.simplefactions.war.campaign.vote.InstallationPickReminders.onCharacterStart(
                 e.getPlayer(), net.tfminecraft.simplefactions.war.campaign.runtime.CampaignClock.now());
+    }
+
+    @EventHandler
+    public void characterEnd(net.tfminecraft.tlibs.character.CharacterSessionEndEvent e) {
+        FactionManager.clearOverProvinceCapWarning(e.getPlayer().getUniqueId());
+    }
+
+    @EventHandler
+    public void quitEvent(org.bukkit.event.player.PlayerQuitEvent e) {
+        FactionManager.clearOverProvinceCapWarning(e.getPlayer().getUniqueId());
     }
 
     //Loans and stuff

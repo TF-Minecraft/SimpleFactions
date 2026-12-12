@@ -163,6 +163,44 @@ public final class TreasuryActions {
         history(plan, guild, "Compensation", amount);
         return plan.commit(null);
     }
+    public static boolean donateToGuild(Player actor, Guild mainGuild, Guild targetGuild, double amount) {
+        if (!EconomyRuntime.ready()) return unavailable(actor);
+        if (actor == null || mainGuild == null || targetGuild == null || !mainGuild.isBase() || targetGuild.isBase()) return false;
+        if (mainGuild.getFaction() == null || mainGuild.getFaction() != targetGuild.getFaction()) return false;
+        if (!mainGuild.getFaction().isLeader(actor)) return false;
+        if (mainGuild.getBank() == null || targetGuild.getBank() == null || targetGuild.getLedger() == null) return false;
+        if (net.tfminecraft.simplefactions.utils.BankAmount.parse(Double.toString(amount)) == null) return false;
+        long cents = Money.cents(amount);
+        if (cents <= 0 || mainGuild.getBank().getWealth() < amount) return false;
+        Plan plan = new Plan(newId(), "Faction donation to guild", actor, mainGuild, targetGuild)
+                .transfer(account(mainGuild), account(targetGuild), cents);
+        String label = mainGuild.getFaction().getName();
+        if (label == null || label.isBlank()) label = mainGuild.getFaction().getId();
+        history(plan, targetGuild, label, amount);
+        return plan.commit(actor);
+    }
+    public static boolean burn(Player actor, String reason, java.util.Map<Guild, Double> amounts) {
+        if (amounts == null || amounts.isEmpty()) return true;
+        if (!EconomyRuntime.ready()) return unavailable(actor);
+        java.util.List<Guild> participants = new ArrayList<>();
+        java.util.List<java.util.Map.Entry<Guild, Long>> burns = new ArrayList<>();
+        for (java.util.Map.Entry<Guild, Double> entry : amounts.entrySet()) {
+            Guild guild = entry.getKey();
+            Double value = entry.getValue();
+            if (guild == null || value == null || !Double.isFinite(value) || value <= 0) continue;
+            long cents = Money.cents(value);
+            if (cents <= 0) continue;
+            participants.add(guild);
+            burns.add(java.util.Map.entry(guild, cents));
+        }
+        if (burns.isEmpty()) return true;
+        Player planActor = actor != null && Members.session(actor).isPresent() ? actor : null;
+        Plan plan = new Plan(newId(), reason, planActor, participants.toArray(new Guild[0]));
+        for (java.util.Map.Entry<Guild, Long> entry : burns) {
+            plan.transfer(account(entry.getKey()), Denars.MINT, entry.getValue());
+        }
+        return plan.commit(actor);
+    }
     public static boolean branch(Player actor, Guild guild, Branch branch, boolean upgrade, String id) {
         if (!EconomyRuntime.ready() || !guild.isLeader(actor)) return unavailable(actor);
         if (!upgrade && branch.getLevel() == 0) return false;
