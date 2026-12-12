@@ -119,10 +119,77 @@ class GuildAssignmentsTest {
 
     @Test
     void rollsBackMembershipWhenDurableSaveFails() {
+        smiths.invite(offlineMember);
+        Guild base = realm.getOrCreateMainGuild();
+        base.invite(offlineMember);
+        base.offerLeadership(offlineMember);
+        base.restoreDividendEligible(offlineMember);
         saveFailures = 1;
         assertTrue(run(rulerPlayer, "assign", "smiths", "Offline", "Cora"));
         verify(rulerPlayer).sendMessage(contains("Could not save"));
         assertFalse(smiths.isMember(offlineMember));
-        assertTrue(realm.getOrCreateMainGuild().isMember(offlineMember));
+        assertTrue(base.isMember(offlineMember));
+        assertTrue(smiths.isInvited(offlineMember));
+        assertTrue(base.isInvited(offlineMember));
+        assertTrue(base.getDividendEligibleSnapshot().contains(offlineMember));
+        assertTrue(offlineMember.equals(base.getLeaderOffer()));
+    }
+
+    @Test
+    void coversUsageClosingUnknownMemberAlreadyInGuildNotificationsAndCandidates() {
+        assertTrue(run(rulerPlayer, "assign", "smiths"));
+        verify(rulerPlayer).sendMessage(contains("Usage:"));
+
+        assertTrue(run(rulerPlayer, "assign", "missing", "Offline", "Cora"));
+        verify(rulerPlayer).sendMessage(contains("No guild by the id missing"));
+
+        assertTrue(run(rulerPlayer, "assign", "smiths", "Nobody"));
+        verify(rulerPlayer).sendMessage(contains("not a member of"));
+
+        // Notify both target guild leader and previous guild leader when online.
+        Player smithLeadPlayer = fixture.player("borin");
+        characters.play(smithLeadPlayer, smithLeader);
+        Player bakerLeadPlayer = fixture.player("eve");
+        characters.play(bakerLeadPlayer, bakers.getLeader());
+
+        assertTrue(run(rulerPlayer, "assign", "smiths", "Online", "Dax"));
+        verify(smithLeadPlayer).sendMessage(contains("assigned Online Dax"));
+
+        // Already in guild.
+        assertTrue(run(rulerPlayer, "assign", "smiths", "Online", "Dax"));
+        verify(rulerPlayer).sendMessage(contains("already in"));
+
+        // Move from smiths to bakers notifies both guild leaders.
+        assertTrue(run(rulerPlayer, "assign", "bakers", "Online", "Dax"));
+        verify(bakerLeadPlayer).sendMessage(contains("assigned Online Dax"));
+        verify(smithLeadPlayer).sendMessage(contains("moved Online Dax"));
+
+        // Closing realm check.
+        try (var closing = org.mockito.Mockito.mockStatic(HeldRealms.class)) {
+            closing.when(() -> HeldRealms.isClosing(realm)).thenReturn(true);
+            assertTrue(run(rulerPlayer, "assign", "smiths", "Offline", "Cora"));
+            verify(rulerPlayer).sendMessage(HeldRealms.CLOSING);
+        }
+
+        // Candidates + TabCompletion coverage.
+        var candidates = GuildAssignments.candidates(realm, smiths);
+        assertTrue(candidates.contains("Offline Cora"));
+        assertTrue(GuildAssignments.candidates(null, smiths).isEmpty());
+
+        var tab = new net.tfminecraft.simplefactions.utils.TabCompletion();
+        Command cmd = mock(Command.class);
+        when(cmd.getName()).thenReturn("faction");
+        assertTrue(tab.onTabComplete(rulerPlayer, cmd, "faction", new String[] {"assign", "sm"}).contains("smiths"));
+        assertTrue(tab.onTabComplete(rulerPlayer, cmd, "faction", new String[] {"assign", "smiths", "Off"}).contains("Offline Cora"));
+        assertTrue(tab.onTabComplete(rulerPlayer, cmd, "faction", new String[] {"assign", "missing", ""}).isEmpty());
+        assertTrue(tab.onTabComplete(rulerPlayer, cmd, "faction", new String[] {"donate", "sm"}).contains("smiths"));
+        assertTrue(tab.onTabComplete(rulerPlayer, cmd, "faction", new String[] {"donate", "smiths", ""}).isEmpty());
+
+        // Exception during save is caught and rolled back.
+        databases.close();
+        databases = mockConstruction(Database.class,
+                (db, ctx) -> when(db.saveFactionDurably(any())).thenThrow(new RuntimeException("boom")));
+        assertTrue(run(rulerPlayer, "assign", "smiths", "Offline", "Cora"));
+        assertFalse(smiths.isMember(offlineMember));
     }
 }

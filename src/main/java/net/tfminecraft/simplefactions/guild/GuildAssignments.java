@@ -42,11 +42,7 @@ public final class GuildAssignments {
             return true;
         }
         String guildId = Formatter.formatId(args[1]);
-        Guild found = FactionManager.getGuildByString(guildId);
-        if (found == null && !guildId.equals(args[1])) {
-            found = FactionManager.getGuildByString(args[1]);
-        }
-        final Guild guild = found;
+        final Guild guild = FactionManager.getGuildByString(guildId);
         if (guild == null) {
             p.sendMessage("§cNo guild by the id " + args[1]);
             return true;
@@ -118,19 +114,27 @@ public final class GuildAssignments {
      */
     static String move(Faction faction, Guild previous, Guild guild, String target) {
         int index = previous == null ? -1 : previous.getMembers().indexOf(target);
+        boolean hadDestInvite = guild.isInvited(target);
+        boolean hadPrevInvite = previous != null && previous != guild && previous.isInvited(target);
+        boolean hadPrevDividend = previous != null && previous != guild && previous.getDividendEligibleSnapshot().contains(target);
+        boolean hadPrevOffer = previous != null && previous != guild && target.equals(previous.getLeaderOffer());
         if (previous != null && previous != guild) {
             previous.kick(target);
+            previous.forgetDeparted(target);
         }
         guild.addMember(target);
         if (!save(faction)) {
             guild.kick(target);
-            if (previous != null && previous != guild && index >= 0 && !previous.isMember(target)) {
-                previous.getMembers().add(Math.min(index, previous.getMembers().size()), target);
+            if (hadDestInvite) guild.invite(target);
+            if (previous != null && previous != guild) {
+                if (index >= 0 && !previous.isMember(target)) {
+                    previous.getMembers().add(Math.min(index, previous.getMembers().size()), target);
+                }
+                if (hadPrevInvite) previous.invite(target);
+                if (hadPrevDividend) previous.restoreDividendEligible(target);
+                if (hadPrevOffer) previous.offerLeadership(target);
             }
             return "§cCould not save " + faction.getName() + "§c; nothing was changed";
-        }
-        if (previous != null && previous != guild) {
-            previous.forgetDeparted(target);
         }
         faction.updatePrestige();
         return null;

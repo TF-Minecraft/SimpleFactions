@@ -131,4 +131,49 @@ class DisbandLeftoverBankTest {
         assertTrue(!BankManager.banks.contains(smiths.getBank()));
         assertTrue(logMessages.stream().anyMatch(m -> m.contains("[Disband] Faction realm") && m.contains("251.00d")));
     }
+
+    @Test
+    void coversDeleteTabCompletionForceDeleteAndBurnGuards() {
+        TestTreasuries.set(realm.getBank(), 15.0);
+        TestTreasuries.set(smiths.getBank(), 20.0);
+        var tab = new net.tfminecraft.simplefactions.utils.TabCompletion();
+        Command fCmd = mock(Command.class);
+        when(fCmd.getName()).thenReturn("faction");
+        Command gCmd = mock(Command.class);
+        when(gCmd.getName()).thenReturn("guild");
+
+        assertEquals(List.of("confirm"), tab.onTabComplete(rulerPlayer, fCmd, "faction", new String[] {"delete", "realm", "co"}));
+        assertEquals(List.of("confirm"), tab.onTabComplete(guildLeaderPlayer, gCmd, "guild", new String[] {"delete", "smiths", "co"}));
+        assertTrue(tab.onTabComplete(rulerPlayer, fCmd, "faction", new String[] {"delete", "realm", "no"}).isEmpty());
+
+        // Invalid 3rd arg on faction delete.
+        assertTrue(run(rulerPlayer, "faction", "delete", "realm", "nope"));
+        verify(rulerPlayer).sendMessage(contains("/faction delete <faction id> [confirm]"));
+
+        // Burn guards: empty map, non-positive entries, economy offline.
+        assertTrue(net.tfminecraft.simplefactions.economy.TreasuryActions.burn(rulerPlayer, "empty", java.util.Map.of()));
+        assertTrue(net.tfminecraft.simplefactions.economy.TreasuryActions.burn(rulerPlayer, "zero", java.util.Map.of(smiths, 0.0)));
+        net.tfminecraft.simplefactions.economy.EconomyRuntime.failClosed(new RuntimeException("test"));
+        assertTrue(run(rulerPlayer, "faction", "delete", "realm", "confirm"));
+        verify(rulerPlayer).sendMessage(contains("treasury is not ready"));
+        assertTrue(run(guildLeaderPlayer, "guild", "delete", "smiths", "confirm"));
+        assertNotNull(FactionManager.getByString("realm"));
+
+        // Admin forcedelete when economy is offline logs unburned and deletes faction.
+        when(rulerPlayer.hasPermission("simplefactions.admin")).thenReturn(true);
+        assertTrue(run(rulerPlayer, "faction", "forcedelete", "realm"));
+        assertNull(FactionManager.getByString("realm"));
+        assertTrue(logMessages.stream().anyMatch(m -> m.contains("left unburned in ledger")));
+        net.tfminecraft.simplefactions.economy.EconomyRuntime.recovered();
+    }
+
+    @Test
+    void forceDeleteWithReadyEconomyBurnsLeftoverBalances() {
+        TestTreasuries.set(realm.getBank(), 40.0);
+        when(rulerPlayer.hasPermission("simplefactions.admin")).thenReturn(true);
+        assertTrue(run(rulerPlayer, "faction", "forcedelete", "realm"));
+        assertNull(FactionManager.getByString("realm"));
+        assertEquals(0.0, realm.getBank().getWealth(), 1e-9);
+        assertTrue(logMessages.stream().anyMatch(m -> m.contains("[Disband] Faction realm") && m.contains("40.00d forfeited")));
+    }
 }

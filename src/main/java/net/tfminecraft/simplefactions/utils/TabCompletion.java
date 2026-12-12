@@ -588,9 +588,7 @@ public class TabCompletion implements TabCompleter{
 			if(sender instanceof Player p){
 				Faction f = FactionManager.getByLeader(Members.key(p));
 				if(f != null) {
-					String guildId = Formatter.formatId(args[1]);
-					Guild g = FactionManager.getGuildByString(guildId);
-					if(g == null && !guildId.equals(args[1])) g = FactionManager.getGuildByString(args[1]);
+					Guild g = FactionManager.getGuildByString(Formatter.formatId(args[1]));
 					if(g != null && g.getFaction() == f) {
 						return Members.completions(net.tfminecraft.simplefactions.guild.GuildAssignments.candidates(f, g), afterFirst(args));
 					}

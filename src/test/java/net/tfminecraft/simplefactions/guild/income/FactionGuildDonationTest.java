@@ -96,6 +96,49 @@ class FactionGuildDonationTest {
         verify(rulerPlayer).sendMessage(contains("not a guild in your faction"));
 
         assertFalse(FactionGuildDonation.donate(rulerPlayer, realm.getOrCreateMainGuild(), foreign, 10));
+        assertFalse(FactionGuildDonation.donate(null, realm.getOrCreateMainGuild(), smiths, 10));
+        assertFalse(FactionGuildDonation.donate(rulerPlayer, smiths, smiths, 10));
+        assertFalse(FactionGuildDonation.donate(rulerPlayer, realm.getOrCreateMainGuild(), realm.getOrCreateMainGuild(), 10));
+        assertFalse(FactionGuildDonation.donate(rulerPlayer, realm.getOrCreateMainGuild(), smiths, 0));
+        assertFalse(FactionGuildDonation.donate(rulerPlayer, realm.getOrCreateMainGuild(), smiths, 600));
+
+        // Command edge cases: usage, unknown guild, missing banks.
+        assertTrue(run(rulerPlayer, "donate", "smiths"));
+        verify(rulerPlayer).sendMessage(contains("Usage:"));
+        assertTrue(run(rulerPlayer, "donate", "missing", "10"));
+        verify(rulerPlayer).sendMessage(contains("No guild by the id missing"));
+
+        var savedGuildBank = smiths.getBank();
+        smiths.setBank(null);
+        assertTrue(run(rulerPlayer, "donate", "smiths", "10"));
+        verify(rulerPlayer).sendMessage(contains("has not established a bank"));
+        assertFalse(FactionGuildDonation.donate(rulerPlayer, realm.getOrCreateMainGuild(), smiths, 10));
+        smiths.setBank(savedGuildBank);
+
+        var savedFactionBank = realm.getOrCreateMainGuild().getBank();
+        realm.getOrCreateMainGuild().setBank(null);
+        assertTrue(run(rulerPlayer, "donate", "smiths", "10"));
+        verify(rulerPlayer).sendMessage(contains("Your faction has not established a bank"));
+        realm.getOrCreateMainGuild().setBank(savedFactionBank);
+
+        // TreasuryActions guards when economy is not ready or invalid args.
+        net.tfminecraft.simplefactions.economy.EconomyRuntime.failClosed(new RuntimeException("test"));
+        assertTrue(run(rulerPlayer, "donate", "smiths", "10"));
+        assertFalse(net.tfminecraft.simplefactions.economy.TreasuryActions.donateToGuild(
+                rulerPlayer, realm.getOrCreateMainGuild(), smiths, 10));
+        net.tfminecraft.simplefactions.economy.EconomyRuntime.recovered();
+
+        assertFalse(net.tfminecraft.simplefactions.economy.TreasuryActions.donateToGuild(
+                null, realm.getOrCreateMainGuild(), smiths, 10));
+        assertFalse(net.tfminecraft.simplefactions.economy.TreasuryActions.donateToGuild(
+                memberPlayer, realm.getOrCreateMainGuild(), smiths, 10));
+        assertFalse(net.tfminecraft.simplefactions.economy.TreasuryActions.donateToGuild(
+                rulerPlayer, realm.getOrCreateMainGuild(), foreign, 10));
+        assertFalse(net.tfminecraft.simplefactions.economy.TreasuryActions.donateToGuild(
+                rulerPlayer, realm.getOrCreateMainGuild(), smiths, -1));
+        assertFalse(net.tfminecraft.simplefactions.economy.TreasuryActions.donateToGuild(
+                rulerPlayer, realm.getOrCreateMainGuild(), smiths, 999));
+
         assertEquals(500.0, realm.getBank().getWealth(), 1e-9);
         assertEquals(50.0, smiths.getBank().getWealth(), 1e-9);
         assertTrue(smiths.getLedger().getHistory().getDepositsToday().isEmpty());

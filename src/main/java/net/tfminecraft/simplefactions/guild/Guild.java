@@ -508,6 +508,10 @@ public class Guild {
         if (key.equals(leaderOffer)) leaderOffer = null;
     }
 
+    void restoreDividendEligible(String key) {
+        if (key != null && !dividendEligible.contains(key)) dividendEligible.add(key);
+    }
+
     public String getLeader() { return isBase() ? host.getLeader() : leader; }
 
     /** Last known roleplay name of the leader; a realm's own guild shares the realm's. */

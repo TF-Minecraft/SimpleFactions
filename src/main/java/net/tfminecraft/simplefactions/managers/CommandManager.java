@@ -2156,11 +2156,7 @@ public class CommandManager implements Listener, CommandExecutor{
 			return true;
 		}
 		String guildId = Formatter.formatId(args[1]);
-		Guild found = FactionManager.getGuildByString(guildId);
-		if(found == null && !guildId.equals(args[1])) {
-			found = FactionManager.getGuildByString(args[1]);
-		}
-		final Guild target = found;
+		final Guild target = FactionManager.getGuildByString(guildId);
 		if(target == null) {
 			p.sendMessage("§cNo guild by the id " + args[1]);
 			return true;
