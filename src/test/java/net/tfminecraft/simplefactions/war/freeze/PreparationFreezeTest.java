@@ -180,6 +180,8 @@ class PreparationFreezeTest {
 				var plans = mockStatic(BlueprintLoader.class)) {
 			factions.when(() -> FactionManager.getByMember(Members.key(character))).thenReturn(attacker);
 			plans.when(() -> BlueprintLoader.getByString("plan")).thenReturn(plan);
+			assertTrue(PreparationFreeze.refusalForMember(Members.key(character), "vehicles")
+					.contains("No new vehicles"));
 			assertNotNull(provider.freezeReason(account, character));
 			assertNotNull(provider.freezeReason(account, character, "unknown"));
 			assertNotNull(provider.freezeReason(account, character, "plan"));

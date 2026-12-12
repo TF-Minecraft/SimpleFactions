@@ -14,6 +14,14 @@ import net.tfminecraft.vehicleframework.vehicles.ActiveVehicle;
 import org.bukkit.*;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
+import org.bukkit.scheduler.BukkitScheduler;
+import org.bukkit.scheduler.BukkitTask;
+import org.mockito.ArgumentCaptor;
+import java.util.List;
+import java.util.Set;
+import java.util.function.Consumer;
+import net.tfminecraft.simplefactions.war.battle.events.BattleStartedEvent;
+import net.tfminecraft.simplefactions.war.battle.enums.BattleType;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -75,6 +83,65 @@ class AirborneBattleExitTest {
         order.verify(rider).teleport(spawn);
         order.verify(craft).dismountPassenger(rider, false);
         verify(craft, times(pilot ? 1 : 0)).stabilizeOnPilotDisconnect();
+    }
+
+    @ParameterizedTest @ValueSource(booleans = {true, false})
+    void startListenerReleasesOnArrivalOrForgetsTheCallbackWhenBattleEnds(boolean arrives) {
+        var launch = spy(new Battle("launch"));
+        launch.setWarId(7);
+        launch.setStarted(true);
+        doReturn(side).when(launch).getSideByPlayer(rider);
+        doReturn(List.of(rider)).when(launch).getAllParticipants();
+        when(craft.isCivilian()).thenReturn(true);
+        when(craft.isPassenger(rider, SeatType.CAPTAIN)).thenReturn(true);
+        when(rider.teleport(spawn)).thenReturn(true);
+        var manager = mock(VehicleManager.class);
+        when(manager.getByPassenger(rider)).thenReturn(craft);
+        var scheduler = mock(BukkitScheduler.class);
+        var task = mock(BukkitTask.class);
+        try (var battles = mockStatic(BattleManager.class); var vf = mockStatic(VehicleFramework.class);
+                var bukkit = mockStatic(Bukkit.class)) {
+            bukkit.when(Bukkit::getScheduler).thenReturn(scheduler);
+            battles.when(() -> BattleManager.getByString("launch")).thenReturn(launch);
+            vf.when(VehicleFramework::getVehicleManager).thenReturn(manager);
+            var listener = new BattleVehicleEligibilityService.Listener(registry);
+            listener.onBattleStarted(new BattleStartedEvent("launch", BattleType.FIELD, 7, Set.of()));
+            ArgumentCaptor<Consumer<BukkitTask>> tick = ArgumentCaptor.captor();
+            verify(scheduler).runTaskTimer(any(), tick.capture(), eq(1L), eq(10L));
+            verify(craft, never()).dismountPassenger(any(), anyBoolean());
+            if (arrives) {
+                launch.teleportAtLaunch(rider, spawn);
+                verify(craft).stabilizeOnPilotDisconnect();
+                verify(craft).dismountPassenger(rider, false);
+                when(manager.getByPassenger(rider)).thenReturn(null);
+            } else {
+                launch.setStarted(false);
+            }
+            tick.getValue().accept(task);
+            verify(task).cancel();
+            launch.setStarted(true);
+            launch.teleportAtLaunch(rider, spawn);
+            verify(craft, times(arrives ? 1 : 0)).dismountPassenger(rider, false);
+        }
+    }
+
+    @Test void outOfBoundsSpawnAndObstructedDeckKeepTheRiderSeated() {
+        when(world.getWorldBorder().isInside(spawn)).thenReturn(false);
+        assertFalse(exit.moveDefender(side, DENIED_UPKEEP_ONLY));
+        verify(rider, never()).teleport(any(Location.class));
+        when(world.getWorldBorder().isInside(spawn)).thenReturn(true);
+        when(craft.isAirborne()).thenReturn(false);
+        when(craft.getLocation()).thenReturn(spawn);
+        when(world.getBlockAt(0, 65, 0)).thenReturn(floor);
+        when(spawn.clone()).thenReturn(spawn);
+        var manager = mock(VehicleManager.class);
+        when(manager.getByPassenger(rider)).thenReturn(craft);
+        try (var battles = mockStatic(BattleManager.class); var vf = mockStatic(VehicleFramework.class)) {
+            battles.when(() -> BattleManager.getByString("raid")).thenReturn(battle);
+            vf.when(VehicleFramework::getVehicleManager).thenReturn(manager);
+            assertTrue(exit.pending(side, false));
+            verify(craft, never()).dismountPassenger(any(), anyBoolean());
+        }
     }
 
     @Test void redirectedSpawnDoesNotReleaseTheSeat() {
