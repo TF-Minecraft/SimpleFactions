@@ -13,6 +13,12 @@ import net.tfminecraft.vehicleframework.vehicles.ActiveVehicle;
 import net.tfminecraft.vehicleframework.data.OwnerData;
 import net.tfminecraft.vehicleframework.events.ServerVehicleUseEvent;
 import java.util.UUID;
+import java.util.List;
+import java.util.Set;
+import net.tfminecraft.vehicleframework.VehicleFramework;
+import net.tfminecraft.vehicleframework.managers.VehicleManager;
+import net.tfminecraft.simplefactions.war.battle.events.BattleStartedEvent;
+import net.tfminecraft.simplefactions.war.battle.enums.BattleType;
 
 class ServerVehicleUseTest {
     @Test void civilianMusterEndsAtCombatAndCannotReopenOnBrokenRaid() {
@@ -38,6 +44,45 @@ class ServerVehicleUseTest {
             when(battle.hasStarted()).thenReturn(false);
             warbands.when(() -> WarbandVehicleRules.entryGate(player)).thenReturn(WarbandVehicleRules.EntryGate.BLOCKED);
             assertTrue(BattleVehicleEligibilityService.check(player, vehicle, registry).isDenied());
+        }
+    }
+
+    @Test void battleStartRechecksOnlyDeniedCivilianRidersWithoutRemovingVehicles() {
+        var registry = new PlayerVehicleRegistry();
+        registry.register(new PlayerVehicleRecord(null, "upkeep", "cart", OwnershipMode.UPKEEP, null, "red"));
+        var listener = new BattleVehicleEligibilityService.Listener(registry);
+        var manager = mock(VehicleManager.class);
+        Player rider = mock(Player.class);
+        Player passenger = mock(Player.class);
+        Player allowed = mock(Player.class);
+        Player military = mock(Player.class);
+        var vehicle = mock(ActiveVehicle.class);
+        when(vehicle.getUUID()).thenReturn("upkeep");
+        when(vehicle.isCivilian()).thenReturn(true);
+        var assigned = mock(ActiveVehicle.class);
+        when(assigned.isCivilian()).thenReturn(true);
+        when(manager.getByPassenger(rider)).thenReturn(vehicle);
+        when(manager.getByPassenger(passenger)).thenReturn(vehicle);
+        when(manager.getByPassenger(allowed)).thenReturn(assigned);
+        var nonCivilian = mock(ActiveVehicle.class);
+        when(manager.getByPassenger(military)).thenReturn(nonCivilian);
+        var battle = mock(Battle.class);
+        when(battle.getWarId()).thenReturn(7);
+        when(battle.isAllVehiclesUsable()).thenReturn(true);
+        when(battle.getAllParticipants()).thenReturn(List.of(rider, allowed, military));
+        var event = new BattleStartedEvent("raid", BattleType.RAID, 7, Set.of());
+        try (var battles = mockStatic(BattleManager.class); var vf = mockStatic(VehicleFramework.class)) {
+            battles.when(() -> BattleManager.getByString("raid")).thenReturn(battle);
+            vf.when(VehicleFramework::getVehicleManager).thenReturn(manager);
+            listener.onBattleStarted(event);
+            verifyNoInteractions(manager);
+            when(battle.hasStarted()).thenReturn(true);
+            listener.onBattleStarted(event);
+            verify(vehicle).dismountPassenger(rider, false);
+            verify(vehicle, never()).dismountPassenger(passenger, false);
+            verify(assigned, never()).dismountPassenger(any(), anyBoolean());
+            verify(nonCivilian, never()).dismountPassenger(any(), anyBoolean());
+            verify(vehicle, never()).remove();
         }
     }
 
