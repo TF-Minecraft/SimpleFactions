@@ -438,6 +438,8 @@ public class TabCompletion implements TabCompleter{
 					}
 					completions.add("transfervehicle");
 					completions.add("withdraw");
+					completions.add("donate");
+					completions.add("assign");
 					completions.add("setbank");
 					completions.add("delete");
 					completions.add("invite");
@@ -527,6 +529,17 @@ public class TabCompletion implements TabCompleter{
 				}
 				return completions;
 			}
+		} else if(cmd.getName().equalsIgnoreCase("faction") && args.length == 3 && args[0].equalsIgnoreCase("delete")){
+			if(sender instanceof Player){
+				Player p = (Player) sender;
+				Faction f = FactionManager.getByString(args[1]);
+				if(f != null && !Permissions.isAdmin(sender) && Members.is(p, f.getLeader())
+						&& hasLeftoverBankWealth(f)
+						&& "confirm".startsWith(args[2].toLowerCase(java.util.Locale.ROOT))) {
+					return List.of("confirm");
+				}
+				return List.of();
+			}
 		} else if(cmd.getName().equalsIgnoreCase("guild") && args.length == 2 && args[0].equalsIgnoreCase("delete")){
 			if(sender instanceof Player){
 				Player p = (Player) sender;
@@ -545,6 +558,60 @@ public class TabCompletion implements TabCompleter{
 					}
 				}
 				return completions;
+			}
+		} else if(cmd.getName().equalsIgnoreCase("guild") && args.length == 3 && args[0].equalsIgnoreCase("delete")){
+			if(sender instanceof Player){
+				Player p = (Player) sender;
+				Guild g = FactionManager.getGuildByString(Formatter.formatId(args[1]));
+				if(g != null && !g.isBase() && !Permissions.isAdmin(sender) && Members.is(p, g.getLeader())
+						&& g.getBank() != null && g.getBank().getWealth() > 0
+						&& "confirm".startsWith(args[2].toLowerCase(java.util.Locale.ROOT))) {
+					return List.of("confirm");
+				}
+				return List.of();
+			}
+		} else if(cmd.getName().equalsIgnoreCase("faction") && args.length == 2 && args[0].equalsIgnoreCase("assign")){
+			if(sender instanceof Player p){
+				Faction f = FactionManager.getByLeader(Members.key(p));
+				List<String> completions = new ArrayList<>();
+				if(f != null && f.getGuildHandler() != null) {
+					String prefix = args[1].toLowerCase(java.util.Locale.ROOT);
+					for(Guild g : f.getGuildHandler().getGuilds()) {
+						if(g.getId().toLowerCase(java.util.Locale.ROOT).startsWith(prefix)) {
+							completions.add(g.getId());
+						}
+					}
+				}
+				return completions;
+			}
+		} else if(cmd.getName().equalsIgnoreCase("faction") && args.length >= 3 && args[0].equalsIgnoreCase("assign")){
+			if(sender instanceof Player p){
+				Faction f = FactionManager.getByLeader(Members.key(p));
+				if(f != null) {
+					Guild g = FactionManager.getGuildByString(Formatter.formatId(args[1]));
+					if(g != null && g.getFaction() == f) {
+						return Members.completions(net.tfminecraft.simplefactions.guild.GuildAssignments.candidates(f, g), afterFirst(args));
+					}
+				}
+				return List.of();
+			}
+		} else if(cmd.getName().equalsIgnoreCase("faction") && args.length == 2 && args[0].equalsIgnoreCase("donate")){
+			if(sender instanceof Player p){
+				Faction f = FactionManager.getByLeader(Members.key(p));
+				List<String> completions = new ArrayList<>();
+				if(f != null && f.getGuildHandler() != null) {
+					String prefix = args[1].toLowerCase(java.util.Locale.ROOT);
+					for(Guild g : f.getGuildHandler().getGuilds()) {
+						if(!g.isBase() && g.getId().toLowerCase(java.util.Locale.ROOT).startsWith(prefix)) {
+							completions.add(g.getId());
+						}
+					}
+				}
+				return completions;
+			}
+		} else if(cmd.getName().equalsIgnoreCase("faction") && args.length == 3 && args[0].equalsIgnoreCase("donate")){
+			if(sender instanceof Player){
+				return List.of();
 			}
 		} else if(eitherCommand(cmd) && args.length >= 2 && args[0].equalsIgnoreCase("invite")){
 			if(sender instanceof Player){
@@ -1049,4 +1116,15 @@ public class TabCompletion implements TabCompleter{
 		}
         return List.of();
     }
+
+	private static boolean hasLeftoverBankWealth(Faction f) {
+		if (f.getGuildHandler() != null) {
+			for (Guild g : f.getGuildHandler().getGuilds()) {
+				if (g != null && g.getBank() != null && g.getBank().getWealth() > 0) {
+					return true;
+				}
+			}
+		}
+		return f.getBank() != null && f.getBank().getWealth() > 0;
+	}
 }

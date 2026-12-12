@@ -530,6 +530,16 @@ public class FactionManager implements Listener{
 	    }.runTaskTimer(SimpleFactions.plugin, 0L, 20L);
 	}
 
+	private static final java.util.Set<java.util.UUID> overProvinceCapWarned = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+	public static void clearOverProvinceCapWarning(java.util.UUID playerId) {
+		if(playerId != null) overProvinceCapWarned.remove(playerId);
+	}
+
+	public static void clearOverProvinceCapWarnings() {
+		overProvinceCapWarned.clear();
+	}
+
 	public void time() {
 		timer++;
 		net.tfminecraft.simplefactions.inactivity.InactivityService.tickIfDue(factions);
@@ -551,7 +561,8 @@ public class FactionManager implements Listener{
 				if(f.getProvinces().size() == 0) continue;
 				Player leader = Members.player(f.getLeader());
 				if(leader == null) continue;
-				if(TitleManager.overProvinceCap(f)) {
+				java.util.UUID leaderId = leader.getUniqueId();
+				if(TitleManager.overProvinceCap(f) && (leaderId == null || overProvinceCapWarned.add(leaderId))) {
 					leader.sendMessage("§cYou are over your province cap! Other nations can steal your provinces from you!");
 					leader.sendMessage("§cGet more prestige or unclaim provinces to counteract this!");
 				}

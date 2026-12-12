@@ -206,7 +206,7 @@ class GuildDeleteCommandTest {
 
   private enum FinancialBlock {
     BANKRUPTCY("§cCannot delete a guild that is in bankruptcy!"),
-    BANK_BALANCE("§cCannot delete a guild while the bank balance is above 0"),
+    BANK_BALANCE("§cRun §e/guild delete smiths confirm §cto disband anyway."),
     ACTIVE_LOAN("§cCannot delete a guild with active loans");
 
     private final String message;
