@@ -12,6 +12,7 @@ import org.bukkit.event.block.BlockBreakEvent;
 import org.bukkit.event.block.BlockPlaceEvent;
 
 import net.tfminecraft.simplefactions.SimpleFactions;
+import net.tfminecraft.simplefactions.loaders.InstallationConfigLoader;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.utils.Permissions;
 import net.tfminecraft.simplefactions.war.battle.ui.BattlePermissions;
@@ -43,9 +44,10 @@ public final class InstallationProtectionListener implements Listener {
 	/**
 	 * Blocks inside an installation's radius are locked to everyone but the owning faction,
 	 * until a battle or raid puts the installation in play. Blocked players are told why.
+	 * Off unless {@code build-protection} is enabled in installations.yml.
 	 */
 	private static boolean isBlockChangeProtected(Player player, Location location) {
-		if (isStaffBypass(player)) {
+		if (!InstallationConfigLoader.isBuildProtectionEnabled() || isStaffBypass(player)) {
 			return false;
 		}
 		Installation installation = InstallationLookup.findCovering(location);
