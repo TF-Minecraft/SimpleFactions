@@ -1,5 +1,8 @@
 consent-proximity-blocks: 20
 transfer-request-timeout-seconds: 60
+# true: only the owning faction may build or dig inside an installation's radius
+# (until a battle or raid makes it vulnerable). Missing means false.
+build-protection: false
 
 fort:
   radius: 80

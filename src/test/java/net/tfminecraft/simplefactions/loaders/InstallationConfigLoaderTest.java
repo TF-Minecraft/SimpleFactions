@@ -2,6 +2,8 @@ package net.tfminecraft.simplefactions.loaders;
 
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -39,6 +41,7 @@ class InstallationConfigLoaderTest {
         assertEquals(80, InstallationConfigLoader.getRadius(InstallationKind.PORT));
         assertEquals(20, InstallationConfigLoader.getConsentProximityBlocks());
         assertEquals(60, InstallationConfigLoader.getTransferRequestTimeoutSeconds());
+        assertFalse(InstallationConfigLoader.isBuildProtectionEnabled(), "Missing build-protection means off");
         assertEquals(8, InstallationConfigLoader.getCategorySlotCapacity(InstallationKind.PORT, "ships"));
         assertEquals(8, InstallationConfigLoader.getCategorySlots(InstallationKind.FORT).get("static_emplacements"));
         assertEquals(2, InstallationConfigLoader.getCategorySlotCapacity(InstallationKind.FORT, "land_vehicles"));
@@ -71,8 +74,20 @@ class InstallationConfigLoaderTest {
     }
 
     @Test
+    void load_readsBuildProtectionWhenEnabled() throws IOException {
+        Path yaml = writeInstallationsFixture();
+        Files.writeString(yaml, "build-protection: true\n" + Files.readString(yaml));
+        InstallationConfigLoader.load(yaml.toFile());
+        assertTrue(InstallationConfigLoader.isBuildProtectionEnabled());
+
+        InstallationConfigLoader.load(writeInstallationsFixture().toFile());
+        assertFalse(InstallationConfigLoader.isBuildProtectionEnabled());
+    }
+
+    @Test
     void load_bundledInstallationUpkeep() {
         InstallationConfigLoader.load(Path.of("src/main/resources/installations.yml").toFile());
+        assertFalse(InstallationConfigLoader.isBuildProtectionEnabled(), "Shipped off for now");
 
         assertEquals(30.0, InstallationConfigLoader.getDailyUpkeep(InstallationKind.FORT));
         assertEquals(15.0, InstallationConfigLoader.getDailyUpkeep(InstallationKind.PORT));

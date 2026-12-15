@@ -98,6 +98,7 @@ class InstallationProtectionCoverageTest {
   private final Map<Field, Object> vehicleConfigurations = new LinkedHashMap<>();
   private int previousProximity;
   private int previousTimeout;
+  private boolean previousBuildProtection;
 
   @BeforeEach
   @SuppressWarnings("unchecked")
@@ -111,6 +112,7 @@ class InstallationProtectionCoverageTest {
     previousConfigurations.putAll(configurations);
     previousProximity = InstallationConfigLoader.getConsentProximityBlocks();
     previousTimeout = InstallationConfigLoader.getTransferRequestTimeoutSeconds();
+    previousBuildProtection = InstallationConfigLoader.isBuildProtectionEnabled();
     for (String name :
         new String[] {
           "personalSlotLimit",
@@ -130,6 +132,7 @@ class InstallationProtectionCoverageTest {
     }
     VehiclesConfigLoader.load(Path.of("src/main/resources/vehicles.yml").toFile());
     InstallationConfigLoader.load(Path.of("src/main/resources/installations.yml").toFile());
+    setBuildProtection(true);
     Field battles = field(BattleManager.class, "battles");
     previousBattles = battles.get(null);
     battles.set(null, new ArrayList<Battle>());
@@ -169,6 +172,7 @@ class InstallationProtectionCoverageTest {
           .setInt(null, previousProximity);
       field(InstallationConfigLoader.class, "transferRequestTimeoutSeconds")
           .setInt(null, previousTimeout);
+      setBuildProtection(previousBuildProtection);
     } finally {
       fixture.close();
       files.close();
@@ -272,6 +276,19 @@ class InstallationProtectionCoverageTest {
     other.addMember("Visitor");
     assertTrue(protectedAt(eventType, new Location(fixture.ui.world, 0, 64, 0), neutral));
     verify(player).sendMessage("§cOnly its faction can build or dig near the port §fharbor§c.");
+  }
+
+  @Test
+  void buildProtectionOffLetsOutsidersBuildAndDigAtPeace() throws Exception {
+    setBuildProtection(false);
+    BlockBreakEvent event = breakAt(new Location(fixture.ui.world, 0, 64, 0));
+    listener.onBlockBreak(event);
+    assertFalse(event.isCancelled(), "With build-protection off, nobody is blocked near an installation");
+    assertFalse(protectedAt("place", new Location(fixture.ui.world, 0, 64, 0), neutral));
+  }
+
+  private static void setBuildProtection(boolean enabled) throws Exception {
+    field(InstallationConfigLoader.class, "buildProtection").setBoolean(null, enabled);
   }
 
   @Test

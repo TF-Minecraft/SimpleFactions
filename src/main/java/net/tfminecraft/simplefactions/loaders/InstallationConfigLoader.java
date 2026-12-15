@@ -23,6 +23,7 @@ public final class InstallationConfigLoader {
             new EnumMap<>(InstallationKind.class);
     private static int consentProximityBlocks = 20;
     private static int transferRequestTimeoutSeconds = 60;
+    private static boolean buildProtection = false;
 
     private InstallationConfigLoader() {}
 
@@ -46,6 +47,7 @@ public final class InstallationConfigLoader {
 
         int nextConsentProximityBlocks = config.getInt("consent-proximity-blocks");
         int nextTransferRequestTimeoutSeconds = config.getInt("transfer-request-timeout-seconds");
+        boolean nextBuildProtection = config.getBoolean("build-protection", false);
         if (nextConsentProximityBlocks < 0) {
             throw failure("installations.yml consent-proximity-blocks must be >= 0");
         }
@@ -164,6 +166,7 @@ public final class InstallationConfigLoader {
         byKind.putAll(nextKinds);
         consentProximityBlocks = nextConsentProximityBlocks;
         transferRequestTimeoutSeconds = nextTransferRequestTimeoutSeconds;
+        buildProtection = nextBuildProtection;
     }
 
     private static Map<String, Integer> readSlots(
@@ -212,6 +215,11 @@ public final class InstallationConfigLoader {
 
     public static int getTransferRequestTimeoutSeconds() {
         return transferRequestTimeoutSeconds;
+    }
+
+    /** Whether only the owning faction may build or dig inside an installation's radius. */
+    public static boolean isBuildProtectionEnabled() {
+        return buildProtection;
     }
 
     public static int getCategorySlotCapacity(InstallationKind kind, String categoryId) {
