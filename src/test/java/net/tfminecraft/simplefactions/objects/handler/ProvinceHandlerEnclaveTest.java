@@ -165,7 +165,7 @@ class ProvinceHandlerEnclaveTest {
 	}
 
 	@Test
-	void anInlandGuildCapitalNeedsALandLinkToTheCapital() {
+	void anInlandGuildCapitalOnASeaReachedColonyKeepsItsSeat() {
 		load(Map.of(1, Terrain.PLAINS, 2, Terrain.SEA, 3, Terrain.PLAINS, 4, Terrain.PLAINS));
 		link(1, 2); link(2, 3); link(3, 4);
 		Guild guild = guild("inland", 4);
@@ -174,6 +174,38 @@ class ProvinceHandlerEnclaveTest {
 		handler.revalidateClaims();
 
 		assertEquals(List.of(1, 3, 4), handler.getProvinces());
+		verify(guild, never()).setCapital(anyInt());
+	}
+
+	@Test
+	void unclaimingFarAwayLandLeavesAnInlandColonySeatAlone() {
+		// Sightspire: Rat Hill sat inland on a colony whose coast the capital's sea reaches, and an
+		// unclaim on the other side of the realm rechecked claims and unseated it.
+		load(Map.of(1, Terrain.PLAINS, 2, Terrain.SEA, 3, Terrain.PLAINS, 4, Terrain.MOUNTAIN,
+				5, Terrain.HIGHLANDS, 6, Terrain.HILLS, 7, Terrain.HILLS));
+		link(1, 2); link(2, 3); link(3, 4); link(4, 5); link(1, 6); link(6, 7);
+		Guild guild = guild("rat_hill", 5);
+		ProvinceHandler handler = new ProvinceHandler(faction, 1, List.of(1, 3, 4, 5, 6, 7));
+
+		handler.removeProvince(7, true);
+		handler.revalidateClaims();
+
+		assertEquals(List.of(1, 3, 4, 5, 6), handler.getProvinces());
+		verify(guild, never()).setCapital(anyInt());
+	}
+
+	@Test
+	void anInlandSeatBehindAnEnclaveShoreStillFalls() {
+		// The colony's only shore is on a lake the capital's sea never reaches.
+		load(Map.of(1, Terrain.PLAINS, 2, Terrain.SEA, 3, Terrain.PLAINS, 4, Terrain.WATER,
+				5, Terrain.PLAINS, 6, Terrain.PLAINS));
+		link(1, 2); link(2, 3); link(5, 4); link(5, 6);
+		Guild guild = guild("pocket", 6);
+		ProvinceHandler handler = new ProvinceHandler(faction, 1, List.of(1, 3, 5, 6));
+
+		handler.revalidateClaims();
+
+		assertEquals(List.of(1, 3), handler.getProvinces());
 		verify(guild).setCapital(-1);
 	}
 

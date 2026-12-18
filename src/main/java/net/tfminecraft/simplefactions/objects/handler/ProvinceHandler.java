@@ -474,11 +474,11 @@ public class ProvinceHandler {
 	}
 
 	/**
-	 * Guild capitals that keep their seat: on land joined to the faction capital or to vassal land,
-	 * on a shore a sea route from the capital's land blob reaches, or across one river or lake from
-	 * land that traces back. A guild capital never opens a sea route of its own, so one colony cannot
-	 * anchor the next, and an enclave cut off from the realm cannot vouch for itself by touching its
-	 * own lake.
+	 * Guild capitals that keep their seat: anywhere on owned land that traces back to the faction
+	 * capital or to vassal land, by the same edges that keep the land itself claimed. That includes
+	 * inland on a colony whose shore a sea route from the capital's land blob reaches. A guild capital
+	 * never opens a sea route of its own, so one colony cannot anchor the next, and an enclave cut off
+	 * from the realm cannot vouch for itself by touching its own lake.
 	 */
 	private Set<Integer> legalGuildCapitals(ProvinceManager pm, int factionCapital,
 			java.util.Collection<Integer> candidates, Set<Integer> capitalBlob) {
@@ -499,37 +499,15 @@ public class ProvinceHandler {
 			return legal;
 		}
 
-		// Vassal land anchors guild capitals as the faction capital does.
-		Set<Integer> anchors = vassalLand();
-		Set<Integer> anchoredLand = new HashSet<>();
-		for (int anchor : anchors) {
-			if (!anchoredLand.contains(anchor)) floodLand(pm, anchor, anchoredLand);
-		}
+		// Vassal land anchors guild capitals as the faction capital does. Guild capitals are not
+		// seeds here, so none of them can vouch for itself or for another.
 		Set<Integer> seeds = new HashSet<>(Set.of(factionCapital));
-		seeds.addAll(anchors);
+		seeds.addAll(vassalLand());
 		Set<Integer> reached = expandLegal(pm, seeds, capitalBlob);
-		Set<Integer> seaCoasts = seaReachableCoasts(pm, capitalBlob);
 		for (int cap : pending) {
-			if (capitalBlob.contains(cap) || anchoredLand.contains(cap) || seaCoasts.contains(cap)
-					|| acrossWaterFrom(pm, cap, reached)) {
-				legal.add(cap);
-			}
+			if (reached.contains(cap)) legal.add(cap);
 		}
 		return legal;
-	}
-
-	/** Whether {@code id} faces land in {@code from} across one WATER (river or lake) province. */
-	private boolean acrossWaterFrom(ProvinceManager pm, int id, Set<Integer> from) {
-		Province province = pm.get(id);
-		if (province == null) return false;
-		for (int neighbour : province.getNeighbours()) {
-			Province water = pm.get(neighbour);
-			if (water == null || water.getTerrain() != Terrain.WATER) continue;
-			for (int shore : water.getNeighbours()) {
-				if (shore != id && from.contains(shore)) return true;
-			}
-		}
-		return false;
 	}
 
 	private Set<Integer> expandLegal(ProvinceManager pm, Set<Integer> seeds, Set<Integer> capitalBlob) {
