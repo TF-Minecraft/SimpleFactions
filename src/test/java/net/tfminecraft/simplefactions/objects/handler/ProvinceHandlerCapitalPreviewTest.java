@@ -131,8 +131,9 @@ class ProvinceHandlerCapitalPreviewTest {
 	}
 
 	@Test
-	void legalPreview_leavesOutGuildCapitalsThatWouldLoseTheirSeat() {
-		// Guild capital 3 is claimed through 6 across the sea, but only 2 links it to capital 1 by land.
+	void legalPreview_keepsAnInlandSeatBehindASeaReachedShore() {
+		// Guild capital 3 is inland behind 6, a shore the capital's sea reaches. Losing the land link
+		// through 2 leaves 3 seated, because it still traces back through 6.
 		Province one = province(1, Terrain.PLAINS);
 		Province two = province(2, Terrain.PLAINS);
 		Province three = province(3, Terrain.PLAINS);
@@ -155,7 +156,7 @@ class ProvinceHandlerCapitalPreviewTest {
 		ProvinceHandler handler = new ProvinceHandler(faction, 1, List.of(1, 2, 3, 6));
 
 		assertEquals(Set.of(1, 2, 3, 6), handler.previewLegalProvinces(List.of(1, 2, 3, 6)));
-		assertEquals(Set.of(1, 6), handler.previewLegalProvinces(List.of(1, 3, 6)));
+		assertEquals(Set.of(1, 3, 6), handler.previewLegalProvinces(List.of(1, 3, 6)));
 	}
 
 	private Province province(int id, Terrain terrain) {
