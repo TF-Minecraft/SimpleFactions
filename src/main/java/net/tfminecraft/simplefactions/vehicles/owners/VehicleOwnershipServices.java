@@ -59,7 +59,7 @@ public final class VehicleOwnershipServices {
                     && (record.getAccountUuid() == null || record.getAccountUuid().equals(account));
         }
 
-        public void storedDeleted(String uuid) {
+        public void ownerDeleted(String uuid) {
             cleanup.accept(uuid);
         }
     }

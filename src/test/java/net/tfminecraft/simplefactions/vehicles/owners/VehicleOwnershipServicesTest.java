@@ -43,7 +43,7 @@ class VehicleOwnershipServicesTest {
         assertFalse(authority.personal("v", "char_" + account, account));
         registry.register(PlayerVehicleRecord.upkeep(character, "v", "cart", "town", null));
         assertFalse(authority.personal("v", owner, account));
-        authority.storedDeleted("v");
+        authority.ownerDeleted("v");
         assertEquals(List.of("v"), removed);
     }
 

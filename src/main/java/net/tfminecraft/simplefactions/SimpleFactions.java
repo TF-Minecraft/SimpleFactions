@@ -1061,7 +1061,12 @@ public class SimpleFactions extends JavaPlugin{
 		if (full) {
 			VehicleOwnershipServices.registerAuthority(getServer().getServicesManager(), this,
 					() -> started && LeaderStamps.enabled(), vehicleRegistry, uuid -> {
-						if (vehicleRegistry.unregister(uuid)) saveVehicleRegistry();
+						RequestManager.forgetVehicle(uuid);
+						net.tfminecraft.simplefactions.vehicles.upkeep.UpkeepRequests.remove(uuid);
+						vehicleFeeConfirmations.forgetVehicle(uuid);
+						getVehicleMaintenanceStore().clearUnpaid(uuid);
+						vehicleRegistry.unregister(uuid);
+						saveVehicleRegistry();
 						if (vehicleFeeStore.getLastOwner(uuid) != null) {
 							vehicleFeeStore.forgetVehicle(uuid);
 							saveVehicleFees();
