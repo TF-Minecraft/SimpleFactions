@@ -47,6 +47,7 @@ public final class VehicleIntegrationListener implements Listener {
             String message = VehicleConstructionMessages.forResult(result, vehicleTypeId);
             if (message != null) {
                 constructor.sendMessage(message);
+                VehicleConstructionMessages.suggestFindingVehicles(constructor, result);
             }
         }
     }

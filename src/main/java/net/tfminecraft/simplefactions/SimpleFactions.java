@@ -1060,7 +1060,13 @@ public class SimpleFactions extends JavaPlugin{
 		registerVehicleIntegration(full);
 		if (full) {
 			VehicleOwnershipServices.registerAuthority(getServer().getServicesManager(), this,
-					() -> started && LeaderStamps.enabled());
+					() -> started && LeaderStamps.enabled(), vehicleRegistry, uuid -> {
+						if (vehicleRegistry.unregister(uuid)) saveVehicleRegistry();
+						if (vehicleFeeStore.getLastOwner(uuid) != null) {
+							vehicleFeeStore.forgetVehicle(uuid);
+							saveVehicleFees();
+						}
+					});
 			VehicleOwnershipServices.registerGroupAccess(getServer().getServicesManager(), this, vehicleRegistry,
 					() -> started && LeaderStamps.enabled());
 			LeaderStamps.enable(true);
