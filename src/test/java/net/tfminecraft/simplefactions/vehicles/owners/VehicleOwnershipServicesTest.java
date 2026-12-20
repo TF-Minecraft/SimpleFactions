@@ -37,7 +37,16 @@ class VehicleOwnershipServicesTest {
         var character = UUID.randomUUID();
         var account = UUID.randomUUID();
         String owner = "char_" + character;
-        assertTrue(authority.personal("v", owner, account));
+        try (var current = org.mockito.Mockito.mockStatic(
+                net.tfminecraft.simplefactions.vehicles.fees.VehiclePayments.class)) {
+            var payments = mock(net.tfminecraft.simplefactions.vehicles.fees.VehiclePayments.class);
+            current.when(net.tfminecraft.simplefactions.vehicles.fees.VehiclePayments::current).thenReturn(payments);
+            assertFalse(authority.mayDelete("v", owner, account));
+            org.mockito.Mockito.when(payments.ready()).thenReturn(true);
+            assertTrue(authority.mayDelete("v", owner, account));
+            org.mockito.Mockito.when(payments.blockedVehicle("v")).thenReturn(true);
+            assertFalse(authority.mayDelete("v", owner, account));
+        }
         registry.register(new PlayerVehicleRecord(character, "v", "cart", OwnershipMode.PERSONAL, null));
         assertTrue(authority.personal("v", owner, account));
         assertFalse(authority.personal("v", "char_" + account, account));

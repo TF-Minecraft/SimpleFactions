@@ -1616,6 +1616,20 @@ class PluginLifecycleCoverageTest {
     var authority =
         services().load(net.tfminecraft.vehicleframework.api.VehicleOwnershipAuthority.class);
     assertTrue(authority.ready());
+    // Simulate the newer VF callback while compiling against the pinned API.
+    var deleted = authority.getClass().getMethod("ownerDeleted", String.class);
+    deleted.setAccessible(true);
+    var fees = dependency("vehicleFeeStore", VehicleFeeStore.class);
+    String retired = UUID.randomUUID().toString();
+    SimpleFactions.getVehicleRegistry().register(
+        new PlayerVehicleRecord(leader, retired, "cart", OwnershipMode.PERSONAL, null));
+    fees.setLastOwner(retired, leader.toString());
+    plugin.getVehicleMaintenanceStore().markUnpaid(retired, 100L);
+    deleted.invoke(authority, retired);
+    assertTrue(SimpleFactions.getVehicleRegistry().getByVehicleUuid(retired).isEmpty());
+    assertNull(fees.getLastOwner(retired));
+    assertFalse(plugin.getVehicleMaintenanceStore().isUnpaid(retired));
+    assertTrue(SimpleFactions.getVehicleRegistry().isFactionOwned("gun"));
     var groups = services().load(net.tfminecraft.vehicleframework.api.VehicleAccessGroups.class);
     assertTrue(groups.ready());
     assertTrue(groups.alwaysOpen(UUID.randomUUID(), "char_" + leader).isEmpty());
