@@ -1066,10 +1066,13 @@ public class SimpleFactions extends JavaPlugin{
 						vehicleFeeConfirmations.forgetVehicle(uuid);
 						getVehicleMaintenanceStore().clearUnpaid(uuid);
 						vehicleRegistry.unregister(uuid);
-						saveVehicleRegistry();
-						if (vehicleFeeStore.getLastOwner(uuid) != null) {
-							vehicleFeeStore.forgetVehicle(uuid);
-							saveVehicleFees();
+						vehicleFeeStore.forgetVehicle(uuid);
+						boolean registrySaved = vehicleRegistryPersistence.save();
+						boolean maintenanceSaved = vehicleMaintenancePersistence.saveChecked();
+						saveVehicleFees();
+						if (!registrySaved || !maintenanceSaved) {
+							throw new IllegalStateException("Vehicle " + uuid + " cleanup not persisted: registry="
+									+ registrySaved + ", maintenance=" + maintenanceSaved);
 						}
 					});
 			VehicleOwnershipServices.registerGroupAccess(getServer().getServicesManager(), this, vehicleRegistry,

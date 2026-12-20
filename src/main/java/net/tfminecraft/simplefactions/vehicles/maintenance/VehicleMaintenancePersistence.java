@@ -43,15 +43,21 @@ public final class VehicleMaintenancePersistence {
     }
 
     public void save() {
-        if (saveBlocked) return;
+        saveChecked();
+    }
+
+    public boolean saveChecked() {
+        if (saveBlocked) return false;
         Map<String, Long> data = store.snapshot();
         if (data.isEmpty() && !file.exists()) {
-            return;
+            return true;
         }
         try {
             DurableJson.write(file.toPath(), data);
+            return true;
         } catch (IOException e) {
             e.printStackTrace();
+            return false;
         }
     }
 }
