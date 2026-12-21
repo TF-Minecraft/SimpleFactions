@@ -459,6 +459,10 @@ class VehicleSlotGuardTest {
             assertEquals(CanBuildResult.OK, VehicleSlotGuard.checkCanBuild(account, alt, "cart", registry));
             assertEquals(CanBuildResult.TRANSPORT_LIMIT, VehicleSlotGuard.checkCanBuild(account, alt, "cart", registry));
         }
+        var legacy = new PlayerVehicleRegistry();
+        for (int i = 0; i < 3; i++) legacy.register(new PlayerVehicleRecord(null, "old" + i, "cart",
+                OwnershipMode.PERSONAL, null, null, account));
+        assertEquals(CanBuildResult.TRANSPORT_LIMIT, VehicleSlotGuard.checkCanBuild(account, alt, "cart", legacy));
         org.junit.jupiter.api.Assertions.assertThrows(Exception.class, () -> loadConfig("transport-types: [unknown]\ncategories: {ships: {}}"));
     }
 }
