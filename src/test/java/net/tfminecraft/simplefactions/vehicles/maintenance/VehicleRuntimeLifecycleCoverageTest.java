@@ -533,7 +533,7 @@ class VehicleRuntimeLifecycleCoverageTest {
         new VehicleMaintenancePersistence(temporary.toFile(), store);
 
     assertThrows(IllegalStateException.class, persistence::load);
-    persistence.save();
+    assertFalse(persistence.saveChecked());
 
     assertTrue(Files.isDirectory(file));
     assertEquals(Map.of("ship", 12L), store.snapshot());

@@ -49,6 +49,7 @@ public final class VehicleRegistryClaimListener implements Listener {
                         vehicleTypeId);
                 if (message != null) {
                     player.sendMessage(message);
+                    VehicleConstructionMessages.suggestFindingVehicles(player, result.buildFailure());
                 }
             }
             case FAIL_FACTION_VEHICLE -> {

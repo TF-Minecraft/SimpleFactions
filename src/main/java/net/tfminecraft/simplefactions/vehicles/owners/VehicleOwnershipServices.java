@@ -4,6 +4,9 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import net.tfminecraft.vehicleframework.api.VehicleOwners;
+import net.tfminecraft.simplefactions.vehicles.fees.VehiclePayments;
 
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.ServicePriority;
@@ -27,13 +30,38 @@ public final class VehicleOwnershipServices {
     }
 
     /** Registered last in the vehicle stage; VehicleFramework refuses non-staff changes until then. */
-    public static void registerAuthority(ServicesManager services, Plugin plugin, BooleanSupplier ready) {
-        services.register(VehicleOwnershipAuthority.class, new VehicleOwnershipAuthority() {
-            @Override
-            public boolean ready() {
-                return ready.getAsBoolean();
-            }
-        }, plugin, ServicePriority.Normal);
+    public static void registerAuthority(ServicesManager services, Plugin plugin, BooleanSupplier ready,
+            PlayerVehicleRegistry registry, Consumer<String> cleanup) {
+        services.register(VehicleOwnershipAuthority.class, new Authority(ready, registry, cleanup),
+                plugin, ServicePriority.Normal);
+    }
+
+    // Also compiles against the pinned VF API predating the two default deletion methods.
+    record Authority(BooleanSupplier available, PlayerVehicleRegistry registry, Consumer<String> cleanup)
+            implements VehicleOwnershipAuthority {
+        @Override public boolean ready() {
+            return available.getAsBoolean();
+        }
+
+        public boolean mayDelete(String uuid, String owner, UUID account) {
+            if (!ready() || VehicleQuarantine.held(uuid)) return false;
+            var payments = VehiclePayments.current();
+            if (payments == null || !payments.ready() || payments.blockedVehicle(uuid)) return false;
+            return personal(uuid, owner, account);
+        }
+
+        boolean personal(String uuid, String owner, UUID account) {
+            if (registry.isFactionOwned(uuid)) return false;
+            var row = registry.getByVehicleUuid(uuid);
+            if (row.isEmpty()) return true;
+            var record = row.get();
+            return VehicleOwners.characterId(owner).filter(id -> id.equals(record.getPlayerUuid())).isPresent()
+                    && (record.getAccountUuid() == null || record.getAccountUuid().equals(account));
+        }
+
+        public void ownerDeleted(String uuid) {
+            cleanup.accept(uuid);
+        }
     }
 
     /**

@@ -1060,7 +1060,21 @@ public class SimpleFactions extends JavaPlugin{
 		registerVehicleIntegration(full);
 		if (full) {
 			VehicleOwnershipServices.registerAuthority(getServer().getServicesManager(), this,
-					() -> started && LeaderStamps.enabled());
+					() -> started && LeaderStamps.enabled(), vehicleRegistry, uuid -> {
+						RequestManager.forgetVehicle(uuid);
+						net.tfminecraft.simplefactions.vehicles.upkeep.UpkeepRequests.remove(uuid);
+						vehicleFeeConfirmations.forgetVehicle(uuid);
+						getVehicleMaintenanceStore().clearUnpaid(uuid);
+						vehicleRegistry.unregister(uuid);
+						vehicleFeeStore.forgetVehicle(uuid);
+						boolean registrySaved = vehicleRegistryPersistence.save();
+						boolean maintenanceSaved = vehicleMaintenancePersistence.saveChecked();
+						saveVehicleFees();
+						if (!registrySaved || !maintenanceSaved) {
+							throw new IllegalStateException("Vehicle " + uuid + " cleanup not persisted: registry="
+									+ registrySaved + ", maintenance=" + maintenanceSaved);
+						}
+					});
 			VehicleOwnershipServices.registerGroupAccess(getServer().getServicesManager(), this, vehicleRegistry,
 					() -> started && LeaderStamps.enabled());
 			LeaderStamps.enable(true);

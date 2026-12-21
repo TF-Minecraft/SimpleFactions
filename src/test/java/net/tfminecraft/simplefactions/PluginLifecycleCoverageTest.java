@@ -1616,6 +1616,42 @@ class PluginLifecycleCoverageTest {
     var authority =
         services().load(net.tfminecraft.vehicleframework.api.VehicleOwnershipAuthority.class);
     assertTrue(authority.ready());
+    // Simulate the newer VF callback while compiling against the pinned API.
+    var deleted = authority.getClass().getMethod("ownerDeleted", String.class);
+    deleted.setAccessible(true);
+    var fees = dependency("vehicleFeeStore", VehicleFeeStore.class);
+    String retired = UUID.randomUUID().toString();
+    SimpleFactions.getVehicleRegistry().register(
+        new PlayerVehicleRecord(leader, retired, "cart", OwnershipMode.PERSONAL, null));
+    fees.setLastOwner(retired, leader.toString());
+    plugin.getVehicleMaintenanceStore().markUnpaid(retired, 100L);
+    deleted.invoke(authority, retired);
+    assertTrue(SimpleFactions.getVehicleRegistry().getByVehicleUuid(retired).isEmpty());
+    assertNull(fees.getLastOwner(retired));
+    assertFalse(plugin.getVehicleMaintenanceStore().isUnpaid(retired));
+    assertTrue(SimpleFactions.getVehicleRegistry().isFactionOwned("gun"));
+    var originalRegistry = dependency("vehicleRegistryPersistence", VehicleRegistryPersistence.class);
+    var originalMaintenance = dependency("vehicleMaintenancePersistence", VehicleMaintenancePersistence.class);
+    var registryWrite = mock(VehicleRegistryPersistence.class);
+    var maintenanceWrite = mock(VehicleMaintenancePersistence.class);
+    field("vehicleRegistryPersistence", registryWrite);
+    field("vehicleMaintenancePersistence", maintenanceWrite);
+    try {
+      for (boolean registryOk : new boolean[] {false, true}) {
+        when(registryWrite.save()).thenReturn(registryOk);
+        when(maintenanceWrite.saveChecked()).thenReturn(!registryOk);
+        fees.setLastOwner(retired, leader.toString());
+        var failure = assertThrows(java.lang.reflect.InvocationTargetException.class,
+            () -> deleted.invoke(authority, retired));
+        assertInstanceOf(IllegalStateException.class, failure.getCause());
+        assertTrue(failure.getCause().getMessage().contains(retired));
+        assertNull(fees.getLastOwner(retired));
+      }
+      verify(maintenanceWrite, org.mockito.Mockito.times(2)).saveChecked();
+    } finally {
+      field("vehicleRegistryPersistence", originalRegistry);
+      field("vehicleMaintenancePersistence", originalMaintenance);
+    }
     var groups = services().load(net.tfminecraft.vehicleframework.api.VehicleAccessGroups.class);
     assertTrue(groups.ready());
     assertTrue(groups.alwaysOpen(UUID.randomUUID(), "char_" + leader).isEmpty());

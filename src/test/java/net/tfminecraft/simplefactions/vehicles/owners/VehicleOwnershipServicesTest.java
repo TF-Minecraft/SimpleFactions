@@ -8,6 +8,8 @@ import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 
+import net.tfminecraft.simplefactions.vehicles.registry.PlayerVehicleRecord;
+import net.tfminecraft.simplefactions.vehicles.registry.OwnershipMode;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.UUID;
@@ -27,6 +29,33 @@ import net.tfminecraft.vehicleframework.api.VehicleOwnershipAuthority;
 import net.tfminecraft.vehicleframework.api.VehicleQuarantineSource;
 
 class VehicleOwnershipServicesTest {
+    @Test
+    void deletionRequiresPersonalOwnershipAndForwardsStoredCleanup() {
+        var registry = new PlayerVehicleRegistry();
+        var removed = new java.util.ArrayList<String>();
+        var authority = new VehicleOwnershipServices.Authority(() -> true, registry, removed::add);
+        var character = UUID.randomUUID();
+        var account = UUID.randomUUID();
+        String owner = "char_" + character;
+        try (var current = org.mockito.Mockito.mockStatic(
+                net.tfminecraft.simplefactions.vehicles.fees.VehiclePayments.class)) {
+            var payments = mock(net.tfminecraft.simplefactions.vehicles.fees.VehiclePayments.class);
+            current.when(net.tfminecraft.simplefactions.vehicles.fees.VehiclePayments::current).thenReturn(payments);
+            assertFalse(authority.mayDelete("v", owner, account));
+            org.mockito.Mockito.when(payments.ready()).thenReturn(true);
+            assertTrue(authority.mayDelete("v", owner, account));
+            org.mockito.Mockito.when(payments.blockedVehicle("v")).thenReturn(true);
+            assertFalse(authority.mayDelete("v", owner, account));
+        }
+        registry.register(new PlayerVehicleRecord(character, "v", "cart", OwnershipMode.PERSONAL, null));
+        assertTrue(authority.personal("v", owner, account));
+        assertFalse(authority.personal("v", "char_" + account, account));
+        registry.register(PlayerVehicleRecord.upkeep(character, "v", "cart", "town", null));
+        assertFalse(authority.personal("v", owner, account));
+        authority.ownerDeleted("v");
+        assertEquals(List.of("v"), removed);
+    }
+
     @TempDir Path folder;
 
     @Test
@@ -76,7 +105,7 @@ class VehicleOwnershipServicesTest {
         ServicesManager services = mock(ServicesManager.class);
         AtomicBoolean ready = new AtomicBoolean(true);
 
-        VehicleOwnershipServices.registerAuthority(services, mock(Plugin.class), ready::get);
+        VehicleOwnershipServices.registerAuthority(services, mock(Plugin.class), ready::get, new PlayerVehicleRegistry(), id -> {});
 
         ArgumentCaptor<VehicleOwnershipAuthority> authority = ArgumentCaptor.forClass(VehicleOwnershipAuthority.class);
         verify(services).register(eq(VehicleOwnershipAuthority.class), authority.capture(), any(Plugin.class),
