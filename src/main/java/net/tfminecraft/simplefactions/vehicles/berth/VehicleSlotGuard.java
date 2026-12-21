@@ -91,6 +91,7 @@ public final class VehicleSlotGuard {
 
     // The pinned VFBuilders API predates station reservations. Never assume an unavailable count is zero.
     static long pending(Object builders, UUID character) {
+        if (builders == null) return 0; // Optional plugin absent. An installed but unreadable one still refuses.
         try {
             var types = (java.util.Collection<?>) builders.getClass().getMethod("pendingVehicleTypes", UUID.class)
                     .invoke(builders, character);

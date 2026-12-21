@@ -109,7 +109,7 @@ public final class VehicleHandoverService {
 
     public void offer(Player owner, Player recipient, String vehicleUuid, String vehicleTypeId) {
         if (Members.session(owner).isEmpty() || Members.session(recipient).isEmpty()) {
-            owner.sendMessage("§cBoth players must select a living character."); return;
+            owner.sendMessage(VehicleHandoverMessages.NEED_CHARACTERS); return;
         }
         Guild guild = FactionManager.getGuildByMember(Members.key(owner));
         VehicleHandoverRequest request = new VehicleHandoverRequest(

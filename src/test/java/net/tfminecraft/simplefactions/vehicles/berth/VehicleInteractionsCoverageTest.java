@@ -2312,6 +2312,20 @@ class VehicleInteractionsCoverageTest {
   }
 
   @Test
+  void missingRecipientCharacterIsReportedBeforeCheckingSlots() {
+    Player recipient = fixture.player("Recipient");
+    handovers.put(owner.getUniqueId(), new VehicleHandoverSessionManager.Session(
+        "Recipient", recipient.getUniqueId(), System.currentTimeMillis() + 60000));
+    try (var members = mockStatic(net.tfminecraft.simplefactions.identity.Members.class, CALLS_REAL_METHODS)) {
+      members.when(() -> net.tfminecraft.simplefactions.identity.Members.session(recipient)).thenReturn(Optional.empty());
+      handoverListener.onVehiclePreInteract(new VehiclePreInteractEvent(owner, vehicle));
+      verify(owner).sendMessage(VehicleHandoverMessages.NEED_CHARACTERS);
+      assertNull(handovers.get(owner.getUniqueId()));
+      assertFalse(RequestManager.hasRequest(recipient));
+    }
+  }
+
+  @Test
   void handoverWithoutAFeeStillPersistsTheCapturedRecipient() {
     Player recipient = fixture.player("Recipient");
     handoverService.offer(owner, recipient, "vehicle-1", "ironclad");

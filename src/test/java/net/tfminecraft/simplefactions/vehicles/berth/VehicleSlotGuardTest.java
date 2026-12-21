@@ -459,6 +459,7 @@ class VehicleSlotGuardTest {
             assertEquals(CanBuildResult.OK, VehicleSlotGuard.checkCanBuild(account, alt, "cart", registry));
             assertEquals(CanBuildResult.TRANSPORT_LIMIT, VehicleSlotGuard.checkCanBuild(account, alt, "cart", registry));
         }
+        assertEquals(0L, VehicleSlotGuard.pending(null, alt));
         var legacy = new PlayerVehicleRegistry();
         for (int i = 0; i < 3; i++) legacy.register(new PlayerVehicleRecord(null, "old" + i, "cart",
                 OwnershipMode.PERSONAL, null, null, account));

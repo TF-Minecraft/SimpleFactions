@@ -3,6 +3,7 @@ package net.tfminecraft.simplefactions.vehicles.handover;
 import net.tfminecraft.simplefactions.vehicles.handover.VehicleHandoverService.Outcome;
 
 public final class VehicleHandoverMessages {
+    public static final String NEED_CHARACTERS = "\u00a7cBoth players must select a living character.";
     private VehicleHandoverMessages() {}
 
     public static String usage() {

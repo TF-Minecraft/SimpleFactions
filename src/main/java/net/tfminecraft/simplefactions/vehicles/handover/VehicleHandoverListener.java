@@ -51,9 +51,15 @@ public final class VehicleHandoverListener implements Listener {
             sessions.clear(owner.getUniqueId());
             return;
         }
+        var recipientSession = Members.session(recipient);
+        if (recipientSession.isEmpty()) {
+            owner.sendMessage(VehicleHandoverMessages.NEED_CHARACTERS);
+            sessions.clear(owner.getUniqueId());
+            return;
+        }
         Outcome outcome = service.evaluate(
                 Members.session(owner).map(value -> value.ref()).orElse(null), recipient.getUniqueId(),
-                Members.session(recipient).map(value -> value.ref()).orElse(null), vehicle.getUUID());
+                recipientSession.get().ref(), vehicle.getUUID());
         if (outcome.status() != Status.OK) {
             owner.sendMessage(VehicleHandoverMessages.forOutcome(outcome, Members.name(recipient)));
             if (outcome.status() != Status.NOT_OWNER) {
