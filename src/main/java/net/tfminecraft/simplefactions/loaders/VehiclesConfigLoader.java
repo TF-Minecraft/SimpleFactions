@@ -35,6 +35,24 @@ public final class VehiclesConfigLoader {
             "keep-aloft",
             "block-repair");
 
+    private static Set<String> transport = Set.of();
+    private static int transportLimit;
+    private static String transportFull;
+    private static String recipientFull;
+
+    public static boolean transport(String type) {
+        return type != null && transport.contains(type.toLowerCase(java.util.Locale.ROOT));
+    }
+
+    public static int transportLimit() {
+        return transportLimit;
+    }
+
+    public static String transportFull(String recipient) {
+        return "\u00a7c" + (recipient == null ? transportFull.replace("{limit}", String.valueOf(transportLimit))
+                : recipientFull.replace("{player}", recipient));
+    }
+
     private static int personalSlotLimit = 1;
     private static int defaultPerPerson = 1;
     private static long maintenanceIntervalTicks = 72000L;
@@ -210,6 +228,15 @@ public final class VehiclesConfigLoader {
             }
         }
 
+        var nextTransport = Set.copyOf(config.getStringList("transport-types"));
+        int limit = config.getInt("transport-slot-limit", 3);
+        if (!typeToCategory.keySet().containsAll(nextTransport) || limit < 1) {
+            throw failure("vehicles.yml requires known transport-types and a positive transport-slot-limit");
+        }
+        transport = nextTransport;
+        transportLimit = limit;
+        transportFull = config.getString("transport-full", "No free civilian slots on this character ({limit}).");
+        recipientFull = config.getString("transport-recipient-full", "{player} has no free civilian slots on that character.");
         personalSlotLimit = nextPersonalSlotLimit;
         defaultPerPerson = nextDefaultPerPerson;
         maintenanceIntervalTicks = nextMaintenanceIntervalTicks;

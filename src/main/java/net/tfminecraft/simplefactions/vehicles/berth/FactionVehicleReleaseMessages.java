@@ -118,6 +118,7 @@ public final class FactionVehicleReleaseMessages {
         }
         return switch (slot) {
             case OK -> null;
+            case TRANSPORT_LIMIT -> VehiclesConfigLoader.transportFull(otherPlayer);
             case TOTAL_LIMIT -> "§c" + otherPlayer + " has reached their personal vehicle limit ("
                     + VehiclesConfigLoader.getPersonalSlotLimit() + ").";
             case PER_TYPE_LIMIT -> "§c" + otherPlayer + " already has the maximum number of "

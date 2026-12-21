@@ -74,6 +74,10 @@ public final class VehicleHandoverService {
 
     /** Whether the owner's character may hand this vehicle to the recipient's account right now. */
     public Outcome evaluate(CharacterRef owner, UUID recipientAccount, String vehicleUuid) {
+        return evaluate(owner, recipientAccount, null, vehicleUuid);
+    }
+
+    public Outcome evaluate(CharacterRef owner, UUID recipientAccount, CharacterRef recipient, String vehicleUuid) {
         String typeId = owner == null ? null : personalVehicleType(owner.characterId(), vehicleUuid);
         if (typeId == null) {
             return new Outcome(Status.NOT_OWNER, null, null);
@@ -84,7 +88,8 @@ public final class VehicleHandoverService {
         if (FactionCampaignBattleLock.blocks(FactionManager.getByMember(Members.key(owner)))) {
             return new Outcome(Status.IN_BATTLE, null, typeId);
         }
-        CanBuildResult slot = VehicleSlotGuard.checkCanBuild(recipientAccount, typeId, registry);
+        CanBuildResult slot = VehicleSlotGuard.checkCanBuild(recipientAccount,
+                recipient == null ? null : recipient.characterId(), typeId, registry);
         if (slot != CanBuildResult.OK) {
             return new Outcome(Status.NO_ROOM, slot, typeId);
         }
@@ -143,7 +148,7 @@ public final class VehicleHandoverService {
         if (payments == null || !payments.ready() || payments.blockedVehicle(req.getVehicleUuid())) {
             tellBoth(req, recipient, "§cVehicle payment needs staff review or recovery."); return;
         }
-        Outcome outcome = evaluate(req.getOwnerCharacter(), recipient.getUniqueId(), req.getVehicleUuid());
+        Outcome outcome = evaluate(req.getOwnerCharacter(), recipient.getUniqueId(), req.getRecipientCharacter(), req.getVehicleUuid());
         if (outcome.status() != Status.OK) {
             tellBoth(req, recipient, VehicleHandoverMessages.forOutcome(outcome, Members.name(recipient)));
             return;

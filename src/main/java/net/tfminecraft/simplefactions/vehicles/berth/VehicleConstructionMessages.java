@@ -19,6 +19,7 @@ public final class VehicleConstructionMessages {
 
         return switch (result) {
             case OK -> null;
+            case TRANSPORT_LIMIT -> VehiclesConfigLoader.transportFull(null);
             case TOTAL_LIMIT -> totalLimit();
             case PER_TYPE_LIMIT -> perTypeLimit(vehicleTypeId);
             case UNKNOWN_TYPE -> "§cThis vehicle type is not registered for faction upkeep.";
@@ -27,7 +28,7 @@ public final class VehicleConstructionMessages {
     }
 
     public static void suggestFindingVehicles(Player player, CanBuildResult result) {
-        if (result == CanBuildResult.TOTAL_LIMIT || result == CanBuildResult.PER_TYPE_LIMIT) {
+        if (result == CanBuildResult.TRANSPORT_LIMIT || result == CanBuildResult.TOTAL_LIMIT || result == CanBuildResult.PER_TYPE_LIMIT) {
             player.sendMessage(Component.text("Lost a vehicle? Use ")
                     .append(Component.text("/vf findvehicles", TextColor.color(0xC9A24F))
                             .clickEvent(ClickEvent.runCommand("/vf findvehicles")))

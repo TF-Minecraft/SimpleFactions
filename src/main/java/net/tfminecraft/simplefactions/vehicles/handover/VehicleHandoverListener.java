@@ -52,7 +52,8 @@ public final class VehicleHandoverListener implements Listener {
             return;
         }
         Outcome outcome = service.evaluate(
-                Members.session(owner).map(value -> value.ref()).orElse(null), recipient.getUniqueId(), vehicle.getUUID());
+                Members.session(owner).map(value -> value.ref()).orElse(null), recipient.getUniqueId(),
+                Members.session(recipient).map(value -> value.ref()).orElse(null), vehicle.getUUID());
         if (outcome.status() != Status.OK) {
             owner.sendMessage(VehicleHandoverMessages.forOutcome(outcome, Members.name(recipient)));
             if (outcome.status() != Status.NOT_OWNER) {

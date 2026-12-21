@@ -132,7 +132,7 @@ public final class FactionVehicleReleaseService {
             return outcome(Status.OWNERSHIP_UNAVAILABLE, null, typeId);
         }
 
-        CanBuildResult slot = VehicleSlotGuard.checkCanBuild(recipient.ownerId(), typeId, registry);
+        CanBuildResult slot = VehicleSlotGuard.checkCanBuild(recipient.ownerId(), recipient.characterId(), typeId, registry);
         if (slot == CanBuildResult.UNKNOWN_TYPE) {
             return outcome(Status.UNKNOWN_TYPE, slot, typeId);
         }

@@ -12,11 +12,7 @@ import net.tfminecraft.simplefactions.vehicles.registry.OwnershipMode;
 import net.tfminecraft.simplefactions.vehicles.registry.PlayerVehicleRecord;
 import net.tfminecraft.simplefactions.vehicles.registry.PlayerVehicleRegistry;
 
-/**
- * Personal vehicle limits are per account, counted from personal registry rows. A row
- * whose account cannot be worked out counts against the account being checked, and a
- * lookup error refuses.
- */
+/** Civilian transport belongs to a character. Other personal limits still follow the account. */
 public final class VehicleSlotGuard {
     private VehicleSlotGuard() {}
 
@@ -25,12 +21,22 @@ public final class VehicleSlotGuard {
             return CanBuildResult.UNKNOWN_TYPE;
         }
         return checkCanBuild(
-                player.getUniqueId(),
+                player.getUniqueId(), character(player, vehicleTypeId),
                 vehicleTypeId,
                 net.tfminecraft.simplefactions.SimpleFactions.getVehicleRegistry());
     }
 
     public static CanBuildResult checkCanBuild(UUID account, String vehicleTypeId, PlayerVehicleRegistry registry) {
+        return checkCanBuild(account, null, vehicleTypeId, registry);
+    }
+
+    public static UUID character(Player player, String type) {
+        return VehiclesConfigLoader.transport(type)
+                ? Members.session(player).map(session -> session.ref().characterId()).orElse(null) : null;
+    }
+
+    public static CanBuildResult checkCanBuild(UUID account, UUID character, String vehicleTypeId,
+                                                PlayerVehicleRegistry registry) {
         if (account == null || registry == null) {
             return CanBuildResult.UNKNOWN_TYPE;
         }
@@ -43,6 +49,19 @@ public final class VehicleSlotGuard {
 
         List<String> personal;
         try {
+            if (VehiclesConfigLoader.transport(vehicleTypeId)) {
+                if (character == null) return CanBuildResult.UNAVAILABLE;
+                long count = registry.getAll().stream()
+                        .filter(row -> row.getMode() == OwnershipMode.PERSONAL)
+                        .filter(row -> VehiclesConfigLoader.transport(row.getVehicleTypeId()))
+                        .filter(row -> row.getPlayerUuid() != null ? character.equals(row.getPlayerUuid())
+                                : row.getAccountUuid() == null || account.equals(row.getAccountUuid()))
+                        .count();
+                int remaining = VehiclesConfigLoader.transportLimit() - (int) count;
+                if (remaining <= 0) return CanBuildResult.TRANSPORT_LIMIT;
+                return pending(org.bukkit.Bukkit.getPluginManager().getPlugin("VFBuilders"), character) >= remaining
+                        ? CanBuildResult.TRANSPORT_LIMIT : CanBuildResult.OK;
+            }
             personal = personalTypes(account, registry);
         } catch (RuntimeException | LinkageError error) {
             return CanBuildResult.UNAVAILABLE;
@@ -70,11 +89,23 @@ public final class VehicleSlotGuard {
         return CanBuildResult.OK;
     }
 
+    // The pinned VFBuilders API predates station reservations. Never assume an unavailable count is zero.
+    static long pending(Object builders, UUID character) {
+        try {
+            var types = (java.util.Collection<?>) builders.getClass().getMethod("pendingVehicleTypes", UUID.class)
+                    .invoke(builders, character);
+            return types.stream().filter(type -> VehiclesConfigLoader.transport((String) type)).count();
+        } catch (ReflectiveOperationException ex) {
+            throw new IllegalStateException("Cannot check construction reservations", ex);
+        }
+    }
+
     /** Types of the personal vehicles counted against this account. */
     static List<String> personalTypes(UUID account, PlayerVehicleRegistry registry) {
         List<String> types = new ArrayList<>();
         for (PlayerVehicleRecord record : registry.getAll()) {
             if (record.getMode() != OwnershipMode.PERSONAL) continue;
+            if (VehiclesConfigLoader.transport(record.getVehicleTypeId())) continue;
             UUID owner = accountOf(record);
             if (owner == null || owner.equals(account)) types.add(record.getVehicleTypeId());
         }
@@ -91,6 +122,7 @@ public final class VehicleSlotGuard {
     public enum CanBuildResult {
         OK,
         TOTAL_LIMIT,
+        TRANSPORT_LIMIT,
         PER_TYPE_LIMIT,
         UNKNOWN_TYPE,
         /** The count could not be read, so nothing new is allowed. */

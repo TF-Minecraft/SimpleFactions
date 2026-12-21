@@ -73,7 +73,7 @@ public final class VehicleRegistryClaimService {
         }
 
         CanBuildResult slotResult = VehicleSlotGuard.checkCanBuild(
-                player.getUniqueId(), vehicleTypeId, registry);
+                player.getUniqueId(), VehicleSlotGuard.character(player, vehicleTypeId), vehicleTypeId, registry);
         if (slotResult != CanBuildResult.OK) {
             return ClaimRegisterResult.failSlotLimit(slotResult);
         }
