@@ -64,10 +64,14 @@ public final class VehicleOwnershipServices {
             return row != null && row.getMode() == net.tfminecraft.simplefactions.vehicles.registry.OwnershipMode.PERSONAL
                     && type.equalsIgnoreCase(row.getVehicleTypeId())
                     && net.tfminecraft.simplefactions.loaders.VehiclesConfigLoader.transport(type)
-                    && mayDelete(uuid, owner, account)
-                    && !net.tfminecraft.simplefactions.vehicles.berth.FactionCampaignBattleLock.blocks(
-                        net.tfminecraft.simplefactions.managers.FactionManager.getByMember(
-                            net.tfminecraft.simplefactions.identity.Members.key(row.getPlayerUuid())));
+                    && mayDelete(uuid, owner, account);
+        }
+
+        public boolean dismantlingBlocked(String owner) {
+            return VehicleOwners.characterId(owner).map(character ->
+                    net.tfminecraft.simplefactions.vehicles.berth.FactionCampaignBattleLock.blocks(
+                            net.tfminecraft.simplefactions.managers.FactionManager.getByMember(
+                                    net.tfminecraft.simplefactions.identity.Members.key(character)))).orElse(true);
         }
 
         public void ownerDeleted(String uuid) {
