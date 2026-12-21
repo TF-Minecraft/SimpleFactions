@@ -1,4 +1,9 @@
 personal-slot-limit: 3
+# One shared allowance per character, independent of account slots and per-person limits.
+transport-types: [wooden_cart, small_car, windrider, scout, karve]
+transport-slot-limit: 3
+transport-full: "All {limit} civilian slots on this character are occupied or under construction."
+transport-recipient-full: "{player} has no free civilian slots on that character."
 
 # How often unpaid vehicles take their unpaid-effects damage (72000 ticks = 1 hour).
 maintenance-interval-ticks: 72000
@@ -88,6 +93,9 @@ categories:
     cruiser:
       upkeep: 12
       size: 2
+    karve:
+      upkeep: 0
+      size: 1
   artillery:
     field_artillery:
       upkeep: 1
@@ -121,4 +129,10 @@ categories:
       size: 4
     cloudskimmer:
       upkeep: 5
+      size: 1
+    scout:
+      upkeep: 0
+      size: 1
+    windrider:
+      upkeep: 0
       size: 1

@@ -415,4 +415,60 @@ class VehicleSlotGuardTest {
                 new FactionVehicleReleaseService.Outcome(FactionVehicleReleaseService.Status.NO_PERSONAL_ROOM,
                         CanBuildResult.UNAVAILABLE, "ironclad"), "Bob"));
     }
+
+    public interface Reservations extends org.bukkit.plugin.Plugin {
+        java.util.List<String> pendingVehicleTypes(UUID character);
+    }
+
+    @Test
+    void transportUsesCharacterAndIncludesWorkInProgress() throws Exception {
+        loadConfig("""
+            personal-slot-limit: 1
+            transport-types: [cart, scout]
+            categories:
+              vehicles:
+                cart: {size: 1, upkeep: 0}
+                scout: {size: 1, upkeep: 0}
+                gun: {size: 1, upkeep: 1}
+            """);
+        var rollback = VehiclesConfigLoader.rollbackPoint();
+        loadConfig("transport-slot-limit: 7\ncategories: {ships: {gun: {size: 1, upkeep: 0}}}");
+        assertEquals(7, VehiclesConfigLoader.transportLimit());
+        rollback.run();
+        assertEquals(3, VehiclesConfigLoader.transportLimit());
+        UUID account = UUID.randomUUID(), character = UUID.randomUUID();
+        for (int i = 0; i < 3; i++) registry.register(new PlayerVehicleRecord(character, "cart" + i, "cart",
+                OwnershipMode.PERSONAL, null, null, account));
+        assertEquals(CanBuildResult.OK, VehicleSlotGuard.checkCanBuild(account, "gun", registry));
+        assertEquals(CanBuildResult.UNAVAILABLE, VehicleSlotGuard.checkCanBuild(account, "cart", registry));
+        assertEquals(CanBuildResult.TRANSPORT_LIMIT, VehicleSlotGuard.checkCanBuild(account, character, "scout", registry));
+        assertEquals(true, VehicleConstructionMessages.forResult(CanBuildResult.TRANSPORT_LIMIT, "cart").contains("3"));
+        assertEquals(true, FactionVehicleReleaseMessages.personalRoom(CanBuildResult.TRANSPORT_LIMIT, "cart", "Bob").contains("Bob"));
+        org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () -> VehicleSlotGuard.pending(new Object(), character));
+        UUID alt = UUID.randomUUID();
+        var player = org.mockito.Mockito.mock(org.bukkit.entity.Player.class);
+        var session = org.mockito.Mockito.mock(net.tfminecraft.tlibs.character.CharacterSession.class);
+        org.mockito.Mockito.when(session.ref()).thenReturn(new net.tfminecraft.tlibs.character.CharacterRef(account, alt));
+        try (var members = org.mockito.Mockito.mockStatic(Members.class)) {
+            members.when(() -> Members.session(player)).thenReturn(java.util.Optional.of(session));
+            assertEquals(alt, VehicleSlotGuard.character(player, "cart"));
+        }
+        own(account, "armed", "gun");
+        var manager = org.mockito.Mockito.mock(org.bukkit.plugin.PluginManager.class);
+        var builders = org.mockito.Mockito.mock(Reservations.class);
+        org.mockito.Mockito.when(manager.getPlugin("VFBuilders")).thenReturn(builders);
+        org.mockito.Mockito.when(builders.pendingVehicleTypes(alt)).thenReturn(java.util.List.of("cart", "cart", "gun"),
+                java.util.List.of("cart", "scout", "cart"));
+        try (var bukkit = org.mockito.Mockito.mockStatic(org.bukkit.Bukkit.class)) {
+            bukkit.when(org.bukkit.Bukkit::getPluginManager).thenReturn(manager);
+            assertEquals(CanBuildResult.OK, VehicleSlotGuard.checkCanBuild(account, alt, "cart", registry));
+            assertEquals(CanBuildResult.TRANSPORT_LIMIT, VehicleSlotGuard.checkCanBuild(account, alt, "cart", registry));
+        }
+        assertEquals(0L, VehicleSlotGuard.pending(null, alt));
+        var legacy = new PlayerVehicleRegistry();
+        for (int i = 0; i < 3; i++) legacy.register(new PlayerVehicleRecord(null, "old" + i, "cart",
+                OwnershipMode.PERSONAL, null, null, account));
+        assertEquals(CanBuildResult.TRANSPORT_LIMIT, VehicleSlotGuard.checkCanBuild(account, alt, "cart", legacy));
+        org.junit.jupiter.api.Assertions.assertThrows(Exception.class, () -> loadConfig("transport-types: [unknown]\ncategories: {ships: {}}"));
+    }
 }

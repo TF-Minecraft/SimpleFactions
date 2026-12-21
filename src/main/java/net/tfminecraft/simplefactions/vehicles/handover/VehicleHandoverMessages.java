@@ -3,6 +3,7 @@ package net.tfminecraft.simplefactions.vehicles.handover;
 import net.tfminecraft.simplefactions.vehicles.handover.VehicleHandoverService.Outcome;
 
 public final class VehicleHandoverMessages {
+    public static final String NEED_CHARACTERS = "\u00a7cBoth players must select a living character.";
     private VehicleHandoverMessages() {}
 
     public static String usage() {
@@ -60,7 +61,9 @@ public final class VehicleHandoverMessages {
             case NOT_OWNER -> "§cThat is not one of your personal vehicles.";
             case IN_BATTLE -> "§cYou cannot hand over vehicles while your faction is in a battle.";
             case UNKNOWN_TYPE -> "§cThis vehicle type is not registered for faction upkeep.";
-            case NO_ROOM -> "§c" + recipientName + " has reached their personal vehicle limit for that vehicle.";
+            case NO_ROOM -> outcome.slotFailure() == null ? "§c" + recipientName + " has reached their personal vehicle limit for that vehicle."
+                    : net.tfminecraft.simplefactions.vehicles.berth.FactionVehicleReleaseMessages.personalRoom(
+                            outcome.slotFailure(), outcome.vehicleTypeId(), recipientName);
         };
     }
 }

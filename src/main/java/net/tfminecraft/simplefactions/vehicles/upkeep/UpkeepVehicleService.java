@@ -130,7 +130,7 @@ public final class UpkeepVehicleService {
         String type = record.getVehicleTypeId();
         if (recipient == null) return outcome(GiveStatus.OWNERSHIP_UNAVAILABLE, null, type);
         if (!holder.isMember(Members.key(recipient))) return outcome(GiveStatus.NOT_MEMBER, null, type);
-        CanBuildResult slot = VehicleSlotGuard.checkCanBuild(recipient.ownerId(), type, registry);
+        CanBuildResult slot = VehicleSlotGuard.checkCanBuild(recipient.ownerId(), recipient.characterId(), type, registry);
         if (slot == CanBuildResult.UNKNOWN_TYPE) return outcome(GiveStatus.UNKNOWN_TYPE, slot, type);
         if (slot != CanBuildResult.OK) return outcome(GiveStatus.NO_PERSONAL_ROOM, slot, type);
         if (!apply) return outcome(GiveStatus.OK, null, type);

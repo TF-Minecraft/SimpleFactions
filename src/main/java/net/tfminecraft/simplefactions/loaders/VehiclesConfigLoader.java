@@ -35,6 +35,24 @@ public final class VehiclesConfigLoader {
             "keep-aloft",
             "block-repair");
 
+    private static Set<String> transport = Set.of();
+    private static int transportLimit;
+    private static String transportFull;
+    private static String recipientFull;
+
+    public static boolean transport(String type) {
+        return type != null && transport.contains(type.toLowerCase(java.util.Locale.ROOT));
+    }
+
+    public static int transportLimit() {
+        return transportLimit;
+    }
+
+    public static String transportFull(String recipient) {
+        return "\u00a7c" + (recipient == null ? transportFull.replace("{limit}", String.valueOf(transportLimit))
+                : recipientFull.replace("{player}", recipient));
+    }
+
     private static int personalSlotLimit = 1;
     private static int defaultPerPerson = 1;
     private static long maintenanceIntervalTicks = 72000L;
@@ -47,6 +65,40 @@ public final class VehiclesConfigLoader {
     private static Set<String> feeExcludedCategories = Set.of();
 
     private VehiclesConfigLoader() {}
+
+    public static Runnable rollbackPoint() {
+        var old_transport = transport;
+        var old_personalSlotLimit = personalSlotLimit;
+        var old_defaultPerPerson = defaultPerPerson;
+        var old_maintenanceIntervalTicks = maintenanceIntervalTicks;
+        var old_defaultUnpaidEffects = defaultUnpaidEffects;
+        var old_unpaidEffectsByType = unpaidEffectsByType;
+        var old_categoryIds = categoryIds;
+        var old_typesByCategory = typesByCategory;
+        var old_categoryByVehicleTypeId = categoryByVehicleTypeId;
+        var old_categoryDisplayNames = categoryDisplayNames;
+        var old_feeExcludedCategories = feeExcludedCategories;
+        var old_transportLimit = transportLimit;
+        var old_transportFull = transportFull;
+        var old_recipientFull = recipientFull;
+        return () -> {
+            transport = old_transport;
+            personalSlotLimit = old_personalSlotLimit;
+            defaultPerPerson = old_defaultPerPerson;
+            maintenanceIntervalTicks = old_maintenanceIntervalTicks;
+            defaultUnpaidEffects = old_defaultUnpaidEffects;
+            unpaidEffectsByType = old_unpaidEffectsByType;
+            categoryIds = old_categoryIds;
+            typesByCategory = old_typesByCategory;
+            categoryByVehicleTypeId = old_categoryByVehicleTypeId;
+            categoryDisplayNames = old_categoryDisplayNames;
+            feeExcludedCategories = old_feeExcludedCategories;
+            transportLimit = old_transportLimit;
+            transportFull = old_transportFull;
+            recipientFull = old_recipientFull;
+        };
+    }
+
 
     public static void load(File vehiclesYaml) {
         FileConfiguration config = new YamlConfiguration();
@@ -210,6 +262,15 @@ public final class VehiclesConfigLoader {
             }
         }
 
+        var nextTransport = Set.copyOf(config.getStringList("transport-types"));
+        int limit = config.getInt("transport-slot-limit", 3);
+        if (!typeToCategory.keySet().containsAll(nextTransport) || limit < 1) {
+            throw failure("vehicles.yml requires known transport-types and a positive transport-slot-limit");
+        }
+        transport = nextTransport;
+        transportLimit = limit;
+        transportFull = config.getString("transport-full", "No free civilian slots on this character ({limit}).");
+        recipientFull = config.getString("transport-recipient-full", "{player} has no free civilian slots on that character.");
         personalSlotLimit = nextPersonalSlotLimit;
         defaultPerPerson = nextDefaultPerPerson;
         maintenanceIntervalTicks = nextMaintenanceIntervalTicks;

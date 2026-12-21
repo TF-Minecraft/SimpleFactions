@@ -44,6 +44,15 @@ class VehicleOwnershipServicesTest {
             assertFalse(authority.mayDelete("v", owner, account));
             org.mockito.Mockito.when(payments.ready()).thenReturn(true);
             assertTrue(authority.mayDelete("v", owner, account));
+            assertFalse(authority.mayDismantle("v", owner, account, "cart"));
+            assertFalse(authority.dismantlingBlocked(owner));
+            assertTrue(authority.dismantlingBlocked("none"));
+            registry.register(new PlayerVehicleRecord(character, "v", "cart", OwnershipMode.PERSONAL, null));
+            try (var config = org.mockito.Mockito.mockStatic(net.tfminecraft.simplefactions.loaders.VehiclesConfigLoader.class)) {
+                config.when(() -> net.tfminecraft.simplefactions.loaders.VehiclesConfigLoader.transport("cart")).thenReturn(true);
+                assertTrue(authority.mayDismantle("v", owner, account, "cart"));
+                assertFalse(authority.mayDismantle("v", owner, account, "gun"));
+            }
             org.mockito.Mockito.when(payments.blockedVehicle("v")).thenReturn(true);
             assertFalse(authority.mayDelete("v", owner, account));
         }
