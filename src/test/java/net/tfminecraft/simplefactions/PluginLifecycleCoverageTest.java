@@ -211,6 +211,7 @@ class PluginLifecycleCoverageTest {
             RpCharactersChatIntegration.class,
             VfBuildersConstructionFreeze.class,
             LeaderCharacterListener.class)) scoped(type);
+    scoped(VehiclesConfigLoader.class).when(VehiclesConfigLoader::rollbackPoint).thenCallRealMethod();
     // Character identity is ready and the data was migrated earlier, unless a test says otherwise.
     scoped(net.tfminecraft.tlibs.character.Characters.class)
         .when(net.tfminecraft.tlibs.character.Characters::available)
