@@ -66,6 +66,40 @@ public final class VehiclesConfigLoader {
 
     private VehiclesConfigLoader() {}
 
+    public static Runnable rollbackPoint() {
+        var old_transport = transport;
+        var old_personalSlotLimit = personalSlotLimit;
+        var old_defaultPerPerson = defaultPerPerson;
+        var old_maintenanceIntervalTicks = maintenanceIntervalTicks;
+        var old_defaultUnpaidEffects = defaultUnpaidEffects;
+        var old_unpaidEffectsByType = unpaidEffectsByType;
+        var old_categoryIds = categoryIds;
+        var old_typesByCategory = typesByCategory;
+        var old_categoryByVehicleTypeId = categoryByVehicleTypeId;
+        var old_categoryDisplayNames = categoryDisplayNames;
+        var old_feeExcludedCategories = feeExcludedCategories;
+        var old_transportLimit = transportLimit;
+        var old_transportFull = transportFull;
+        var old_recipientFull = recipientFull;
+        return () -> {
+            transport = old_transport;
+            personalSlotLimit = old_personalSlotLimit;
+            defaultPerPerson = old_defaultPerPerson;
+            maintenanceIntervalTicks = old_maintenanceIntervalTicks;
+            defaultUnpaidEffects = old_defaultUnpaidEffects;
+            unpaidEffectsByType = old_unpaidEffectsByType;
+            categoryIds = old_categoryIds;
+            typesByCategory = old_typesByCategory;
+            categoryByVehicleTypeId = old_categoryByVehicleTypeId;
+            categoryDisplayNames = old_categoryDisplayNames;
+            feeExcludedCategories = old_feeExcludedCategories;
+            transportLimit = old_transportLimit;
+            transportFull = old_transportFull;
+            recipientFull = old_recipientFull;
+        };
+    }
+
+
     public static void load(File vehiclesYaml) {
         FileConfiguration config = new YamlConfiguration();
         String text;

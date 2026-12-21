@@ -431,6 +431,11 @@ class VehicleSlotGuardTest {
                 scout: {size: 1, upkeep: 0}
                 gun: {size: 1, upkeep: 1}
             """);
+        var rollback = VehiclesConfigLoader.rollbackPoint();
+        loadConfig("transport-slot-limit: 7\ncategories: {ships: {gun: {size: 1, upkeep: 0}}}");
+        assertEquals(7, VehiclesConfigLoader.transportLimit());
+        rollback.run();
+        assertEquals(3, VehiclesConfigLoader.transportLimit());
         UUID account = UUID.randomUUID(), character = UUID.randomUUID();
         for (int i = 0; i < 3; i++) registry.register(new PlayerVehicleRecord(character, "cart" + i, "cart",
                 OwnershipMode.PERSONAL, null, null, account));

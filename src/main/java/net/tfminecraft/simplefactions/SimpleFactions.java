@@ -793,6 +793,7 @@ public class SimpleFactions extends JavaPlugin{
 	}
 
 	public static void reloadConfigs() {
+		var restoreVehicles = VehiclesConfigLoader.rollbackPoint();
 		var previousRanks = new ArrayList<>(RankLoader.getRanks());
 		var previousTypes = new ArrayList<>(RelationLoader.getTypes());
 		var previousAttitudes = new ArrayList<>(RelationLoader.getAttitudes());
@@ -805,6 +806,7 @@ public class SimpleFactions extends JavaPlugin{
 		try {
 			plugin.loadConfigs();
 		} catch (RuntimeException failure) {
+			restoreVehicles.run();
 			// Live factions still reference these definitions until every loader succeeds.
 			RankLoader.getRanks().clear();
 			RankLoader.getRanks().addAll(previousRanks);
