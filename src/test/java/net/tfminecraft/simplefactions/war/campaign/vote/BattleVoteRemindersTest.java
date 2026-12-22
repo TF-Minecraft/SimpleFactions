@@ -58,9 +58,11 @@ class BattleVoteRemindersTest {
 	private MockedStatic<Members> members;
 	private MockedStatic<WarHistoryEvents> history;
 	private String previousUrl;
+	private int previousWindowEnd;
 
 	@BeforeEach
 	void setUp() {
+		previousWindowEnd = Cache.warBattleWindowEndHour;
 		previousUrl = Cache.warAvailabilityVoteUrl;
 		Cache.warAvailabilityVoteUrl = "https://www.example.test/wars/{war_key}#vote";
 		Cache.warBattleWindowStartHour = 21;
@@ -96,6 +98,7 @@ class BattleVoteRemindersTest {
 
 	@AfterEach
 	void tearDown() {
+		Cache.warBattleWindowEndHour = previousWindowEnd;
 		history.close();
 		members.close();
 		bukkit.close();

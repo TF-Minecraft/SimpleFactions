@@ -26,6 +26,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.boss.BarColor;
 import org.bukkit.boss.BarStyle;
 import org.bukkit.boss.BossBar;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
@@ -57,9 +58,11 @@ class BattleScheduleServiceTest {
 
 	private Faction attacker;
 	private Faction defender;
+	private int previousWindowEnd;
 
 	@BeforeEach
 	void setUp() {
+		previousWindowEnd = Cache.warBattleWindowEndHour;
 		BattleManager.resetForTests();
 		WarbandManager.resetForTests();
 		Cache.battleCampaignTemplateField = "";
@@ -77,6 +80,11 @@ class BattleScheduleServiceTest {
 		when(defender.getId()).thenReturn("def");
 		mockMilitary(attacker);
 		mockMilitary(defender);
+	}
+
+	@AfterEach
+	void tearDown() {
+		Cache.warBattleWindowEndHour = previousWindowEnd;
 	}
 
 	@Test

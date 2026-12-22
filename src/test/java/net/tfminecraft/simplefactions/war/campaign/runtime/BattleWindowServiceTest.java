@@ -9,16 +9,25 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import net.tfminecraft.simplefactions.Cache;
 
 class BattleWindowServiceTest {
+	private int previousWindowEnd;
+
 	@BeforeEach
 	void setUp() {
+		previousWindowEnd = Cache.warBattleWindowEndHour;
 		Cache.warBattleWindowStartHour = 21;
 		Cache.warBattleWindowEndHour = 24;
+	}
+
+	@AfterEach
+	void tearDown() {
+		Cache.warBattleWindowEndHour = previousWindowEnd;
 	}
 
 	@Test
