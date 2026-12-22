@@ -44,9 +44,11 @@ class MercenaryBattleVotesTest {
 	private ContractFixture fixture;
 	private Faction enemy;
 	private War war;
+	private int previousWindowEnd;
 
 	@BeforeEach
 	void setUp() {
+		previousWindowEnd = Cache.warBattleWindowEndHour;
 		fixture = ContractFixture.formed(2);
 		when(fixture.hirer.getRelations()).thenReturn(new HashMap<>());
 		when(net.tfminecraft.simplefactions.mercenary.contract.MercenaryLoyalty.hostFaction(fixture.company)
@@ -68,6 +70,7 @@ class MercenaryBattleVotesTest {
 
 	@AfterEach
 	void tearDown() {
+		Cache.warBattleWindowEndHour = previousWindowEnd;
 		ContractFixture.tearDown();
 	}
 

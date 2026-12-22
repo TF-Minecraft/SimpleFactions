@@ -974,6 +974,10 @@ class WarMapperTest {
 		when(defender.getId()).thenReturn("faction_b");
 		FactionManager.factions.add(attacker);
 		FactionManager.factions.add(defender);
+		int windowStart = Cache.warBattleWindowStartHour;
+		int windowEnd = Cache.warBattleWindowEndHour;
+		Cache.warBattleWindowStartHour = 21;
+		Cache.warBattleWindowEndHour = 26;
 		try {
 			War legacy = WarMapper.fromData(minimalWarData());
 			assertFalse(legacy.isBuildup());
@@ -1018,8 +1022,7 @@ class WarMapperTest {
 			assertTrue(war.isBuildup());
 			// The old day vote became marks at every start hour of the days picked; the grid starts at its first day.
 			assertEquals(LocalDate.of(2026, 11, 17), war.getAvailability().getEarliestBattleDay());
-			Set<Integer> everyHour = new java.util.TreeSet<>(
-					net.tfminecraft.simplefactions.war.campaign.runtime.BattleWindowService.listValidHours());
+			Set<Integer> everyHour = Set.of(21, 22, 23, 24, 25);
 			assertEquals(everyHour, war.getAvailability().marksOn(voter, LocalDate.of(2026, 11, 17)));
 			assertEquals(everyHour, war.getAvailability().marksOn(voter, LocalDate.of(2026, 11, 20)));
 			assertEquals(List.of("ally", "other"), List.copyOf(war.getCallsToArms().keySet()));
@@ -1046,6 +1049,8 @@ class WarMapperTest {
 			assertNull(blank.getAvailability().getEarliestBattleDay());
 			assertTrue(blank.getAvailability().marks().isEmpty());
 		} finally {
+			Cache.warBattleWindowStartHour = windowStart;
+			Cache.warBattleWindowEndHour = windowEnd;
 			FactionManager.factions.remove(attacker);
 			FactionManager.factions.remove(defender);
 		}

@@ -13,6 +13,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
+import net.tfminecraft.simplefactions.Cache;
 import net.tfminecraft.simplefactions.managers.WarManager;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.war.campaign.runtime.BattleScheduleService;
@@ -25,8 +26,12 @@ import net.tfminecraft.simplefactions.war.enums.WarType;
 class CampaignTimeCommandServiceTest {
 	private static final LocalDate BATTLE_DAY = LocalDate.of(2026, 8, 21);
 
+	private int previousWindowEnd;
+
 	@BeforeEach
 	void setUp() {
+		previousWindowEnd = Cache.warBattleWindowEndHour;
+		Cache.warBattleWindowEndHour = 24;
 		CampaignClock.reset();
 		BattleScheduleTickService.onClockOffsetChanged();
 		WarManager.get().clear();
@@ -34,6 +39,7 @@ class CampaignTimeCommandServiceTest {
 
 	@AfterEach
 	void tearDown() {
+		Cache.warBattleWindowEndHour = previousWindowEnd;
 		CampaignClock.reset();
 		BattleScheduleTickService.onClockOffsetChanged();
 		WarManager.get().clear();
