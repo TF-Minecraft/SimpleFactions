@@ -104,6 +104,7 @@ class EspionagePermissionsTest {
             assertFalse(EspionageService.remove(member, faction));
             assertTrue(databases.constructed().isEmpty());
             verifyNoInteractions(candidate);
+            Said.nothing(candidate);
         }
     }
 
