@@ -96,7 +96,7 @@ public class PointManager {
 	private LiveText live(String place) {
 		return live.computeIfAbsent(place, key -> new LiveText());
 	}
-	
+
 	public boolean isOnSide(BattleSide s, Player p) {
 		for(Warband w : s.getBands()) {
 			for(Player wp : w.getPlayers()) {

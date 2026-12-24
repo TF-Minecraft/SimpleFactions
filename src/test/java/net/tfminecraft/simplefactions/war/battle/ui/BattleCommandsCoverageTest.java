@@ -266,7 +266,7 @@ class BattleCommandsCoverageTest {
     assertTrue(run("warband", "create", "SCOUTS"));
     assertEquals(List.of(original), WarbandManager.get());
     persistence.verifyNoInteractions();
-    Said.part(alice, "");
+    Said.refused(alice, "A warband with this id already exists");
   }
 
   @Test
@@ -406,11 +406,11 @@ class BattleCommandsCoverageTest {
   @CsvSource({"kick,You need to have a warband to kick someone,Only the leader can dismiss members!", "setleader,You need to have a warband to change leader,Only the leader can set a new leader!", "invite,You need to have a warband to invite someone,Only the leader can invite new members!"})
   void membershipChangesRequireAnExistingWarbandLedByTheSender(String operation, String noBand, String noLeader) {
     assertTrue(run("warband", operation, "Carol"));
-    Said.refused(alice, "" + noBand);
+    Said.refused(alice, noBand);
     Warband band = band("scouts", player("Bob"));
     band.addPlayer(alice);
     assertTrue(run("warband", operation, "Carol"));
-    Said.refused(alice, "" + noLeader);
+    Said.refused(alice, noLeader);
     persistence.verifyNoInteractions();
   }
 
