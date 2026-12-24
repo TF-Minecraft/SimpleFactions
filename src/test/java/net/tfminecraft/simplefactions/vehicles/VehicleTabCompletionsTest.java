@@ -2,6 +2,7 @@ package net.tfminecraft.simplefactions.vehicles;
 
 
 
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.vehicles.VehicleFactionCommands.VehicleTabCompletions;
 import net.tfminecraft.simplefactions.vehicles.maintenance.VehicleMaintenanceMessages;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -11,7 +12,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.util.List;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
+@ExtendWith(Said.class)
 class VehicleTabCompletionsTest {
     @Test
     void subcommands_listsTransferAndMaintenance() {
@@ -39,8 +42,8 @@ class VehicleTabCompletionsTest {
 
     @Test
     void playerFacingMaintenanceCopy_hasNoEmDash() {
-        assertFalse(VehicleMaintenanceMessages.repairBlocked().contains("—"));
-        assertFalse(VehicleMaintenanceMessages.payArmed().contains("—"));
-        assertFalse(VehicleMaintenanceMessages.vehicleUsage().contains("—"));
+        assertFalse(Said.text(VehicleMaintenanceMessages.repairBlocked()).contains("—"));
+        assertFalse(Said.text(VehicleMaintenanceMessages.payArmed()).contains("—"));
+        assertFalse(Said.text(VehicleMaintenanceMessages.vehicleUsage()).contains("—"));
     }
 }

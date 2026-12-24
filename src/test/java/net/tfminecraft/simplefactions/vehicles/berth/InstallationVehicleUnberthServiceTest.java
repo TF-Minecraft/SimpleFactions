@@ -1,6 +1,7 @@
 package net.tfminecraft.simplefactions.vehicles.berth;
 
 
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.vehicles.owners.FakeOwnerApi;
 import net.tfminecraft.simplefactions.vehicles.registry.PlayerVehicleRegistry;
 import net.tfminecraft.simplefactions.vehicles.registry.PlayerVehicleRecord;
@@ -28,6 +29,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.MockedStatic;
 
 import net.tfminecraft.simplefactions.loaders.VehiclesConfigLoader;
@@ -36,6 +38,7 @@ import net.tfminecraft.simplefactions.SimpleFactions;
 import net.tfminecraft.simplefactions.installation.Installation;
 import net.tfminecraft.simplefactions.installation.InstallationKind;
 
+@ExtendWith(Said.class)
 class InstallationVehicleUnberthServiceTest {
     private static final net.tfminecraft.tlibs.character.CharacterRef LEADER = new net.tfminecraft.tlibs.character.CharacterRef(
             UUID.randomUUID(), net.tfminecraft.simplefactions.testsupport.NameKeyedMembers.characterOf("Leader"));
@@ -215,7 +218,7 @@ class InstallationVehicleUnberthServiceTest {
         assertEquals(InstallationVehicleUnberthService.UnberthResult.NO_PERSONAL_ROOM, outcome.result());
         assertTrue(registry.getByVehicleUuid(vehicleUuid).isPresent());
         assertTrue(assigned.isEmpty());
-        assertTrue(InstallationVehicleUnberthService.messageFor(outcome).contains("cloudskimmer"));
+        assertTrue(Said.text(InstallationVehicleUnberthService.messageFor(outcome)).contains("cloudskimmer"));
     }
 
     /** A plugin mock whose registry saves succeed. */

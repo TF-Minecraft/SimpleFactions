@@ -178,7 +178,7 @@ public final class BattleStaffCommands {
 		}
 		net.tfminecraft.simplefactions.vehicles.VehicleFactionCommands.clearFactionClickModes(player);
 		BattleForcedVehicles.arm(player.getUniqueId(), ctx.battle().getId(), ctx.sideId());
-		return Reply.finished(BattleForcedVehicles.armedMessage(ctx.battle(), ctx.sideId()));
+		return BattleForcedVehicles.armedMessage(ctx.battle(), ctx.sideId());
 	}
 
 	/** Handles {@code /warband forcekick} and staff {@code /warband toggleopen <id>}; false otherwise. */

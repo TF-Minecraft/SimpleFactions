@@ -47,13 +47,13 @@ public final class VehicleHandoverListener implements Listener {
         }
         Player recipient = Bukkit.getPlayerExact(session.recipientName());
         if (recipient == null || !recipient.isOnline() || !recipient.getUniqueId().equals(session.recipientUuid())) {
-            owner.sendMessage(VehicleHandoverMessages.recipientOffline(session.recipientName()));
+            VehicleHandoverMessages.recipientOffline(session.recipientName()).send(owner);
             sessions.clear(owner.getUniqueId());
             return;
         }
         var recipientSession = Members.session(recipient);
         if (recipientSession.isEmpty()) {
-            owner.sendMessage(VehicleHandoverMessages.NEED_CHARACTERS);
+            VehicleHandoverMessages.NEED_CHARACTERS.send(owner);
             sessions.clear(owner.getUniqueId());
             return;
         }
@@ -61,7 +61,7 @@ public final class VehicleHandoverListener implements Listener {
                 Members.session(owner).map(value -> value.ref()).orElse(null), recipient.getUniqueId(),
                 recipientSession.get().ref(), vehicle.getUUID());
         if (outcome.status() != Status.OK) {
-            owner.sendMessage(VehicleHandoverMessages.forOutcome(outcome, Members.name(recipient)));
+            VehicleHandoverMessages.forOutcome(outcome, Members.name(recipient)).send(owner);
             if (outcome.status() != Status.NOT_OWNER) {
                 sessions.clear(owner.getUniqueId());
             }
@@ -73,7 +73,7 @@ public final class VehicleHandoverListener implements Listener {
             String target = "handover:" + vehicle.getUUID() + ":" + recipient.getUniqueId();
             if (!confirmations.confirm(owner.getUniqueId(), target, quote.amount(), now)) {
                 confirmations.ask(owner.getUniqueId(), target, quote.amount(), now);
-                owner.sendMessage(VehicleFeeMessages.handoverConfirm(quote, Members.name(recipient)));
+                VehicleFeeMessages.handoverConfirm(quote, Members.name(recipient)).send(owner);
                 return;
             }
         }

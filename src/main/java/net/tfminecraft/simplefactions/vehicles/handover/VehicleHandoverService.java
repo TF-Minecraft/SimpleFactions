@@ -1,5 +1,7 @@
 package net.tfminecraft.simplefactions.vehicles.handover;
 
+import net.tfminecraft.simplefactions.messages.Texts;
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.identity.Members;
 import net.tfminecraft.simplefactions.vehicles.fees.VehiclePayments;
 
@@ -109,7 +111,7 @@ public final class VehicleHandoverService {
 
     public void offer(Player owner, Player recipient, String vehicleUuid, String vehicleTypeId) {
         if (Members.session(owner).isEmpty() || Members.session(recipient).isEmpty()) {
-            owner.sendMessage(VehicleHandoverMessages.NEED_CHARACTERS); return;
+            VehicleHandoverMessages.NEED_CHARACTERS.send(owner); return;
         }
         Guild guild = FactionManager.getGuildByMember(Members.key(owner));
         VehicleHandoverRequest request = new VehicleHandoverRequest(
@@ -123,8 +125,8 @@ public final class VehicleHandoverService {
         if (RequestManager.getRequest(recipient) != request) {
             return;
         }
-        recipient.sendMessage(VehicleHandoverMessages.prompt(Members.name(owner), vehicleTypeId));
-        owner.sendMessage(VehicleHandoverMessages.sent(Members.name(recipient)));
+        VehicleHandoverMessages.prompt(Members.name(owner), vehicleTypeId).send(recipient);
+        VehicleHandoverMessages.sent(Members.name(recipient)).send(owner);
     }
 
     public void acceptRequest(Player recipient) {
@@ -132,7 +134,7 @@ public final class VehicleHandoverService {
             return;
         }
         if (!recipient.getUniqueId().equals(req.getRecipientUuid())) {
-            recipient.sendMessage("§cYou cannot accept this request.");
+            Texts.send(recipient, "vehicle.request.not-yours");
             return;
         }
         if (req.timedOut()) {
@@ -141,12 +143,12 @@ public final class VehicleHandoverService {
         }
         if (req.getOwnerCharacter() == null || !Members.session(recipient).map(value -> value.ref())
                 .filter(value -> value.equals(req.getRecipientCharacter())).isPresent()) {
-            recipient.sendMessage("§cThis request belongs to another character."); return;
+            Texts.send(recipient, "vehicle.request.other-character"); return;
         }
         var payments = VehiclePayments.current();
         String scope = "handover:" + req.getVehicleUuid();
         if (payments == null || !payments.ready() || payments.blockedVehicle(req.getVehicleUuid())) {
-            tellBoth(req, recipient, "§cVehicle payment needs staff review or recovery."); return;
+            tellBoth(req, recipient, Reply.of("vehicle.fee.needs-staff")); return;
         }
         Outcome outcome = evaluate(req.getOwnerCharacter(), recipient.getUniqueId(), req.getRecipientCharacter(), req.getVehicleUuid());
         if (outcome.status() != Status.OK) {
@@ -182,13 +184,13 @@ public final class VehicleHandoverService {
         }
         if (quote != null) payments.complete(scope, Members.key(req.getRecipientCharacter()));
         else { store.setLastOwner(req.getVehicleUuid(), Members.key(req.getRecipientCharacter())); saver.run(); }
-        recipient.sendMessage(VehicleHandoverMessages.successRecipient(Members.display(ownerKey)));
+        VehicleHandoverMessages.successRecipient(Members.display(ownerKey)).send(recipient);
         Player owner = Bukkit.getPlayer(req.getOwnerUuid());
         if (owner != null && owner.isOnline()) {
             if (quote != null) {
-                owner.sendMessage(VehicleFeeMessages.handoverPaid(quote));
+                VehicleFeeMessages.handoverPaid(quote).send(owner);
             }
-            owner.sendMessage(VehicleHandoverMessages.successOwner(Members.name(recipient)));
+            VehicleHandoverMessages.successOwner(Members.name(recipient)).send(owner);
         }
     }
 
@@ -196,13 +198,13 @@ public final class VehicleHandoverService {
         tellBoth(req, recipient, VehicleHandoverMessages.expired());
     }
 
-    private static void tellBoth(VehicleHandoverRequest req, Player recipient, String message) {
+    private static void tellBoth(VehicleHandoverRequest req, Player recipient, Reply message) {
         if (recipient != null && recipient.isOnline()) {
-            recipient.sendMessage(message);
+            message.send(recipient);
         }
         Player owner = req.getOwnerUuid() == null ? null : Bukkit.getPlayer(req.getOwnerUuid());
         if (owner != null && owner.isOnline()) {
-            owner.sendMessage(message);
+            message.send(owner);
         }
     }
 }

@@ -1,68 +1,72 @@
 package net.tfminecraft.simplefactions.vehicles.handover;
 
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.vehicles.berth.FactionVehicleReleaseMessages;
+import net.tfminecraft.simplefactions.vehicles.berth.VehicleConstructionMessages;
+import net.tfminecraft.simplefactions.vehicles.berth.VehicleFindMessages;
 import net.tfminecraft.simplefactions.vehicles.handover.VehicleHandoverService.Outcome;
 
 public final class VehicleHandoverMessages {
-    public static final String NEED_CHARACTERS = "\u00a7cBoth players must select a living character.";
+    public static final Reply NEED_CHARACTERS = Reply.of("vehicle.handover.need-characters");
     private VehicleHandoverMessages() {}
 
-    public static String usage() {
-        return "§cUsage: §e/faction vehicle handover <player>";
+    public static Reply usage() {
+        return Reply.of("vehicle.usage.handover");
     }
 
-    public static String self() {
-        return "§cYou already own your vehicles.";
+    public static Reply self() {
+        return Reply.of("vehicle.handover.self");
     }
 
-    public static String recipientOffline(String playerName) {
-        return "§c" + playerName + " must be online to receive a vehicle.";
+    public static Reply recipientOffline(String playerName) {
+        return FactionVehicleReleaseMessages.recipientOffline(playerName);
     }
 
-    public static String armed(String playerName) {
-        return "§aRight-click one of your personal vehicles to hand it over to " + playerName
-                + ". They must accept with /faction accept.";
+    public static Reply armed(String playerName) {
+        return Reply.of("vehicle.handover.armed", "player", playerName);
     }
 
-    public static String prompt(String ownerName, String vehicleTypeId) {
-        return "§e" + ownerName + " §awants to hand you their §e" + vehicleTypeId
-                + "§a. Type §e/faction accept §ato take it or §e/faction decline§a.";
+    public static Reply prompt(String ownerName, String vehicleTypeId) {
+        return Reply.of("vehicle.handover.asks", "player", ownerName,
+                "vehicle", VehicleFindMessages.typeName(vehicleTypeId));
     }
 
-    public static String sent(String recipientName) {
-        return "§aHandover offered to " + recipientName + ". Waiting for them to accept.";
+    public static Reply sent(String recipientName) {
+        return Reply.of("vehicle.handover.sent", "player", recipientName);
     }
 
-    public static String expired() {
-        return "§cThe vehicle handover request expired.";
+    public static Reply expired() {
+        return Reply.of("vehicle.handover.expired");
     }
 
-    public static String successOwner(String recipientName) {
-        return "§aHanded the vehicle over to " + recipientName + ".";
+    public static Reply successOwner(String recipientName) {
+        return Reply.of("vehicle.handover.done", "player", recipientName);
     }
 
-    public static String successRecipient(String ownerName) {
-        return "§aYou now own the vehicle " + ownerName + " handed over.";
+    public static Reply successRecipient(String ownerName) {
+        return Reply.of("vehicle.handover.received", "player", ownerName);
     }
 
-    public static String ownershipUnavailable() {
-        return "§cCould not hand over that vehicle. Try again while it is spawned.";
+    public static Reply ownershipUnavailable() {
+        return Reply.of("vehicle.handover.not-assigned");
     }
 
-    public static String feeChanged() {
-        return "§cThe vehicle handover fee changed. Please make a new offer and confirm the current fee.";
+    public static Reply feeChanged() {
+        return Reply.of("vehicle.handover.fee-changed");
     }
 
-    public static String forOutcome(Outcome outcome, String recipientName) {
+    public static Reply forOutcome(Outcome outcome, String recipientName) {
         if (outcome == null) {
             return null;
         }
         return switch (outcome.status()) {
             case OK -> null;
-            case NOT_OWNER -> "§cThat is not one of your personal vehicles.";
-            case IN_BATTLE -> "§cYou cannot hand over vehicles while your faction is in a battle.";
-            case UNKNOWN_TYPE -> "§cThis vehicle type is not registered for faction upkeep.";
-            case NO_ROOM -> outcome.slotFailure() == null ? "§c" + recipientName + " has reached their personal vehicle limit for that vehicle."
-                    : net.tfminecraft.simplefactions.vehicles.berth.FactionVehicleReleaseMessages.personalRoom(
+            case NOT_OWNER -> Reply.of("vehicle.handover.not-owner");
+            case IN_BATTLE -> Reply.of("vehicle.handover.in-battle");
+            case UNKNOWN_TYPE -> VehicleConstructionMessages.UNKNOWN_TYPE;
+            case NO_ROOM -> outcome.slotFailure() == null
+                    ? Reply.of("vehicle.limit.this-vehicle-other", "player", recipientName)
+                    : FactionVehicleReleaseMessages.personalRoom(
                             outcome.slotFailure(), outcome.vehicleTypeId(), recipientName);
         };
     }

@@ -53,14 +53,14 @@ public final class UpkeepVehicleListener implements Listener {
     private boolean refused(Player player, UpkeepHolder holder, UpkeepTarget target) {
         AddResult result = service.canAdd(holder, target);
         if (result == AddResult.OK) return false;
-        player.sendMessage(UpkeepVehicleMessages.forAdd(result, holder, holder.vehicles(service.registry()).size()));
+        UpkeepVehicleMessages.forAdd(result, holder, holder.vehicles(service.registry()).size()).send(player);
         return true;
     }
 
     private void add(Player leader, UpkeepHolder holder, UpkeepTarget target, VehiclePreInteractEvent event) {
         if (!holder.isLeader(Members.key(leader))) {
             UpkeepClickSessions.disarm(leader.getUniqueId());
-            leader.sendMessage(UpkeepVehicleMessages.notLeader(holder.kind()));
+            UpkeepVehicleMessages.notLeader(holder.kind()).send(leader);
             return;
         }
         if (refused(leader, holder, target)) return;
@@ -70,11 +70,11 @@ public final class UpkeepVehicleListener implements Listener {
             return;
         }
         if (!service.register(holder, target, owner)) {
-            leader.sendMessage(UpkeepVehicleMessages.saveFailed());
+            UpkeepVehicleMessages.saveFailed().send(leader);
             return;
         }
         UpkeepClickSessions.disarm(leader.getUniqueId());
-        leader.sendMessage(UpkeepVehicleMessages.addedForLeader(holder, target.typeId()));
+        UpkeepVehicleMessages.addedForLeader(holder, target.typeId()).send(leader);
     }
 
     private void askOwner(Player leader, UpkeepHolder holder, UpkeepTarget target, UUID owner,
@@ -82,7 +82,7 @@ public final class UpkeepVehicleListener implements Listener {
         Player online = Members.online(Members.key(owner)).orElse(null);
         CharacterRef ref = Members.ref(Members.key(owner)).orElse(null);
         if (online == null || ref == null) {
-            leader.sendMessage(VehicleTransferMessages.ownerOffline());
+            VehicleTransferMessages.ownerOffline().send(leader);
             return;
         }
         int proximity = InstallationConfigLoader.getConsentProximityBlocks();
@@ -90,37 +90,37 @@ public final class UpkeepVehicleListener implements Listener {
         if (at == null || !Objects.equals(online.getLocation().getWorld(), at.getWorld())
                 || InstallationBounds.horizontalDistanceBlocks(online.getLocation().getBlockX(),
                         online.getLocation().getBlockZ(), at) > proximity) {
-            leader.sendMessage(VehicleTransferMessages.ownerTooFar(proximity));
+            VehicleTransferMessages.ownerTooFar(proximity).send(leader);
             return;
         }
         Pending pending = new Pending(holder, target.vehicle(), target.typeId(), ref, Members.key(leader),
                 Awaiting.OWNER, UpkeepRequests.expiry());
         if (!UpkeepRequests.add(pending)) {
-            leader.sendMessage(UpkeepVehicleMessages.alreadyPending());
+            UpkeepVehicleMessages.alreadyPending().send(leader);
             return;
         }
         UpkeepClickSessions.disarm(leader.getUniqueId());
-        online.sendMessage(UpkeepVehicleMessages.ownerPrompt(pending, Members.name(leader)));
-        leader.sendMessage(UpkeepVehicleMessages.ownerAsked(Members.name(online)));
+        UpkeepVehicleMessages.ownerPrompt(pending, Members.name(leader)).send(online);
+        UpkeepVehicleMessages.ownerAsked(Members.name(online)).send(leader);
     }
 
     private void request(Player owner, UpkeepHolder holder, UpkeepTarget target) {
         CharacterRef ref = Members.session(owner).map(session -> session.ref()).orElse(null);
         if (ref == null || !OwnerTags.names(target.owner(), ref.characterId())) {
-            owner.sendMessage(UpkeepVehicleMessages.notYourVehicle());
+            UpkeepVehicleMessages.notYourVehicle().send(owner);
             return;
         }
         if (refused(owner, holder, target)) return;
         Pending pending = new Pending(holder, target.vehicle(), target.typeId(), ref, null, Awaiting.LEADER,
                 UpkeepRequests.expiry());
         if (!UpkeepRequests.add(pending)) {
-            owner.sendMessage(UpkeepVehicleMessages.alreadyPending());
+            UpkeepVehicleMessages.alreadyPending().send(owner);
             return;
         }
         UpkeepClickSessions.disarm(owner.getUniqueId());
         Player leader = Members.online(holder.leader()).orElse(null);
-        if (leader != null) leader.sendMessage(UpkeepVehicleMessages.leaderPrompt(pending, Members.name(owner)));
-        owner.sendMessage(UpkeepVehicleMessages.requestSent(holder, target.typeId(), leader != null));
+        if (leader != null) UpkeepVehicleMessages.leaderPrompt(pending, Members.name(owner)).send(leader);
+        UpkeepVehicleMessages.requestSent(holder, target.typeId(), leader != null).send(owner);
     }
 
     private void give(Player leader, Session session, UpkeepTarget target) {

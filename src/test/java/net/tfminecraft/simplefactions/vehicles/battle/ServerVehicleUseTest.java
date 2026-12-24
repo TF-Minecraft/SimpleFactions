@@ -6,6 +6,8 @@ import org.junit.jupiter.api.Test;
 import org.bukkit.entity.Player;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.PluginManager;
+import org.junit.jupiter.api.extension.ExtendWith;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.vehicles.registry.*;
 import net.tfminecraft.simplefactions.war.battle.engine.core.*;
 import net.tfminecraft.simplefactions.war.battle.warband.WarbandVehicleRules;
@@ -20,6 +22,7 @@ import net.tfminecraft.vehicleframework.managers.VehicleManager;
 import net.tfminecraft.simplefactions.war.battle.events.BattleStartedEvent;
 import net.tfminecraft.simplefactions.war.battle.enums.BattleType;
 
+@ExtendWith(Said.class)
 class ServerVehicleUseTest {
     @Test void civilianMusterEndsAtCombatAndCannotReopenOnBrokenRaid() {
         Player player = mock(Player.class);
@@ -120,8 +123,7 @@ class ServerVehicleUseTest {
             var denied = BattleVehicleEligibilityService.check(player, vehicle, registry);
             assertEquals(BattleVehicleEligibilityService.BattleVehicleEligibilityResult.DENIED_SERVER_UNASSIGNED, denied);
             assertTrue(denied.isDenied());
-            assertEquals("§cStaff have not assigned this server vehicle to a side in this battle.",
-                    BattleVehicleEligibilityService.Messages.forResult(denied));
+            Said.refusal("§cStaff have not assigned this server vehicle to a side in this battle.", BattleVehicleEligibilityService.Messages.forResult(denied));
             ServerVehicleUseListener listener = new ServerVehicleUseListener();
             ServerVehicleUseEvent event = new ServerVehicleUseEvent(player, vehicle);
             listener.onUse(event); assertFalse(event.isAllowed());

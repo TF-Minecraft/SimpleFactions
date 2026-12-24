@@ -7,6 +7,8 @@ import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
+import net.tfminecraft.simplefactions.messages.Texts;
+import net.tfminecraft.simplefactions.vehicles.berth.VehicleFindMessages;
 import net.tfminecraft.denareconomy.api.Denars;
 import net.tfminecraft.simplefactions.SimpleFactions;
 import net.tfminecraft.simplefactions.database.DurableJson;
@@ -163,8 +165,8 @@ public final class VehicleSettlement {
                     var guild = net.tfminecraft.simplefactions.managers.FactionManager.getGuildByString(notice.get("guild").getAsString());
                     if (guild != null) character = guild.getLeader();
                 }
-                Members.online(character).ifPresent(player -> player.sendMessage(
-                        "§cCould not pay vehicle upkeep (" + notice.get("type").getAsString() + "): insufficient bank balance."));
+                Members.online(character).ifPresent(player -> Texts.send(player, "vehicle.upkeep.unpaid",
+                        "vehicle", VehicleFindMessages.typeName(notice.get("type").getAsString())));
             }
         }
     }

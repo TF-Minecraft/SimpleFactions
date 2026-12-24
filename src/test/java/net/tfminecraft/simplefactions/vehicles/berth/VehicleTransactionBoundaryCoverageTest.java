@@ -33,6 +33,7 @@ import net.tfminecraft.simplefactions.objects.request.VehicleTransferConsentRequ
 import net.tfminecraft.simplefactions.player.PlayerEconomyManager;
 import net.tfminecraft.simplefactions.player.income.PlayerCashflow;
 import net.tfminecraft.simplefactions.testsupport.FactionDomainFixture;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.vehicles.berth.FactionVehicleReleaseService.Outcome;
 import net.tfminecraft.simplefactions.vehicles.berth.FactionVehicleReleaseService.Status;
 import net.tfminecraft.simplefactions.vehicles.berth.InstallationVehicleService.CanRegisterResult;
@@ -63,8 +64,10 @@ import net.tfminecraft.vehicleframework.vehicles.ActiveVehicle;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 
+@ExtendWith(Said.class)
 class VehicleTransactionBoundaryCoverageTest {
   @TempDir Path directory;
 
@@ -158,15 +161,9 @@ class VehicleTransactionBoundaryCoverageTest {
       rig.registry.register(rig.pool("second", "field_artillery"));
       var result = pools.canAdd(rig.faction, artillery);
       assertEquals(CanAddResult.NO_ARTILLERY_CAPACITY, result);
-      assertEquals(
-          "§cThe faction pool has no free artillery slot (2/2 used).",
-          VehicleTransferMessages.forPoolResult(result, "field_artillery", rig.faction));
-      assertEquals(
-          "§cThe faction pool has no free artillery slot (0/0 used).",
-          VehicleTransferMessages.forPoolResult(result, "field_artillery", null));
-      assertEquals(
-          "§cThis vehicle is already in a faction vehicle pool.",
-          VehicleTransferMessages.forPoolResult(
+      Said.refusal("§cThe faction pool has no free artillery slot (2/2 used).", VehicleTransferMessages.forPoolResult(result, "field_artillery", rig.faction));
+      Said.refusal("§cThe faction pool has no free artillery slot (0/0 used).", VehicleTransferMessages.forPoolResult(result, "field_artillery", null));
+      Said.refusal("§cThis vehicle is already in a faction vehicle pool.", VehicleTransferMessages.forPoolResult(
               pools.canAdd(rig.faction, rig.vehicle("first", "field_artillery")),
               "field_artillery",
               rig.faction));
@@ -178,9 +175,7 @@ class VehicleTransactionBoundaryCoverageTest {
               OwnershipMode.INSTALLATION,
               "harbor",
               "home"));
-      assertEquals(
-          "§cThis vehicle is already berthed at an installation.",
-          VehicleTransferMessages.forPoolResult(
+      Said.refusal("§cThis vehicle is already berthed at an installation.", VehicleTransferMessages.forPoolResult(
               pools.canAdd(rig.faction, rig.vehicle("berthed", "ironclad")),
               "ironclad",
               rig.faction));
@@ -190,30 +185,20 @@ class VehicleTransactionBoundaryCoverageTest {
               pools.canAdd(rig.faction, rig.vehicle("at-sea", "ironclad")),
               "ironclad",
               rig.faction));
-      assertEquals(
-          "§cThis vehicle is not registered for faction upkeep.",
-          VehicleTransferMessages.forPoolResult(
+      Said.refusal("§cThis vehicle is not registered for faction upkeep.", VehicleTransferMessages.forPoolResult(
               pools.canAdd(rig.faction, rig.vehicle("unknown", "unknown")),
               "unknown",
               rig.faction));
       assertTrue(rig.registry.unregister("first"));
-      assertEquals(
-          "§aVehicle added to the faction vehicle pool.",
-          VehicleTransferMessages.forPoolResult(
+      Said.success("§aVehicle added to the faction vehicle pool.", VehicleTransferMessages.forPoolResult(
               pools.canAdd(rig.faction, artillery), "field_artillery", rig.faction));
       assertNull(VehicleTransferMessages.forPoolResult(null, "ironclad", rig.faction));
       assertNull(VehicleTransferMessages.forResult(null, rig.port, null, "ironclad"));
       assertNull(VehicleTransferMessages.forResult(CanRegisterResult.OK, null, null, "ironclad"));
-      assertEquals(
-          "§aVehicle berthed at Harbor.",
-          VehicleTransferMessages.forResult(CanRegisterResult.OK, rig.port, null, "ironclad"));
-      assertEquals(
-          "§cThis vehicle is already in a faction vehicle pool.",
-          VehicleTransferMessages.forResult(
+      Said.success("§aVehicle berthed at Harbor.", VehicleTransferMessages.forResult(CanRegisterResult.OK, rig.port, null, "ironclad"));
+      Said.refusal("§cThis vehicle is already in a faction vehicle pool.", VehicleTransferMessages.forResult(
               CanRegisterResult.ALREADY_IN_POOL, rig.port, null, "ironclad"));
-      assertEquals(
-          "§cThis vehicle is not registered for faction upkeep.",
-          VehicleTransferMessages.forResult(
+      Said.refusal("§cThis vehicle is not registered for faction upkeep.", VehicleTransferMessages.forResult(
               CanRegisterResult.UNKNOWN_TYPE, rig.port, null, "unknown"));
     }
   }
@@ -222,27 +207,15 @@ class VehicleTransactionBoundaryCoverageTest {
   void releaseErrorsGiveUsefulRecipientsAndConfiguredLimitsWhenOptionalMetadataIsAbsent()
       throws Exception {
     try (Rig rig = new Rig()) {
-      assertEquals(
-          "§cThat vehicle is not in your faction pool or berthed at your installation.",
-          FactionVehicleReleaseMessages.forTake(null));
-      assertEquals(
-          "§cYou need to be a faction leader to take or give faction vehicles.",
-          FactionVehicleReleaseMessages.forGive(new Outcome(Status.NOT_LEADER, null, null), "Bob"));
-      assertEquals(
-          "§cBob has reached their personal vehicle limit (3).",
-          FactionVehicleReleaseMessages.forGive(
+      Said.refusal("§cThat vehicle is not in your faction pool or berthed at your installation.", FactionVehicleReleaseMessages.forTake(null));
+      Said.refusal("§cYou need to be a faction leader to take or give faction vehicles.", FactionVehicleReleaseMessages.forGive(new Outcome(Status.NOT_LEADER, null, null), "Bob"));
+      Said.refusal("§cBob has reached their personal vehicle limit (3).", FactionVehicleReleaseMessages.forGive(
               new Outcome(Status.NO_PERSONAL_ROOM, null, "ironclad"), "Bob"));
-      assertEquals(
-          "§cThis vehicle type is not registered for faction upkeep.",
-          FactionVehicleReleaseMessages.forGive(
+      Said.refusal("§cThis vehicle type is not registered for faction upkeep.", FactionVehicleReleaseMessages.forGive(
               new Outcome(Status.UNKNOWN_TYPE, null, null), "Bob"));
-      assertEquals(
-          "§cBob already has the maximum number of that vehicles (1).",
-          FactionVehicleReleaseMessages.forGive(
+      Said.refusal("§cBob already has the maximum number of that vehicles (1).", FactionVehicleReleaseMessages.forGive(
               new Outcome(Status.NO_PERSONAL_ROOM, CanBuildResult.PER_TYPE_LIMIT, null), "Bob"));
-      assertEquals(
-          "§cYou have reached your personal vehicle limit (3).",
-          FactionVehicleReleaseMessages.forTake(
+      Said.refusal("§cYou have reached your personal vehicle limit (3).", FactionVehicleReleaseMessages.forTake(
               new Outcome(Status.NO_PERSONAL_ROOM, null, "ironclad")));
       assertEquals(
           CanBuildResult.UNKNOWN_TYPE,
@@ -257,8 +230,8 @@ class VehicleTransactionBoundaryCoverageTest {
           FactionVehicleReleaseMessages.personalRoom(free, "ironclad", "Recipient"),
           "A successful slot check needs no error message");
       assertEquals(
-          "§cRecipient has no room for another personal vehicle.",
-          FactionVehicleReleaseMessages.personalRoom(null, "ironclad", "Recipient"),
+          "Recipient has no room for another personal vehicle.",
+          Said.text(FactionVehicleReleaseMessages.personalRoom(null, "ironclad", "Recipient")),
           "An unspecified external slot failure should still give a useful explanation");
       assertNull(VehicleConstructionMessages.forResult(null, "ironclad"));
       assertEquals(
@@ -296,9 +269,7 @@ class VehicleTransactionBoundaryCoverageTest {
       assertSame(original, rig.registry.getByVehicleUuid("gift").orElseThrow());
       assertEquals(2, writes.get());
       assertEquals(1, assignments.get());
-      assertEquals(
-          "§cCould not assign that vehicle. Try again while it is spawned.",
-          FactionVehicleReleaseMessages.forGive(outcome, "Recipient"));
+      Said.refusal("§cCould not assign that vehicle. Try again while it is spawned.", FactionVehicleReleaseMessages.forGive(outcome, "Recipient"));
     }
   }
 
@@ -430,8 +401,8 @@ class VehicleTransactionBoundaryCoverageTest {
       assertEquals(before, rig.faction.getBank().getWealth());
       assertNull(store.getLastOwner("v2"));
       assertEquals(0, saves.get());
-      verify(rig.owner).sendMessage(VehicleTransferMessages.consentExpired());
-      verify(rig.recipient).sendMessage(VehicleHandoverMessages.expired());
+      Said.told(rig.owner, VehicleTransferMessages.consentExpired());
+      Said.told(rig.recipient, VehicleHandoverMessages.expired());
       verify(rig.domain.ui.plugin, never()).saveVehicleRegistry();
     }
   }

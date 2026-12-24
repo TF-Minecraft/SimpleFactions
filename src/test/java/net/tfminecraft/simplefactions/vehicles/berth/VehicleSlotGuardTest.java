@@ -2,6 +2,7 @@ package net.tfminecraft.simplefactions.vehicles.berth;
 
 
 
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.vehicles.registry.PlayerVehicleRegistry;
 import net.tfminecraft.simplefactions.vehicles.registry.PlayerVehicleRecord;
 import net.tfminecraft.simplefactions.vehicles.registry.OwnershipMode;
@@ -17,11 +18,13 @@ import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import net.tfminecraft.simplefactions.guild.TestCharacters;
 import net.tfminecraft.simplefactions.identity.Members;
 import net.tfminecraft.simplefactions.loaders.VehiclesConfigLoader;
 
+@ExtendWith(Said.class)
 class VehicleSlotGuardTest {
     private Path tempDir;
     private PlayerVehicleRegistry registry;
@@ -442,8 +445,8 @@ class VehicleSlotGuardTest {
         assertEquals(CanBuildResult.OK, VehicleSlotGuard.checkCanBuild(account, "gun", registry));
         assertEquals(CanBuildResult.UNAVAILABLE, VehicleSlotGuard.checkCanBuild(account, "cart", registry));
         assertEquals(CanBuildResult.TRANSPORT_LIMIT, VehicleSlotGuard.checkCanBuild(account, character, "scout", registry));
-        assertEquals(true, VehicleConstructionMessages.forResult(CanBuildResult.TRANSPORT_LIMIT, "cart").contains("3"));
-        assertEquals(true, FactionVehicleReleaseMessages.personalRoom(CanBuildResult.TRANSPORT_LIMIT, "cart", "Bob").contains("Bob"));
+        assertEquals(true, Said.text(VehicleConstructionMessages.forResult(CanBuildResult.TRANSPORT_LIMIT, "cart")).contains("3"));
+        assertEquals(true, Said.text(FactionVehicleReleaseMessages.personalRoom(CanBuildResult.TRANSPORT_LIMIT, "cart", "Bob")).contains("Bob"));
         org.junit.jupiter.api.Assertions.assertThrows(IllegalStateException.class, () -> VehicleSlotGuard.pending(new Object(), character));
         UUID alt = UUID.randomUUID();
         var player = org.mockito.Mockito.mock(org.bukkit.entity.Player.class);

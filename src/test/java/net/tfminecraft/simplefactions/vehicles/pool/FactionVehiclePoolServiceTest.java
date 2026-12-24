@@ -14,12 +14,15 @@ import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import net.tfminecraft.simplefactions.army.Military;
 import net.tfminecraft.simplefactions.army.Regiment;
 import net.tfminecraft.simplefactions.loaders.InstallationConfigLoader;
 import net.tfminecraft.simplefactions.loaders.VehiclesConfigLoader;
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.objects.Faction;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.vehicles.berth.InstallationVehicleOwnerSync;
 import net.tfminecraft.simplefactions.vehicles.berth.VehicleTransferMessages;
 import net.tfminecraft.simplefactions.vehicles.pool.FactionVehiclePoolService.CanAddResult;
@@ -28,6 +31,7 @@ import net.tfminecraft.simplefactions.vehicles.registry.PlayerVehicleRecord;
 import net.tfminecraft.simplefactions.vehicles.registry.PlayerVehicleRegistry;
 import net.tfminecraft.vehicleframework.data.OwnerData;
 
+@ExtendWith(Said.class)
 class FactionVehiclePoolServiceTest {
     private static final UUID ALICE = UUID.randomUUID();
     private static final String ALICE_TAG = "char_" + ALICE;
@@ -153,10 +157,10 @@ class FactionVehiclePoolServiceTest {
     void berthableTypeIsRefused() {
         assertEquals(CanAddResult.MUST_BERTH, service.canAdd(faction, target("v1", "horse_cart", ALICE_TAG)));
         assertEquals(CanAddResult.MUST_BERTH, service.canAdd(faction, target("v2", "ironclad", ALICE_TAG)));
-        String refusal = VehicleTransferMessages.forPoolResult(CanAddResult.MUST_BERTH, "ironclad", faction);
-        assertTrue(refusal.contains("port, airport or fort"));
-        assertTrue(refusal.contains("fight in battles"));
-        assertTrue(refusal.contains("/faction vehicle transfer upkeep"));
+        Reply refusal = VehicleTransferMessages.forPoolResult(CanAddResult.MUST_BERTH, "ironclad", faction);
+        assertTrue(Said.text(refusal).contains("port, airport or fort"));
+        assertTrue(Said.text(refusal).contains("fight in battles"));
+        assertTrue(Said.text(refusal).contains("/faction vehicle transfer upkeep"));
     }
 
     @Test
@@ -204,9 +208,9 @@ class FactionVehiclePoolServiceTest {
                 "the leader may move an upkeep-only vehicle into the pool");
         registry.register(PlayerVehicleRecord.upkeep(null, "keptship", "ironclad", "red", null));
         assertEquals(CanAddResult.MUST_BERTH_UPKEEP, service.canAdd(faction, target("keptship", "ironclad", owned(ALICE_TAG))));
-        String refusal = VehicleTransferMessages.forPoolResult(CanAddResult.MUST_BERTH_UPKEEP, "ironclad", faction);
-        assertTrue(refusal.contains("stays upkeep-only"));
-        assertTrue(!refusal.contains("make it upkeep-only"));
+        Reply refusal = VehicleTransferMessages.forPoolResult(CanAddResult.MUST_BERTH_UPKEEP, "ironclad", faction);
+        assertTrue(Said.text(refusal).contains("stays upkeep-only"));
+        assertTrue(!Said.text(refusal).contains("make it upkeep-only"));
     }
 
     @Test

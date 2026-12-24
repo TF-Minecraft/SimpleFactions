@@ -9,6 +9,7 @@ import net.tfminecraft.simplefactions.messages.Texts;
 import java.util.ArrayList;
 import java.util.Optional;
 import java.util.UUID;
+import net.tfminecraft.simplefactions.vehicles.maintenance.VehicleMaintenanceMessages;
 import net.tfminecraft.tlibs.character.CharacterInfo;
 import net.tfminecraft.tlibs.character.CharacterRef;
 import net.tfminecraft.tlibs.character.CharacterStatus;
@@ -90,6 +91,7 @@ import org.bukkit.plugin.PluginManager;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -99,6 +101,7 @@ import org.mockito.MockedConstruction;
 import org.mockito.MockedStatic;
 
 @SuppressWarnings("deprecation")
+@ExtendWith(Said.class)
 class CommandManagerCoverageTest {
   private GuiTestFixture gui;
   private MockedStatic<FactionManager> factions;
@@ -1881,19 +1884,14 @@ class CommandManagerCoverageTest {
   @Test
   void vehicleUsageAndFindingValidateTheLeaderAndInstallation() {
     assertTrue(run("faction", "vehicle"));
-    verify(player)
-        .sendMessage(
-            net.tfminecraft.simplefactions.vehicles.maintenance.VehicleMaintenanceMessages
-                .vehicleUsage());
+    Said.told(player, VehicleMaintenanceMessages.vehicleUsage());
     assertTrue(run("faction", "vehicle", "maintenance"));
-    verify(player)
-        .sendMessage(
-            net.tfminecraft.simplefactions.vehicles.maintenance.VehicleMaintenanceMessages
-                .payUsage());
+    Said.told(player, VehicleMaintenanceMessages.payUsage());
     factions.when(() -> FactionManager.getByLeader("Leader")).thenReturn(null);
     assertTrue(run("faction", "findvehicles", "fort"));
-    verify(player).sendMessage(VehicleFindMessages.notLeader());
+    Said.told(player, VehicleFindMessages.notLeader());
     try (MockedStatic<VehicleFindMessages> finds = mockStatic(VehicleFindMessages.class)) {
+      finds.when(VehicleFindMessages::notLeader).thenCallRealMethod();
       assertTrue(run("faction", "findvehicles", "personal"));
       finds.verify(() -> VehicleFindMessages.sendPersonalVehicles(player));
       assertTrue(run("faction", "findvehicles", "pool"));
@@ -1903,7 +1901,7 @@ class CommandManagerCoverageTest {
 
     factions.when(() -> FactionManager.getByLeader("Leader")).thenReturn(faction);
     assertTrue(run("faction", "findvehicles"));
-    verify(player).sendMessage(VehicleFindMessages.usage());
+    Said.told(player, VehicleFindMessages.usage());
     try (MockedStatic<VehicleFindMessages> finds = mockStatic(VehicleFindMessages.class)) {
       finds.when(VehicleFindMessages::unknownInstallation).thenCallRealMethod();
       finds
@@ -1917,7 +1915,7 @@ class CommandManagerCoverageTest {
       assertTrue(run("faction", "findvehicles", "PoOl"));
       finds.verify(() -> VehicleFindMessages.sendPoolVehicles(player, faction.getId()));
       assertTrue(run("faction", "findvehicles", "missing"));
-      verify(player).sendMessage(VehicleFindMessages.unknownInstallation());
+      Said.told(player, VehicleFindMessages.unknownInstallation());
       Installation fort = installations.getById("fort");
       assertTrue(run("faction", "findvehicles", "fort"));
       finds.verify(() -> VehicleFindMessages.sendInstallationVehicles(player, fort));

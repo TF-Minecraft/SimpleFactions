@@ -1,5 +1,7 @@
 package net.tfminecraft.simplefactions.vehicles.maintenance;
 
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.vehicles.owners.FakeOwnerApi;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
@@ -52,11 +54,13 @@ import org.bukkit.scheduler.BukkitTask;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.MockedStatic;
 
+@ExtendWith(Said.class)
 class VehicleRuntimeLifecycleCoverageTest {
   @TempDir Path temporary;
   private FactionDomainFixture fixture;
@@ -174,17 +178,18 @@ class VehicleRuntimeLifecycleCoverageTest {
     assertTrue(event.isCancelled());
     assertNull(sessions.get(player.getUniqueId()));
     boolean success = scenario.startsWith("success");
-    String message =
+    Reply message =
         switch (scenario) {
           case "success_pouch", "success_bank" -> VehicleMaintenanceMessages.paySuccess();
           case "insufficient_pouch" -> VehicleMaintenanceMessages.insufficientPouch();
           case "insufficient_bank" -> VehicleMaintenanceMessages.insufficientBank();
           case "not_unpaid" -> VehicleMaintenanceMessages.notUnpaid();
           case "unknown_type" -> VehicleMaintenanceMessages.unknownType();
-          case "unavailable" -> "§cVehicle payment is unavailable pending recovery.";
+          case "unavailable" -> Reply.of("vehicle.maintenance.unavailable");
           default -> throw new AssertionError(scenario);
         };
-    verify(player).sendMessage(message);
+    Said.told(player, message);
+    assertEquals(success, !Said.refuses(message));
     verify(fixture.ui.plugin, times(success ? 1 : 0)).saveVehicleRegistry();
     VehiclePreInteractEvent second = new VehiclePreInteractEvent(player, event.getVehicle());
     payListener.onVehiclePreInteract(second);
@@ -200,7 +205,7 @@ class VehicleRuntimeLifecycleCoverageTest {
         new VehiclePreInteractEvent(player, vehicle("v", "ironclad")));
     assertNull(sessions.get(player.getUniqueId()));
     verifyNoInteractions(service);
-    verify(player).sendMessage("§cThis payment belongs to an earlier character session.");
+    Said.refused(player, "§cThis payment belongs to an earlier character session.");
   }
 
   @Test
@@ -250,7 +255,7 @@ class VehicleRuntimeLifecycleCoverageTest {
 
     verify(service).tryPay(any(), any(), eq("x"), eq("ironclad"), eq(PaymentSource.POUCH));
     assertNull(sessions.get(player.getUniqueId()));
-    verify(player).sendMessage(VehicleMaintenanceMessages.paySuccess());
+    Said.told(player, VehicleMaintenanceMessages.paySuccess());
     verify(fixture.ui.plugin, never()).saveVehicleRegistry();
   }
 
@@ -269,7 +274,7 @@ class VehicleRuntimeLifecycleCoverageTest {
         new VehicleRepairStartEvent(player, vehicle("unpaid", "ironclad"));
     listener.onRepairStart(blocked);
     assertTrue(blocked.isCancelled());
-    verify(player).sendMessage(VehicleMaintenanceMessages.repairBlocked());
+    Said.told(player, VehicleMaintenanceMessages.repairBlocked());
     VehicleRepairStartEvent noPlayer = new VehicleRepairStartEvent(null, blocked.getVehicle());
     listener.onRepairStart(noPlayer);
     assertTrue(noPlayer.isCancelled());
@@ -302,7 +307,7 @@ class VehicleRuntimeLifecycleCoverageTest {
 
     assertFalse(raft.isCancelled());
     assertTrue(ironclad.isCancelled());
-    verify(player, times(1)).sendMessage(VehicleMaintenanceMessages.repairBlocked());
+    Said.told(player, VehicleMaintenanceMessages.repairBlocked());
   }
 
   @Test
@@ -489,17 +494,17 @@ class VehicleRuntimeLifecycleCoverageTest {
 
   @Test
   void maintenanceInstructionsDescribeTheActualPayerAndSupportedCommandFlow() {
-    assertTrue(VehicleMaintenanceMessages.repairBlocked().contains("maintenance pay bank"));
-    assertTrue(VehicleMaintenanceMessages.payArmed().contains("from your pouch"));
-    assertTrue(VehicleMaintenanceMessages.payArmed(PaymentSource.BANK).contains("from your bank"));
-    assertTrue(VehicleMaintenanceMessages.notLeader().contains("from your own bank"));
-    assertTrue(VehicleMaintenanceMessages.payUsage().contains("No amount needed"));
-    assertTrue(VehicleMaintenanceMessages.payUsage().contains("right-click"));
-    String commands = VehicleMaintenanceMessages.vehicleUsage();
+    assertTrue(Said.text(VehicleMaintenanceMessages.repairBlocked()).contains("maintenance pay bank"));
+    assertTrue(Said.text(VehicleMaintenanceMessages.payArmed()).contains("from your pouch"));
+    assertTrue(Said.text(VehicleMaintenanceMessages.payArmed(PaymentSource.BANK)).contains("from your bank"));
+    assertTrue(Said.text(VehicleMaintenanceMessages.notLeader()).contains("from your own bank"));
+    assertTrue(Said.text(VehicleMaintenanceMessages.payUsage()).contains("No amount needed"));
+    assertTrue(Said.text(VehicleMaintenanceMessages.payUsage()).contains("right-click"));
+    Reply commands = VehicleMaintenanceMessages.vehicleUsage();
     for (String command : List.of("transfer", "take", "give", "handover", "maintenance pay bank", "disable")) {
-      assertTrue(commands.contains(command), command);
+      assertTrue(Said.text(commands).contains(command), command);
     }
-    assertTrue(VehicleMaintenanceMessages.transferUsage().contains("<installation id|pool>"));
+    assertTrue(Said.text(VehicleMaintenanceMessages.transferUsage()).contains("<installation id|pool>"));
   }
 
   @Test

@@ -12,6 +12,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Set;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -85,7 +86,7 @@ public final class Said implements BeforeEachCallback, AfterEachCallback {
 	}
 
 	/** Staff messages have one type, so a refusal among them is told by its red words. */
-	private static boolean refuses(Message message) {
+	public static boolean refuses(Message message) {
 		return REFUSALS.contains(message.type())
 				|| message.type() == MessageType.STAFF && holds(message.component(), ERROR);
 	}
@@ -136,6 +137,11 @@ public final class Said implements BeforeEachCallback, AfterEachCallback {
 		assertEquals(times, all(to).size(), () -> all(to).toString());
 	}
 
+	/** This many refusals, whatever they say. */
+	public static void refusals(int times, CommandSender to) {
+		assertEquals(times, messages(to).stream().filter(Said::refuses).count(), () -> all(to).toString());
+	}
+
 	public static void clear() {
 		sent.clear();
 	}
@@ -150,6 +156,17 @@ public final class Said implements BeforeEachCallback, AfterEachCallback {
 	public static void success(String text, Reply reply) {
 		assertEquals(plain(text), text(reply));
 		assertEquals(MessageType.SUCCESS, reply.message().type(), text);
+	}
+
+	/** What the clickable parts of a text run, in order. */
+	public static List<String> commands(Component text) {
+		Stream<String> own = text.clickEvent() == null ? Stream.empty() : Stream.of(text.clickEvent().value());
+		return Stream.concat(own, text.children().stream().flatMap(child -> commands(child).stream())).toList();
+	}
+
+	/** Whether a reply is a refusal. */
+	public static boolean refuses(Reply reply) {
+		return refuses(reply.message());
 	}
 
 	/** The words of a reply; null when there is none. */

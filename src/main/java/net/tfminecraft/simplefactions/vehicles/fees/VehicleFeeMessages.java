@@ -1,78 +1,77 @@
 package net.tfminecraft.simplefactions.vehicles.fees;
 
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.messages.Texts;
+import net.tfminecraft.simplefactions.vehicles.berth.VehicleFindMessages;
 import net.tfminecraft.simplefactions.utils.Formatter;
 import net.tfminecraft.simplefactions.vehicles.fees.VehicleFeeService.Quote;
 
 public final class VehicleFeeMessages {
     private VehicleFeeMessages() {}
 
-    private static String amount(double amount) {
-        return "§e" + Formatter.formatMoney(amount) + "d";
+    /** The amount, the rate it comes from and the faction that gets it. */
+    private static Reply ask(String key, Quote quote, String name, String value) {
+        return Reply.of(key, name, value, "amount", Formatter.formatMoney(quote.amount()),
+                "rate", quote.kind().formatRate(quote.rate()), "faction", Texts.name(quote.faction().getName()));
     }
 
-    private static String charge(Quote quote) {
-        return amount(quote.amount()) + " §7(" + quote.kind().formatRate(quote.rate()) + ", "
-                + quote.faction().getName() + "§7)";
+    private static Reply amount(String key, double amount) {
+        return Reply.of(key, "amount", Formatter.formatMoney(amount));
     }
 
-    public static String registrationConfirm(Quote quote, String vehicleTypeId) {
-        return "§6Registering a §e" + vehicleTypeId + " §6costs " + charge(quote)
-                + "§6. Left-click again to confirm and pay from your bank.";
+    public static Reply registrationConfirm(Quote quote, String vehicleTypeId) {
+        return ask("vehicle.fee.registration-ask", quote, "vehicle", VehicleFindMessages.typeName(vehicleTypeId));
     }
 
-    public static String registrationPaid(Quote quote) {
-        return "§aPaid a registration fee of " + amount(quote.amount()) + "§a.";
+    public static Reply registrationPaid(Quote quote) {
+        return amount("vehicle.fee.registration-paid", quote.amount());
     }
 
-    public static String registrationUnaffordable(Quote quote) {
-        return "§cYou cannot afford the registration fee of " + amount(quote.amount())
-                + " §cfrom your bank.";
+    public static Reply registrationUnaffordable(Quote quote) {
+        return amount("vehicle.fee.registration-too-dear", quote.amount());
     }
 
-    public static String registrationRefunded(double amount) {
-        return "§aYour construction was cancelled, so " + amount(amount)
-                + " §aof registration fee was refunded to your bank.";
+    public static Reply registrationRefunded(double amount) {
+        return amount("vehicle.fee.registration-refunded", amount);
     }
 
-    public static String registrationRefundShort(double amount) {
-        return "§c" + amount(amount) + " §cof your registration fee could not be refunded. Ask staff to look into it.";
+    public static Reply registrationRefundShort(double amount) {
+        return amount("vehicle.fee.registration-refund-short", amount);
     }
 
-    public static String claimConfirm(Quote quote, String lastOwner) {
-        return "§6This vehicle was last owned by §e" + lastOwner + "§6, so claiming it is a transfer. "
-                + "The transfer fee is " + charge(quote) + "§6. Right-click again to confirm and pay from your bank.";
+    public static Reply claimConfirm(Quote quote, String lastOwner) {
+        return ask("vehicle.fee.claim-ask", quote, "player", lastOwner);
     }
 
-    public static String claimUnaffordable(Quote quote) {
-        return "§cYou cannot afford the transfer fee of " + amount(quote.amount()) + " §cfrom your bank.";
+    public static Reply claimUnaffordable(Quote quote) {
+        return amount("vehicle.fee.transfer-too-dear", quote.amount());
     }
 
-    public static String claimPaid(Quote quote) {
-        return "§aPaid a transfer fee of " + amount(quote.amount()) + "§a.";
+    public static Reply claimPaid(Quote quote) {
+        return amount("vehicle.fee.transfer-paid", quote.amount());
     }
 
-    public static String claimRefunded() {
-        return "§aThe claim did not go through, so the transfer fee was refunded.";
+    public static Reply claimRefunded() {
+        return Reply.of("vehicle.fee.claim-refunded");
     }
 
-    public static String claimRefundedPart(double amount) {
-        return "§aThe claim did not go through, so " + amount(amount) + " §aof the transfer fee was refunded to your bank.";
+    public static Reply claimRefundedPart(double amount) {
+        return amount("vehicle.fee.claim-refunded-part", amount);
     }
 
-    public static String claimRefundShort(double amount) {
-        return "§c" + amount(amount) + " §cof your transfer fee could not be refunded. Ask staff to look into it.";
+    public static Reply claimRefundShort(double amount) {
+        return amount("vehicle.fee.claim-refund-short", amount);
     }
 
-    public static String handoverConfirm(Quote quote, String recipient) {
-        return "§6Handing this vehicle to §e" + recipient + " §6costs you " + charge(quote)
-                + "§6. Right-click it again to confirm.";
+    public static Reply handoverConfirm(Quote quote, String recipient) {
+        return ask("vehicle.fee.handover-ask", quote, "player", recipient);
     }
 
-    public static String handoverUnaffordable(Quote quote) {
-        return "§cYou cannot afford the transfer fee of " + amount(quote.amount()) + " §cfrom your bank.";
+    public static Reply handoverUnaffordable(Quote quote) {
+        return amount("vehicle.fee.transfer-too-dear", quote.amount());
     }
 
-    public static String handoverPaid(Quote quote) {
-        return "§aPaid a transfer fee of " + amount(quote.amount()) + "§a.";
+    public static Reply handoverPaid(Quote quote) {
+        return amount("vehicle.fee.transfer-paid", quote.amount());
     }
 }

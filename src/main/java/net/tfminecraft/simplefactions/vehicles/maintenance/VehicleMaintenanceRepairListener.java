@@ -32,7 +32,7 @@ public final class VehicleMaintenanceRepairListener implements Listener {
         event.setCancelled(true);
         Player player = event.getPlayer();
         if (player != null) {
-            player.sendMessage(VehicleMaintenanceMessages.repairBlocked());
+            VehicleMaintenanceMessages.repairBlocked().send(player);
         }
     }
 

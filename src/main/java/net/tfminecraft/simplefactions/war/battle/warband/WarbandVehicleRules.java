@@ -19,8 +19,7 @@ import net.tfminecraft.vehicleframework.VehicleFramework;
 
 public final class WarbandVehicleRules {
 	public static final Reply JOIN_BLOCKED_MOUNTED = Reply.of("warband.join.on-vehicle");
-	public static final String VEHICLE_BLOCKED_PRE_BATTLE =
-			"You cannot use vehicles while signed up for a battle that has not started yet.";
+	public static final Reply VEHICLE_BLOCKED_PRE_BATTLE = Reply.of("vehicle.battle.signed-up");
 
 	private WarbandVehicleRules() {
 	}

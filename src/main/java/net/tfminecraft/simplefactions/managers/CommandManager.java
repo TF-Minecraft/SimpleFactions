@@ -853,10 +853,10 @@ public class CommandManager implements Listener, CommandExecutor{
 					return true;
 				}
 				if(args.length >= 2 && args[1].equalsIgnoreCase("maintenance")) {
-					p.sendMessage(net.tfminecraft.simplefactions.vehicles.maintenance.VehicleMaintenanceMessages.payUsage());
+					net.tfminecraft.simplefactions.vehicles.maintenance.VehicleMaintenanceMessages.payUsage().send(p);
 					return true;
 				}
-				p.sendMessage(net.tfminecraft.simplefactions.vehicles.maintenance.VehicleMaintenanceMessages.vehicleUsage());
+				net.tfminecraft.simplefactions.vehicles.maintenance.VehicleMaintenanceMessages.vehicleUsage().send(p);
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("transfervehicle")) {
 				String transferId = net.tfminecraft.simplefactions.vehicles.VehicleFactionCommands.VehicleCommandRoute.transferInstallationId(args);
@@ -865,7 +865,7 @@ public class CommandManager implements Listener, CommandExecutor{
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("findvehicles")) {
 				if(args.length != 2) {
-					p.sendMessage(net.tfminecraft.simplefactions.vehicles.berth.VehicleFindMessages.usage());
+					net.tfminecraft.simplefactions.vehicles.berth.VehicleFindMessages.usage().send(p);
 					return true;
 				}
 				if(args[1].equalsIgnoreCase("personal")) {
@@ -874,7 +874,7 @@ public class CommandManager implements Listener, CommandExecutor{
 				}
 				Faction f = FactionManager.getByLeader(Members.key(p));
 				if(f == null) {
-					p.sendMessage(net.tfminecraft.simplefactions.vehicles.berth.VehicleFindMessages.notLeader());
+					net.tfminecraft.simplefactions.vehicles.berth.VehicleFindMessages.notLeader().send(p);
 					return true;
 				}
 				if(args[1].equalsIgnoreCase("pool")) {
@@ -886,7 +886,7 @@ public class CommandManager implements Listener, CommandExecutor{
 						net.tfminecraft.simplefactions.vehicles.berth.VehicleFindMessages.resolveInstallation(
 								handler, args[1].replaceFirst("(?i)^installation:", ""));
 				if(installation == null) {
-					p.sendMessage(net.tfminecraft.simplefactions.vehicles.berth.VehicleFindMessages.unknownInstallation());
+					net.tfminecraft.simplefactions.vehicles.berth.VehicleFindMessages.unknownInstallation().send(p);
 					return true;
 				}
 				net.tfminecraft.simplefactions.vehicles.berth.VehicleFindMessages.sendInstallationVehicles(

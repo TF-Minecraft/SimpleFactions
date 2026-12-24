@@ -25,8 +25,10 @@ import org.bukkit.event.EventPriority;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.MockedStatic;
 
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.war.battle.engine.core.Battle;
 import net.tfminecraft.simplefactions.war.battle.engine.core.BattleManager;
 import net.tfminecraft.simplefactions.war.battle.engine.core.BattleSide;
@@ -35,6 +37,7 @@ import net.tfminecraft.simplefactions.war.battle.persistence.BattlePersistenceSe
 import net.tfminecraft.vehicleframework.events.VehiclePreInteractEvent;
 import net.tfminecraft.vehicleframework.vehicles.ActiveVehicle;
 
+@ExtendWith(Said.class)
 class BattleForcedVehiclesTest {
 	private MockedStatic<Bukkit> bukkit;
 	private MockedStatic<BattlePersistenceService> persistence;
@@ -106,11 +109,11 @@ class BattleForcedVehiclesTest {
 
 		assertTrue(click(staff, vehicle).isCancelled());
 		assertEquals("Attacker", battle.getForcedVehicleSide("veh-1"));
-		verify(staff).sendMessage("§aVehicle biplane can now be used by Attacker in Battle of Ford.");
+		Said.told(staff, "§aVehicle biplane can now be used by Attacker in Battle of Ford.");
 
 		assertTrue(click(staff, vehicle).isCancelled());
 		assertNull(battle.getForcedVehicleSide("veh-1"));
-		verify(staff).sendMessage("§eVehicle biplane is no longer forced to Attacker in Battle of Ford;"
+		Said.told(staff, "§eVehicle biplane is no longer forced to Attacker in Battle of Ford;"
 				+ " the normal vehicle rules apply.");
 
 		battle.setForcedVehicleSide("veh-1", "defender");
@@ -123,7 +126,7 @@ class BattleForcedVehiclesTest {
 	void aGoneBattleOrSideEndsTheModeWithoutTouchingTheVehicle() {
 		BattleForcedVehicles.arm(staff.getUniqueId(), "b1", "nobody");
 		assertTrue(click(staff, vehicle).isCancelled());
-		verify(staff).sendMessage("§cThat battle or side is gone. Force-vehicle mode off.");
+		Said.refused(staff, "§cThat battle or side is gone. Force-vehicle mode off.");
 		assertNull(BattleForcedVehicles.get(staff.getUniqueId()));
 
 		BattleForcedVehicles.arm(staff.getUniqueId(), "gone", "attacker");

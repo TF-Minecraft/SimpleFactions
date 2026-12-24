@@ -49,8 +49,8 @@ public final class VehiclesConfigLoader {
     }
 
     public static String transportFull(String recipient) {
-        return "\u00a7c" + (recipient == null ? transportFull.replace("{limit}", String.valueOf(transportLimit))
-                : recipientFull.replace("{player}", recipient));
+        return recipient == null ? transportFull.replace("{limit}", String.valueOf(transportLimit))
+                : recipientFull.replace("{player}", recipient);
     }
 
     private static int personalSlotLimit = 1;

@@ -1,5 +1,6 @@
 package net.tfminecraft.simplefactions.vehicles;
 
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.identity.Members;
 
 
@@ -36,11 +37,11 @@ public final class VehicleFactionCommands {
     public static void armTransfer(Player player, String installationId) {
         Faction faction = FactionManager.getByLeader(Members.key(player));
         if (faction == null) {
-            player.sendMessage(VehicleTransferMessages.notLeader());
+            VehicleTransferMessages.notLeader().send(player);
             return;
         }
         if (installationId == null || installationId.isBlank()) {
-            player.sendMessage(VehicleMaintenanceMessages.transferUsage());
+            VehicleMaintenanceMessages.transferUsage().send(player);
             return;
         }
         if (FactionVehiclePoolService.isPoolTarget(installationId)) {
@@ -49,13 +50,13 @@ public final class VehicleFactionCommands {
         }
         Installation installation = faction.getInstallationHandler().getById(installationId);
         if (installation == null) {
-            player.sendMessage(VehicleTransferMessages.unknownInstallation());
+            VehicleTransferMessages.unknownInstallation().send(player);
             return;
         }
         if (!Permissions.isAdmin(player)
                 && VehicleInstallationLockService.isInstallationLocked(
                         installation, java.time.Instant.now())) {
-            player.sendMessage(VehicleInstallationLockService.BERTH_BLOCKED);
+            VehicleInstallationLockService.BERTH_BLOCKED.send(player);
             return;
         }
         SimpleFactions plugin = SimpleFactions.getInstance();
@@ -66,13 +67,13 @@ public final class VehicleFactionCommands {
                 new VehicleTransferSession(
                         installation.getId(),
                         System.currentTimeMillis() + timeoutMillis));
-        player.sendMessage(VehicleTransferMessages.commandArmed(installation));
+        VehicleTransferMessages.commandArmed(installation).send(player);
     }
 
     public static void armTake(Player player) {
         Faction faction = FactionManager.getByLeader(Members.key(player));
         if (faction == null) {
-            player.sendMessage(FactionVehicleReleaseMessages.notLeader());
+            FactionVehicleReleaseMessages.notLeader().send(player);
             return;
         }
         SimpleFactions plugin = SimpleFactions.getInstance();
@@ -85,17 +86,17 @@ public final class VehicleFactionCommands {
         plugin.getVehicleReleaseSessionManager().put(
                 player.getUniqueId(),
                 new VehicleReleaseSession(Kind.TAKE, System.currentTimeMillis() + timeoutMillis));
-        player.sendMessage(FactionVehicleReleaseMessages.takeArmed());
+        FactionVehicleReleaseMessages.takeArmed().send(player);
     }
 
     public static void armGive(Player player, String targetName) {
         Faction faction = FactionManager.getByLeader(Members.key(player));
         if (faction == null) {
-            player.sendMessage(FactionVehicleReleaseMessages.notLeader());
+            FactionVehicleReleaseMessages.notLeader().send(player);
             return;
         }
         if (targetName == null || targetName.isBlank()) {
-            player.sendMessage(FactionVehicleReleaseMessages.giveUsage());
+            FactionVehicleReleaseMessages.giveUsage().send(player);
             return;
         }
         // Tells the leader when nobody online matches the name.
@@ -104,11 +105,11 @@ public final class VehicleFactionCommands {
             return;
         }
         if (target.getUniqueId().equals(player.getUniqueId())) {
-            player.sendMessage(FactionVehicleReleaseMessages.giveSelf());
+            FactionVehicleReleaseMessages.giveSelf().send(player);
             return;
         }
         if (!target.isOnline()) {
-            player.sendMessage(FactionVehicleReleaseMessages.recipientOffline(Members.name(target)));
+            FactionVehicleReleaseMessages.recipientOffline(Members.name(target)).send(player);
             return;
         }
         SimpleFactions plugin = SimpleFactions.getInstance();
@@ -125,13 +126,13 @@ public final class VehicleFactionCommands {
                         target.getName(),
                         target.getUniqueId(),
                         System.currentTimeMillis() + timeoutMillis));
-        player.sendMessage(FactionVehicleReleaseMessages.giveArmed(Members.name(target)));
+        FactionVehicleReleaseMessages.giveArmed(Members.name(target)).send(player);
     }
 
     /** Any player can hand one of their personal vehicles to another online player. */
     public static void armHandover(Player player, String targetName) {
         if (targetName == null || targetName.isBlank()) {
-            player.sendMessage(VehicleHandoverMessages.usage());
+            VehicleHandoverMessages.usage().send(player);
             return;
         }
         // Tells the owner when nobody online matches the name.
@@ -140,11 +141,11 @@ public final class VehicleFactionCommands {
             return;
         }
         if (target.getUniqueId().equals(player.getUniqueId())) {
-            player.sendMessage(VehicleHandoverMessages.self());
+            VehicleHandoverMessages.self().send(player);
             return;
         }
         if (!target.isOnline()) {
-            player.sendMessage(VehicleHandoverMessages.recipientOffline(Members.name(target)));
+            VehicleHandoverMessages.recipientOffline(Members.name(target)).send(player);
             return;
         }
         SimpleFactions plugin = SimpleFactions.getInstance();
@@ -158,7 +159,7 @@ public final class VehicleFactionCommands {
                         target.getName(),
                         target.getUniqueId(),
                         System.currentTimeMillis() + timeoutMillis));
-        player.sendMessage(VehicleHandoverMessages.armed(Members.name(target)));
+        VehicleHandoverMessages.armed(Members.name(target)).send(player);
     }
 
     /** Staff force-vehicle mode takes over the clicks: the player's own vehicle click modes end. */
@@ -184,9 +185,9 @@ public final class VehicleFactionCommands {
         active |= UpkeepClickSessions.disarm(id);
         plugin.getVehicleTransferSessionManager().clear(id);
         clearOtherVehicleSessions(plugin, player);
-        player.sendMessage(active
+        (active
                 ? VehicleTransferMessages.clickModeCancelled()
-                : VehicleTransferMessages.noClickMode());
+                : VehicleTransferMessages.noClickMode()).send(player);
     }
 
     private static void clearOtherVehicleSessions(SimpleFactions plugin, Player player) {
@@ -204,7 +205,7 @@ public final class VehicleFactionCommands {
         plugin.getVehicleTransferSessionManager().put(
                 player.getUniqueId(),
                 new VehicleTransferSession(null, System.currentTimeMillis() + timeoutMillis, true));
-        player.sendMessage(VehicleTransferMessages.poolCommandArmed());
+        VehicleTransferMessages.poolCommandArmed().send(player);
     }
 
     public static void armMaintenancePay(Player player) {
@@ -213,9 +214,9 @@ public final class VehicleFactionCommands {
 
     public static void armMaintenancePay(Player player, PaymentSource source) {
         var character = Members.session(player).orElse(null);
-        if (character == null) { player.sendMessage("§cSelect a living character first."); return; }
+        if (character == null) { Texts.send(player, "vehicle.no-character"); return; }
         if (source == PaymentSource.POUCH && FactionManager.getByLeader(Members.key(player)) == null) {
-            player.sendMessage(VehicleMaintenanceMessages.notLeader());
+            VehicleMaintenanceMessages.notLeader().send(player);
             return;
         }
         SimpleFactions plugin = SimpleFactions.getInstance();
@@ -228,7 +229,7 @@ public final class VehicleFactionCommands {
         plugin.getVehicleMaintenancePaySessionManager().put(
                 player.getUniqueId(),
                 new VehicleMaintenancePaySession(System.currentTimeMillis() + timeoutMillis, source, character));
-        player.sendMessage(VehicleMaintenanceMessages.payArmed(source));
+        VehicleMaintenanceMessages.payArmed(source).send(player);
     }
 
     public static final class VehicleCommandRoute {

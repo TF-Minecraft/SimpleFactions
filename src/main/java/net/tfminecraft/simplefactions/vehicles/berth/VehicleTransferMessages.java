@@ -1,5 +1,7 @@
 package net.tfminecraft.simplefactions.vehicles.berth;
 
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.war.freeze.PreparationFreeze;
 import net.tfminecraft.simplefactions.managers.FactionManager;
 import net.tfminecraft.simplefactions.installation.InstallationOwners;
@@ -17,7 +19,11 @@ import net.tfminecraft.vehicleframework.vehicles.ActiveVehicle;
 public final class VehicleTransferMessages {
     private VehicleTransferMessages() {}
 
-    public static String forResult(
+    private static final Reply UNKNOWN = Reply.of("vehicle.unknown");
+    private static final Reply ALREADY_BERTHED = Reply.of("vehicle.transfer.already-berthed");
+    private static final Reply ALREADY_IN_POOL = Reply.of("vehicle.transfer.already-pooled");
+
+    public static Reply forResult(
             CanRegisterResult result,
             Installation installation,
             ActiveVehicle vehicle,
@@ -28,11 +34,11 @@ public final class VehicleTransferMessages {
 
         return switch (result) {
             case OK -> berthSuccess(installation);
-            case NOT_IN_REGISTRY -> "§cThis vehicle must be owned by a player before it can be berthed.";
-            case ALREADY_BERTHED -> "§cThis vehicle is already berthed at an installation.";
-            case ALREADY_IN_POOL -> "§cThis vehicle is already in a faction vehicle pool.";
-            case UNKNOWN_TYPE -> "§cThis vehicle is not registered for faction upkeep.";
-            case UNSUPPORTED_CATEGORY -> unsupportedCategory(installation, vehicleTypeId);
+            case NOT_IN_REGISTRY -> Reply.of("vehicle.transfer.no-owner");
+            case ALREADY_BERTHED -> ALREADY_BERTHED;
+            case ALREADY_IN_POOL -> ALREADY_IN_POOL;
+            case UNKNOWN_TYPE -> UNKNOWN;
+            case UNSUPPORTED_CATEGORY -> unsupportedCategory(vehicleTypeId);
             case NO_CAPACITY -> noCapacity(installation, vehicleTypeId);
             case OUT_OF_RADIUS -> outOfRadius(installation, vehicle);
             case REPAIR_LOCKED -> VehicleInstallationLockService.BERTH_BLOCKED;
@@ -40,16 +46,16 @@ public final class VehicleTransferMessages {
         };
     }
 
-    public static String forPoolResult(CanAddResult result, String vehicleTypeId, Faction faction) {
+    public static Reply forPoolResult(CanAddResult result, String vehicleTypeId, Faction faction) {
         if (result == null) {
             return null;
         }
         return switch (result) {
             case OK -> poolSuccess();
-            case NOT_OWNED -> "§cThis vehicle must be owned by a player before it can join the faction pool.";
-            case ALREADY_IN_POOL -> "§cThis vehicle is already in a faction vehicle pool.";
-            case ALREADY_BERTHED -> "§cThis vehicle is already berthed at an installation.";
-            case UNKNOWN_TYPE -> "§cThis vehicle is not registered for faction upkeep.";
+            case NOT_OWNED -> Reply.of("vehicle.transfer.no-owner-pool");
+            case ALREADY_IN_POOL -> ALREADY_IN_POOL;
+            case ALREADY_BERTHED -> ALREADY_BERTHED;
+            case UNKNOWN_TYPE -> UNKNOWN;
             case MUST_BERTH -> mustBerth();
             case MUST_BERTH_UPKEEP -> mustBerthUpkeep();
             case NO_ARTILLERY_CAPACITY -> noArtilleryCapacity(faction);
@@ -58,111 +64,102 @@ public final class VehicleTransferMessages {
     }
 
     /** Ships, aircraft and fort vehicles fight only from a berth; upkeep-only keeps them without fighting. */
-    public static String mustBerth() {
-        return "§cShips, aircraft and fort vehicles cannot join the faction pool. To fight in battles they must"
-                + " be berthed at a port, airport or fort (§e/faction vehicle transfer <installation>§c)."
-                + " To keep it without fighting, make it upkeep-only instead (§e/faction vehicle transfer upkeep§c).";
+    public static Reply mustBerth() {
+        return Reply.of("vehicle.transfer.must-berth");
     }
 
     /** The same refusal for a vehicle that is upkeep-only already. */
-    public static String mustBerthUpkeep() {
-        return "§cShips, aircraft and fort vehicles cannot join the faction pool. To fight in battles, berth it at"
-                + " a port, airport or fort (§e/faction vehicle transfer <installation>§c); until then it stays"
-                + " upkeep-only.";
+    public static Reply mustBerthUpkeep() {
+        return Reply.of("vehicle.transfer.must-berth-upkeep");
     }
 
-    private static String frozen(Faction faction) {
-        String refusal = PreparationFreeze.refusal(faction, "vehicles");
-        return "§c" + (refusal != null ? refusal : "Your faction cannot take on vehicles right now.");
+    private static Reply frozen(Faction faction) {
+        Reply refusal = PreparationFreeze.block(faction, PreparationFreeze.VEHICLES);
+        return refusal != null ? refusal : Reply.of("vehicle.transfer.frozen");
     }
 
-    public static String commandArmed(Installation installation) {
-        return "§aRight-click the vehicle to transfer it to " + installation.getName() + "."
-                + " §7(/faction vehicle disable to stop)";
+    public static Reply commandArmed(Installation installation) {
+        return Reply.of("vehicle.transfer.armed", "installation", Texts.name(installation.getName()));
     }
 
-    public static String poolCommandArmed() {
-        return "§aRight-click the vehicle to transfer it to the faction vehicle pool.";
+    public static Reply poolCommandArmed() {
+        return Reply.of("vehicle.transfer.armed-pool");
     }
 
-    public static String alreadyBerthedHere(Installation installation) {
-        return "§eThis vehicle is already berthed at " + installation.getName() + ".";
+    public static Reply alreadyBerthedHere(Installation installation) {
+        return Reply.of("vehicle.transfer.already-here", "installation", Texts.name(installation.getName()));
     }
 
-    public static String clickModeCancelled() {
-        return "§aVehicle click mode cancelled.";
+    public static Reply clickModeCancelled() {
+        return Reply.of("vehicle.click.cancelled");
     }
 
-    public static String noClickMode() {
-        return "§7No vehicle click mode was active.";
+    public static Reply noClickMode() {
+        return Reply.of("vehicle.click.none");
     }
 
-    public static String poolSuccess() {
-        return "§aVehicle added to the faction vehicle pool.";
+    public static Reply poolSuccess() {
+        return Reply.of("vehicle.transfer.pooled");
     }
 
-    public static String poolConsentPrompt(String leaderName, String typeId) {
-        return "§e" + leaderName + " wants to add your " + typeId
-                + " to the faction vehicle pool. It will become a faction vehicle. §7/faction accept";
+    public static Reply poolConsentPrompt(String leaderName, String typeId) {
+        return Reply.of("vehicle.transfer.asks-pool", "player", leaderName,
+                "vehicle", VehicleFindMessages.typeName(typeId));
     }
 
-    public static String notLeader() {
-        return "§cYou need to be a faction leader to transfer vehicles.";
+    public static Reply notLeader() {
+        return Reply.of("vehicle.transfer.not-leader");
     }
 
-    public static String unknownInstallation() {
-        return "§cUnknown installation id.";
+    public static Reply unknownInstallation() {
+        return Reply.of("vehicle.transfer.unknown-installation");
     }
 
-    public static String noPendingSession() {
-        return "§cYou are not transferring a vehicle. Use /faction vehicle transfer <id>.";
+    public static Reply berthSuccess(Installation installation) {
+        return Reply.of("vehicle.transfer.berthed", "installation", Texts.name(installation.getName()));
     }
 
-    public static String berthSuccess(Installation installation) {
-        return "§aVehicle berthed at " + installation.getName() + ".";
+    public static Reply consentPrompt(String leaderName, String typeId, String installationName) {
+        return Reply.of("vehicle.transfer.asks", "player", leaderName,
+                "vehicle", VehicleFindMessages.typeName(typeId), "installation", Texts.name(installationName));
     }
 
-    public static String consentPrompt(String leaderName, String typeId, String installationName) {
-        return "§e" + leaderName + " wants to berth your " + typeId + " at "
-                + installationName + ". It will become a faction vehicle. §7/faction accept";
+    public static Reply ownerOffline() {
+        return Reply.of("vehicle.transfer.owner-offline");
     }
 
-    public static String ownerOffline() {
-        return "§cThe vehicle owner must be online to transfer this vehicle.";
+    public static Reply ownerTooFar(int blocks) {
+        return Reply.of("vehicle.transfer.owner-too-far", "blocks", blocks);
     }
 
-    public static String ownerTooFar(int blocks) {
-        return "§cThe vehicle owner must be within " + blocks + " blocks of the vehicle.";
+    public static Reply saveFailed() {
+        return Reply.of("vehicle.transfer.save-failed");
     }
 
-    public static String saveFailed() {
-        return "§cCould not save the vehicle transfer. Ownership has not changed. Please try again.";
+    public static Reply consentExpired() {
+        return Reply.of("vehicle.transfer.expired");
     }
 
-    public static String consentExpired() {
-        return "§cVehicle transfer request expired or was cancelled.";
+    public static Reply consentSent(String ownerName) {
+        return Reply.of("vehicle.transfer.sent", "player", ownerName);
     }
 
-    public static String consentSent(String ownerName) {
-        return "§aSent vehicle transfer request to " + ownerName + ".";
-    }
-
-    private static String noArtilleryCapacity(Faction faction) {
+    private static Reply noArtilleryCapacity(Faction faction) {
         int slots = FactionVehiclePoolService.artillerySlots(faction);
         int used = 0;
         if (faction != null && SimpleFactions.plugin != null) {
             used = SimpleFactions.getVehicleRegistry()
                     .countPoolCategory(faction.getId(), FactionVehiclePoolService.ARTILLERY_CATEGORY);
         }
-        return "§cThe faction pool has no free artillery slot (" + used + "/" + slots + " used).";
+        return Reply.of("vehicle.transfer.no-artillery-slot", "used", used, "slots", slots);
     }
 
-    private static String unsupportedCategory(Installation installation, String vehicleTypeId) {
+    private static Reply unsupportedCategory(String vehicleTypeId) {
         String category = VehiclesConfigLoader.getCategoryId(vehicleTypeId).orElse("vehicle");
-        return "§cThis installation does not support " + category + " vehicles.";
+        return Reply.of("vehicle.transfer.unsupported", "category", VehicleFindMessages.typeName(category));
     }
 
-    private static String noCapacity(Installation installation, String vehicleTypeId) {
+    private static Reply noCapacity(Installation installation, String vehicleTypeId) {
         String category = VehiclesConfigLoader.getCategoryId(vehicleTypeId).orElse("vehicle");
         int capacity = InstallationConfigLoader.getCategorySlotCapacity(
                 installation.getKind(),
@@ -172,22 +169,22 @@ public final class VehicleTransferMessages {
                 net.tfminecraft.simplefactions.installation.InstallationOwners.ownerIdOf(installation),
                 installation.getId(),
                 category);
-        return "§c" + installation.getName() + " has no space for " + category
-                + " (" + used + "/" + capacity + " used).";
+        return Reply.of("vehicle.transfer.no-space", "installation", Texts.name(installation.getName()),
+                "category", VehicleFindMessages.typeName(category), "used", used, "slots", capacity);
     }
 
-    private static String outOfRadius(Installation installation, ActiveVehicle vehicle) {
+    private static Reply outOfRadius(Installation installation, ActiveVehicle vehicle) {
         int radius = InstallationConfigLoader.getRadius(installation.getKind());
         double distance = InstallationBounds.horizontalDistanceBlocks(
                 installation.getCenterX(),
                 installation.getCenterZ(),
                 vehicle == null ? null : vehicle.getLocation());
-        return "§cVehicle must be within " + radius + " blocks of "
-                + installation.getName() + " (currently "
-                + InstallationBounds.formatDistance(distance) + ").";
+        return Reply.of("vehicle.transfer.too-far", "blocks", radius,
+                "installation", Texts.name(installation.getName()),
+                "distance", InstallationBounds.formatDistance(distance));
     }
 
-    public static String ownerChanged() {
-        return "§cThis vehicle changed owner after the request was sent. Ask again.";
+    public static Reply ownerChanged() {
+        return Reply.of("vehicle.transfer.owner-changed");
     }
 }

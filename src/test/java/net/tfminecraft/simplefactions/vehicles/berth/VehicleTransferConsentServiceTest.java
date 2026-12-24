@@ -1,6 +1,7 @@
 package net.tfminecraft.simplefactions.vehicles.berth;
 
 
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.vehicles.registry.PlayerVehicleRegistry;
 import net.tfminecraft.simplefactions.vehicles.registry.PlayerVehicleRecord;
 import net.tfminecraft.simplefactions.vehicles.registry.OwnershipMode;
@@ -33,6 +34,7 @@ import org.bukkit.World;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.MockedStatic;
 
 import net.tfminecraft.simplefactions.guild.Guild;
@@ -48,6 +50,7 @@ import net.tfminecraft.simplefactions.installation.InstallationBounds;
 import net.tfminecraft.simplefactions.installation.handler.InstallationHandler;
 import net.tfminecraft.vehicleframework.data.OwnerData;
 
+@ExtendWith(Said.class)
 class VehicleTransferConsentServiceTest {
     private Path tempDir;
     private List<Faction> previousFactions;
@@ -104,7 +107,6 @@ class VehicleTransferConsentServiceTest {
     void acceptRequest_registersVehicleWhenValidationPasses(String leaderName) {
         UUID ownerUuid = UUID.randomUUID();
         UUID leaderUuid = UUID.randomUUID();
-        List<String> ownerMessages = new ArrayList<>();
 
         Installation installation = new Installation(
                 "port-1",
@@ -126,8 +128,8 @@ class VehicleTransferConsentServiceTest {
         when(faction.getInstallationHandler()).thenReturn(handler);
         FactionManager.factions.add(faction);
 
-        Player owner = playerStub(ownerUuid, "Owner", ownerMessages);
-        Player leader = playerStub(leaderUuid, "Leader", new ArrayList<>());
+        Player owner = playerStub(ownerUuid, "Owner");
+        Player leader = playerStub(leaderUuid, "Leader");
 
         VehicleTransferConsentRequest request = new VehicleTransferConsentRequest(
                 guild,
@@ -169,9 +171,8 @@ class VehicleTransferConsentServiceTest {
             assertEquals(OwnershipMode.INSTALLATION, updated.getMode());
             assertEquals(List.of("vehicle-1 " + net.tfminecraft.simplefactions.vehicles.owners.LeaderStamps
                     .expectedStamp(faction) + " TRANSFER"), api.writes);
-            assertEquals(
-                    List.of(VehicleTransferMessages.berthSuccess(installation)),
-                    ownerMessages);
+            Said.total(1, owner);
+            Said.told(owner, VehicleTransferMessages.berthSuccess(installation));
             verify(plugin).saveVehicleRegistry();
         }
     }
@@ -180,7 +181,6 @@ class VehicleTransferConsentServiceTest {
     void acceptRequest_refusesWhenTheVehicleChangedOwner() {
         UUID ownerUuid = UUID.randomUUID();
         UUID leaderUuid = UUID.randomUUID();
-        List<String> ownerMessages = new ArrayList<>();
 
         Installation installation = new Installation(
                 "port-1",
@@ -202,8 +202,8 @@ class VehicleTransferConsentServiceTest {
         when(faction.getInstallationHandler()).thenReturn(handler);
         FactionManager.factions.add(faction);
 
-        Player owner = playerStub(ownerUuid, "Owner", ownerMessages);
-        Player leader = playerStub(leaderUuid, "Leader", new ArrayList<>());
+        Player owner = playerStub(ownerUuid, "Owner");
+        Player leader = playerStub(leaderUuid, "Leader");
 
         VehicleTransferConsentRequest request = new VehicleTransferConsentRequest(
                 guild,
@@ -243,15 +243,15 @@ class VehicleTransferConsentServiceTest {
 
             assertEquals(java.util.Optional.empty(), registry.getByVehicleUuid("vehicle-1"));
             assertEquals(ownerTag(), ownerData.getOwner());
-            assertEquals(List.of(VehicleTransferMessages.ownerChanged()), ownerMessages);
+            Said.total(1, owner);
+            Said.told(owner, VehicleTransferMessages.ownerChanged());
         }
     }
 
     @Test
     void acceptRequest_rejectsWrongAcceptor() {
         UUID acceptorUuid = UUID.randomUUID();
-        List<String> messages = new ArrayList<>();
-        Player owner = playerStub(acceptorUuid, "Owner", messages);
+        Player owner = playerStub(acceptorUuid, "Owner");
 
         VehicleTransferConsentRequest request = new VehicleTransferConsentRequest(
                 mock(Guild.class),
@@ -268,15 +268,15 @@ class VehicleTransferConsentServiceTest {
 
             consentService.acceptRequest(owner);
 
-            assertEquals(List.of("§cYou cannot accept this request."), messages);
+            Said.total(1, owner);
+            Said.refused(owner, "§cYou cannot accept this request.");
         }
     }
 
     @Test
     void notifyExpired_sendsLockedMessageToOwner() {
-        List<String> messages = new ArrayList<>();
         UUID ownerUuid = UUID.randomUUID();
-        Player owner = playerStub(ownerUuid, "Owner", messages);
+        Player owner = playerStub(ownerUuid, "Owner");
         VehicleTransferConsentRequest request = new VehicleTransferConsentRequest(
                 mock(Guild.class),
                 "port-1",
@@ -294,10 +294,11 @@ class VehicleTransferConsentServiceTest {
             consentService.notifyExpired(request, owner);
         }
 
-        assertEquals(List.of(VehicleTransferMessages.consentExpired()), messages);
+        Said.total(1, owner);
+        Said.told(owner, VehicleTransferMessages.consentExpired());
     }
 
-    private static Player playerStub(UUID uuid, String name, List<String> messages) {
+    private static Player playerStub(UUID uuid, String name) {
         return (Player) Proxy.newProxyInstance(
                 Player.class.getClassLoader(),
                 new Class<?>[] {Player.class},
@@ -306,12 +307,6 @@ class VehicleTransferConsentServiceTest {
                         case "getUniqueId" -> uuid;
                         case "getName" -> name;
                         case "isOnline" -> true;
-                        case "sendMessage" -> {
-                            if (args[0] instanceof String message) {
-                                messages.add(message);
-                            }
-                            yield null;
-                        }
                         case "hashCode" -> uuid.hashCode();
                         case "equals" -> proxy == args[0];
                         case "toString" -> "PlayerStub[" + name + "]";

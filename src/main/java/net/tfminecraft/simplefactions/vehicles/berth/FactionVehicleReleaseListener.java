@@ -1,5 +1,6 @@
 package net.tfminecraft.simplefactions.vehicles.berth;
 
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.identity.Members;
 
 import org.bukkit.Bukkit;
@@ -46,7 +47,7 @@ public final class FactionVehicleReleaseListener implements Listener {
         Faction faction = FactionManager.getByLeader(Members.key(leader));
         if (faction == null) {
             sessionManager.clear(leader.getUniqueId());
-            leader.sendMessage(FactionVehicleReleaseMessages.notLeader());
+            FactionVehicleReleaseMessages.notLeader().send(leader);
             event.setCancelled(true);
             return;
         }
@@ -68,9 +69,9 @@ public final class FactionVehicleReleaseListener implements Listener {
         if (outcome.status() == Status.OK && plugin != null) {
             plugin.recordVehicleOwner(vehicle.getUUID(), Members.key(leader));
         }
-        String message = FactionVehicleReleaseMessages.forTake(outcome);
+        Reply message = FactionVehicleReleaseMessages.forTake(outcome);
         if (message != null) {
-            leader.sendMessage(message);
+            message.send(leader);
         }
         if (outcome.status() == Status.OK || outcome.status() == Status.IN_BATTLE
                 || outcome.status() == Status.NOT_LEADER) {
@@ -88,7 +89,7 @@ public final class FactionVehicleReleaseListener implements Listener {
         Player recipient = Bukkit.getPlayerExact(session.getTargetName());
         if (recipient == null || !recipient.isOnline()
                 || (session.getTargetUuid() != null && !session.getTargetUuid().equals(recipient.getUniqueId()))) {
-            leader.sendMessage(FactionVehicleReleaseMessages.recipientOffline(session.getTargetName()));
+            FactionVehicleReleaseMessages.recipientOffline(session.getTargetName()).send(leader);
             event.setCancelled(true);
             return;
         }
@@ -97,9 +98,9 @@ public final class FactionVehicleReleaseListener implements Listener {
                 faction, Members.key(leader), Members.session(recipient).map(value -> value.ref()).orElse(null),
                 vehicleUuid);
         if (outcome.status() != Status.OK) {
-            String message = FactionVehicleReleaseMessages.forGive(outcome, Members.name(recipient));
+            Reply message = FactionVehicleReleaseMessages.forGive(outcome, Members.name(recipient));
             if (message != null) {
-                leader.sendMessage(message);
+                message.send(leader);
             }
             if (outcome.status() == Status.IN_BATTLE || outcome.status() == Status.NOT_LEADER) {
                 sessionManager.clear(leader.getUniqueId());

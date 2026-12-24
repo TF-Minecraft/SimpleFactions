@@ -5,6 +5,7 @@ import java.util.List;
 
 import org.bukkit.entity.Player;
 
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.utils.Formatter;
 import net.tfminecraft.simplefactions.vehicles.berth.VehicleFindMessages;
@@ -17,18 +18,17 @@ public final class VehicleMaintenanceMessages {
 
     private VehicleMaintenanceMessages() {}
 
-    public static String repairBlocked() {
-        return "§cMaintenance unpaid. Use /faction vehicle maintenance pay bank, then right-click the vehicle to pay from your bank.";
+    public static Reply repairBlocked() {
+        return Reply.of("vehicle.maintenance.repair-blocked");
     }
 
-    public static String payArmed() {
+    public static Reply payArmed() {
         return payArmed(PaymentSource.POUCH);
     }
 
-    public static String payArmed(PaymentSource source) {
-        return "§aRight-click the vehicle to pay one day of maintenance from your "
-                + (source == PaymentSource.BANK ? "bank" : "pouch") + "."
-                + " §7(The amount is the vehicle's daily upkeep.)";
+    public static Reply payArmed(PaymentSource source) {
+        return Reply.of(source == PaymentSource.BANK
+                ? "vehicle.maintenance.armed-bank" : "vehicle.maintenance.armed-pouch");
     }
 
     /** Which vehicles cost what a day, and how much the bank lacks for them. The lines add up to {@code total}. */
@@ -60,43 +60,39 @@ public final class VehicleMaintenanceMessages {
         Texts.send(player, "vehicle.upkeep.short-find");
     }
 
-    public static String paySuccess() {
-        return "§aPaid vehicle maintenance.";
+    public static Reply paySuccess() {
+        return Reply.of("vehicle.maintenance.paid");
     }
 
-    public static String notUnpaid() {
-        return "§cThis vehicle has no unpaid maintenance.";
+    public static Reply notUnpaid() {
+        return Reply.of("vehicle.maintenance.not-unpaid");
     }
 
-    public static String insufficientPouch() {
-        return "§cInsufficient pouch balance to pay vehicle maintenance.";
+    public static Reply insufficientPouch() {
+        return Reply.of("vehicle.maintenance.pouch-short");
     }
 
-    public static String insufficientBank() {
-        return "§cInsufficient bank balance to pay vehicle maintenance.";
+    public static Reply insufficientBank() {
+        return Reply.of("vehicle.maintenance.bank-short");
     }
 
-    public static String unknownType() {
-        return "§cThis vehicle is not registered for faction upkeep.";
+    public static Reply unknownType() {
+        return Reply.of("vehicle.unknown");
     }
 
-    public static String notLeader() {
-        return "§cOnly faction leaders can pay from their pouch. Use /faction vehicle maintenance pay bank to pay from your own bank.";
+    public static Reply notLeader() {
+        return Reply.of("vehicle.maintenance.not-leader");
     }
 
-    public static String payUsage() {
-        return "§cUsage: §e/faction vehicle maintenance pay bank§c, then right-click the vehicle."
-                + " §7No amount needed; it pays one day of the vehicle's upkeep.";
+    public static Reply payUsage() {
+        return Reply.of("vehicle.usage.pay");
     }
 
-    public static String vehicleUsage() {
-        return "§cUsage: §e/faction vehicle transfer <installation id|pool>§7, §e/faction vehicle take§7, "
-                + "§e/faction vehicle give <player>§7, §e/faction vehicle handover <player>§7, "
-                + "§e/faction vehicle maintenance pay bank§7, "
-                + "or §e/faction vehicle disable §7(stops right-click mode)";
+    public static Reply vehicleUsage() {
+        return Reply.of("vehicle.usage.all");
     }
 
-    public static String transferUsage() {
-        return "§cUsage: §e/faction vehicle transfer <installation id|pool>";
+    public static Reply transferUsage() {
+        return Reply.of("vehicle.usage.transfer");
     }
 }

@@ -11,6 +11,8 @@ import net.tfminecraft.simplefactions.vehicles.registry.PlayerVehicleRecord;
 import net.tfminecraft.simplefactions.vehicles.registry.OwnershipMode;
 import net.tfminecraft.simplefactions.vehicles.registry.VehicleOwnershipQueries;
 import net.tfminecraft.simplefactions.installation.Installation;
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.installation.handler.InstallationHandler;
 import net.tfminecraft.vehicleframework.data.StoredVehicleMeta;
 import net.tfminecraft.vehicleframework.VehicleFramework;
@@ -19,30 +21,35 @@ import net.tfminecraft.vehicleframework.vehicles.ActiveVehicle;
 public final class VehicleFindMessages {
     private VehicleFindMessages() {}
 
-    public static String notLeader() {
-        return "§cYou need to be a faction leader to find faction vehicles.";
+    public static Reply notLeader() {
+        return Reply.of("vehicle.find.not-leader");
     }
 
-    public static String usage() {
-        return "§cUsage: §e/faction findvehicles <pool|personal|installation id>";
+    public static Reply usage() {
+        return Reply.of("vehicle.usage.find");
     }
 
-    public static String unknownInstallation() {
+    public static Reply unknownInstallation() {
         return VehicleTransferMessages.unknownInstallation();
     }
 
-    public static String header(Installation installation) {
-        return "§bVehicles at " + installation.getName() + ":";
+    public static Reply vehicleLine(String displayName, Optional<Location> location) {
+        return Reply.of("vehicle.find.line", "vehicle", Texts.name(displayName), "location", location(location));
     }
 
-    public static String noneAtInstallation(Installation installation) {
-        return "§7No vehicles berthed at " + installation.getName() + ".";
+    /** Where a vehicle is, as a part of a chat line. */
+    public static Reply location(Optional<Location> location) {
+        if (location == null || location.isEmpty() || location.get().getWorld() == null) {
+            return Reply.of("vehicle.find.stored");
+        }
+        Location loc = location.get();
+        return Reply.of("vehicle.find.at", "world", loc.getWorld().getName(),
+                "x", String.format("%.0f", loc.getX()),
+                "y", String.format("%.0f", loc.getY()),
+                "z", String.format("%.0f", loc.getZ()));
     }
 
-    public static String vehicleLine(String displayName, Optional<Location> location) {
-        return "§e" + displayName + " §7- " + formatLocation(location);
-    }
-
+    /** The same for the lore of the berthed vehicles menu. */
     public static String formatLocation(Optional<Location> location) {
         if (location == null || location.isEmpty()) {
             return "§7location unknown (stored)";
@@ -100,7 +107,12 @@ public final class VehicleFindMessages {
         } catch (RuntimeException | LinkageError unavailable) {
             // The type says enough.
         }
-        return typeId.replace('_', ' ');
+        return typeName(typeId);
+    }
+
+    /** A vehicle type or category from vehicles.yml in words; null stays null. */
+    public static String typeName(String id) {
+        return id == null ? null : id.replace('_', ' ');
     }
 
     public static void sendPersonalVehicles(Player player) {
@@ -109,36 +121,37 @@ public final class VehicleFindMessages {
                 .filter(record -> record.getMode() == OwnershipMode.PERSONAL)
                 .filter(record -> record.getPlayerUuid() != null && record.getPlayerUuid().equals(character))
                 .toList();
-        player.sendMessage("§bYour personal vehicles:");
-        sendVehicles(player, records, "§7You have no personal vehicles.");
+        Texts.send(player, "vehicle.find.header-personal");
+        sendVehicles(player, records, Reply.of("vehicle.find.none-personal"));
     }
 
     public static void sendPoolVehicles(Player player, String factionId) {
-        player.sendMessage("§bVehicles in the faction pool:");
+        Texts.send(player, "vehicle.find.header-pool");
         sendVehicles(player, SimpleFactions.getVehicleRegistry().getPoolVehicles(factionId),
-                "§7No vehicles in the faction pool.");
+                Reply.of("vehicle.find.none-pool"));
     }
 
-    private static void sendVehicles(Player player, List<PlayerVehicleRecord> records, String emptyMessage) {
+    private static void sendVehicles(Player player, List<PlayerVehicleRecord> records, Reply emptyMessage) {
         if (records.isEmpty()) {
-            player.sendMessage(emptyMessage);
+            emptyMessage.send(player);
             return;
         }
         for (var record : records) {
             String name = resolveVehicleName(record.getVehicleUuid());
             Optional<Location> location =
                     VehicleFramework.getVehicleManager().getOfflineLocation(record.getVehicleUuid());
-            player.sendMessage(vehicleLine(name, location));
+            vehicleLine(name, location).send(player);
         }
     }
 
     public static void sendInstallationVehicles(Player player, Installation installation) {
-        player.sendMessage(header(installation));
+        var name = Texts.name(installation.getName());
+        Texts.send(player, "vehicle.find.header-installation", "installation", name);
         var records =
                 net.tfminecraft.simplefactions.SimpleFactions.getVehicleRegistry()
                         .getByInstallation(
                                 net.tfminecraft.simplefactions.installation.InstallationOwners.ownerIdOf(installation),
                                 installation.getId());
-        sendVehicles(player, records, noneAtInstallation(installation));
+        sendVehicles(player, records, Reply.of("vehicle.find.none-installation", "installation", name));
     }
 }

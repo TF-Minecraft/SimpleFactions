@@ -3,6 +3,8 @@ package net.tfminecraft.simplefactions.vehicles.berth;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
+import net.tfminecraft.simplefactions.messages.Texts;
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.SimpleFactions;
 import net.tfminecraft.simplefactions.managers.FactionManager;
 import net.tfminecraft.simplefactions.managers.RequestManager;
@@ -26,7 +28,7 @@ public final class FactionVehicleGiveService {
         var leaderCharacter = Members.session(leader).map(session -> session.ref()).orElse(null);
         var recipientCharacter = Members.session(recipient).map(session -> session.ref()).orElse(null);
         if (leaderCharacter == null || recipientCharacter == null) {
-            leader.sendMessage(FactionVehicleReleaseMessages.ownershipUnavailable());
+            FactionVehicleReleaseMessages.ownershipUnavailable().send(leader);
             return;
         }
         VehicleGiveConsentRequest request = new VehicleGiveConsentRequest(
@@ -43,8 +45,8 @@ public final class FactionVehicleGiveService {
         if (RequestManager.getRequest(recipient) != request) {
             return;
         }
-        recipient.sendMessage(FactionVehicleReleaseMessages.givePrompt(Members.name(leader), vehicleTypeId));
-        leader.sendMessage(FactionVehicleReleaseMessages.giveSent(Members.name(recipient)));
+        FactionVehicleReleaseMessages.givePrompt(Members.name(leader), vehicleTypeId).send(recipient);
+        FactionVehicleReleaseMessages.giveSent(Members.name(recipient)).send(leader);
     }
 
     public void acceptRequest(Player recipient) {
@@ -52,7 +54,7 @@ public final class FactionVehicleGiveService {
             return;
         }
         if (recipient.getUniqueId() == null || !recipient.getUniqueId().equals(req.getRecipientUuid())) {
-            recipient.sendMessage("§cYou cannot accept this request.");
+            Texts.send(recipient, "vehicle.request.not-yours");
             return;
         }
         if (req.timedOut()) {
@@ -61,7 +63,7 @@ public final class FactionVehicleGiveService {
         }
         if (!Members.session(recipient).map(session -> session.ref()).filter(req.getRecipientCharacter()::equals)
                 .isPresent()) {
-            recipient.sendMessage("§cThis request belongs to another character.");
+            Texts.send(recipient, "vehicle.request.other-character");
             return;
         }
         if (req.getUpkeepHolder() != null) {
@@ -71,8 +73,8 @@ public final class FactionVehicleGiveService {
         Faction faction = FactionManager.getByString(req.getFactionId());
         if (faction == null || faction.getLeader() == null
                 || !faction.getLeader().equals(req.getLeaderName())) {
-            String expired = FactionVehicleReleaseMessages.giveExpired();
-            recipient.sendMessage(expired);
+            Reply expired = FactionVehicleReleaseMessages.giveExpired();
+            expired.send(recipient);
             notifyLeader(req, expired);
             return;
         }
@@ -83,9 +85,9 @@ public final class FactionVehicleGiveService {
                 req.getRecipientCharacter(),
                 req.getVehicleUuid());
         if (outcome.status() != Status.OK) {
-            String message = FactionVehicleReleaseMessages.forGive(outcome, Members.name(recipient));
+            Reply message = FactionVehicleReleaseMessages.forGive(outcome, Members.name(recipient));
             if (message != null) {
-                recipient.sendMessage(message);
+                message.send(recipient);
                 notifyLeader(req, message);
             }
             return;
@@ -94,7 +96,7 @@ public final class FactionVehicleGiveService {
         if (plugin != null) {
             plugin.recordVehicleOwner(req.getVehicleUuid(), Members.key(req.getRecipientCharacter()));
         }
-        recipient.sendMessage(FactionVehicleReleaseMessages.giveSuccessRecipient(Members.display(req.getLeaderName())));
+        FactionVehicleReleaseMessages.giveSuccessRecipient(Members.display(req.getLeaderName())).send(recipient);
         notifyLeader(req, FactionVehicleReleaseMessages.giveSuccessLeader(Members.name(recipient)));
     }
 
@@ -102,20 +104,20 @@ public final class FactionVehicleGiveService {
         if (req == null) {
             return;
         }
-        String message = FactionVehicleReleaseMessages.giveExpired();
+        Reply message = FactionVehicleReleaseMessages.giveExpired();
         if (recipient != null && recipient.isOnline()) {
-            recipient.sendMessage(message);
+            message.send(recipient);
         }
         notifyLeader(req, message);
     }
 
-    public static void notifyLeader(VehicleGiveConsentRequest req, String message) {
+    public static void notifyLeader(VehicleGiveConsentRequest req, Reply message) {
         if (message == null || req.getLeaderUuid() == null) {
             return;
         }
         Player leader = Bukkit.getPlayer(req.getLeaderUuid());
         if (leader != null && leader.isOnline()) {
-            leader.sendMessage(message);
+            message.send(leader);
         }
     }
 }

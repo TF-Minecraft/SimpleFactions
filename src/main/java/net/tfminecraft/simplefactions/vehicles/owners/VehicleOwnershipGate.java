@@ -15,6 +15,7 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.denareconomy.api.Result;
 import net.tfminecraft.simplefactions.economy.Money;
 import net.tfminecraft.simplefactions.events.FactionLeaderChangedEvent;
@@ -47,9 +48,9 @@ import net.tfminecraft.vehicleframework.vehicles.ActiveVehicle;
  * exceptions, so every veto handler refuses on its own errors.
  */
 public final class VehicleOwnershipGate implements Listener {
-    public static final String PAYMENT_UNAVAILABLE = "§cVehicle payment needs a living character or staff recovery.";
-    public static final String FAILED = "§cVehicle ownership could not be checked, so nothing changed.";
-    public static final String HELD = "§cThis vehicle is held for staff; ask them to assign its owner.";
+    public static final Reply PAYMENT_UNAVAILABLE = Reply.of("vehicle.claim.needs-staff");
+    public static final Reply FAILED = Reply.of("vehicle.claim.failed");
+    public static final Reply HELD = Reply.of("vehicle.claim.held");
     static final int REMEMBERED_OPERATIONS = 1024;
     /**
      * The only controls a faction leader may use on a pool or installation vehicle. Matched by
@@ -143,7 +144,7 @@ public final class VehicleOwnershipGate implements Listener {
                 return;
             }
             charges.put(event.getOperationId(), scope);
-            player.sendMessage(VehicleFeeMessages.claimPaid(quote));
+            VehicleFeeMessages.claimPaid(quote).send(player);
         } catch (RuntimeException | LinkageError error) {
             fail(event, event.getPlayer(), error);
         }
@@ -248,11 +249,11 @@ public final class VehicleOwnershipGate implements Listener {
         }
         event.getPlayer().ifPresent(player -> {
             if (shortfall <= 0.0) {
-                player.sendMessage(VehicleFeeMessages.claimRefunded());
+                VehicleFeeMessages.claimRefunded().send(player);
                 return;
             }
-            if (refunded > 0.0) player.sendMessage(VehicleFeeMessages.claimRefundedPart(refunded));
-            player.sendMessage(VehicleFeeMessages.claimRefundShort(shortfall));
+            if (refunded > 0.0) VehicleFeeMessages.claimRefundedPart(refunded).send(player);
+            VehicleFeeMessages.claimRefundShort(shortfall).send(player);
         });
     }
 
@@ -322,14 +323,14 @@ public final class VehicleOwnershipGate implements Listener {
         return true;
     }
 
-    private static void refuse(Cancellable event, Player player, String message) {
+    private static void refuse(Cancellable event, Player player, Reply message) {
         event.setCancelled(true);
-        if (player != null && message != null) player.sendMessage(message);
+        if (player != null && message != null) message.send(player);
     }
 
     private void fail(Cancellable event, Player player, Throwable error) {
         event.setCancelled(true);
         logger.log(Level.SEVERE, "Vehicle ownership check failed; the change was refused", error);
-        if (player != null) player.sendMessage(FAILED);
+        if (player != null) FAILED.send(player);
     }
 }

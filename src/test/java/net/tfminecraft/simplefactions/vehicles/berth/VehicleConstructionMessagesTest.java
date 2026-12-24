@@ -1,11 +1,14 @@
 package net.tfminecraft.simplefactions.vehicles.berth;
 
 
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.vehicles.berth.VehicleConstructionMessages;
 import net.tfminecraft.simplefactions.vehicles.berth.VehicleSlotGuard.CanBuildResult;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -14,9 +17,11 @@ import java.nio.file.Path;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import net.tfminecraft.simplefactions.loaders.VehiclesConfigLoader;
 
+@ExtendWith(Said.class)
 class VehicleConstructionMessagesTest {
     private Path tempDir;
 
@@ -55,27 +60,25 @@ class VehicleConstructionMessagesTest {
 
     @Test
     void totalLimit_usesLockedCopy() {
-        String message = VehicleConstructionMessages.forResult(CanBuildResult.TOTAL_LIMIT, "ironclad");
-        assertEquals("§cYou have reached your personal vehicle limit (3).", message);
-        assertFalse(message.contains("—"));
+        Reply message = VehicleConstructionMessages.forResult(CanBuildResult.TOTAL_LIMIT, "ironclad");
+        Said.refusal("§cYou have reached your personal vehicle limit (3).", message);
+        assertFalse(Said.text(message).contains("—"));
     }
 
     @Test
     void perTypeLimit_usesLockedCopy() {
-        String message = VehicleConstructionMessages.forResult(
+        Reply message = VehicleConstructionMessages.forResult(
                 CanBuildResult.PER_TYPE_LIMIT,
                 "horse_cart");
-        assertEquals(
-                "§cYou already have the maximum number of horse_cart vehicles (3).",
-                message);
-        assertFalse(message.contains("—"));
+        Said.refusal("§cYou already have the maximum number of horse cart vehicles (3).", message);
+        assertFalse(Said.text(message).contains("—"));
     }
 
     @Test
     void unknownType_usesLockedCopy() {
-        String message = VehicleConstructionMessages.forResult(CanBuildResult.UNKNOWN_TYPE, "unknown");
-        assertEquals("§cThis vehicle type is not registered for faction upkeep.", message);
-        assertFalse(message.contains("—"));
+        Reply message = VehicleConstructionMessages.forResult(CanBuildResult.UNKNOWN_TYPE, "unknown");
+        Said.refusal("§cThis vehicle type is not registered for faction upkeep.", message);
+        assertFalse(Said.text(message).contains("—"));
     }
 
     @Test
@@ -85,8 +88,26 @@ class VehicleConstructionMessagesTest {
 
     @Test
     void noEmDash() {
-        assertFalse(VehicleConstructionMessages.forResult(CanBuildResult.TOTAL_LIMIT, "ironclad").contains("—"));
-        assertFalse(VehicleConstructionMessages.forResult(CanBuildResult.PER_TYPE_LIMIT, "horse_cart").contains("—"));
-        assertFalse(VehicleConstructionMessages.forResult(CanBuildResult.UNKNOWN_TYPE, "unknown").contains("—"));
+        assertFalse(Said.text(VehicleConstructionMessages.forResult(CanBuildResult.TOTAL_LIMIT, "ironclad")).contains("—"));
+        assertFalse(Said.text(VehicleConstructionMessages.forResult(CanBuildResult.PER_TYPE_LIMIT, "horse_cart")).contains("—"));
+        assertFalse(Said.text(VehicleConstructionMessages.forResult(CanBuildResult.UNKNOWN_TYPE, "unknown")).contains("—"));
+    }
+
+    @Test
+    void aReachedLimitIsFollowedByAClickableWayToFindTheVehicles() {
+        org.bukkit.entity.Player player = org.mockito.Mockito.mock(org.bukkit.entity.Player.class);
+        VehicleConstructionMessages.suggestFindingVehicles(player, CanBuildResult.UNKNOWN_TYPE);
+        Said.nothing(player);
+        VehicleConstructionMessages.suggestFindingVehicles(player, CanBuildResult.TOTAL_LIMIT);
+        Said.told(player, "Lost a vehicle? Use /vf findvehicles to locate it or permanently delete it from anywhere.");
+        assertEquals(java.util.List.of("/vf findvehicles"),
+                Said.commands(Said.messages(player).getFirst().component()));
+    }
+
+    @Test
+    void aVehicleNameKeepsItsColoursAndShowsTypedTagsAsText() {
+        Reply line = VehicleFindMessages.vehicleLine("§aThe <red>Gull", java.util.Optional.empty());
+        assertEquals("■ The <red>Gull - location unknown (stored)", Said.text(line));
+        assertTrue(line.message().legacy().contains("§aThe <red>Gull"), line.message().legacy());
     }
 }

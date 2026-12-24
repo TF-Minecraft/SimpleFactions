@@ -17,11 +17,14 @@ import org.bukkit.plugin.EventExecutor;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.PluginManager;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.vehicleframework.api.OwnershipReason;
 import net.tfminecraft.vehicleframework.events.VehicleOwnershipChangeEvent;
 import net.tfminecraft.vehicleframework.vehicles.ActiveVehicle;
 
+@ExtendWith(Said.class)
 class VehicleClaimsOffTest {
     @Test
     void withoutCharacterOwnershipOnlyStaffMayClaim() {
@@ -36,7 +39,8 @@ class VehicleClaimsOffTest {
         VehicleOwnershipChangeEvent other = claim(player, OwnershipReason.TAKEOVER);
         guard.onClaim(other);
         assertTrue(claim.isCancelled());
-        verify(player).sendMessage(VehicleClaimsOff.MESSAGE);
+        Said.told(player, VehicleClaimGuards.MESSAGE);
+        Said.nothing(staff);
         assertFalse(staffClaim.isCancelled());
         assertFalse(other.isCancelled());
     }
@@ -71,7 +75,7 @@ class VehicleClaimsOffTest {
         executor.getValue().execute(null, staffClaim);
         executor.getValue().execute(null, absent);
         assertTrue(claim.isCancelled());
-        verify(player).sendMessage(VehicleClaimGuards.MESSAGE);
+        Said.told(player, VehicleClaimGuards.MESSAGE);
         assertFalse(staffClaim.isCancelled());
         assertFalse(absent.isCancelled());
         VehicleClaimGuards.refuseLegacy(new PlainEvent());

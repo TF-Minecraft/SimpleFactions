@@ -18,12 +18,14 @@ import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.MockedStatic;
 
 import net.tfminecraft.simplefactions.SimpleFactions;
 import net.tfminecraft.simplefactions.loaders.VehiclesConfigLoader;
 import net.tfminecraft.simplefactions.managers.WarManager;
 import net.tfminecraft.simplefactions.objects.Faction;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.vehicles.berth.FactionVehicleReleaseService.Outcome;
 import net.tfminecraft.simplefactions.vehicles.berth.FactionVehicleReleaseService.Status;
 import net.tfminecraft.simplefactions.vehicles.berth.VehicleSlotGuard.CanBuildResult;
@@ -41,6 +43,7 @@ import net.tfminecraft.simplefactions.installation.Installation;
 import net.tfminecraft.simplefactions.installation.InstallationKind;
 import net.tfminecraft.simplefactions.installation.handler.InstallationHandler;
 
+@ExtendWith(Said.class)
 class FactionVehicleReleaseServiceTest {
     private static final CharacterRef LEADER = new CharacterRef(UUID.randomUUID(), NameKeyedMembers.characterOf("Leader"));
     private static final CharacterRef BOB = new CharacterRef(UUID.randomUUID(), NameKeyedMembers.characterOf("Bob"));
@@ -232,7 +235,7 @@ class FactionVehicleReleaseServiceTest {
         assertEquals(CanBuildResult.TOTAL_LIMIT, outcome.slotFailure());
         assertTrue(registry.getByVehicleUuid("car-1").isPresent());
         assertTrue(assigned.isEmpty());
-        assertTrue(FactionVehicleReleaseMessages.forTake(outcome).contains("personal vehicle limit"));
+        assertTrue(Said.text(FactionVehicleReleaseMessages.forTake(outcome)).contains("personal vehicle limit"));
     }
 
     @Test
@@ -328,7 +331,7 @@ class FactionVehicleReleaseServiceTest {
 
         assertEquals(Status.NO_PERSONAL_ROOM, outcome.status());
         assertTrue(registry.getByVehicleUuid("car-1").isPresent());
-        assertTrue(FactionVehicleReleaseMessages.forGive(outcome, "Bob").contains("Bob"));
+        assertTrue(Said.text(FactionVehicleReleaseMessages.forGive(outcome, "Bob")).contains("Bob"));
     }
 
     @Test
@@ -343,7 +346,7 @@ class FactionVehicleReleaseServiceTest {
                     .thenReturn(true);
             Outcome outcome = service.evaluateGive(faction, "Leader", BOB, "ship-1");
             assertEquals(Status.INSTALLATION_LOCKED, outcome.status());
-            assertTrue(FactionVehicleReleaseMessages.forGive(outcome, "Bob").contains("give"));
+            assertTrue(Said.text(FactionVehicleReleaseMessages.forGive(outcome, "Bob")).contains("give"));
         }
     }
 

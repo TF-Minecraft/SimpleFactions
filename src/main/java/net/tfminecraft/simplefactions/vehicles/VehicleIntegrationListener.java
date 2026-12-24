@@ -1,6 +1,7 @@
 package net.tfminecraft.simplefactions.vehicles;
 
 
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.vehicles.berth.VehicleSlotGuard;
 import net.tfminecraft.simplefactions.vehicles.berth.VehicleConstructionMessages;
 import net.tfminecraft.simplefactions.vehicles.berth.VehicleSlotGuard.CanBuildResult;
@@ -33,10 +34,10 @@ public final class VehicleIntegrationListener implements Listener {
         var now = CampaignClock.now();
         var freeze = PreparationFreeze.freeze(Members.key(constructor), now,
                 blueprint != null && CivilianVehicles.isCivilian(blueprint.getVehicle()));
-        String frozen = PreparationFreeze.refusal(freeze, "vehicles", now);
+        Reply frozen = PreparationFreeze.block(freeze, PreparationFreeze.VEHICLES, now);
         if (frozen != null) {
             event.setCancelled(true);
-            constructor.sendMessage("§c" + frozen);
+            frozen.send(constructor);
             return;
         }
 
@@ -44,9 +45,9 @@ public final class VehicleIntegrationListener implements Listener {
         CanBuildResult result = VehicleSlotGuard.checkCanBuild(constructor, vehicleTypeId);
         if (result != CanBuildResult.OK) {
             event.setCancelled(true);
-            String message = VehicleConstructionMessages.forResult(result, vehicleTypeId);
+            Reply message = VehicleConstructionMessages.forResult(result, vehicleTypeId);
             if (message != null) {
-                constructor.sendMessage(message);
+                message.send(constructor);
                 VehicleConstructionMessages.suggestFindingVehicles(constructor, result);
             }
         }

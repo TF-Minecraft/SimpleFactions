@@ -9,6 +9,8 @@ import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
 
+import net.tfminecraft.simplefactions.messages.Texts;
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.SimpleFactions;
 import net.tfminecraft.simplefactions.government.proposal.FeeKind;
 import net.tfminecraft.simplefactions.identity.Members;
@@ -35,7 +37,7 @@ import net.tfminecraft.vfbuilders.events.VehicleConstructionCancelEvent;
  * Needs VFBuilders 2.1.0 or later for the confirm click and refunds.
  */
 public final class VehicleRegistrationFeeListener implements Listener {
-    public static final String OWNERSHIP_STARTING = "§cVehicle ownership is not running yet, so nothing can be built.";
+    public static final Reply OWNERSHIP_STARTING = Reply.of("vehicle.fee.ownership-starting");
     private final VehicleFeeStore store;
     private final VehicleFeeConfirmations confirmations;
     private final Runnable saver;
@@ -55,19 +57,19 @@ public final class VehicleRegistrationFeeListener implements Listener {
             return;
         }
         var session = Members.session(player).orElse(null);
-        if (session == null) { event.setCancelled(true); player.sendMessage("§cSelect a living character first."); return; }
+        if (session == null) { event.setCancelled(true); Texts.send(player, "vehicle.no-character"); return; }
         // A finished vehicle is stamped for its builder, which needs the vehicle stage up in characters mode.
-        if (!LeaderStamps.enabled()) { event.setCancelled(true); player.sendMessage(OWNERSHIP_STARTING); return; }
+        if (!LeaderStamps.enabled()) { event.setCancelled(true); OWNERSHIP_STARTING.send(player); return; }
         String vehicleTypeId = VehicleIntegrationListener.resolveVehicleTypeId(blueprint);
         String stationKey = stationKey(event.getStation());
         String scope = "build:" + stationKey;
         var payments = VehiclePayments.current();
         if (payments == null || !payments.ready() || payments.receipt(scope) != null || stationKey.equals("unknown")) {
-            event.setCancelled(true); player.sendMessage("§cVehicle payment needs staff review or recovery."); return;
+            event.setCancelled(true); Texts.send(player, "vehicle.fee.needs-staff"); return;
         }
         // VFBuilders before 2.2.1 could ask for a build on a station that is already building.
         if (event.getStation().hasBlueprint()) {
-            event.setCancelled(true); player.sendMessage("§cThis station is already constructing a vehicle."); return;
+            event.setCancelled(true); Texts.send(player, "vehicle.fee.station-busy"); return;
         }
         // The station is idle, so a free build's owner still recorded here is from a build that ended
         // without its construct or cancel event reaching us. No money is held.
@@ -90,15 +92,15 @@ public final class VehicleRegistrationFeeListener implements Listener {
             event.setCancelled(true);
             event.setKeepPlacement(true);
             confirmations.ask(player.getUniqueId(), target, quote.amount(), now);
-            player.sendMessage(VehicleFeeMessages.registrationConfirm(quote, vehicleTypeId));
+            VehicleFeeMessages.registrationConfirm(quote, vehicleTypeId).send(player);
             return;
         }
         if (payments.charge(scope, "sf:vehicle:build:" + UUID.randomUUID(), session.ref(), quote) != net.tfminecraft.denareconomy.api.Result.APPLIED) {
             event.setCancelled(true);
-            player.sendMessage(VehicleFeeMessages.registrationUnaffordable(quote));
+            VehicleFeeMessages.registrationUnaffordable(quote).send(player);
             return;
         }
-        player.sendMessage(VehicleFeeMessages.registrationPaid(quote));
+        VehicleFeeMessages.registrationPaid(quote).send(player);
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
@@ -122,10 +124,10 @@ public final class VehicleRegistrationFeeListener implements Listener {
         Player payer = Members.online(build.payer().characterId().toString()).orElse(null);
         if (payer != null && payer.isOnline()) {
             if (refunded > 0.0) {
-                payer.sendMessage(VehicleFeeMessages.registrationRefunded(refunded));
+                VehicleFeeMessages.registrationRefunded(refunded).send(payer);
             }
             if (shortfall > 0.0) {
-                payer.sendMessage(VehicleFeeMessages.registrationRefundShort(shortfall));
+                VehicleFeeMessages.registrationRefundShort(shortfall).send(payer);
             }
         }
     }
