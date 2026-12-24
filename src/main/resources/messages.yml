@@ -2309,8 +2309,6 @@ staff:
     usage: { type: usage, text: "Usage: {command}" }
     help-line: { type: list, text: "<bullet>{command}" }
     players-only: { type: staff, text: "<error>Only a player in game can do that" }
-    unknown-faction: { type: staff, text: "<error>No faction by the id <val>{id}" }
-    unknown-guild: { type: staff, text: "<error>No guild by the id <val>{id}" }
     colour-used: { type: staff, text: "<error>That colour is already used" }
     no-banner: { type: staff, text: "<error>Hold the new banner in your main hand" }
     # Parts of the texts below.

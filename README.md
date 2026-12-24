@@ -61,7 +61,7 @@ Each player marks every upcoming date and start time they could fight; a mercena
 
 ## Messages
 
-The wording of most chat texts can be changed in `plugins/SimpleFactions/messages.yml`; menus, the answers of the `/faction admin`, `/guild admin`, title and quarantine staff commands and the risk warnings staff confirm are still in the code. The plugin creates the file empty and writes every text beside it to `messages-default.yml`, so copy only the ones you want to change. `/faction reloadconfigs` reads it again. A file that cannot be read keeps the texts there were and never stops the plugin.
+The wording of most chat texts can be changed in `plugins/SimpleFactions/messages.yml`; menus are still in the code. The plugin creates the file empty and writes every text beside it to `messages-default.yml`, so copy only the ones you want to change. `/faction reloadconfigs` reads it again. A file that cannot be read keeps the texts there were and never stops the plugin.
 
 In the code, a text is a key in `src/main/resources/messages.yml`, always written out in full. `Texts` sends one, `Reply` carries one from the place that decides it to the place that shows it, and `LiveText` keeps one that is redrawn all the time. `TextsTest` checks that every key exists and is used, and tests read what was sent with `Said`.
 

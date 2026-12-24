@@ -112,13 +112,13 @@ public final class StaffAdminCommand {
 
 	private static Faction faction(CommandSender sender, String id) {
 		Faction faction = FactionManager.getByString(id);
-		if (faction == null) Texts.send(sender, "staff.admin.unknown-faction", "id", id);
+		if (faction == null) Texts.send(sender, "command.admin.unknown-faction", "id", id);
 		return faction;
 	}
 
 	private static Guild guild(CommandSender sender, String id) {
 		Guild guild = FactionManager.getGuildByString(id);
-		if (guild == null) Texts.send(sender, "staff.admin.unknown-guild", "id", id);
+		if (guild == null) Texts.send(sender, "command.admin.unknown-guild", "id", id);
 		return guild;
 	}
 
