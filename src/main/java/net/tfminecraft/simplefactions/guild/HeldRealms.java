@@ -22,6 +22,8 @@ import net.tfminecraft.simplefactions.identity.Members;
 import net.tfminecraft.simplefactions.integration.rpcharacters.WillHeirs;
 import net.tfminecraft.simplefactions.managers.FactionManager;
 import net.tfminecraft.simplefactions.managers.WarManager;
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.tlibs.character.CharacterInfo;
 import net.tfminecraft.tlibs.character.CharacterStatus;
@@ -45,7 +47,7 @@ public final class HeldRealms {
     private HeldRealms() {}
 
     private static final String HELD_REASON = "its last member died and nobody took it on within " + HOLD.toDays() + " days";
-    public static final String CLOSING = "§cThis faction's week ran out and it is being closed.";
+    public static final Reply CLOSING = Reply.of("faction.closing");
 
     /** Whether the realm's closure has begun; it then always finishes. */
     public static boolean isClosing(Faction faction) {
@@ -197,7 +199,7 @@ public final class HeldRealms {
         if (save(faction)) {
             Logger.getLogger("SimpleFactions").info("Gave " + faction.getName() + " back to its revived leader " + dead);
             Player owner = Members.online(dead).orElse(null);
-            if (owner != null) owner.sendMessage("§aYou lead " + faction.getName() + " §aagain.");
+            if (owner != null) Texts.send(owner, "faction.lead-again", "faction", Texts.name(faction.getName()));
             return Restore.RESTORED;
         }
         faction.succeedDeadLeader(dead, "");
@@ -230,9 +232,9 @@ public final class HeldRealms {
         Faction current = FactionManager.getByMember(heir);
         if (current != null) {
             // Told when they start playing, not every hour.
-            if (only != null) Members.online(heir).ifPresent(p -> p.sendMessage("§e" + Members.display(dead) + " left you "
-                    + faction.getName() + " §ein their will. Leave " + current.getName() + " §e" + deadline(main, now)
-                    + " to take it on."));
+            if (only != null) Members.online(heir).ifPresent(p -> Texts.send(p, "faction.will.leave-first",
+                    "player", Members.display(dead), "faction", Texts.name(faction.getName()), "current", Texts.name(current.getName()),
+                    "deadline", deadline(main, now)));
             return Restore.NOT_ELIGIBLE;
         }
         long since = main.getLeaderlessSince();
@@ -244,8 +246,8 @@ public final class HeldRealms {
                     + ", the will heir of its dead leader " + dead);
             LeaderCharacterListener.refresh(heir);
             faction.updatePrestige();
-            Members.online(heir).ifPresent(p -> p.sendMessage("§a" + Members.display(dead) + " left you "
-                    + faction.getName() + " §ain their will. You now lead it."));
+            Members.online(heir).ifPresent(p -> Texts.send(p, "faction.will.inherited",
+                    "player", Members.display(dead), "faction", Texts.name(faction.getName())));
             return Restore.RESTORED;
         }
         faction.succeedDeadLeader(heir, "");
@@ -261,11 +263,11 @@ public final class HeldRealms {
     }
 
     /** "within N days" before the held week runs out, or "soon" when the clock has not started. */
-    private static String deadline(Guild main, long now) {
-        if (main.getEmptySince() <= 0) return "soon";
+    private static Reply deadline(Guild main, long now) {
+        if (main.getEmptySince() <= 0) return Reply.of("faction.will.soon");
         long left = main.getEmptySince() + HOLD.toMillis() - now;
         long days = Math.max(1, (left + Duration.ofDays(1).toMillis() - 1) / Duration.ofDays(1).toMillis());
-        return "within " + days + (days == 1 ? " day" : " days");
+        return days == 1 ? Reply.of("faction.will.one-day") : Reply.of("faction.will.days", "days", days);
     }
 
     private static boolean save(Faction faction) {

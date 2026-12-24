@@ -15,6 +15,7 @@ import net.tfminecraft.simplefactions.government.session.Session;
 import net.tfminecraft.simplefactions.government.session.Vote;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.testsupport.FactionDomainFixture;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -148,12 +149,13 @@ class SessionLifecycleCoverageTest {
 
     verify(bob, never()).getLocation();
     verify(bob, never()).sendMessage(anyString());
+    Said.nothing(bob);
     holograms.forEach(display -> verifyNoInteractions(display));
     assertEquals(1, fixture.ui.tasks.size());
     assertFalse(event.isCancelled());
     fixture.ui.runTasks();
-    verify(bob).sendMessage(contains("Yay"));
-    verify(holograms.get(2)).setText(contains("1 Yay"));
+    Said.part(bob, "Yay");
+    verify(holograms.get(2)).text(argThat(text -> Said.plain(text).contains("1 Yay")));
   }
 
   @Test
@@ -173,7 +175,7 @@ class SessionLifecycleCoverageTest {
     fixture.ui.runTasks();
     assertEquals(5, faction.getTaxRate());
     for (TextDisplay display : holograms) verify(display, times(1)).remove();
-    verify(fixture.online.get("Alice"), never()).sendMessage(contains("report"));
+    Said.parts(0, fixture.online.get("Alice"), "report");
   }
 
   @Test
@@ -204,8 +206,8 @@ class SessionLifecycleCoverageTest {
     assertDoesNotThrow(() -> manager.onPlayerChat(chat(bob, "nay")));
     assertDoesNotThrow(fixture.ui::runTasks);
     assertNotNull(session.getCurrentProposal());
-    verify(bob, never()).sendMessage(contains("recorded"));
-    verify(bob).sendMessage(contains("within 10 blocks"));
+    Said.parts(0, bob, "recorded");
+    Said.part(bob, "within 10 blocks");
   }
 
   @Test
@@ -284,7 +286,7 @@ class SessionLifecycleCoverageTest {
             .filter(item -> item != null && item.getType() == Material.WRITTEN_BOOK)
             .count();
     assertEquals(1, reports);
-    verify(fixture.online.get("Alice"), times(1)).sendMessage(contains("Session report added"));
+    Said.part(fixture.online.get("Alice"), "Session report added");
   }
 
   @Test
@@ -308,9 +310,9 @@ class SessionLifecycleCoverageTest {
     Player bob = fixture.online.get("Bob");
     when(bob.getLocation()).thenReturn(new Location(fixture.ui.world, 10, 64, 0));
     manager.onPlayerChat(chat(bob, vote.name().toLowerCase(java.util.Locale.ROOT)));
-    verify(bob, never()).sendMessage(contains("recorded"));
+    Said.parts(0, bob, "recorded");
     fixture.ui.runTasks();
-    verify(bob).sendMessage(contains(vote.getDisplay()));
+    Said.worked(bob, "Your vote (" + vote.getDisplay() + ") has been recorded!");
     Sound expected =
         switch (vote) {
           case YAY -> Sound.BLOCK_NOTE_BLOCK_CHIME;
@@ -331,29 +333,32 @@ class SessionLifecycleCoverageTest {
     manager.onPlayerChat(chat(outsider, "yay"));
     fixture.ui.runTasks();
     verify(outsider, never()).sendMessage(anyString());
+    Said.nothing(outsider);
     manager.onPlayerChat(chat(bob, "yay"));
     fixture.ui.runTasks();
     verify(bob, never()).sendMessage(anyString());
+    Said.nothing(bob);
     manager.newSession(fixture.online.get("Alice"), faction);
     manager.onPlayerChat(chat(bob, "yay"));
     fixture.ui.runTasks();
     verify(bob, never()).sendMessage(anyString());
+    Said.nothing(bob);
     Session session = manager.getSession(faction.getGovernment().getCouncil());
     session.onLanternClick(block(Material.LANTERN, 0));
     manager.onPlayerChat(chat(bob, "yay"));
     when(bob.isOnline()).thenReturn(false);
     fixture.ui.runTasks();
-    verify(bob, never()).sendMessage(contains("recorded"));
+    Said.parts(0, bob, "recorded");
     when(bob.isOnline()).thenReturn(true);
     when(bob.getLocation()).thenReturn(new Location(fixture.ui.world, 10.01, 64, 0));
     manager.onPlayerChat(chat(bob, "yay"));
     fixture.ui.runTasks();
-    verify(bob).sendMessage(contains("within 10 blocks"));
+    Said.part(bob, "within 10 blocks");
     faction.addMember("Cara");
     Player cara = player("Cara");
     manager.onPlayerChat(chat(cara, "yay"));
     fixture.ui.runTasks();
-    verify(cara, never()).sendMessage(contains("recorded"));
+    Said.parts(0, cara, "recorded");
     assertNotNull(session.getCurrentProposal());
   }
 

@@ -5,15 +5,26 @@
 # type: denied is shown above the hotbar. A menu covers that, so refusals given while one is open are type: error.
 # sound: none means there is no sound, or the plugin plays its own.
 #
-# Sections: common (any part), war, raid, battle, warband, vehicle.
+# Sections: common (any part), war, raid, battle, warband, request, relation, land, title, settlement, installation, guild,
+# faction, movement, election, session, coalition, company (mercenaries), loan, treasury, espionage, name, vehicle.
 
 common:
   no-permission: { type: error, sound: none, text: "You do not have access to this command" }
   provinces-disabled: { type: error, sound: none, text: "Provinces are disabled on this server" }
+  character-not-ready: { type: error, sound: none, text: "Your character is not ready." }
+  no-province: { type: error, sound: none, text: "This location has no province." }
+  province-unresolved: { type: error, sound: none, text: "Could not resolve your province." }
+  no-player: { type: error, sound: none, text: "No online player found by that character or Minecraft name." }
+  ambiguous-name: { type: error, sound: none, text: "Several characters share that name. Use their Minecraft name." }
+  colour-not-a-number: { type: error, sound: none, text: "RGB values must be numbers (e.g. <accent>128,128,128</accent>)" }
+  colour-out-of-range: { type: error, sound: none, text: "Each RGB value must be between <val>0</val> and <val>255</val>" }
+  colour-reserved: { type: error, sound: none, text: "<val>0,0,0</val> is reserved for unclaimed land; pick another colour" }
+  colour-format: { type: error, sound: none, text: "Invalid format. Use: <accent>R,G,B</accent> (e.g. <accent>255,0,0</accent>)" }
   # Carries texts of parts that are not in this file yet, with their own colours. Leave it as it is.
   finished: { type: info, text: "<white>{text}" }
   admin:
     texts-problem: { type: staff, text: "<warning>Some texts in messages.yml could not be used. Check the server log." }
+    no-character: { type: staff, text: "<error>No living character matches {name}; use an online character's name or a character ID" }
 
 war:
   usage: { type: usage, text: "Usage: <accent>/war list</accent>, <accent>/war vote <war id></accent>, <accent>/war installations <war id></accent>, <accent>/war calls</accent>, <accent>/war call accept|decline <war id>" }
@@ -61,6 +72,21 @@ war:
     bound-to-enemy: { type: error, sound: none, text: "That faction is bound to the enemy." }
     liege-in-war: { type: error, sound: none, text: "You cannot call a vassal of a nation already in this war." }
     truce: { type: error, sound: none, text: "<val>{faction}</val> has a truce with <val>{enemy}</val> for another <val>{time}</val>." }
+    enemy-coalition: { type: error, sound: none, text: "That faction is in a coalition with your enemy." }
+    warn-coalition: { type: warning, text: "<error>Calling <val>{faction}</val> will let the <val>{coalition}</val> coalition (<val>{members}</val>) join this war against you." }
+    warn-coalition-yours: { type: warning, text: "<error>Accepting will let the <val>{coalition}</val> coalition, which targets you, join this war." }
+    coalition-declined: { type: info, text: "<val>{faction}</val> <error>declined</error> a coalition call to arms from <val>{caller}</val>." }
+    click-again: { type: info, text: "Click again to call them anyway." }
+
+  freeze:
+    # Why nothing new can be started before a battle, and the words for {what}.
+    buildup: { type: error, sound: none, text: "Your war is in its buildup. No new {what} can be started until the first battle." }
+    postponed: { type: error, sound: none, text: "A battle of yours was postponed. No new {what} can be started for <val>{time}</val>." }
+    installations: { type: info, text: "<val>installations" }
+    installation-upgrades: { type: info, text: "<val>installation upgrades" }
+    companies: { type: info, text: "<val>mercenary companies" }
+    company-upgrades: { type: info, text: "<val>company upgrades" }
+    company-slots: { type: info, text: "<val>company slots" }
 
   # Why a war cannot be declared, or a demand made.
   declare:
@@ -522,7 +548,7 @@ raid:
   name: "Campaign raid"
   name-started: "{target} Raid"
   name-ended: "Campaign raid at {target}"
-  incoming-title: "<error>RAID INCOMING"
+  incoming-title: "<error>Raid Incoming"
   incoming-subtitle: "<text>Defend <val>{target}"
 
   # The two bars during a raid. Their colours and progress are fixed.
@@ -861,6 +887,769 @@ warband:
     forcevehicle-off: { type: staff, text: "Force-vehicle mode off." }
     forcevehicle-not-on: { type: staff, text: "Force-vehicle mode was not on." }
     forcevehicle-no-battle: { type: staff, text: "<error>Warband {warband} is not on a side of a campaign battle, so there is no battle to assign vehicles to." }
+
+request:
+  # Any request that is answered with /faction accept: relations, land, guilds, movements.
+  accept: { type: prompt, text: "<text>Type <accent>/faction accept</accent> to accept" }
+  timeout: { type: info, text: "Request will time out in <val>60 seconds</val>" }
+  busy: { type: error, sound: none, text: "The target is already considering another request." }
+  declined: { type: info, text: "You declined the request." }
+  no-faction: { type: error, sound: none, text: "You do not have a faction" }
+
+relation:
+  self: { type: error, sound: none, text: "You cannot set a relation with your own faction" }
+  no-vassals: { type: error, sound: none, text: "Your faction cannot have vassals!" }
+  already-subject: { type: error, sound: none, text: "This faction is already a subject of someone else" }
+  top-overlord: { type: error, sound: none, text: "This faction is your top overlord" }
+  limit: { type: error, sound: none, text: "You have reached the limit for this relation type" }
+  war-no-allies: { type: error, sound: none, text: "You cannot make new allies while at war" }
+  war-no-allies-them: { type: error, sound: none, text: "<val>{faction}</val> is at war and cannot make new allies" }
+  war-no-subject: { type: error, sound: none, text: "<val>{faction}</val> is at war and cannot become a subject" }
+  subject-lost: { type: info, text: "<error>Lost</error> the subject <val>{faction}</val> due to rank difference!" }
+  opinion-ours: { type: error, sound: none, text: "You need an opinion {type} {needed} of them <text>(currently <val>{current}</val>)" }
+  opinion-theirs: { type: error, sound: none, text: "They need an opinion {type} {needed} of us <text>(currently <val>{current}</val>)" }
+  set: { type: success, text: "<text>Set relation to <val>{relation}" }
+  changed-by-them: { type: info, text: "Your relation with <val>{faction}</val> has been changed to <val>{relation}" }
+
+  trade:
+    set: { type: success, text: "<text>Set trade to <val>{relation}" }
+    ended: { type: info, text: "Ended <val>{relation}</val> with <val>{faction}" }
+    ended-by-them: { type: info, text: "<val>{faction}</val> ended the <val>{relation}</val> with you" }
+
+  treaty:
+    set: { type: success, text: "<text>Set treaty to <val>{relation}" }
+    cleared: { type: info, text: "Cleared treaty" }
+    needs-notice: { type: error, sound: none, text: "Give notice to end the <val>{relation}</val> first by picking <accent>No Treaty</accent>." }
+    renewed: { type: info, text: "The notice is withdrawn. The <val>{relation}</val> with <val>{faction}</val> is in effect." }
+    already-ending: { type: info, text: "The <val>{relation}</val> with <val>{faction}</val> already ends in <val>{time}" }
+    notice-given: { type: info, text: "We gave notice to end the <val>{relation}</val> with <val>{faction}</val>. It stays in effect for <val>{time}</val>. Pick it again to withdraw the notice." }
+    notice-received: { type: info, text: "<val>{faction}</val> gave notice to end the <val>{relation}</val> with us. It stays in effect for <val>{time}</val>." }
+    notice-withdrawn: { type: info, text: "We withdrew our notice. The <val>{relation}</val> with <val>{faction}</val> stays in effect." }
+    notice-withdrawn-by-them: { type: info, text: "<val>{faction}</val> withdrew its notice. The <val>{relation}</val> with us stays in effect." }
+    ended: { type: info, text: "The <val>{relation}</val> with <val>{faction}</val> has ended." }
+
+  attitude:
+    set: { type: success, text: "<text>Set attitude to <val>{attitude}" }
+    no-capacity: { type: error, sound: none, text: "You lack diplomatic capacity for this attitude!" }
+
+  request:
+    leader-offline: { type: error, sound: none, text: "Cannot send request, target faction leader is not online!" }
+    invalid: { type: error, sound: none, text: "This diplomacy request is no longer valid. Ask for a new request." }
+    relation: { type: info, text: "<val>{faction}</val> is requesting that you become their <val>{relation}" }
+    relation-sent: { type: success, text: "Sent a request to <val>{faction}</val> for them to become your <val>{relation}" }
+    relation-accepted: { type: success, text: "<val>{faction}</val> accepted your request and became your <val>{relation}" }
+    trade: { type: info, text: "<val>{faction}</val> is requesting that you set trade to <val>{relation}" }
+    trade-sent: { type: success, text: "Sent a request to <val>{faction}</val> to set trade to <val>{relation}" }
+    trade-accepted: { type: success, text: "<val>{faction}</val> accepted your request and set trade to <val>{relation}" }
+    treaty: { type: info, text: "<val>{faction}</val> is requesting that you set treaty to <val>{relation}" }
+    treaty-sent: { type: success, text: "Sent a request to <val>{faction}</val> to set treaty to <val>{relation}" }
+    treaty-accepted: { type: success, text: "<val>{faction}</val> accepted your request and set treaty to <val>{relation}" }
+
+land:
+  over-cap: { type: warning, text: "<error>You are over your province cap!</error> Other nations can steal your provinces from you!" }
+  over-cap-help: { type: warning, text: "Get more prestige or unclaim provinces to counteract this!" }
+
+  claim:
+    done: { type: success, text: "Successfully claimed province <val>{province}" }
+    done-from: { type: success, text: "Successfully claimed province <val>{province}</val> from <val>{faction}" }
+    already-yours: { type: error, sound: none, text: "Your faction already owns this province!" }
+    in-realm: { type: error, sound: none, text: "This province is already part of your realm." }
+    taken: { type: error, sound: none, text: "Province already claimed by <val>{faction}</val>!" }
+    prestige: { type: error, sound: none, text: "You need at least <val>{needed}</val> prestige to claim a new province <text>(currently <val>{current}</val>)" }
+    form-county: { type: error, sound: none, text: "You have <val>{count}</val> connected untitled provinces. Stand in them and form a county first!" }
+    not-bordering: { type: error, sound: none, text: "This province does not border your realm or your vassals' land." }
+    not-connected: { type: error, sound: none, text: "This province must be connected to your realm by land or by sea." }
+    lost-one: { type: info, text: "<val>{faction}</val> <error>claimed one of your provinces</error> since you lacked the prestige to hold it!" }
+
+  unclaim:
+    done: { type: success, text: "Successfully unclaimed province <val>{province}" }
+    not-yours: { type: error, sound: none, text: "Your faction does not own this province!" }
+    capital: { type: error, sound: none, text: "Cannot unclaim the capital!" }
+
+  cede:
+    # A vassal giving a province to its overlord.
+    offer: { type: info, text: "<val>{faction}</val> offers to cede province <val>{province}</val> to you" }
+    offered: { type: success, text: "Offered province <val>{province}</val> to <val>{faction}" }
+    gained: { type: success, text: "Province <val>{province}</val> is now part of <val>{faction}" }
+    accepted: { type: success, text: "<val>{faction}</val> accepted province <val>{province}" }
+    not-a-vassal: { type: error, sound: none, text: "Only a vassal can cede land, and only to its overlord." }
+    invalid: { type: error, sound: none, text: "That offer of land is no longer valid." }
+    leader-offline: { type: error, sound: none, text: "The leader of <val>{faction}</val> is not online" }
+    not-owned: { type: error, sound: none, text: "<val>{faction}</val> does not own this province!" }
+    capital: { type: error, sound: none, text: "A capital cannot be ceded." }
+    borders-frozen: { type: error, sound: none, text: "Borders are frozen by a civil war; land cannot change hands." }
+    prestige: { type: error, sound: none, text: "<val>{faction}</val> needs at least <val>{needed}</val> prestige to hold another province <text>(currently <val>{current}</val>)" }
+    form-county: { type: error, sound: none, text: "<val>{faction}</val> has <val>{count}</val> connected untitled provinces and must form a county first!" }
+    costs-title: { type: error, sound: none, text: "Ceding province <val>{province}</val> would cost <val>{faction}</val> the title <val>{title}</val>." }
+    not-connected: { type: error, sound: none, text: "Province <val>{province}</val> does not connect to <val>{faction}</val>'s realm." }
+    cuts-off: { type: error, sound: none, text: "Ceding province <val>{province}</val> would cut provinces <val>{provinces}</val> off from <val>{faction}</val>'s capital." }
+
+  admin:
+    no-province: { type: staff, text: "<error>This location has no province!" }
+    already-owns: { type: staff, text: "<error>{faction} already owns province {province}" }
+    is-capital: { type: staff, text: "<error>Province {province} is the capital of {faction}. Move their capital first." }
+    taken: { type: staff, text: "Took province <val>{province}</val> from <val>{faction}" }
+    given: { type: staff, text: "Gave province <val>{province}</val> to <val>{faction}" }
+    not-connected: { type: staff, text: "<warning>Warning: this province is not connected to <val>{faction}</val>'s realm, so it will be dropped the next time their claims are checked." }
+    no-capital: { type: staff, text: "<error>{guild} has no capital" }
+    is-faction-capital: { type: staff, text: "<error>Province {province} is the faction capital of {faction}. Move it with <accent>/faction setcapital</accent> instead." }
+    capital-removed: { type: staff, text: "Removed the capital of <val>{guild}</val> (province <val>{province}</val>)" }
+    cut-off: { type: staff, text: "<val>{faction}</val> lost provinces cut off from their realm: <val>{provinces}" }
+
+title:
+  formed: { type: success, text: "Formed the <val>{tier}</val> <val>{title}" }
+  lost: { type: info, text: "You <error>lost</error> the title <val>{title}</val> due to a lack of provinces or required titles" }
+  usurp-none: { type: error, sound: none, text: "The target has no titles" }
+  bad-name: { type: error, sound: none, text: "A title name must contain letters or numbers." }
+  id-taken: { type: error, sound: none, text: "A title with that ID already exists!" }
+  stand-in-county-land: { type: error, sound: none, text: "Stand in the untitled land you want to make into a county." }
+  too-small: { type: error, sound: none, text: "Only <val>{count}</val> connected untitled provinces here; a <val>{tier}</val> needs <val>{needed}</val> joined by land or a river." }
+  stand-in-titles: { type: error, sound: none, text: "Stand in the land the new <val>{tier}</val> should take: a free <val>{lower}</val> title, or untitled land touching one." }
+  too-few-titles: { type: error, sound: none, text: "Only <val>{count}</val> connected free <val>{lower}</val> titles here; a <val>{tier}</val> needs <val>{needed}</val> joined by land or a river." }
+
+settlement:
+  founded: { type: success, text: "Founded settlement <val>{settlement}</val> <text>(<val>{id}</val>)" }
+  renamed: { type: success, text: "Renamed <val>{old}</val> to <val>{settlement}" }
+  destroyed: { type: info, text: "Settlement <val>{settlement}</val> has been <error>destroyed" }
+  ready-to-found: { type: success, text: "Ready to found settlement" }
+  ready-to-rename: { type: success, text: "Ready to rename settlement" }
+  not-yours: { type: error, sound: none, text: "Your faction doesn't own this province!" }
+  name-required: { type: error, sound: none, text: "Name required to found a settlement here" }
+  bad-name: { type: error, sound: none, text: "Invalid settlement name" }
+  id-taken: { type: error, sound: none, text: "A settlement with that id already exists" }
+  already-here: { type: error, sound: none, text: "This province already has a settlement" }
+  none-here: { type: error, sound: none, text: "There is no settlement here to rename" }
+  stand-in-capital: { type: error, sound: none, text: "Stand in your guild capital to rename it" }
+  shared: { type: error, sound: none, text: "Other guilds share <val>{settlement}</val>, so your guild cannot rename it" }
+  contested: { type: error, sound: none, text: "You cannot found a settlement here while a de jure annex war claims this land." }
+
+  capital:
+    set: { type: success, text: "Capital set in <val>{settlement}" }
+    already-set: { type: info, text: "Capital is already set here." }
+    paid: { type: info, text: "Paid <val>{cost}d</val> from the faction bank." }
+    was-free: { type: info, text: "That was your free capital change. Later moves and renames cost <val>{cost}d</val>." }
+    cancelled: { type: info, text: "Capital change cancelled. Nothing was charged." }
+    character-changed: { type: error, sound: none, text: "Your character changed. Start the capital change again." }
+    outdated: { type: error, sound: none, text: "The capital changed while you were deciding. Nothing was charged." }
+    price-changed: { type: error, sound: none, text: "The capital change price changed. Run <accent>/faction setcapital</accent> again." }
+    no-bank: { type: error, sound: none, text: "Your faction needs a bank to pay the <val>{cost}d</val> capital move cost" }
+    too-poor: { type: error, sound: none, text: "Your faction bank needs <val>{cost}d</val> to move the capital" }
+    name-required: { type: error, sound: none, text: "Name required to found your capital city: <accent>/faction setcapital <name>" }
+    on-water: { type: error, sound: none, text: "You cannot set a capital on water!" }
+    contested: { type: error, sound: none, text: "You cannot move your capital here while a de jure annex war claims this land." }
+    use-faction: { type: error, sound: none, text: "Use <accent>/faction setcapital</accent> to set the faction capital" }
+    use-faction-rename: { type: error, sound: none, text: "Use <accent>/faction setcapital <name></accent> to rename the faction capital" }
+    use-relocate: { type: error, sound: none, text: "Capital already set - use relocate to move between cities" }
+    rename-not-leader: { type: error, sound: none, text: "Only the faction leader can rename the faction capital" }
+
+installation:
+  building: { type: info, text: "Building {kind} <val>{installation}</val> - <val>{time}</val> remaining" }
+  upgrading: { type: info, text: "Upgrading {kind} <val>{installation}</val> to level <val>{level}</val> - <val>{time}</val> remaining" }
+  constructed: { type: success, text: "Constructed {kind} <val>{installation}</val> <text>(<val>{id}</val>)" }
+  upgraded: { type: success, text: "Upgraded {kind} <val>{installation}</val> to level <val>{level}" }
+  construction-finished: { type: success, text: "{kind} <val>{installation}</val> has finished construction" }
+  upgrade-finished: { type: success, text: "{kind} <val>{installation}</val> has finished upgrading to level <val>{level}" }
+  deconstructed: { type: success, text: "Deconstructed {kind} <val>{installation}</val> <text>(<val>{id}</val>)" }
+  construction-cancelled: { type: success, text: "Cancelled construction of {kind} <val>{installation}</val> <text>(<val>{id}</val>)" }
+  destroyed: { type: info, text: "{kind} <val>{installation}</val> has been <error>destroyed" }
+  unpaid-destroyed: { type: info, text: "{kind} <val>{installation}</val> has been <error>destroyed</error> (unable to pay upkeep)" }
+  unpaid-dropped: { type: info, text: "{kind} <val>{installation}</val> <error>dropped to level {level}</error> (unable to pay upkeep)" }
+  # Shown above the hotbar, because it comes with every block that is refused.
+  protected: { type: denied, text: "Only its faction can build or dig near the {kind} <val>{installation}</val>." }
+  usage-deconstruct: { type: usage, text: "Usage: <accent>/faction deconstruct <id>" }
+  usage-upgrade: { type: usage, text: "Usage: <accent>/faction upgrade <installation id>" }
+  name-required: { type: error, sound: none, text: "Name required: <accent>/faction construct {kind} <name>" }
+  unknown-type: { type: error, sound: none, text: "Unknown installation type" }
+  unknown-id: { type: error, sound: none, text: "No installation with id <val>{id}" }
+  already-building: { type: error, sound: none, text: "Your faction is already building an installation" }
+  already-here: { type: error, sound: none, text: "This province already has a <val>{kind}" }
+  max-level: { type: error, sound: none, text: "<val>{kind}</val> is already at maximum level" }
+  on-water: { type: error, sound: none, text: "You cannot construct on water!" }
+  port-too-far: { type: error, sound: none, text: "Ports must be within <val>{blocks} blocks</val> of sea or river!" }
+  bad-name: { type: error, sound: none, text: "Invalid installation name" }
+  id-taken: { type: error, sound: none, text: "An installation with that id already exists" }
+
+guild:
+  joined: { type: broadcast, text: "<val>{player}</val> joined the guild <val>{guild}</val>!" }
+  staff-added: { type: success, text: "Staff added you to the guild <val>{guild}" }
+  unknown-id: { type: error, sound: none, text: "No guild by the id <val>{id}" }
+  not-a-member: { type: error, sound: none, text: "<val>{player}</val> is not a member of <val>{faction}" }
+  not-alive: { type: error, sound: none, text: "<val>{player}</val> is not alive" }
+  needs-leader: { type: error, sound: none, text: "Appoint a leader for this guild first" }
+  upgrade-too-poor: { type: error, sound: none, text: "Cannot afford to upgrade" }
+  donation-cancelled: { type: info, text: "Daily donation of <val>{amount}d</val> was <error>cancelled</error>. The guild could not cover the day." }
+
+  assign:
+    usage: { type: usage, text: "Usage: <accent>/faction assign <guild id> <member>" }
+    done: { type: success, text: "Assigned <val>{player}</val> to <val>{guild}" }
+    you: { type: info, text: "<val>{leader}</val> assigned you to <val>{guild}" }
+    to-your-guild: { type: info, text: "<val>{leader}</val> assigned <val>{player}</val> to <val>{guild}" }
+    from-your-guild: { type: info, text: "<val>{leader}</val> moved <val>{player}</val> from <val>{previous}</val> to <val>{guild}" }
+    not-a-leader: { type: error, sound: none, text: "Only a faction leader can assign members to guilds" }
+    not-yours: { type: error, sound: none, text: "<val>{guild}</val> is not a guild in your faction" }
+    faction-leader: { type: error, sound: none, text: "The faction leader cannot be assigned to a guild" }
+    leads-other: { type: error, sound: none, text: "<val>{player}</val> leads <val>{guild}</val> and cannot be moved to another guild" }
+    already-in: { type: error, sound: none, text: "<val>{player}</val> is already in <val>{guild}" }
+    not-saved: { type: error, sound: none, text: "Could not save <val>{faction}</val>; nothing was changed" }
+
+  appoint:
+    # A new leader for a guild whose leader died.
+    usage: { type: usage, text: "Use <accent>/guild appoint <guild> <character name>" }
+    reminder: { type: warning, text: "<val>{guild}</val> has no leader since <val>{dead}</val> died. <text>Appoint one with <accent>/guild appoint {id} <name>" }
+    offered: { type: success, text: "Offered the leadership of <val>{guild}</val> to <val>{player}</val>. <text>They become leader when they accept." }
+    offer: { type: prompt, text: "<val>{faction}</val> offers you the leadership of <val>{guild}</val>. <text>You would leave your current guild." }
+    offer-buttons: { type: prompt, text: "<click:run_command:'/guild lead {id}'><hover:show_text:'<text>Lead this guild'><success><bold>[Accept]</bold></success></hover></click>  <click:run_command:'/guild decline {id}'><hover:show_text:'<text>Turn down this offer'><error><bold>[Decline]</bold></error></hover></click>" }
+    accepted-yours: { type: success, text: "You now lead <val>{guild}" }
+    announced: { type: broadcast, text: "<val>{player}</val> now leads <val>{guild}</val>!" }
+    declined-yours: { type: info, text: "Declined the leadership of <val>{guild}" }
+    declined: { type: info, text: "<val>{player}</val> <error>declined</error> the leadership of <val>{guild}" }
+    no-offer: { type: error, sound: none, text: "You have no leadership offer from that guild" }
+    left-faction: { type: error, sound: none, text: "You are no longer a member of <val>{faction}" }
+    you-lead-other: { type: error, sound: none, text: "You already lead a guild" }
+    leads-other: { type: error, sound: none, text: "<val>{player}</val> already leads a guild" }
+    not-leader: { type: error, sound: none, text: "Only the leader of <val>{faction}</val> can appoint its guild leaders" }
+    has-leader: { type: error, sound: none, text: "<val>{guild}</val> already has a leader" }
+    not-saved: { type: error, sound: none, text: "The guild could not be saved. Nothing changed; try again shortly." }
+    uncertain: { type: error, sound: none, text: "The guild could not be saved and may need staff to check it." }
+
+  relocate:
+    request: { type: info, text: "<val>{guild}</val> is requesting to relocate to your faction" }
+    sent: { type: success, text: "Relocation request sent to <val>{target}" }
+    accepted: { type: success, text: "<val>{faction}</val> accepted your request to relocate to their faction" }
+    done: { type: success, text: "<val>{guild}</val> has been relocated to your faction" }
+    enter-name: { type: prompt, text: "Enter a name for the new city in chat:" }
+    timed-out: { type: error, sound: none, text: "Relocation timed out" }
+    outdated: { type: error, sound: none, text: "Your guild changed while you were deciding. Start relocation again." }
+    main-guild: { type: error, sound: none, text: "Cannot relocate the main guild" }
+    leader-offline: { type: error, sound: none, text: "Target faction leader is not online" }
+    not-ready: { type: error, sound: none, text: "Both characters must be ready before requesting relocation." }
+    invalid: { type: error, sound: none, text: "This relocation request is no longer valid. Ask the guild to send a new request." }
+    name-required: { type: error, sound: none, text: "A city name is required to relocate here" }
+    failed-name: { type: error, sound: none, text: "Relocation failed - a city name is required at the destination" }
+    failed-claim: { type: error, sound: none, text: "Relocation failed, cannot claim province!" }
+    province-lost: { type: error, sound: none, text: "Your faction no longer owns the relocation province." }
+    cannot-afford: { type: error, sound: none, text: "Cannot afford to relocate" }
+    too-poor: { type: error, sound: none, text: "Your guild does not have enough funds to relocate <text>(Cost: <val>{cost}d</val>)" }
+    guild-too-poor: { type: error, sound: none, text: "<val>{guild}</val> does not have enough funds to relocate <text>(Cost: <val>{cost}d</val>)" }
+
+  elevate:
+    # A guild becoming a faction of its own.
+    request: { type: info, text: "<val>{faction}</val> wants to elevate your guild to a faction" }
+    done: { type: success, text: "Guild elevated to Faction!" }
+    main-guild: { type: error, sound: none, text: "Cannot elevate the main guild" }
+    host-no-vassals: { type: error, sound: none, text: "Host faction cannot have vassals" }
+    capital-is-factions: { type: error, sound: none, text: "Guild capital is the same as the faction capital, move it first" }
+    capital-shared: { type: error, sound: none, text: "Another guild already has that capital, move it first" }
+    leader-offline: { type: error, sound: none, text: "Target guild leader is not online" }
+    not-a-leader: { type: error, sound: none, text: "You are not the leader of a guild" }
+    invalid: { type: error, sound: none, text: "That elevation request is no longer valid." }
+    too-poor: { type: error, sound: none, text: "Cannot afford to elevate" }
+
+  evict:
+    main-guild: { type: error, sound: none, text: "Cannot evict the main guild" }
+    in-movement: { type: error, sound: none, text: "Guild is currently involved in a movement" }
+
+  admin:
+    added: { type: staff, text: "Added <val>{player}</val> to <val>{guild}" }
+    already-in: { type: staff, text: "<error>{player} is already in {guild}" }
+    base-guild: { type: staff, text: "<error>This is the base guild, use <accent>/faction forcejoin</accent> instead" }
+    other-faction: { type: staff, text: "<error>{player} belongs to {faction}, another faction" }
+    in-other-guild: { type: staff, text: "<error>{player} is already in the guild {guild}" }
+    leads-faction: { type: staff, text: "<error>{player} leads the faction and cannot join a guild" }
+    dummy-replaced: { type: staff, text: "<val>{dummy}</val> replaced <val>{player}" }
+    dummy-leads: { type: staff, text: "<val>{dummy}</val> became leader" }
+
+faction:
+  closing: { type: error, sound: none, text: "This faction's week ran out and it is being closed." }
+  lead-again: { type: success, text: "You lead <val>{faction}</val> again." }
+
+  will:
+    # A leader's heir. The last three are the words for {deadline}.
+    inherited: { type: success, text: "<val>{player}</val> left you <val>{faction}</val> in their will. You now lead it." }
+    leave-first: { type: warning, text: "<val>{player}</val> left you <val>{faction}</val> in their will. <text>Leave <val>{current}</val> {deadline} to take it on." }
+    soon: { type: info, text: "<val>soon" }
+    one-day: { type: info, text: "within <val>1 day" }
+    days: { type: info, text: "within <val>{days} days" }
+
+  inactive:
+    # The two cleared lines follow active-again as {cleared}.
+    active-again: { type: success, text: "You are active again.{cleared}" }
+    output-cleared: { type: info, text: " <val>{guild}</val> output penalty cleared." }
+    prestige-cleared: { type: info, text: " <val>{faction}</val> prestige penalty cleared." }
+    # Saved with these colours until the leader is online.
+    removed: { type: info, text: "<val>{player}</val> was removed from <val>{faction}</val> after <val>{days} days</val> away." }
+
+movement:
+  request:
+    join: { type: info, text: "<val>{player}</val> wants to join your movement as a <val>{role}" }
+    join-sent: { type: success, text: "Join request sent to <val>{player}" }
+    joined: { type: success, text: "<val>{player}</val> has joined your movement as a <val>{role}</val>!" }
+    cannot-join: { type: error, sound: none, text: "Sender cannot join movement as a <val>{role}" }
+    leader-offline: { type: error, sound: none, text: "Target movement leader is not online" }
+    sender-offline: { type: error, sound: none, text: "Request sender is not online" }
+    sender-no-faction: { type: error, sound: none, text: "Sender has no faction." }
+    faction-gone: { type: error, sound: none, text: "Target faction no longer exists" }
+    not-a-leader: { type: error, sound: none, text: "You are not the leader of a movement" }
+    gone: { type: error, sound: none, text: "The requested movement is no longer available." }
+    cause-gone: { type: error, sound: none, text: "Specified cause no longer exists" }
+
+  wanted:
+    # The leader a movement wants to put in place.
+    request: { type: info, text: "<val>{player}</val> wants you to be the wanted leader of their movement." }
+    sent: { type: success, text: "Leader request sent to <val>{player}" }
+    accepted: { type: success, text: "<val>{player}</val> accepted becoming the wanted leader." }
+    accepted-yours: { type: success, text: "You are now the wanted leader of this movement." }
+    offline: { type: error, sound: none, text: "That player must be online to become the wanted leader." }
+    not-eligible: { type: error, sound: none, text: "<val>{player}</val> cannot be the wanted leader." }
+    not-yours: { type: error, sound: none, text: "That request is not for you." }
+    gone: { type: error, sound: none, text: "That movement is no longer available." }
+    requester-gone: { type: error, sound: none, text: "The requester no longer leads that cause." }
+    no-longer-eligible: { type: error, sound: none, text: "You can no longer become the wanted leader." }
+
+  join:
+    # Why someone cannot join. The -named ones are for the leader of the movement and for staff.
+    citizen-must-be-member: { type: error, sound: none, text: "You must be a member of the movement's faction to support it." }
+    citizen-must-be-member-named: { type: error, sound: none, text: "<val>{player}</val> is not a citizen of <val>{faction}</val>." }
+    citizen-already-supporting-other: { type: error, sound: none, text: "You are already supporting another movement in this faction." }
+    citizen-already-supporting-other-named: { type: error, sound: none, text: "<val>{player}</val> is already supporting another movement in <val>{faction}</val>." }
+    one-province-host-guild-named: { type: error, sound: none, text: "<val>{guild}</val> cannot join: host guilds cannot start or join a movement in a one-province faction." }
+    guild-must-belong: { type: error, sound: none, text: "Your guild must belong to the movement's faction to support it." }
+    guild-must-belong-named: { type: error, sound: none, text: "<val>{guild}</val> does not belong to <val>{faction}</val>." }
+    guild-cannot-be-base: { type: error, sound: none, text: "Your guild cannot be the base guild to support the movement." }
+    guild-cannot-be-base-named: { type: error, sound: none, text: "<val>{guild}</val> is the base guild and cannot support the movement." }
+    guild-leaderless: { type: error, sound: none, text: "A guild without a leader cannot support a movement." }
+    guild-leaderless-named: { type: error, sound: none, text: "<val>{guild}</val> has no leader and cannot support a movement." }
+    guild-support-stance: { type: error, sound: none, text: "Your guild cannot have SUPPORT stance towards the movement's faction." }
+    guild-support-stance-named: { type: error, sound: none, text: "<val>{guild}</val> has SUPPORT stance towards <val>{faction}</val>." }
+    guild-member-in-other-movement: { type: error, sound: none, text: "A member of your guild is already supporting another movement in this faction." }
+    guild-member-in-other-movement-named: { type: error, sound: none, text: "A member of <val>{guild}</val> is already supporting another movement in <val>{faction}</val>." }
+    not-vassal-supporter: { type: error, sound: none, text: "Your faction must be a vassal of the movement's faction to support it." }
+    not-vassal-supporter-named: { type: error, sound: none, text: "<val>{joiner}</val> is not a vassal of <val>{faction}</val>." }
+    faction-support-stance: { type: error, sound: none, text: "Your faction cannot have SUPPORT stance towards the movement's faction." }
+    faction-support-stance-named: { type: error, sound: none, text: "<val>{joiner}</val> has SUPPORT stance towards <val>{faction}</val>." }
+    faction-member-in-other-movement: { type: error, sound: none, text: "A member of your faction is already supporting another movement in this faction." }
+    faction-member-in-other-movement-named: { type: error, sound: none, text: "A member of <val>{joiner}</val> is already supporting another movement in <val>{faction}</val>." }
+    backer-same-realm: { type: error, sound: none, text: "You cannot join as a foreign backer from the same realm." }
+    backer-same-realm-named: { type: error, sound: none, text: "<val>{joiner}</val> is in the same realm as <val>{faction}</val> and cannot be a foreign backer." }
+    backer-own-faction: { type: error, sound: none, text: "Your own faction cannot be a foreign backer." }
+    backer-own-faction-named: { type: error, sound: none, text: "<val>{faction}</val> cannot be a foreign backer of its own movement." }
+    backer-already-backing-other: { type: error, sound: none, text: "Your faction is already backing another movement in this faction." }
+    backer-already-backing-other-named: { type: error, sound: none, text: "<val>{joiner}</val> is already backing another movement in <val>{faction}</val>." }
+    cause-citizen-must-be-member: { type: error, sound: none, text: "You must be a member of the movement's faction to join it." }
+    cause-citizen-must-be-member-named: { type: error, sound: none, text: "<val>{player}</val> is not a citizen of <val>{faction}</val>." }
+    cause-citizens-not-allowed: { type: error, sound: none, text: "Citizens are not allowed to join this movement as members." }
+    cause-citizens-not-allowed-named: { type: error, sound: none, text: "Citizens cannot join this cause (blocked for <val>{player}</val>)." }
+    already-cause-member: { type: error, sound: none, text: "You are already a member of this movement." }
+    already-cause-member-named: { type: error, sound: none, text: "<val>{player}</val> is already a member of this movement." }
+    cause-guilds-not-allowed: { type: error, sound: none, text: "Guilds are not allowed to join this movement as members." }
+    cause-guilds-not-allowed-named: { type: error, sound: none, text: "Guilds cannot join this cause (blocked for <val>{guild}</val>)." }
+    cause-guild-base: { type: error, sound: none, text: "Guild cannot be the base guild of the faction." }
+    cause-guild-base-named: { type: error, sound: none, text: "<val>{guild}</val> is the base guild and cannot join this cause." }
+    cause-guild-wrong-faction: { type: error, sound: none, text: "Guild must belong to the same faction as the movement." }
+    cause-guild-wrong-faction-named: { type: error, sound: none, text: "<val>{guild}</val> does not belong to <val>{faction}</val>." }
+    cause-guild-support-stance: { type: error, sound: none, text: "Guilds that support the movement's faction cannot join." }
+    cause-guild-support-stance-named: { type: error, sound: none, text: "<val>{guild}</val> has SUPPORT stance towards <val>{faction}</val>." }
+    cause-guild-leader-already-member: { type: error, sound: none, text: "Guild leader is already a member of this movement." }
+    cause-guild-leader-already-member-named: { type: error, sound: none, text: "Leader of <val>{guild}</val> is already a member of this movement." }
+    cause-factions-not-allowed: { type: error, sound: none, text: "Factions are not allowed to join this movement as members." }
+    cause-factions-not-allowed-named: { type: error, sound: none, text: "Vassals cannot join this cause (blocked for <val>{joiner}</val>)." }
+    cause-own-faction: { type: error, sound: none, text: "Faction cannot join its own movement." }
+    cause-own-faction-named: { type: error, sound: none, text: "<val>{faction}</val> cannot join its own movement as a vassal." }
+    cause-not-vassal: { type: error, sound: none, text: "Your faction must be a vassal of the movement's faction to join it." }
+    cause-not-vassal-named: { type: error, sound: none, text: "<val>{joiner}</val> is not a vassal of <val>{faction}</val>." }
+    cause-faction-support-stance: { type: error, sound: none, text: "Factions that support the movement's faction cannot join." }
+    cause-faction-support-stance-named: { type: error, sound: none, text: "<val>{joiner}</val> has SUPPORT stance towards <val>{faction}</val>." }
+    cause-faction-leader-already-member: { type: error, sound: none, text: "Faction leader is already a member of this movement." }
+    cause-faction-leader-already-member-named: { type: error, sound: none, text: "Leader of <val>{joiner}</val> is already a member of this movement." }
+    unknown-type: { type: error, sound: none, text: "Cannot join as that member type." }
+
+  admin:
+    usage: { type: usage, text: "Usage: <accent>/movement admin list|join|leave|demands|target ..." }
+    usage-join: { type: usage, text: "Usage: <accent>/movement admin join <id> supporter citizen|guild|vassal <target> | join <id> cause <index> citizen|guild|vassal <target> | join <id> backer <faction>" }
+    usage-leave: { type: usage, text: "Usage: <accent>/movement admin leave <id> supporter citizen|guild|vassal <target> | leave <id> cause <index> citizen|guild|vassal <target> | leave <id> backer <faction>" }
+    usage-demands: { type: usage, text: "Usage: <accent>/movement admin demands <id> accept|reject" }
+    usage-target: { type: usage, text: "Usage: <accent>/movement admin target <id> <causeIndex> <player>" }
+    none: { type: list, text: "No movements." }
+    line: { type: list, text: "<accent>{id}</accent> host: <val>{host}</val> leader: <val>{leader}</val> phase: <val>{phase}</val> frozen: <val>{frozen}</val> causes: <val>{causes}</val> supporters: <val>{supporters}</val> backers: <val>{backers}" }
+    unknown: { type: staff, text: "<error>Unknown movement: {id}" }
+    unknown-cause: { type: staff, text: "<error>Unknown cause index: {index}" }
+    unknown-member: { type: staff, text: "<error>Unknown {type}: {target}" }
+    unknown-faction: { type: staff, text: "<error>Unknown faction: {faction}" }
+    demands-accepted: { type: staff, text: "Accepted demands for <val>{id}</val> (organization bypassed)." }
+    demands-rejected: { type: staff, text: "Rejected demands for <val>{id}</val> (organization bypassed). Civil war started." }
+    frozen: { type: staff, text: "<error>Movement is frozen." }
+    no-wanted-leader: { type: staff, text: "<error>That cause does not take a wanted leader." }
+    not-eligible: { type: staff, text: "<error>{player} cannot be the wanted leader." }
+    target-set: { type: staff, text: "Set wanted leader of <val>{id}</val> cause <val>{index}</val> to <val>{player}</val>." }
+    target-missing: { type: staff, text: "<error>One or more causes lack a target." }
+    target-invalid: { type: staff, text: "<error>One or more causes have a target that is no longer valid." }
+    added: { type: staff, text: "Added {type} <val>{target}</val> to <val>{id}</val> {where}." }
+    removed: { type: staff, text: "Removed {type} <val>{target}</val> from <val>{id}</val> {where}." }
+    # The words for {where}.
+    where-supporters: { type: info, text: "<val>supporters" }
+    where-cause: { type: info, text: "<val>cause {index}" }
+    already-in: { type: staff, text: "<error>Already in this slot." }
+    not-in: { type: staff, text: "<error>Not in this slot." }
+    not-added: { type: staff, text: "<error>Could not add: join did not stick." }
+    already-backer: { type: staff, text: "<error>Already a foreign backer." }
+    not-backer: { type: staff, text: "<error>Not a foreign backer." }
+    backer-added: { type: staff, text: "Added foreign backer <val>{faction}</val> to <val>{id}</val>." }
+    backer-removed: { type: staff, text: "Removed foreign backer <val>{faction}</val> from <val>{id}</val>." }
+
+election:
+  none: { type: error, sound: none, text: "This faction has no elections" }
+  no-vote: { type: error, sound: none, text: "You have no voting rights in this faction" }
+
+  booth:
+    added: { type: success, text: "Voting booth added!" }
+    removed: { type: info, text: "Voting booth <error>removed</error>!" }
+    add-not-leader: { type: error, sound: none, text: "Only the faction leader can set up a voting booth" }
+    remove-not-leader: { type: error, sound: none, text: "Only the faction leader can remove this voting booth" }
+
+  notice:
+    rule: { type: list, text: "<sep>=================================" }
+    active: { type: list, text: "<header>Active Election!</header> Head to a <accent>Voting Booth</accent> to vote!" }
+    booths: { type: list, text: "<header>Booths:" }
+    booth: { type: list, text: "{number}. <val>{x}</val>x <val>{y}</val>y <val>{z}</val>z" }
+
+session:
+  # A government session at a lantern.
+  select-title: { type: success, text: "Select Location" }
+  select-subtitle: { type: info, text: "Click on a <accent>Lantern</accent> to select Location" }
+  started-title: { type: success, text: "Session Started!" }
+  started-subtitle: { type: info, text: "The <accent>Lantern</accent> will show proposals and count votes" }
+  completed-title: { type: success, text: "Session Completed!" }
+  completed-subtitle: { type: info, text: "View the report in your inventory" }
+  passed: { type: success, text: "Proposal Passed!" }
+  failed: { type: info, text: "<error>Proposal Failed!" }
+  tied: { type: warning, text: "Proposal Tied!" }
+  ended: { type: info, text: "<error>Session ended!" }
+  cancelled: { type: info, text: "<error>Session cancelled:</error> No lantern selected within <val>60 seconds</val>." }
+  too-few: { type: error, sound: none, text: "Not enough council members online! At least <val>75%</val> must be present." }
+  vote-recorded: { type: success, text: "Your vote (<val>{vote}</val>) has been recorded!" }
+  vote-too-far: { type: error, sound: none, text: "You must be within <val>10 blocks</val> of the lantern to vote!" }
+  report-given: { type: success, text: "Session report added to your inventory!" }
+  report-dropped: { type: success, text: "Your inventory was full; the session report was dropped at your feet." }
+
+  hologram:
+    proposal: { type: info, text: "Proposal <val>{current}/{total}" }
+    view: { type: info, text: "<hint>Click to view proposal" }
+    votes: { type: info, text: "<success>{yay} Yay</success>  <error>{nay} Nay</error>  <warning>{abstain} Abstain" }
+
+coalition:
+  disabled: { type: error, sound: none, text: "Coalitions are disabled." }
+  not-in-one: { type: error, sound: none, text: "You are not in a coalition." }
+  not-leader: { type: error, sound: none, text: "Only the coalition leader can do that." }
+  no-faction: { type: error, sound: none, text: "No faction by that name." }
+  unknown: { type: error, sound: none, text: "No coalition by that name." }
+  independent-only: { type: error, sound: none, text: "Only independent factions can be in a coalition." }
+  already-in-one: { type: error, sound: none, text: "<val>{faction}</val> is already in a coalition." }
+  at-war: { type: error, sound: none, text: "<val>{faction}</val> is at war and cannot form or join a coalition until the war ends." }
+  cooldown: { type: error, sound: none, text: "<val>{faction}</val> left a coalition recently and can join or form one again in <val>{time}</val>." }
+  no-capacity: { type: error, sound: none, text: "<val>{faction}</val> needs <val>{cost}</val> free diplomatic capacity for a coalition seat (has <val>{free}</val>)." }
+  no-alliance: { type: error, sound: none, text: "You cannot ally a faction your coalition is aimed at, or one in a coalition aimed at you." }
+  target-member: { type: error, sound: none, text: "A coalition cannot target one of its own members." }
+  target-not-independent: { type: error, sound: none, text: "A coalition can only target an independent faction." }
+  target-ally: { type: error, sound: none, text: "<val>{faction}</val> and <val>{target}</val> are allies." }
+  target-treaty: { type: error, sound: none, text: "<val>{faction}</val> has a treaty with <val>{target}</val> that forbids war." }
+  target-truce: { type: error, sound: none, text: "<val>{faction}</val> has a truce with <val>{target}</val>." }
+  target-too-weak: { type: error, sound: none, text: "<val>{target}</val> is not strong enough to be a coalition target: its realm prestige (<val>{prestige}</val>) must be at least that of the strongest member, <val>{strongest}</val> (<val>{strongest-prestige}</val>)." }
+  name-length: { type: error, sound: none, text: "A coalition name must be <val>{min}</val> to <val>{max}</val> characters long." }
+  name-characters: { type: error, sound: none, text: "A coalition name may only use letters, numbers, spaces, apostrophes and hyphens." }
+  name-taken: { type: error, sound: none, text: "There is already a coalition with that name." }
+  formed: { type: success, text: "Formed the <val>{coalition}</val> coalition against <val>{target}</val>." }
+  formed-against-you: { type: broadcast, text: "<val>{faction}</val> has <error>formed</error> the <val>{coalition}</val> coalition <error>against you</error>." }
+  invite-sent: { type: success, text: "Invited <val>{faction}</val> to the coalition." }
+  invited: { type: broadcast, text: "<val>{faction}</val> invites you to join the <val>{coalition}</val> coalition against <val>{target}</val>. <text>Type <accent>/coalition join {name}</accent> to accept." }
+  invited-no-target: { type: broadcast, text: "<val>{faction}</val> invites you to join the <val>{coalition}</val> coalition against its target. <text>Type <accent>/coalition join {name}</accent> to accept." }
+  invite-target: { type: error, sound: none, text: "You cannot invite your coalition's target." }
+  already-member: { type: error, sound: none, text: "That faction is already in your coalition." }
+  not-invited: { type: error, sound: none, text: "You have not been invited to that coalition." }
+  joined-yours: { type: success, text: "You joined the <val>{coalition}</val> coalition." }
+  joined: { type: broadcast, text: "<val>{faction}</val> joined the <val>{coalition}</val> coalition." }
+  target-lost-join: { type: error, sound: none, text: "That coalition has lost its target." }
+  staff-added: { type: broadcast, text: "Staff added you to the <val>{coalition}</val> coalition." }
+  staff-removed: { type: broadcast, text: "Staff <error>removed</error> you from the <val>{coalition}</val> coalition." }
+  leave-at-war: { type: error, sound: none, text: "You cannot leave while fighting in a war you joined through the coalition." }
+  left-yours: { type: info, text: "You left the <val>{coalition}</val> coalition." }
+  left: { type: info, text: "<val>{faction}</val> left the <val>{coalition}</val> coalition." }
+  lost-independence: { type: info, text: "<val>{faction}</val> is no longer independent and left the <val>{coalition}</val> coalition." }
+  not-a-member: { type: error, sound: none, text: "That faction is not in your coalition." }
+  kick-self: { type: error, sound: none, text: "You cannot remove yourself. Leave or disband instead." }
+  kicked: { type: info, text: "Removed <val>{faction}</val> from the coalition." }
+  removed: { type: info, text: "<val>{faction}</val> was removed from the coalition." }
+  removed-you: { type: broadcast, text: "You were <error>removed</error> from the <val>{coalition}</val> coalition." }
+  already-leader: { type: error, sound: none, text: "You already lead the coalition." }
+  leader-set: { type: success, text: "<val>{faction}</val> now leads the coalition." }
+  new-leader: { type: broadcast, text: "<val>{faction}</val> now leads the <val>{coalition}</val> coalition." }
+  target-not-lost: { type: error, sound: none, text: "You can only choose a new target after losing the old one." }
+  target-set: { type: success, text: "The coalition now targets <val>{target}</val>." }
+  target-changed: { type: broadcast, text: "The <val>{coalition}</val> coalition now targets <val>{target}</val>." }
+  aimed-at-you: { type: broadcast, text: "The <val>{coalition}</val> coalition is now <error>aimed at you</error>." }
+  target-lost: { type: broadcast, text: "The <val>{coalition}</val> coalition has <error>lost its target</error>. <text>The leader has <val>{days} days</val> to choose a new one with <accent>/coalition target</accent>, or it disbands." }
+  target-back: { type: broadcast, text: "<val>{target}</val> is independent again and remains the coalition's target." }
+  offensive: { type: broadcast, text: "The <val>{coalition}</val> coalition is now <error>offensive</error>." }
+  defensive: { type: broadcast, text: "The <val>{coalition}</val> coalition is now <warning>defensive</warning>." }
+  offensive-against-you: { type: broadcast, text: "The <val>{coalition}</val> coalition against you is now <error>offensive</error>." }
+  defensive-against-you: { type: broadcast, text: "The <val>{coalition}</val> coalition against you is now <warning>defensive</warning>." }
+  can-be-called: { type: broadcast, text: "<val>{coalition}</val> can now be called into <val>{war}</val> by <val>{faction}</val>." }
+  disband-at-war: { type: error, sound: none, text: "You cannot disband the coalition while one of its wars is running." }
+  disbanded: { type: info, text: "Disbanded the coalition." }
+  disbanded-by-leader: { type: info, text: "The <val>{coalition}</val> coalition was disbanded by its leader." }
+  disbanded-by-staff: { type: info, text: "The <val>{coalition}</val> coalition was disbanded by staff." }
+  disbanded-no-target: { type: info, text: "The <val>{coalition}</val> coalition <error>disbanded</error>: it found no new target in time." }
+  disbanded-alone: { type: info, text: "The <val>{coalition}</val> coalition <error>disbanded</error>: no other faction joined it." }
+  hold-banner: { type: error, sound: none, text: "Hold a banner in your main hand." }
+  banner-set: { type: success, text: "Coalition banner changed." }
+  banner-reset: { type: success, text: "The coalition shows its leader's banner again." }
+  colour-set: { type: success, text: "Coalition map colour set to <val>{colour}</val>." }
+  colour-reset: { type: success, text: "The coalition uses its leader's colour on the map again." }
+
+  code:
+    # The code from staff that lets a coalition attack.
+    ask: { type: prompt, text: "Enter the offensive coalition code staff gave you in chat:" }
+    ask-help: { type: info, text: "Staff mint one in Discord. Type <accent>cancel</accent> to back out." }
+    timed-out: { type: error, sound: none, text: "Code entry timed out." }
+    cancelled: { type: info, text: "Cancelled. The coalition stays defensive." }
+    checking: { type: info, text: "Checking your code..." }
+    already-offensive: { type: error, sound: none, text: "The coalition is already offensive." }
+    no-target: { type: error, sound: none, text: "Choose a new target before asking for an offensive code." }
+    outdated: { type: error, sound: none, text: "The code was used, but the coalition changed meanwhile. Ask staff for help." }
+
+  admin:
+    added: { type: staff, text: "Added <val>{faction}</val> to the <val>{coalition}</val> coalition." }
+    removed: { type: staff, text: "Removed <val>{faction}</val> from <val>{coalition}</val>." }
+    leader-set: { type: staff, text: "<val>{faction}</val> now leads <val>{coalition}</val>." }
+    not-a-member: { type: staff, text: "<error>That faction is not in the coalition." }
+
+company:
+  # Mercenary companies. The next two are the words for a number of slots.
+  one-slot: { type: info, text: "<val>1 slot" }
+  slots: { type: info, text: "<val>{count} slots" }
+  not-configured: { type: error, sound: none, text: "Mercenary companies are not configured on this server." }
+  no-guild: { type: error, sound: none, text: "You are not in a guild." }
+  none: { type: error, sound: none, text: "Your guild has no mercenary company." }
+  gone: { type: error, sound: none, text: "That company no longer exists." }
+  still-founding: { type: error, sound: none, text: "Your company is still being founded." }
+  member-joined: { type: info, text: "<val>{player}</val> signed on with the company." }
+  staff-enlisted: { type: success, text: "Staff enlisted you in <val>{company}</val>." }
+  disbanded: { type: info, text: "<val>{company}</val> has <error>disbanded</error>." }
+  disbanded-no-mercenary: { type: info, text: "<val>{company}</val> <error>disbanded</error> because no character in the company is a living mercenary." }
+
+  found:
+    started: { type: success, text: "Founding <val>{company}</val> for <val>{cost}d</val> from the guild bank. <text>It will be ready in {time}." }
+    # The words for {time}.
+    one-hour: { type: info, text: "<val>1 hour" }
+    hours: { type: info, text: "<val>{hours} hours" }
+    not-leader: { type: error, sound: none, text: "Only the guild leader can found a mercenary company." }
+    already-have-one: { type: error, sound: none, text: "Your guild already has a mercenary company." }
+    already-founding: { type: error, sound: none, text: "Your guild is already founding a mercenary company." }
+    not-the-sort: { type: error, sound: none, text: "You are not the sort to run a mercenary company." }
+    no-name: { type: error, sound: none, text: "Give the company a name." }
+    no-bank: { type: error, sound: none, text: "Your guild needs a bank before it can found a company." }
+    too-poor: { type: error, sound: none, text: "Your guild bank needs <val>{cost}d</val> to found a company." }
+    not-funded: { type: error, sound: none, text: "Company formation is awaiting treasury recovery or could not be funded." }
+
+  enlist:
+    invited: { type: success, text: "Invited <val>{player}</val> to <val>{company}</val>." }
+    you-are-invited: { type: info, text: "<val>{leader}</val> offers you a slot in <val>{company}</val>." }
+    how-to-answer: { type: prompt, text: "<text>Type <accent>/company accept</accent> to sign on, or <accent>/company decline</accent> to refuse." }
+    joined: { type: success, text: "You joined <val>{company}</val>." }
+    declined-yours: { type: info, text: "You turned down <val>{company}</val>." }
+    declined: { type: info, text: "<val>{player}</val> <error>turned down</error> the company." }
+    not-leader: { type: error, sound: none, text: "Only the guild leader can enlist mercenaries." }
+    already-yours: { type: error, sound: none, text: "<val>{player}</val> already serves in your company." }
+    full: { type: error, sound: none, text: "Every slot is already filled." }
+    no-character: { type: error, sound: none, text: "<val>{player}</val> has no character to enlist." }
+    still-founding: { type: error, sound: none, text: "That company is still being founded." }
+    not-the-sort: { type: error, sound: none, text: "You are not the sort to take mercenary work." }
+    already-in-this: { type: error, sound: none, text: "You already serve in that company." }
+    already-serve: { type: error, sound: none, text: "You already serve in <val>{company}</val>." }
+    no-slot: { type: error, sound: none, text: "That company has no free slot." }
+    none-to-accept: { type: error, sound: none, text: "You have no company invite to accept." }
+    none-to-decline: { type: error, sound: none, text: "You have no company invite to decline." }
+    expired: { type: error, sound: none, text: "That company invite has expired." }
+
+  dismiss:
+    done: { type: success, text: "<val>{player}</val> was dismissed from the company." }
+    you-no-mercenary: { type: info, text: "You were <error>dismissed</error> from <val>{company}</val>. This character is not a living mercenary." }
+    no-mercenary: { type: info, text: "<val>{player}</val> was <error>dismissed</error> from the company. They are not a living mercenary." }
+    not-leader: { type: error, sound: none, text: "Only the guild leader can dismiss mercenaries." }
+    not-yours: { type: error, sound: none, text: "<val>{player}</val> does not serve in your company." }
+    slots-open: { type: error, sound: none, text: "Fill every slot before dismissing a mercenary." }
+
+  slot:
+    queued: { type: success, text: "Slot queued." }
+    removed: { type: success, text: "Removed one unused company slot." }
+    queue-full: { type: error, sound: none, text: "The slot queue is full." }
+    fill-first: { type: error, sound: none, text: "Fill every slot before adding another." }
+    expand-not-leader: { type: error, sound: none, text: "Only the guild leader can expand the company." }
+    remove-not-leader: { type: error, sound: none, text: "Only the guild leader can remove company slots." }
+    none-free: { type: error, sound: none, text: "Dismiss a mercenary before removing a slot." }
+
+  upgrade:
+    queued: { type: success, text: "<val>{upgrade}</val> queued." }
+    not-leader: { type: error, sound: none, text: "Only the guild leader can order company upgrades." }
+    unknown: { type: error, sound: none, text: "Unknown company upgrade." }
+    max-level: { type: error, sound: none, text: "<val>{upgrade}</val> is already at its maximum level." }
+    queue-full: { type: error, sound: none, text: "The upgrade queue is full." }
+
+  contract:
+    draft-written: { type: success, text: "Draft written. Fill in the terms and sign." }
+    draft-not-leader: { type: error, sound: none, text: "Only the company leader may draft a contract." }
+    publish-not-leader: { type: error, sound: none, text: "Only the company leader may publish an offer." }
+    choose-hirer: { type: info, text: "Choose who to offer this to with <accent>/company offer <faction>" }
+    offer-sent: { type: success, text: "Offer sent to <val>{faction}</val>." }
+    signed: { type: success, text: "<val>{company}</val> has entered your service." }
+    offer-declined: { type: info, text: "Offer declined." }
+    may-hire: { type: success, text: "You may hire <val>{company}</val>." }
+    # Used where the hiring faction is gone.
+    nameless-hirer: { type: info, text: "<val>the hiring faction" }
+    expired: { type: error, sound: none, text: "This contract has expired! Unable to process." }
+    tampered: { type: error, sound: none, text: "This contract has been tampered with! Unable to process." }
+    unreadable: { type: error, sound: none, text: "The terms page could not be read." }
+    terms-unreadable: { type: error, sound: none, text: "The contract terms could not be read." }
+    gone: { type: error, sound: none, text: "That contract no longer exists." }
+    faction-gone: { type: error, sound: none, text: "That faction no longer exists." }
+    offer-gone: { type: error, sound: none, text: "That offer no longer exists." }
+    offer-closed: { type: error, sound: none, text: "That offer is no longer open." }
+    offer-not-yours: { type: error, sound: none, text: "That offer was not made to your faction." }
+    offer-lapsed: { type: error, sound: none, text: "That offer has lapsed." }
+    sign-not-in-government: { type: error, sound: none, text: "Only a member of your government may sign a contract." }
+    not-in-government: { type: error, sound: none, text: "Only a member of your government may hire a mercenary company." }
+    no-faction: { type: error, sound: none, text: "You are not in a faction." }
+    not-a-player: { type: error, sound: none, text: "Only a player may sign a contract." }
+    not-for-hire: { type: error, sound: none, text: "That company is not open for hire." }
+    not-for-hire-yet: { type: error, sound: none, text: "That company is not open for hire yet." }
+    no-hall: { type: error, sound: none, text: "<val>{company}</val> has no hall to sign a contract in." }
+    wrong-place: { type: error, sound: none, text: "You must be in <val>{settlement}</val> to sign with <val>{company}</val>." }
+    serves-other-side: { type: error, sound: none, text: "Your company is already serving the other side of this war." }
+    host-is-enemy: { type: error, sound: none, text: "Your company will not take arms against <val>{faction}</val>." }
+    host-bound: { type: error, sound: none, text: "Your company will not take arms against <val>{enemy}</val>, who <val>{faction}</val> is bound to." }
+    battle-price-too-low: { type: error, sound: none, text: "The price per battle cannot be below <val>{price}d</val> per slot." }
+    day-price-too-low: { type: error, sound: none, text: "The price per day cannot be below <val>{price}d</val> per slot." }
+    absence-refund-too-low: { type: error, sound: none, text: "The absence refund must be at least the price per battle, <val>{price}d</val> per slot." }
+    breach-refund-negative: { type: error, sound: none, text: "The breach refund cannot be negative." }
+    too-short: { type: error, sound: none, text: "A contract must run for at least <val>one day</val>." }
+    too-long: { type: error, sound: none, text: "A contract cannot run longer than <val>{days} days</val>." }
+    no-slots: { type: error, sound: none, text: "A contract must hire at least <val>one slot</val>." }
+    too-many-slots: { type: error, sound: none, text: "That company only has {slots}." }
+    slots-taken: { type: error, sound: none, text: "That company has only <val>{free}</val> of its <val>{slots}</val> slots free for those dates." }
+
+    slots:
+      # Changing how many slots a running contract hires.
+      offered: { type: broadcast, text: "<val>{company}</val> offered to change your contract from <val>{from}</val> slots to <val>{slots}</val>. <text>A day would cost <val>{day}d</val>, a battle <val>{battle}d</val>. Open the company contracts to accept or decline." }
+      offer-sent: { type: success, text: "Slot change offered to <val>{faction}</val>." }
+      offer-withdrawn: { type: broadcast, text: "<val>{company}</val> withdrew the offer to change your contract to <val>{slots}</val> slots." }
+      withdrawn: { type: success, text: "Slot change withdrawn." }
+      accepted: { type: success, text: "<val>{faction}</val> accepted the slot change. <text>The contract now hires <val>{slots}</val> slots." }
+      accepted-yours: { type: success, text: "The contract now hires <val>{slots}</val> slots." }
+      refused: { type: info, text: "<val>{faction}</val> <error>declined</error> the change to <val>{slots}</val> slots." }
+      declined: { type: info, text: "Slot change declined." }
+      dropped: { type: info, text: "The slot change on your contract with <val>{faction}</val> was <error>dropped</error>. The company no longer has room for it." }
+      dropped-yours: { type: info, text: "<val>{company}</val> can no longer cover the extra slots it offered. The change was <error>dropped</error>." }
+      offer-lapsed: { type: info, text: "The slot change on your contract with <val>{faction}</val> <error>lapsed</error>." }
+      offer-lapsed-yours: { type: info, text: "The slot change from <val>{company}</val> <error>lapsed</error>." }
+      not-leader: { type: error, sound: none, text: "Only the guild leader can change a contract's slots." }
+      withdraw-not-leader: { type: error, sound: none, text: "Only the guild leader can withdraw a slot change." }
+      accept-not-in-government: { type: error, sound: none, text: "Only a member of your government may accept a slot change." }
+      decline-not-in-government: { type: error, sound: none, text: "Only a member of your government may decline a slot change." }
+      not-active: { type: error, sound: none, text: "Only an active contract can change size." }
+      not-running: { type: error, sound: none, text: "That contract is no longer running." }
+      contract-over: { type: error, sound: none, text: "That contract has already ended." }
+      already-waiting: { type: error, sound: none, text: "A slot change is already waiting on the hirer." }
+      none-waiting: { type: error, sound: none, text: "There is no slot change waiting." }
+      not-yours: { type: error, sound: none, text: "That slot change was not offered to your faction." }
+      lapsed: { type: error, sound: none, text: "That slot change has lapsed." }
+      in-battle: { type: error, sound: none, text: "A battle is underway. Accept the slot change when it ends." }
+      too-few: { type: error, sound: none, text: "A contract must keep at least one slot." }
+      same: { type: error, sound: none, text: "That contract already hires that many slots." }
+      none-free: { type: error, sound: none, text: "No more slots are free for the rest of this contract." }
+      one-free: { type: error, sound: none, text: "Only <val>1</val> more slot is free for the rest of this contract." }
+      some-free: { type: error, sound: none, text: "Only <val>{count}</val> more slots are free for the rest of this contract." }
+      no-room: { type: error, sound: none, text: "The company no longer has room for that many slots." }
+
+  admin:
+    enlisted: { type: staff, text: "Enlisted <val>{player}</val> in <val>{company}" }
+    no-trait: { type: staff, text: "<error>{player} does not have the mercenary trait, so cannot enlist" }
+    already-serves: { type: staff, text: "<error>{player} already serves in {company}" }
+    cannot-enlist: { type: staff, text: "<error>Cannot enlist {player}: {reason}" }
+    slots-added: { type: staff, text: "Added {slots}." }
+    slots-removed: { type: staff, text: "Removed {slots}." }
+    not-enough-slots: { type: staff, text: "<error>Not enough slots to remove." }
+    zero: { type: staff, text: "<error>Amount must be non-zero." }
+
+loan:
+  taken: { type: success, text: "Loan taken!" }
+  accepted: { type: success, text: "Your loan has been accepted by <val>{guild}</val>!" }
+  invalid-terms: { type: error, sound: none, text: "Those loan terms are not valid. <text>Use a positive amount, a duration of <val>1</val> to <val>{days} days</val>, interest of <val>0</val> to <val>{interest}%</val> and an overdue fee of <val>0</val> to <val>{fee}%</val>." }
+  draft-not-leader: { type: error, sound: none, text: "Only the leader of <val>{guild}</val> can draft its loans." }
+  expired: { type: error, sound: none, text: "This loan contract has expired! Unable to process." }
+  outdated: { type: error, sound: none, text: "This loan agreement is out of date. Ask the lender for a new one." }
+  tampered: { type: error, sound: none, text: "This loan contract has been tampered with! Unable to process." }
+  not-a-leader: { type: error, sound: none, text: "You must be the leader of a guild to sign a loan contract!" }
+  no-bank: { type: error, sound: none, text: "Both guilds need a bank to take out a loan!" }
+  issuer-too-poor: { type: error, sound: none, text: "The issuer cannot afford this loan!" }
+  not-accepted: { type: error, sound: none, text: "Loan agreement could not be accepted." }
+
+treasury:
+  bank-guild-capital: { type: error, sound: none, text: "Your bank must be placed in your guild capital province." }
+  bank-faction-capital: { type: error, sound: none, text: "Your faction bank must be placed in your capital province." }
+  bank-no-guild: { type: error, sound: none, text: "You must belong to a guild or faction to bank here." }
+  bank-too-far: { type: error, sound: none, text: "You must be at your bank to deposit or withdraw." }
+  guild-changed: { type: error, sound: none, text: "This guild changed. Start the action again." }
+  refused: { type: error, sound: none, text: "The treasury could not fund this action." }
+  pending: { type: warning, text: "<error>Treasury action pending recovery: <val>{id}" }
+  not-ready: { type: error, sound: none, text: "The treasury is not ready. Please try again later." }
+
+espionage:
+  reports-delivered: { type: info, text: "<italic>Your faction's unseen network delivers today's sealed intelligence reports." }
+
+  office:
+    founder: { type: info, text: "<italic>Until a trusted hand is appointed, you hold the keys to the {office}'s office.</italic> Visit <accent>Special Positions</accent> in your faction menu." }
+    founding-failed: { type: error, sound: none, text: "Your founding office could not be initialized. It will be retried when the office is checked." }
+    died: { type: info, text: "<italic>With the passing of <val>{player}</val>, the keys to the Spymaster's office return to the faction leader until a successor is appointed." }
+
+  appoint:
+    letter: { type: info, text: "<italic>A sealed letter reaches your hands. The keys to <val>{faction}</val>'s unseen network are now yours. You have been appointed Spymaster." }
+    aptitude: { type: info, text: "Your aptitude for this office is <val>{aptitude}/100</val>. Inspect <accent>Special Positions</accent> in the faction menu, or use <accent>/faction espionage</accent>." }
+    building-up: { type: info, text: "Your network is still taking shape. Full aptitude (<val>{aptitude}</val>) in <val>{time}</val>." }
+    several-offices: { type: info, text: "Holding <val>{count}</val> offices leaves you <val>{percent}%</val> of your aptitude in each (base: <val>{aptitude}</val>)." }
+    done: { type: success, text: "Spymaster appointed." }
+    unrest: { type: info, text: "The change of office brings <val>{points}</val> points of unrest, fading over <val>{days} days</val>." }
+    already: { type: info, text: "That member is already your Spymaster." }
+    wait: { type: error, sound: none, text: "A new Spymaster can be appointed in <val>{time}</val>." }
+    not-leader: { type: error, sound: none, text: "Only your faction leader can appoint a Spymaster." }
+    not-a-member: { type: error, sound: none, text: "Choose an online member of your own faction." }
+    no-character: { type: error, sound: none, text: "That member needs an active roleplay character." }
+    not-saved: { type: error, sound: none, text: "The appointment could not be saved. The office is unchanged." }
+    aptitude-not-saved: { type: error, sound: none, text: "The aptitude could not be saved. The appointment has not been made." }
+
+  remove:
+    done: { type: success, text: "The Spymaster has been dismissed. The office returns to you as faction leader." }
+    none: { type: info, text: "No Spymaster has been appointed. The office already rests with you as faction leader." }
+    not-leader: { type: error, sound: none, text: "Only your faction leader can remove the Spymaster." }
+    not-saved: { type: error, sound: none, text: "The office removal could not be saved. The Spymaster remains appointed." }
+
+  conduct:
+    not-spymaster: { type: error, sound: none, text: "Only the appointed Spymaster can change their private conduct." }
+    bad-amount: { type: error, sound: none, text: "Choose a reduction of <val>0</val>, <val>25</val>, <val>50</val>, <val>75</val>, or <val>100</val>. Zero disables sabotage." }
+    not-saved: { type: error, sound: none, text: "Your private conduct could not be saved. Your previous choice remains in effect." }
+
+  share:
+    set: { type: info, text: "Your court now shares everything up to <val>{tier}</val> with <val>{partner}</val>. Those details reach them exactly." }
+    stopped: { type: info, text: "Your court no longer shares information with <val>{partner}</val>." }
+    not-spymaster: { type: error, sound: none, text: "Only the Spymaster can choose what to share with allied courts." }
+    disabled: { type: error, sound: none, text: "Sharing intelligence with overlords, vassals and allies is disabled." }
+    not-saved: { type: error, sound: none, text: "Your choice could not be saved. Your previous sharing remains in effect." }
+
+name:
+  # A typed name that may be a mistake. The same name again keeps it.
+  run-together: { type: warning, text: "That name looks like multiple words run together (it will show as <val>{name}</val>)." }
+  use-underscores: { type: info, text: "Use <accent>_</accent> for spaces, e.g. <val>{name}</val>." }
+  no-capital: { type: warning, text: "Did you forget to make <val>{word}</val> a capital letter?" }
+  keep-chat: { type: info, text: "Type the same name again in chat to keep it anyway." }
+  keep-command: { type: info, text: "Run the same command again to keep this name anyway." }
 
 vehicle:
   upkeep:

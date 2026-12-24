@@ -71,6 +71,7 @@ import net.tfminecraft.simplefactions.laws.LawEffect;
 import net.tfminecraft.simplefactions.laws.LawGroup;
 import net.tfminecraft.simplefactions.installation.InstallationTransferService;
 import net.tfminecraft.simplefactions.installation.handler.InstallationHandler;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.war.freeze.PreparationFreeze;
 import net.tfminecraft.simplefactions.settlement.handler.SettlementHandler;
 import net.tfminecraft.tlibs.objects.api.subapi.StringFormatter;
@@ -976,7 +977,7 @@ public class Faction {
 			if(subject.getTier().getTier() > tier.getTier()) {
 				RelationManager.endVassalage(subject, this, false);
 				if(p != null && p.isOnline()) {
-					p.sendMessage("§cLost the subject "+subject.getName()+" §cdue to rank difference!");
+					Texts.send(p, "relation.subject-lost", "faction", Texts.name(subject.getName()));
 				}
 			}
 		}

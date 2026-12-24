@@ -19,6 +19,7 @@ import net.tfminecraft.simplefactions.government.Council;
 import net.tfminecraft.simplefactions.government.proposal.Proposal;
 import net.tfminecraft.simplefactions.SimpleFactions;
 import net.tfminecraft.simplefactions.managers.SessionManager;
+import net.tfminecraft.simplefactions.messages.Texts;
 
 public class Session {
     private Player leader;
@@ -36,14 +37,12 @@ public class Session {
     private Map<String, Vote> currentVotes = new HashMap<>(); // member key -> Vote
     private Set<String> eligibleVoters = new HashSet<>(); // Council members + leader
     
-    // Keep the existing legacy text representation, formatting, and exact-string comparisons.
-    @SuppressWarnings("deprecation")
     public Session(Player leader, Faction f) {
         this.leader = leader;
         this.leaderCharacter = Members.key(leader);
         this.f = f;
         c = f.getGovernment().getCouncil();
-        leader.sendTitle("§aSelect Location", "§7Click on a §eLantern §7to select Location", 20, 80, 20);
+        Texts.title(leader, Texts.part("session.select-title"), Texts.part("session.select-subtitle"), 20, 80, 20);
     }
 
     public void tick() {
@@ -162,17 +161,17 @@ public class Session {
         if (yay > nay) {
             result = VoteResult.PASSED;
             proposals.put(currentProposal, result);
-            leader.sendMessage("§aProposal Passed!");
+            Texts.send(leader, "session.passed");
             displayParticles(Particle.HAPPY_VILLAGER);
         } else if (nay > yay) {
             result = VoteResult.FAILED;
             proposals.put(currentProposal, result);
-            leader.sendMessage("§cProposal Failed!");
+            Texts.send(leader, "session.failed");
             displayParticles(Particle.FLAME);
         } else {
             result = VoteResult.TIE;
             proposals.put(currentProposal, result);
-            leader.sendMessage("§eProposal Tied!");
+            Texts.send(leader, "session.tied");
             displayParticles(Particle.NOTE);
         }
         
@@ -202,17 +201,15 @@ public class Session {
         return null;
     }
     
-    // Keep the existing legacy text representation, formatting, and exact-string comparisons.
-    @SuppressWarnings("deprecation")
     public void start() {
         if (started || terminated) return;
         if (!c.hasEnoughValidVoters()) {
-            leader.sendMessage("§cNot enough council members online! At least 75% must be present.");
+            Texts.send(leader, "session.too-few");
             cancel();
             return;
         }
         
-        leader.sendTitle("§aSession Started!", "§7The §eLantern §7will show proposals and count votes", 20, 80, 20);
+        Texts.title(leader, Texts.part("session.started-title"), Texts.part("session.started-subtitle"), 20, 80, 20);
         leader.playSound(leader, Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
         hologram = new SessionHologram(lantern);
         hologram.create();
@@ -224,8 +221,6 @@ public class Session {
         endSession();
     }
 
-    // Keep the existing legacy text representation, formatting, and exact-string comparisons.
-    @SuppressWarnings("deprecation")
     public void end() {
         if (terminated) return;
         endSession();
@@ -259,7 +254,7 @@ public class Session {
         for (String voterName : eligibleVoters) {
             Player voter = Members.player(voterName);
             if (voter != null && voter.isOnline()) {
-                voter.sendTitle("§aSession Completed!", "§7View the report in your inventory", 20, 60, 20);
+                Texts.title(voter, Texts.part("session.completed-title"), Texts.part("session.completed-subtitle"), 20, 60, 20);
             }
         }
         
@@ -269,9 +264,7 @@ public class Session {
             for (ItemStack remaining : leftovers.values()) {
                 leader.getWorld().dropItemNaturally(leader.getLocation(), remaining);
             }
-            leader.sendMessage(leftovers.isEmpty()
-                    ? "§aSession report added to your inventory!"
-                    : "§aYour inventory was full; the session report was dropped at your feet.");
+            Texts.send(leader, leftovers.isEmpty() ? "session.report-given" : "session.report-dropped");
         }
         
     }
@@ -300,7 +293,7 @@ public class Session {
     
     private void cancel() {
         if (leader != null) {
-            leader.sendMessage("§cSession cancelled: No lantern selected within 60 seconds.");
+            Texts.send(leader, "session.cancelled");
         }
         endSession();
     }

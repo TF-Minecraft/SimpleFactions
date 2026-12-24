@@ -27,6 +27,7 @@ import net.tfminecraft.simplefactions.objects.request.VehicleHandoverRequest;
 import net.tfminecraft.simplefactions.objects.request.VehicleTransferConsentRequest;
 import net.tfminecraft.simplefactions.war.campaign.runtime.BattleAutoresolveService;
 import net.tfminecraft.simplefactions.mercenary.company.MercenaryInvites;
+import net.tfminecraft.simplefactions.messages.Texts;
 
 public final class RequestManager {
 	private RequestManager() {}
@@ -69,7 +70,7 @@ public final class RequestManager {
 
 	public static void addRequest(Player sender, Player p, Request r) {
 		if(hasRequest(p)) {
-			sender.sendMessage("§cThe target is already considering another request.");
+			Texts.send(sender, "request.busy");
 			return;
 		}
 		requests.put(p, r);
@@ -130,7 +131,7 @@ public final class RequestManager {
 	public static void decline(Player p) {
 		if (!hasRequest(p)) return;
 		requests.remove(p);
-		p.sendMessage("§7You declined the request.");
+		Texts.send(p, "request.declined");
 	}
 
 	public static void accept(Player p) {

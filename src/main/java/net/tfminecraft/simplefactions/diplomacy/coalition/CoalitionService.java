@@ -11,11 +11,14 @@ import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
+import net.kyori.adventure.text.Component;
 import net.tfminecraft.simplefactions.identity.Members;
 import net.tfminecraft.simplefactions.managers.FactionManager;
 import net.tfminecraft.simplefactions.managers.LogManager;
 import net.tfminecraft.simplefactions.managers.RelationManager;
 import net.tfminecraft.simplefactions.managers.WarManager;
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.utils.BannerPatterns;
 import net.tfminecraft.simplefactions.war.truce.TruceService;
@@ -26,21 +29,21 @@ import net.tfminecraft.tlibs.objects.api.subapi.StringFormatter;
  * target, and how it ends. Every change is saved straight away.
  */
 public final class CoalitionService {
-	public record Result(boolean ok, String message) {
-		static Result ok(String message) {
+	public record Result(boolean ok, Reply message) {
+		static Result ok(Reply message) {
 			return new Result(true, message);
 		}
 
-		static Result fail(String message) {
+		static Result fail(Reply message) {
 			return new Result(false, message);
 		}
 	}
 
-	public static final String DISABLED = "§cCoalitions are disabled.";
-	public static final String NOT_IN_COALITION = "§cYou are not in a coalition.";
-	public static final String NOT_LEADER = "§cOnly the coalition leader can do that.";
-	public static final String NO_FACTION = "§cNo faction by that name.";
-	public static final String NO_COALITION = "§cNo coalition by that name.";
+	public static final Reply DISABLED = Reply.of("coalition.disabled");
+	public static final Reply NOT_IN_COALITION = Reply.of("coalition.not-in-one");
+	public static final Reply NOT_LEADER = Reply.of("coalition.not-leader");
+	public static final Reply NO_FACTION = Reply.of("coalition.no-faction");
+	public static final Reply NO_COALITION = Reply.of("coalition.unknown");
 
 	private static final Pattern HEX = Pattern.compile("#[0-9a-fA-F]{6}");
 	private static final Pattern ALLOWED = Pattern.compile("[A-Za-z0-9 '\\-]+");
@@ -117,6 +120,10 @@ public final class CoalitionService {
 		return StringFormatter.formatHex(coalition.getName());
 	}
 
+	private static Component shown(Coalition coalition) {
+		return Texts.name(displayName(coalition));
+	}
+
 	/** The name without colour codes, as players type it. */
 	public static String plainName(String raw) {
 		return ChatColor.stripColor(HEX.matcher(raw).replaceAll("")).trim();
@@ -155,34 +162,34 @@ public final class CoalitionService {
 	// ---- Checks ----
 
 	/** Why the faction cannot join or form a coalition right now, or null when it can. */
-	static String membershipBlock(Faction faction) {
-		if (!isIndependent(faction)) return "§cOnly independent factions can be in a coalition.";
-		if (of(faction) != null) return "§c" + faction.getName() + " §cis already in a coalition.";
+	static Reply membershipBlock(Faction faction) {
+		if (!isIndependent(faction)) return Reply.of("coalition.independent-only");
+		if (of(faction) != null) return Reply.of("coalition.already-in-one", "faction", Texts.name(faction.getName()));
 		if (WarManager.isAtWar(faction)) {
-			return "§c" + faction.getName() + " §cis at war and cannot form or join a coalition until the war ends.";
+			return Reply.of("coalition.at-war", "faction", Texts.name(faction.getName()));
 		}
 		Long until = CoalitionRegistry.cooldownUntil(faction.getId());
 		if (until != null) {
-			return "§c" + faction.getName() + " §cleft a coalition recently and can join or form one again in "
-					+ TruceService.formatRemaining(Duration.ofMillis(until - CoalitionRegistry.now())) + ".";
+			return Reply.of("coalition.cooldown", "faction", Texts.name(faction.getName()),
+					"time", TruceService.formatRemaining(Duration.ofMillis(until - CoalitionRegistry.now())));
 		}
 		return null;
 	}
 
 	/** Why the faction cannot be in a coalition against the target, or null when it can. */
-	static String targetBlock(Faction faction, Faction target) {
+	static Reply targetBlock(Faction faction, Faction target) {
 		if (faction.getId().equalsIgnoreCase(target.getId())) {
-			return "§cA coalition cannot target one of its own members.";
+			return Reply.of("coalition.target-member");
 		}
-		if (!isIndependent(target)) return "§cA coalition can only target an independent faction.";
+		if (!isIndependent(target)) return Reply.of("coalition.target-not-independent");
 		if (RelationManager.isAlly(faction, target) || RelationManager.isAlly(target, faction)) {
-			return "§c" + faction.getName() + " §cand " + target.getName() + " §care allies.";
+			return Reply.of("coalition.target-ally", "faction", Texts.name(faction.getName()), "target", Texts.name(target.getName()));
 		}
 		if (RelationManager.hasNonAggressionPact(faction, target)) {
-			return "§c" + faction.getName() + " §chas a treaty with " + target.getName() + " §cthat forbids war.";
+			return Reply.of("coalition.target-treaty", "faction", Texts.name(faction.getName()), "target", Texts.name(target.getName()));
 		}
 		if (TruceService.hasTruce(faction, target)) {
-			return "§c" + faction.getName() + " §chas a truce with " + target.getName() + "§c.";
+			return Reply.of("coalition.target-truce", "faction", Texts.name(faction.getName()), "target", Texts.name(target.getName()));
 		}
 		return null;
 	}
@@ -191,7 +198,7 @@ public final class CoalitionService {
 	 * A coalition may only be aimed at a realm at least as strong as its strongest member,
 	 * so it stays a tool against a dominant realm rather than for piling on a weak one.
 	 */
-	static String gateBlock(Collection<Faction> members, Faction target) {
+	static Reply gateBlock(Collection<Faction> members, Faction target) {
 		Faction strongest = null;
 		double most = -1;
 		for (Faction member : members) {
@@ -203,39 +210,38 @@ public final class CoalitionService {
 		}
 		double targetRealm = CoalitionCost.realmPrestige(target);
 		if (strongest == null || targetRealm >= CoalitionSettings.gateRatio * most) return null;
-		return "§c" + target.getName() + " §cis not strong enough to be a coalition target: its realm prestige ("
-				+ Math.round(targetRealm) + ") must be at least that of the strongest member, "
-				+ strongest.getName() + " §c(" + Math.round(most) + ").";
+		return Reply.of("coalition.target-too-weak", "target", Texts.name(target.getName()), "prestige", Math.round(targetRealm),
+				"strongest", Texts.name(strongest.getName()), "strongest-prestige", Math.round(most));
 	}
 
 	/** Why the two may not ally while one is in a coalition aimed at the other, or null when they may. */
-	public static String allianceBlock(Faction a, Faction b) {
+	public static Reply allianceBlock(Faction a, Faction b) {
 		Coalition ofA = of(a);
 		Coalition ofB = of(b);
 		if ((ofA != null && ofA.isTarget(b.getId())) || (ofB != null && ofB.isTarget(a.getId()))) {
-			return "§cYou cannot ally a faction your coalition is aimed at, or one in a coalition aimed at you.";
+			return Reply.of("coalition.no-alliance");
 		}
 		return null;
 	}
 
-	private static String capacityBlock(Faction faction, boolean leader) {
+	private static Reply capacityBlock(Faction faction, boolean leader) {
 		double cost = CoalitionCost.cost(faction, leader);
 		double available = faction.getDiplomacyHandler().getAvailableCapacity();
 		if (available >= cost) return null;
-		return "§c" + faction.getName() + " §cneeds " + Math.round(cost)
-				+ " free diplomatic capacity for a coalition seat (has " + Math.round(available) + ").";
+		return Reply.of("coalition.no-capacity", "faction", Texts.name(faction.getName()), "cost", Math.round(cost),
+				"free", Math.round(available));
 	}
 
-	private static String nameBlock(String raw) {
+	private static Reply nameBlock(String raw) {
 		String plain = raw == null ? "" : plainName(raw);
 		if (plain.length() < CoalitionSettings.nameMinLength || plain.length() > CoalitionSettings.nameMaxLength) {
-			return "§cA coalition name must be " + CoalitionSettings.nameMinLength + " to "
-					+ CoalitionSettings.nameMaxLength + " characters long.";
+			return Reply.of("coalition.name-length", "min", CoalitionSettings.nameMinLength,
+					"max", CoalitionSettings.nameMaxLength);
 		}
 		if (!ALLOWED.matcher(plain).matches()) {
-			return "§cA coalition name may only use letters, numbers, spaces, apostrophes and hyphens.";
+			return Reply.of("coalition.name-characters");
 		}
-		if (byName(plain) != null) return "§cThere is already a coalition with that name.";
+		if (byName(plain) != null) return Reply.of("coalition.name-taken");
 		return null;
 	}
 
@@ -248,7 +254,7 @@ public final class CoalitionService {
 
 	public static Result create(Faction creator, String name, Faction target) {
 		if (!CoalitionSettings.enabled) return Result.fail(DISABLED);
-		String block = membershipBlock(creator);
+		Reply block = membershipBlock(creator);
 		if (block == null) block = nameBlock(name);
 		if (block == null && target == null) block = NO_FACTION;
 		if (block == null) block = targetBlock(creator, target);
@@ -261,9 +267,8 @@ public final class CoalitionService {
 		CoalitionRegistry.add(coalition);
 		CoalitionRegistry.save();
 		LogManager.relations("COALITION CREATE %s by %s against %s", coalition.getId(), creator.getId(), target.getId());
-		notifyFaction(target, "§c" + creator.getName() + " §chas formed the " + displayName(coalition)
-				+ " §ccoalition against you.");
-		return Result.ok("§aFormed the " + displayName(coalition) + " §acoalition against " + target.getName() + "§a.");
+		notifyFaction(target, Reply.of("coalition.formed-against-you", "faction", Texts.name(creator.getName()), "coalition", shown(coalition)));
+		return Result.ok(Reply.of("coalition.formed", "coalition", shown(coalition), "target", Texts.name(target.getName())));
 	}
 
 	public static Result invite(Faction leader, Faction invitee) {
@@ -271,44 +276,46 @@ public final class CoalitionService {
 		Coalition coalition = ledBy(leader);
 		if (coalition == null) return Result.fail(of(leader) == null ? NOT_IN_COALITION : NOT_LEADER);
 		if (invitee == null) return Result.fail(NO_FACTION);
-		if (coalition.isMember(invitee.getId())) return Result.fail("§cThat faction is already in your coalition.");
-		if (coalition.isTarget(invitee.getId())) return Result.fail("§cYou cannot invite your coalition's target.");
-		if (!isIndependent(invitee)) return Result.fail("§cOnly independent factions can be in a coalition.");
-		if (of(invitee) != null) return Result.fail("§c" + invitee.getName() + " §cis already in a coalition.");
+		if (coalition.isMember(invitee.getId())) return Result.fail(Reply.of("coalition.already-member"));
+		if (coalition.isTarget(invitee.getId())) return Result.fail(Reply.of("coalition.invite-target"));
+		if (!isIndependent(invitee)) return Result.fail(Reply.of("coalition.independent-only"));
+		if (of(invitee) != null) return Result.fail(Reply.of("coalition.already-in-one", "faction", Texts.name(invitee.getName())));
 		coalition.invite(invitee.getId(), CoalitionRegistry.now() + CoalitionSettings.days(CoalitionSettings.inviteExpiryDays));
 		CoalitionRegistry.save();
 		Faction target = target(coalition);
-		notifyFaction(invitee, "§e" + leader.getName() + " §einvites you to join the " + displayName(coalition)
-				+ " §ecoalition against " + (target == null ? "its target" : target.getName())
-				+ "§e. Type §a/coalition join " + plainName(coalition.getName()) + " §eto accept.");
-		return Result.ok("§aInvited " + invitee.getName() + " §ato the coalition.");
+		notifyFaction(invitee, target == null
+				? Reply.of("coalition.invited-no-target", "faction", Texts.name(leader.getName()), "coalition", shown(coalition),
+						"name", plainName(coalition.getName()))
+				: Reply.of("coalition.invited", "faction", Texts.name(leader.getName()), "coalition", shown(coalition),
+						"target", Texts.name(target.getName()), "name", plainName(coalition.getName())));
+		return Result.ok(Reply.of("coalition.invite-sent", "faction", Texts.name(invitee.getName())));
 	}
 
 	public static Result join(Faction joiner, Coalition coalition) {
 		if (!CoalitionSettings.enabled) return Result.fail(DISABLED);
 		if (coalition == null) return Result.fail(NO_COALITION);
 		if (!coalition.isInvited(joiner.getId(), CoalitionRegistry.now())) {
-			return Result.fail("§cYou have not been invited to that coalition.");
+			return Result.fail(Reply.of("coalition.not-invited"));
 		}
-		String block = admit(joiner, coalition);
-		return block != null ? Result.fail(block) : Result.ok("§aYou joined the " + displayName(coalition) + " §acoalition.");
+		Reply block = admit(joiner, coalition);
+		return block != null ? Result.fail(block) : Result.ok(Reply.of("coalition.joined-yours", "coalition", shown(coalition)));
 	}
 
 	/** Staff add a faction as if it had accepted an invite; every other joining rule applies. */
 	public static Result adminAdd(Coalition coalition, Faction joiner) {
 		if (!CoalitionSettings.enabled) return Result.fail(DISABLED);
 		if (joiner == null) return Result.fail(NO_FACTION);
-		String block = admit(joiner, coalition);
+		Reply block = admit(joiner, coalition);
 		if (block != null) return Result.fail(block);
-		notifyFaction(joiner, "§aStaff added you to the " + displayName(coalition) + " §acoalition.");
-		return Result.ok("§aAdded " + joiner.getName() + " §ato the " + displayName(coalition) + " §acoalition.");
+		notifyFaction(joiner, Reply.of("coalition.staff-added", "coalition", shown(coalition)));
+		return Result.ok(Reply.of("coalition.admin.added", "faction", Texts.name(joiner.getName()), "coalition", shown(coalition)));
 	}
 
 	/** Adds the faction once the join rules allow it; returns why not otherwise. */
-	private static String admit(Faction joiner, Coalition coalition) {
-		String block = membershipBlock(joiner);
+	private static Reply admit(Faction joiner, Coalition coalition) {
+		Reply block = membershipBlock(joiner);
 		Faction target = target(coalition);
-		if (block == null && (target == null || targetLost(coalition))) block = "§cThat coalition has lost its target.";
+		if (block == null && (target == null || targetLost(coalition))) block = Reply.of("coalition.target-lost-join");
 		if (block == null) block = targetBlock(joiner, target);
 		List<Faction> members = members(coalition);
 		if (block == null) {
@@ -318,7 +325,7 @@ public final class CoalitionService {
 		}
 		if (block == null) block = capacityBlock(joiner, false);
 		if (block != null) return block;
-		notifyMembers(coalition, "§a" + joiner.getName() + " §ajoined the " + displayName(coalition) + " §acoalition.");
+		notifyMembers(coalition, Reply.of("coalition.joined", "faction", Texts.name(joiner.getName()), "coalition", shown(coalition)));
 		coalition.addMember(joiner.getId(), CoalitionRegistry.now());
 		coalition.setSingleMemberSince(null);
 		CoalitionRegistry.save();
@@ -329,45 +336,45 @@ public final class CoalitionService {
 		Coalition coalition = of(member);
 		if (coalition == null) return Result.fail(NOT_IN_COALITION);
 		if (CoalitionWars.joinedThroughCoalition(member)) {
-			return Result.fail("§cYou cannot leave while fighting in a war you joined through the coalition.");
+			return Result.fail(Reply.of("coalition.leave-at-war"));
 		}
 		removeMember(coalition, member, true);
-		notifyMembers(coalition, "§7" + member.getName() + " §7left the " + displayName(coalition) + " §7coalition.");
-		return Result.ok("§7You left the " + displayName(coalition) + " §7coalition.");
+		notifyMembers(coalition, Reply.of("coalition.left", "faction", Texts.name(member.getName()), "coalition", shown(coalition)));
+		return Result.ok(Reply.of("coalition.left-yours", "coalition", shown(coalition)));
 	}
 
 	public static Result kick(Faction leader, Faction member) {
 		Coalition coalition = ledBy(leader);
 		if (coalition == null) return Result.fail(of(leader) == null ? NOT_IN_COALITION : NOT_LEADER);
-		if (member == null || !coalition.isMember(member.getId())) return Result.fail("§cThat faction is not in your coalition.");
-		if (coalition.isLeader(member.getId())) return Result.fail("§cYou cannot remove yourself. Leave or disband instead.");
+		if (member == null || !coalition.isMember(member.getId())) return Result.fail(Reply.of("coalition.not-a-member"));
+		if (coalition.isLeader(member.getId())) return Result.fail(Reply.of("coalition.kick-self"));
 		removeMember(coalition, member, true);
-		notifyFaction(member, "§cYou were removed from the " + displayName(coalition) + " §ccoalition.");
-		notifyMembers(coalition, "§7" + member.getName() + " §7was removed from the coalition.");
-		return Result.ok("§7Removed " + member.getName() + " §7from the coalition.");
+		notifyFaction(member, Reply.of("coalition.removed-you", "coalition", shown(coalition)));
+		notifyMembers(coalition, Reply.of("coalition.removed", "faction", Texts.name(member.getName())));
+		return Result.ok(Reply.of("coalition.kicked", "faction", Texts.name(member.getName())));
 	}
 
 	public static Result transferLeadership(Faction leader, Faction member) {
 		Coalition coalition = ledBy(leader);
 		if (coalition == null) return Result.fail(of(leader) == null ? NOT_IN_COALITION : NOT_LEADER);
-		if (member == null || !coalition.isMember(member.getId())) return Result.fail("§cThat faction is not in your coalition.");
-		if (coalition.isLeader(member.getId())) return Result.fail("§cYou already lead the coalition.");
+		if (member == null || !coalition.isMember(member.getId())) return Result.fail(Reply.of("coalition.not-a-member"));
+		if (coalition.isLeader(member.getId())) return Result.fail(Reply.of("coalition.already-leader"));
 		setLeader(coalition, member);
-		return Result.ok("§a" + member.getName() + " §anow leads the coalition.");
+		return Result.ok(Reply.of("coalition.leader-set", "faction", Texts.name(member.getName())));
 	}
 
 	public static Result retarget(Faction leader, Faction target) {
 		if (!CoalitionSettings.enabled) return Result.fail(DISABLED);
 		Coalition coalition = ledBy(leader);
 		if (coalition == null) return Result.fail(of(leader) == null ? NOT_IN_COALITION : NOT_LEADER);
-		if (!targetLost(coalition)) return Result.fail("§cYou can only choose a new target after losing the old one.");
+		if (!targetLost(coalition)) return Result.fail(Reply.of("coalition.target-not-lost"));
 		if (target == null) return Result.fail(NO_FACTION);
 		List<Faction> members = members(coalition);
 		for (Faction member : members) {
-			String block = targetBlock(member, target);
+			Reply block = targetBlock(member, target);
 			if (block != null) return Result.fail(block);
 		}
-		String gate = gateBlock(members, target);
+		Reply gate = gateBlock(members, target);
 		if (gate != null) return Result.fail(gate);
 		coalition.setTargetId(target.getId());
 		coalition.setTargetLostAt(null);
@@ -375,30 +382,30 @@ public final class CoalitionService {
 		// The offensive code was approved for the old target.
 		coalition.setOffensive(false);
 		CoalitionRegistry.save();
-		notifyMembers(coalition, "§eThe " + displayName(coalition) + " §ecoalition now targets " + target.getName() + "§e.");
-		notifyFaction(target, "§cThe " + displayName(coalition) + " §ccoalition is now aimed at you.");
-		return Result.ok("§aThe coalition now targets " + target.getName() + "§a.");
+		notifyMembers(coalition, Reply.of("coalition.target-changed", "coalition", shown(coalition), "target", Texts.name(target.getName())));
+		notifyFaction(target, Reply.of("coalition.aimed-at-you", "coalition", shown(coalition)));
+		return Result.ok(Reply.of("coalition.target-set", "target", Texts.name(target.getName())));
 	}
 
 	public static Result disband(Faction leader) {
 		Coalition coalition = ledBy(leader);
 		if (coalition == null) return Result.fail(of(leader) == null ? NOT_IN_COALITION : NOT_LEADER);
 		if (CoalitionWars.activeCoalitionWar(coalition)) {
-			return Result.fail("§cYou cannot disband the coalition while one of its wars is running.");
+			return Result.fail(Reply.of("coalition.disband-at-war"));
 		}
-		dissolve(coalition, "§7The " + displayName(coalition) + " §7coalition was disbanded by its leader.", true);
-		return Result.ok("§7Disbanded the coalition.");
+		dissolve(coalition, Reply.of("coalition.disbanded-by-leader", "coalition", shown(coalition)), true);
+		return Result.ok(Reply.of("coalition.disbanded"));
 	}
 
 	public static Result setBanner(Faction leader, ItemStack held) {
 		Coalition coalition = ledBy(leader);
 		if (coalition == null) return Result.fail(of(leader) == null ? NOT_IN_COALITION : NOT_LEADER);
 		if (held == null || !held.getType().toString().endsWith("_BANNER")) {
-			return Result.fail("§cHold a banner in your main hand.");
+			return Result.fail(Reply.of("coalition.hold-banner"));
 		}
 		coalition.setBannerPatterns(BannerPatterns.fromItem(held));
 		CoalitionRegistry.save();
-		return Result.ok("§aCoalition banner changed.");
+		return Result.ok(Reply.of("coalition.banner-set"));
 	}
 
 	public static Result resetBanner(Faction leader) {
@@ -406,7 +413,7 @@ public final class CoalitionService {
 		if (coalition == null) return Result.fail(of(leader) == null ? NOT_IN_COALITION : NOT_LEADER);
 		coalition.setBannerPatterns(null);
 		CoalitionRegistry.save();
-		return Result.ok("§aThe coalition shows its leader's banner again.");
+		return Result.ok(Reply.of("coalition.banner-reset"));
 	}
 
 	/** {@code R,G,B} for the website map, or {@code reset} to use the leader's colour again. */
@@ -416,48 +423,49 @@ public final class CoalitionService {
 		if (rgb.equalsIgnoreCase("reset")) {
 			coalition.setRgb(null);
 			CoalitionRegistry.save();
-			return Result.ok("§aThe coalition uses its leader's colour on the map again.");
+			return Result.ok(Reply.of("coalition.colour-reset"));
 		}
-		String error = switch (FactionManager.validateRGB(rgb)) {
+		Reply error = switch (FactionManager.validateRGB(rgb)) {
 			case 0 -> null;
-			case 2 -> "§cRGB values must be numbers (e.g. 128,128,128)";
-			case 3 -> "§cEach RGB value must be between 0 and 255";
-			case 4 -> "§c0,0,0 is reserved for unclaimed land; pick another colour";
-			default -> "§cInvalid format. Use: R,G,B (e.g. 255,0,0)";
+			case 2 -> Reply.of("common.colour-not-a-number");
+			case 3 -> Reply.of("common.colour-out-of-range");
+			case 4 -> Reply.of("common.colour-reserved");
+			default -> Reply.of("common.colour-format");
 		};
 		if (error != null) return Result.fail(error);
 		coalition.setRgb(rgb.replace(" ", ""));
 		CoalitionRegistry.save();
-		return Result.ok("§aCoalition map colour set to " + coalition.getRgb() + ".");
+		return Result.ok(Reply.of("coalition.colour-set", "colour", coalition.getRgb()));
 	}
 
 	/** Set by a redeemed offensive code or by staff. */
 	public static void setOffensive(Coalition coalition, boolean offensive) {
 		coalition.setOffensive(offensive);
 		CoalitionRegistry.save();
-		String state = offensive ? "§cis now offensive" : "§eis now defensive";
-		notifyMembers(coalition, "§eThe " + displayName(coalition) + " §ecoalition " + state + "§e.");
+		notifyMembers(coalition, offensive ? Reply.of("coalition.offensive", "coalition", shown(coalition))
+				: Reply.of("coalition.defensive", "coalition", shown(coalition)));
 		Faction target = target(coalition);
-		if (target != null) notifyFaction(target, "§eThe " + displayName(coalition) + " §ecoalition against you " + state + "§e.");
+		if (target != null) notifyFaction(target, offensive ? Reply.of("coalition.offensive-against-you", "coalition", shown(coalition))
+				: Reply.of("coalition.defensive-against-you", "coalition", shown(coalition)));
 	}
 
 	// ---- Staff actions ----
 
 	public static void adminDisband(Coalition coalition) {
-		dissolve(coalition, "§7The " + displayName(coalition) + " §7coalition was disbanded by staff.", false);
+		dissolve(coalition, Reply.of("coalition.disbanded-by-staff", "coalition", shown(coalition)), false);
 	}
 
 	public static Result adminKick(Coalition coalition, Faction member) {
-		if (member == null || !coalition.isMember(member.getId())) return Result.fail("§cThat faction is not in the coalition.");
+		if (member == null || !coalition.isMember(member.getId())) return Result.fail(Reply.of("coalition.admin.not-a-member"));
 		removeMember(coalition, member, false);
-		notifyFaction(member, "§cStaff removed you from the " + displayName(coalition) + " §ccoalition.");
-		return Result.ok("§7Removed " + member.getName() + " §7from " + displayName(coalition) + "§7.");
+		notifyFaction(member, Reply.of("coalition.staff-removed", "coalition", shown(coalition)));
+		return Result.ok(Reply.of("coalition.admin.removed", "faction", Texts.name(member.getName()), "coalition", shown(coalition)));
 	}
 
 	public static Result adminSetLeader(Coalition coalition, Faction member) {
-		if (member == null || !coalition.isMember(member.getId())) return Result.fail("§cThat faction is not in the coalition.");
+		if (member == null || !coalition.isMember(member.getId())) return Result.fail(Reply.of("coalition.admin.not-a-member"));
 		setLeader(coalition, member);
-		return Result.ok("§a" + member.getName() + " §anow leads " + displayName(coalition) + "§a.");
+		return Result.ok(Reply.of("coalition.admin.leader-set", "faction", Texts.name(member.getName()), "coalition", shown(coalition)));
 	}
 
 	// ---- Lifecycle ----
@@ -510,8 +518,7 @@ public final class CoalitionService {
 			coalition.removeMember(id);
 			changed = true;
 			String name = member == null ? id : member.getName();
-			notifyMembers(coalition, "§7" + name + " §7is no longer independent and left the "
-					+ displayName(coalition) + " §7coalition.");
+			notifyMembers(coalition, Reply.of("coalition.lost-independence", "faction", Texts.name(name), "coalition", shown(coalition)));
 		}
 		if (coalition.getMembers().isEmpty()) {
 			dissolve(coalition, null, false);
@@ -533,14 +540,14 @@ public final class CoalitionService {
 		if (!valid && coalition.getTargetLostAt() == null) {
 			coalition.setTargetLostAt(now);
 			coalition.setTargetLossPausedMillis(0);
-			notifyMembers(coalition, "§cThe " + displayName(coalition) + " §ccoalition has lost its target. The leader has "
-					+ CoalitionSettings.targetLossDays + " days to choose a new one with §e/coalition target§c, or it disbands.");
+			notifyMembers(coalition, Reply.of("coalition.target-lost", "coalition", shown(coalition),
+					"days", CoalitionSettings.targetLossDays));
 			return true;
 		}
 		if (valid && coalition.getTargetLostAt() != null) {
 			coalition.setTargetLostAt(null);
 			coalition.setTargetLossPausedMillis(0);
-			notifyMembers(coalition, "§a" + target.getName() + " §ais independent again and remains the coalition's target.");
+			notifyMembers(coalition, Reply.of("coalition.target-back", "target", Texts.name(target.getName())));
 			return true;
 		}
 		if (coalition.getTargetLostAt() == null) return false;
@@ -549,7 +556,7 @@ public final class CoalitionService {
 			return true;
 		}
 		if (targetLossRemaining(coalition).isZero()) {
-			dissolve(coalition, "§cThe " + displayName(coalition) + " §ccoalition disbanded: it found no new target in time.", false);
+			dissolve(coalition, Reply.of("coalition.disbanded-no-target", "coalition", shown(coalition)), false);
 			return true;
 		}
 		return false;
@@ -566,7 +573,7 @@ public final class CoalitionService {
 			return true;
 		}
 		if (now < coalition.getSingleMemberSince() + CoalitionSettings.days(CoalitionSettings.singleMemberDays)) return false;
-		dissolve(coalition, "§cThe " + displayName(coalition) + " §ccoalition disbanded: no other faction joined it.", false);
+		dissolve(coalition, Reply.of("coalition.disbanded-alone", "coalition", shown(coalition)), false);
 		return true;
 	}
 
@@ -597,10 +604,10 @@ public final class CoalitionService {
 	private static void setLeader(Coalition coalition, Faction member) {
 		coalition.setLeaderId(member.getId());
 		CoalitionRegistry.save();
-		notifyMembers(coalition, "§e" + member.getName() + " §enow leads the " + displayName(coalition) + " §ecoalition.");
+		notifyMembers(coalition, Reply.of("coalition.new-leader", "faction", Texts.name(member.getName()), "coalition", shown(coalition)));
 	}
 
-	private static void dissolve(Coalition coalition, String message, boolean cooldown) {
+	private static void dissolve(Coalition coalition, Reply message, boolean cooldown) {
 		CoalitionRegistry.remove(coalition);
 		long until = CoalitionRegistry.now() + CoalitionSettings.days(CoalitionSettings.leaveCooldownDays);
 		for (String id : coalition.getMemberIds()) {
@@ -613,16 +620,16 @@ public final class CoalitionService {
 
 	// ---- Messages ----
 
-	public static void notifyMembers(Coalition coalition, String message) {
+	public static void notifyMembers(Coalition coalition, Reply message) {
 		for (Faction member : members(coalition)) notifyFaction(member, message);
 	}
 
 	/** Sends the message to every online member of the faction. */
-	public static void notifyFaction(Faction faction, String message) {
+	public static void notifyFaction(Faction faction, Reply message) {
 		if (faction == null) return;
 		for (String member : faction.getMembers()) {
 			Player player = Members.player(member);
-			if (player != null && player.isOnline()) player.sendMessage(message);
+			if (player != null && player.isOnline()) message.send(player);
 		}
 	}
 

@@ -22,6 +22,7 @@ import net.tfminecraft.simplefactions.managers.inventory.ContractCreator;
 import net.tfminecraft.simplefactions.mercenary.MercenaryResult;
 import net.tfminecraft.simplefactions.mercenary.company.CompanyFixture;
 import net.tfminecraft.simplefactions.mercenary.company.MercenaryCompany;
+import net.tfminecraft.simplefactions.testsupport.Said;
 
 /**
  * A signed contract keeps its prices and end date. Only the slot count moves,
@@ -69,7 +70,7 @@ class SlotAmendmentTest {
     void anIncreaseHoldsTheExtraSlotsUntilTheHirerAccepts() {
         MercenaryContract contract = active(2);
         MercenaryResult offered = propose(contract, 4);
-        assertTrue(offered.ok(), offered.message());
+        assertTrue(offered.ok(), Said.text(offered.message()));
 
         assertEquals(2, contract.getSlots(), "the signed count stays until acceptance");
         assertEquals(4, contract.heldSlots(now));
@@ -86,7 +87,7 @@ class SlotAmendmentTest {
         assertEquals(1, SlotReservations.remaining(fixture.company, now, now + 7 * DAY));
         ContractHandler.Offer other = handler.offer(
                 fixture.hirer, ContractKind.MERCENARY, ContractFixture.validTerms(1), now);
-        assertTrue(other.ok(), other.message());
+        assertTrue(other.ok(), Said.text(other.message()));
     }
 
     @Test
@@ -94,16 +95,16 @@ class SlotAmendmentTest {
         MercenaryContract contract = active(2);
         MercenaryResult same = propose(contract, 2);
         assertFalse(same.ok());
-        assertTrue(same.message().contains("already hires"));
+        assertTrue(Said.text(same.message()).contains("already hires"));
 
         assertTrue(propose(contract, 3).ok());
         MercenaryResult again = propose(contract, 4);
         assertFalse(again.ok());
-        assertTrue(again.message().contains("already waiting"));
+        assertTrue(Said.text(again.message()).contains("already waiting"));
 
         MercenaryResult stranger = handler.proposeSlots(contract.getId(), "Stranger", 1, now);
         assertFalse(stranger.ok());
-        assertTrue(stranger.message().contains("guild leader"));
+        assertTrue(Said.text(stranger.message()).contains("guild leader"));
     }
 
     @Test
@@ -111,7 +112,7 @@ class SlotAmendmentTest {
         MercenaryContract contract = fixture.offer(ContractFixture.validTerms(2), now);
         MercenaryResult result = propose(contract, 3);
         assertFalse(result.ok());
-        assertTrue(result.message().contains("active"));
+        assertTrue(Said.text(result.message()).contains("active"));
     }
 
     @Test
@@ -119,11 +120,11 @@ class SlotAmendmentTest {
         MercenaryContract contract = active(2);
         MercenaryResult zero = propose(contract, 0);
         assertFalse(zero.ok());
-        assertTrue(zero.message().contains("at least one"));
+        assertTrue(Said.text(zero.message()).contains("at least one"));
 
         MercenaryResult tooMany = propose(contract, 5);
         assertFalse(tooMany.ok());
-        assertTrue(tooMany.message().contains("free"));
+        assertTrue(Said.text(tooMany.message()).contains("free"));
         assertNull(contract.getPendingSlots(now));
     }
 
@@ -140,7 +141,7 @@ class SlotAmendmentTest {
         assertTrue(propose(contract, 4).ok());
 
         MercenaryResult accepted = handler.acceptSlots(contract.getId(), fixture.hirer, "Chancellor", now);
-        assertTrue(accepted.ok(), accepted.message());
+        assertTrue(accepted.ok(), Said.text(accepted.message()));
 
         assertEquals(4, contract.getSlots());
         assertEquals(40.0, contract.getDailyPrice());
@@ -173,7 +174,7 @@ class SlotAmendmentTest {
 
         MercenaryResult blocked = handler.acceptSlots(contract.getId(), fixture.hirer, "Chancellor", now);
         assertFalse(blocked.ok());
-        assertTrue(blocked.message().contains("battle"));
+        assertTrue(Said.text(blocked.message()).contains("battle"));
         assertEquals(2, contract.getSlots());
         assertEquals(4, contract.getPendingSlots(now));
 
@@ -189,7 +190,7 @@ class SlotAmendmentTest {
 
         MercenaryResult stranger = handler.acceptSlots(contract.getId(), fixture.hirer, "Stranger", now);
         assertFalse(stranger.ok());
-        assertTrue(stranger.message().contains("government"));
+        assertTrue(Said.text(stranger.message()).contains("government"));
         assertEquals(2, contract.getSlots());
 
         MercenaryResult declined = handler.declineSlots(contract.getId(), fixture.hirer, "Stranger", now);

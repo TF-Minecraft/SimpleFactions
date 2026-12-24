@@ -97,7 +97,7 @@ class StaffJoinsTest {
 	@Test
 	void guildJoinsRefuseTheBaseGuildAClosingRealmAndUnknownCharacters() {
 		when(guild.isBase()).thenReturn(true);
-		assertEquals("§cThis is the base guild, use /faction forcejoin instead", StaffJoins.guild(guild, "Bob"));
+		Said.refusal("This is the base guild, use /faction forcejoin instead", StaffJoins.guild(guild, "Bob"));
 		when(guild.isBase()).thenReturn(false);
 		GuildHandler handler = mock(GuildHandler.class);
 		Guild main = mock(Guild.class);
@@ -113,7 +113,7 @@ class StaffJoinsTest {
 		members.when(() -> Members.info("Unknown")).thenReturn(Optional.empty());
 		assertEquals(StaffJoins.noMatch("Unknown"), StaffJoins.guild(guild, "Unknown"));
 		when(guild.isMember("Bob")).thenReturn(true);
-		assertEquals("§cBob §cis already in Merchants", StaffJoins.guild(guild, "Bob"));
+		Said.refusal("Bob is already in Merchants", StaffJoins.guild(guild, "Bob"));
 		verify(guild, never()).addMember(anyString());
 	}
 
@@ -124,23 +124,25 @@ class StaffJoinsTest {
 		Faction other = mock(Faction.class);
 		when(other.getName()).thenReturn("Other");
 		when(current.getFaction()).thenReturn(other);
-		assertEquals("§cBob §cbelongs to Other§c, another faction", StaffJoins.guild(guild, "Bob"));
+		Said.refusal("Bob belongs to Other, another faction", StaffJoins.guild(guild, "Bob"));
 		when(current.getFaction()).thenReturn(realm);
 		when(current.getName()).thenReturn("Smiths");
-		assertEquals("§cBob §cis already in the guild Smiths", StaffJoins.guild(guild, "Bob"));
+		Said.refusal("Bob is already in the guild Smiths", StaffJoins.guild(guild, "Bob"));
 		when(current.isBase()).thenReturn(true);
 		when(current.isLeader("Bob")).thenReturn(true);
-		assertEquals("§cBob §cleads the faction and cannot join a guild", StaffJoins.guild(guild, "Bob"));
+		Said.refusal("Bob leads the faction and cannot join a guild", StaffJoins.guild(guild, "Bob"));
 		verify(guild, never()).addMember(anyString());
 	}
 
 	@Test
 	void guildJoinsAddTheCharacterAndTellTheGuild() {
-		assertEquals("§aAdded Bob §ato Merchants", StaffJoins.guild(guild, "Bob"));
+		assertEquals("Added Bob to Merchants", Said.text(StaffJoins.guild(guild, "Bob")));
 		verify(guild).addMember("Bob");
 		verify(realm).updatePrestige();
-		verify(bob).sendMessage("§aStaff added you to the guild Merchants");
-		verify(carl, never()).sendMessage(anyString());
+		Said.worked(bob, "Staff added you to the guild Merchants");
+		Said.total(1, bob);
+		Said.nothing(carl);
+		Said.clear();
 
 		Guild base = mock(Guild.class);
 		when(base.getFaction()).thenReturn(realm);
@@ -148,10 +150,12 @@ class StaffJoinsTest {
 		factions.when(() -> FactionManager.getGuildByMember("Bob")).thenReturn(base);
 		// Carl is in the realm's base guild, not in Merchants, and still hears of it.
 		when(realm.getMembers()).thenReturn(List.of("Bob", "Carl"));
-		assertEquals("§aAdded Bob §ato Merchants", StaffJoins.guild(guild, "Bob"));
-		verify(carl).sendMessage("§aBob joined the guild Merchants§a!");
-		verify(bob, never()).sendMessage("§aBob joined the guild Merchants§a!");
-		verify(stranger, never()).sendMessage(anyString());
+		assertEquals("Added Bob to Merchants", Said.text(StaffJoins.guild(guild, "Bob")));
+		Said.told(carl, "Bob joined the guild Merchants!");
+		Said.total(1, carl);
+		Said.worked(bob, "Staff added you to the guild Merchants");
+		Said.total(1, bob);
+		Said.nothing(stranger);
 	}
 
 	@Test
@@ -162,20 +166,20 @@ class StaffJoinsTest {
 			when(company.getLeader()).thenReturn("Carl");
 			assertEquals(StaffJoins.noMatch("Nobody"), StaffJoins.company(company, "Nobody"));
 			MercenaryEligibility.setProbe(member -> MercenaryEligibility.Status.INELIGIBLE);
-			assertEquals("§cBob §cdoes not have the mercenary trait, so cannot enlist", StaffJoins.company(company, "Bob"));
+			Said.refusal("Bob does not have the mercenary trait, so cannot enlist", StaffJoins.company(company, "Bob"));
 			MercenaryEligibility.setProbe(MercenaryEligibility.Probe.OPEN);
 			MercenaryCompany other = mock(MercenaryCompany.class);
 			when(other.getName()).thenReturn("Red Hand");
 			companies.when(() -> MercenaryCompanies.findByMember("Bob")).thenReturn(other);
-			assertEquals("§cBob §calready serves in Red Hand", StaffJoins.company(company, "Bob"));
+			Said.refusal("Bob already serves in Red Hand", StaffJoins.company(company, "Bob"));
 			companies.when(() -> MercenaryCompanies.findByMember("Bob")).thenReturn(null);
 			service.when(() -> MercenaryCompanyService.join(company, "Bob"))
-					.thenReturn(MercenaryResult.deny("Every slot is already filled."));
-			assertEquals("§cCannot enlist Bob: Every slot is already filled.", StaffJoins.company(company, "Bob"));
-			service.when(() -> MercenaryCompanyService.join(company, "Bob")).thenReturn(MercenaryResult.ok("Joined."));
-			assertEquals("§aEnlisted Bob §ain Black Lances", StaffJoins.company(company, "Bob"));
-			verify(bob).sendMessage("§aStaff enlisted you in Black Lances.");
-			verify(carl).sendMessage("§aBob signed on with the company.");
+					.thenReturn(MercenaryResult.deny(Reply.finished("Every slot is already filled.")));
+			Said.refusal("Cannot enlist Bob: Every slot is already filled.", StaffJoins.company(company, "Bob"));
+			service.when(() -> MercenaryCompanyService.join(company, "Bob")).thenReturn(MercenaryResult.ok(Reply.finished("Joined.")));
+			assertEquals("Enlisted Bob in Black Lances", Said.text(StaffJoins.company(company, "Bob")));
+			Said.worked(bob, "Staff enlisted you in Black Lances.");
+			Said.told(carl, "Bob signed on with the company.");
 		}
 	}
 
@@ -185,9 +189,9 @@ class StaffJoinsTest {
 			Warband warband = mock(Warband.class);
 			when(warband.getId()).thenReturn("vanguard");
 			UUID account = UUID.randomUUID();
-			Said.refusal(StaffJoins.noMatch("Nobody"), StaffJoins.warband(warband, "Nobody"));
+			Said.refusal(Said.text(StaffJoins.noMatch("Nobody")), StaffJoins.warband(warband, "Nobody"));
 			members.when(() -> Members.accountId("Bob")).thenReturn(Optional.empty());
-			Said.refusal(StaffJoins.noMatch("Bob"), StaffJoins.warband(warband, "Bob"));
+			Said.refusal(Said.text(StaffJoins.noMatch("Bob")), StaffJoins.warband(warband, "Bob"));
 			members.when(() -> Members.accountId("Bob")).thenReturn(Optional.of(account));
 			when(warband.hasMember(account)).thenReturn(true);
 			Said.refusal("Bob is already in vanguard", StaffJoins.warband(warband, "Bob"));

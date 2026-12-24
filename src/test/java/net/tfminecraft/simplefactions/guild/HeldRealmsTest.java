@@ -285,7 +285,7 @@ class HeldRealmsTest {
         assertEquals(ruler, realm.getLeader());
         assertTrue(main.isMember(ruler));
         assertFalse(HeldRealms.isHeld(realm));
-        verify(ada).sendMessage("§aYou lead " + realm.getName() + " §aagain.");
+        Said.worked(ada, "You lead " + realm.getName() + " again.");
     }
 
     @Test

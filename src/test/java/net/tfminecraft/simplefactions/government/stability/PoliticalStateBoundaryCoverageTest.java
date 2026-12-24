@@ -20,6 +20,7 @@ import net.tfminecraft.simplefactions.guild.branch.Branch;
 import net.tfminecraft.simplefactions.loaders.BranchLoader;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.testsupport.FactionDomainFixture;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 
@@ -193,7 +194,7 @@ class PoliticalStateBoundaryCoverageTest {
     assertNull(VotingBlock.furnitureId("iaf("));
     assertEquals("?", MovementJoinCopy.factionId(null));
     assertEquals("?", MovementJoinCopy.guildId(null));
-    assertTrue(MovementJoinCopy.backerSameRealm(false, null, null).contains("same realm"));
-    assertTrue(MovementJoinCopy.backerOwnFaction(true, null).contains("own movement"));
+    assertTrue(Said.text(MovementJoinCopy.backerSameRealm(false, null, null)).contains("same realm"));
+    assertTrue(Said.text(MovementJoinCopy.backerOwnFaction(true, null)).contains("own movement"));
   }
 }

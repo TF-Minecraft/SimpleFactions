@@ -9,6 +9,7 @@ import net.tfminecraft.simplefactions.managers.RequestManager;
 import net.tfminecraft.simplefactions.objects.request.MercenaryInviteRequest;
 import net.tfminecraft.simplefactions.objects.request.Request;
 import net.tfminecraft.simplefactions.mercenary.MercenaryResult;
+import net.tfminecraft.simplefactions.messages.Texts;
 
 /** Chat side of enlistment: invites, acceptance, and refusal. */
 public final class MercenaryInvites {
@@ -27,11 +28,11 @@ public final class MercenaryInvites {
         MercenaryResult check = MercenaryCompanyService
                 .canInvite(guild, Members.key(leader), targetKey);
         if (!check.ok()) {
-            leader.sendMessage("§c" + check.message());
+            check.message().send(leader);
             return;
         }
         if (targetKey == null) {
-            leader.sendMessage("§c" + target.getName() + " has no character to enlist.");
+            Texts.send(leader, "company.enlist.no-character", "player", target.getName());
             return;
         }
         MercenaryCompany company = guild.getCompany();
@@ -40,44 +41,44 @@ public final class MercenaryInvites {
         if (RequestManager.getRequest(target) != invitation) {
             return;
         }
-        leader.sendMessage("§aInvited " + Members.name(target) + " to " + company.getName() + ".");
-        target.sendMessage("§a" + Members.name(leader) + " offers you a slot in "
-                + company.getName() + ".");
-        target.sendMessage("§aType /company accept to sign on, or /company decline to refuse.");
+        Texts.send(leader, "company.enlist.invited", "player", Members.name(target), "company", Texts.name(company.getName()));
+        Texts.send(target, "company.enlist.you-are-invited",
+                "leader", Members.name(leader), "company", Texts.name(company.getName()));
+        Texts.send(target, "company.enlist.how-to-answer");
     }
 
     public static void accept(Player player) {
         MercenaryInviteRequest request = pending(player);
         if (request == null) {
-            player.sendMessage("§cYou have no company invite to accept.");
+            Texts.send(player, "company.enlist.none-to-accept");
             return;
         }
         MercenaryCompany company = request.getCompany();
         if (company.getGuild().getCompany() != company) {
             RequestManager.remove(player);
-            player.sendMessage("§cThat company invite has expired.");
+            Texts.send(player, "company.enlist.expired");
             return;
         }
         MercenaryResult result = MercenaryCompanyService.join(company, Members.key(player));
-        player.sendMessage((result.ok() ? "§a" : "§c") + result.message());
+        result.message().send(player);
         RequestManager.remove(player);
         if (!result.ok()) {
             return;
         }
         Members.online(request.getCompany().getLeader()).ifPresent(leaderPlayer ->
-                leaderPlayer.sendMessage("§a" + Members.name(player) + " signed on with the company."));
+                Texts.send(leaderPlayer, "company.member-joined", "player", Members.name(player)));
     }
 
     public static void decline(Player player) {
         MercenaryInviteRequest request = pending(player);
         if (request == null) {
-            player.sendMessage("§cYou have no company invite to decline.");
+            Texts.send(player, "company.enlist.none-to-decline");
             return;
         }
         RequestManager.remove(player);
-        player.sendMessage("§aYou turned down " + request.getCompany().getName() + ".");
+        Texts.send(player, "company.enlist.declined-yours", "company", Texts.name(request.getCompany().getName()));
         Members.online(request.getCompany().getLeader()).ifPresent(leaderPlayer ->
-                leaderPlayer.sendMessage("§c" + Members.name(player) + " turned down the company."));
+                Texts.send(leaderPlayer, "company.enlist.declined", "player", Members.name(player)));
     }
 
     private static MercenaryInviteRequest pending(Player player) {

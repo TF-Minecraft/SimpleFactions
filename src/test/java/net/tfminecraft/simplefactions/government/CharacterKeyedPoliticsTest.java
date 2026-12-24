@@ -34,6 +34,7 @@ import net.tfminecraft.simplefactions.guild.TestCharacters;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.testsupport.FactionDomainFixture;
 import net.tfminecraft.simplefactions.testsupport.PersistenceFilesFixture;
+import net.tfminecraft.simplefactions.testsupport.Said;
 
 /** Government, elections and movements store character keys and show character names. */
 class CharacterKeyedPoliticsTest {
@@ -172,7 +173,7 @@ class CharacterKeyedPoliticsTest {
         assertTrue(movement.isMember(zed));
         assertFalse(movement.quickJoinCheck(zedPlayer));
         assertTrue(String.join("\n", movement.getSupporters().getFormattedList()).contains("Zed Moor"));
-        assertTrue(MovementJoinCopy.alreadyCauseMember(true, zed).contains("Zed Moor"));
+        assertTrue(Said.text(MovementJoinCopy.alreadyCauseMember(true, zed)).contains("Zed Moor"));
 
         proposal.setTarget(zed);
         String book = pages(proposal.getAsBook());
@@ -187,22 +188,22 @@ class CharacterKeyedPoliticsTest {
         realm.getGovernment().startMovement(ash, proposal);
         Movement movement = realm.getGovernment().getMovementByLeader(ash);
 
-        assertTrue(MovementAdminService.listLines().getFirst().contains("leader: §fAsh Vale"));
+        assertTrue(Said.text(MovementAdminService.listLines().getFirst()).contains("leader: Ash Vale"));
         assertTrue(MovementAdminService.hostCitizenNames(movement).contains("Zed Moor"));
         assertTrue(MovementAdminService.wantedLeaderNames(movement).contains("Zed Moor"));
 
         MovementAdminService.Result missing = MovementAdminService.target(movement.getId(), "0", "Nobody Here");
         assertFalse(missing.ok());
         MovementAdminService.Result set = MovementAdminService.target(movement.getId(), "0", "zed moor");
-        assertTrue(set.ok(), set.message());
-        assertTrue(set.message().endsWith("to Zed Moor."));
+        assertTrue(set.ok(), Said.text(set.message()));
+        assertTrue(Said.text(set.message()).endsWith("to Zed Moor."));
         assertEquals(zed, proposal.getTarget());
 
         MovementAdminService.Result joined = MovementAdminService.joinSupporter(movement.getId(), "citizen", zed);
-        assertTrue(joined.ok(), joined.message());
+        assertTrue(joined.ok(), Said.text(joined.message()));
         realm.forceRemoveMember(zed);
         MovementAdminService.Result left = MovementAdminService.leaveSupporter(movement.getId(), "citizen", "Zed Moor");
-        assertTrue(left.ok(), left.message());
+        assertTrue(left.ok(), Said.text(left.message()));
         assertFalse(movement.getSupporters().getCitizens().contains(zed));
     }
 

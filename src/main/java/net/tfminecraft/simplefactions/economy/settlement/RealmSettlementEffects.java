@@ -12,6 +12,8 @@ import net.tfminecraft.simplefactions.database.JsonUtil;
 import net.tfminecraft.simplefactions.database.TimerData;
 import net.tfminecraft.simplefactions.guild.Guild;
 import net.tfminecraft.simplefactions.managers.FactionManager;
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.player.PlayerEconomyManager;
 import net.tfminecraft.simplefactions.player.income.PlayerCashflow;
@@ -60,12 +62,14 @@ public final class RealmSettlementEffects implements SettlementJournal.Effects {
             for (var current : faction.getInstallationHandler().getAll()) {
                 var after = saved.installations().stream().filter(i -> i.id.equals(current.getId())).findFirst().orElse(null);
                 if (after == null || after.level < current.getLevel()) {
-                    String text = "§c" + current.getKind().getDisplayName() + " §f" + current.getName()
-                            + (after == null ? " §chas been destroyed" : " §cdropped to level " + after.level)
-                            + " §7(unable to pay upkeep)";
+                    Reply text = after == null
+                            ? Reply.of("installation.unpaid-destroyed", "kind", current.getKind().getDisplayName(),
+                                    "installation", Texts.name(current.getName()))
+                            : Reply.of("installation.unpaid-dropped", "kind", current.getKind().getDisplayName(),
+                                    "installation", Texts.name(current.getName()), "level", after.level);
                     notices.add(() -> {
                         var leader = net.tfminecraft.simplefactions.identity.Members.player(faction.getLeader());
-                        if (leader != null) leader.sendMessage(text);
+                        if (leader != null) text.send(leader);
                     });
                 }
             }

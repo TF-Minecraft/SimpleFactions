@@ -22,6 +22,7 @@ import net.tfminecraft.simplefactions.mercenary.MercenaryResult;
 import net.tfminecraft.simplefactions.mercenary.company.MercenaryCompany;
 import net.tfminecraft.simplefactions.mercenary.contract.ContractBook;
 import net.tfminecraft.simplefactions.mercenary.contract.MercenaryContract;
+import net.tfminecraft.simplefactions.messages.Reply;
 
 /**
  * The company's contract ledger and one contract in detail. Accepting and
@@ -148,7 +149,7 @@ public class ContractView {
             for (ItemStack leftover : p.getInventory().addItem(ContractBook.draftBook(company)).values()) {
                 p.getWorld().dropItemNaturally(p.getLocation(), leftover);
             }
-            report(p, MercenaryResult.ok("Draft written. Fill in the terms and sign."));
+            report(p, MercenaryResult.ok(Reply.of("company.contract.draft-written")));
             return;
         }
         String id = contractId(e.getCurrentItem());
@@ -206,7 +207,7 @@ public class ContractView {
     }
 
     private static void report(Player p, MercenaryResult result) {
-        p.sendMessage((result.ok() ? "§a" : "§c") + result.message());
+        result.message().send(p);
         p.playSound(p, result.ok() ? Sound.BLOCK_NOTE_BLOCK_BIT : Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 1f);
     }
 

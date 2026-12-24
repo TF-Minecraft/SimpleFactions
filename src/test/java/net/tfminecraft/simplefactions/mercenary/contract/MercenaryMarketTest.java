@@ -27,6 +27,7 @@ import net.tfminecraft.simplefactions.mercenary.MercenaryResult;
 import net.tfminecraft.simplefactions.mercenary.company.MercenaryCompany;
 import net.tfminecraft.simplefactions.settlement.Settlement;
 import net.tfminecraft.simplefactions.settlement.handler.SettlementHandler;
+import net.tfminecraft.simplefactions.testsupport.Said;
 
 /**
  * The market: what it advertises and who is allowed to sign. Signing is local, so
@@ -139,19 +140,19 @@ class MercenaryMarketTest {
 
         MercenaryResult result = MercenaryMarket.isLocal(fixture.company, HALL_PROVINCE + 1);
         assertFalse(result.ok());
-        assertTrue(result.message().contains("Greenfort"), result.message());
-        assertTrue(result.message().contains("Hired Blades"));
+        assertTrue(Said.text(result.message()).contains("Greenfort"), Said.text(result.message()));
+        assertTrue(Said.text(result.message()).contains("Hired Blades"));
     }
 
     @Test
     void anUnresolvedOrProvincelessLocationIsRefusedDistinctly() {
         MercenaryResult unresolved = MercenaryMarket.isLocal(fixture.company, -2);
         assertFalse(unresolved.ok());
-        assertTrue(unresolved.message().contains("resolve"));
+        assertTrue(Said.text(unresolved.message()).contains("resolve"));
 
         MercenaryResult none = MercenaryMarket.isLocal(fixture.company, 0);
         assertFalse(none.ok());
-        assertTrue(none.message().contains("no province"));
+        assertTrue(Said.text(none.message()).contains("no province"));
     }
 
     @Test
@@ -159,7 +160,7 @@ class MercenaryMarketTest {
         when(fixture.host.guild.hasCapital()).thenReturn(false);
         MercenaryResult result = MercenaryMarket.isLocal(fixture.company, HALL_PROVINCE);
         assertFalse(result.ok());
-        assertTrue(result.message().contains("no hall"));
+        assertTrue(Said.text(result.message()).contains("no hall"));
     }
 
     /* =====================================================
@@ -181,14 +182,14 @@ class MercenaryMarketTest {
 
         MercenaryResult result = MercenaryMarket.hasAuthority(fixture.company, "Farmhand");
         assertFalse(result.ok());
-        assertTrue(result.message().contains("government"));
+        assertTrue(Said.text(result.message()).contains("government"));
     }
 
     @Test
     void someoneWithNoFactionCannotHire() {
         MercenaryResult result = MercenaryMarket.hasAuthority(fixture.company, "Wanderer");
         assertFalse(result.ok());
-        assertTrue(result.message().contains("not in a faction"));
+        assertTrue(Said.text(result.message()).contains("not in a faction"));
     }
 
     /** The loyalty rule is part of the gate, not a separate afterthought. */
@@ -208,7 +209,7 @@ class MercenaryMarketTest {
             warManager.when(WarManager::getActive).thenReturn(wars);
             MercenaryResult result = MercenaryMarket.hasAuthority(fixture.company, "Chancellor");
             assertFalse(result.ok());
-            assertTrue(result.message().contains("will not take arms against"));
+            assertTrue(Said.text(result.message()).contains("will not take arms against"));
         }
     }
 

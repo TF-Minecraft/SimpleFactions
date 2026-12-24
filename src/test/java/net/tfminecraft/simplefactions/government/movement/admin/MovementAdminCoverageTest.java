@@ -20,9 +20,11 @@ import net.tfminecraft.simplefactions.government.proposal.TaxLawChange;
 import net.tfminecraft.simplefactions.government.proposal.TaxTarget;
 import net.tfminecraft.simplefactions.guild.Guild;
 import net.tfminecraft.simplefactions.managers.FactionManager;
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.testsupport.FactionDomainFixture;
 import net.tfminecraft.simplefactions.testsupport.PersistenceFilesFixture;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
@@ -197,8 +199,8 @@ class MovementAdminCoverageTest {
     assertFalse(remaining.citizens.contains(target));
     assertFalse(remaining.guilds.contains(target));
     assertFalse(remaining.factions.contains(target));
-    verify(staff).sendMessage(contains("Added " + type));
-    verify(staff).sendMessage(contains("Removed " + type));
+    Said.part(staff, "Added " + type);
+    Said.part(staff, "Removed " + type);
   }
 
   @Test
@@ -245,9 +247,7 @@ class MovementAdminCoverageTest {
     }
     assertFalse(MovementAdminService.joinSupporter(movement.getId(), "citizen", "Alice").ok());
     assertFalse(MovementAdminService.leaveSupporter(movement.getId(), "citizen", "Cara").ok());
-    assertEquals(
-        "§cCould not add: join did not stick.",
-        MovementAdminService.joinSupporter(movement.getId(), "citizen", "Bob").message());
+    Said.refusal("Could not add: join did not stick.", MovementAdminService.joinSupporter(movement.getId(), "citizen", "Bob").message());
     assertTrue(MovementAdminService.joinSupporter(movement.getId(), "citizen", "Cara").ok());
     assertFalse(MovementAdminService.joinSupporter(movement.getId(), "citizen", "Cara").ok());
     assertFalse(MovementAdminService.joinCause(movement.getId(), "0", "citizen", "Cara").ok());
@@ -270,12 +270,12 @@ class MovementAdminCoverageTest {
     verify(denied).sendMessage(contains("do not have access"));
     Player staff = staff();
     for (String[] args : new String[][] {{}, {"other"}, {"admin"}, {"admin", "unknown"}}) {
-      clearInvocations(staff);
+      Said.clear();
       execute(staff, args);
-      verify(staff).sendMessage(MovementAdminService.USAGE);
+      Said.told(staff, MovementAdminService.USAGE);
     }
     for (String action : List.of("join", "leave")) {
-      String usage =
+      Reply usage =
           action.equals("join")
               ? MovementAdminService.JOIN_USAGE
               : MovementAdminService.LEAVE_USAGE;
@@ -287,24 +287,24 @@ class MovementAdminCoverageTest {
             {"admin", action, movement.getId(), "cause", "0", "citizen"},
             {"admin", action, movement.getId(), "invalid"}
           }) {
-        clearInvocations(staff);
+        Said.clear();
         execute(staff, args);
-        verify(staff).sendMessage(usage);
+        Said.told(staff, usage);
       }
     }
     execute(staff, "admin", "demands");
-    verify(staff).sendMessage(MovementAdminService.DEMANDS_USAGE);
+    Said.told(staff, MovementAdminService.DEMANDS_USAGE);
     execute(staff, "admin", "target", movement.getId());
-    verify(staff).sendMessage(MovementAdminService.TARGET_USAGE);
+    Said.told(staff, MovementAdminService.TARGET_USAGE);
     assertEquals(List.of("Bob"), movement.getAllMembers());
   }
 
   @Test
   void listsDescribeLiveMovementsAndLookupCollectionsAreIndependentCopies() {
-    assertEquals(List.of("§7No movements."), MovementAdminService.listLines());
+    assertEquals(List.of("No movements."), Said.texts(MovementAdminService.listLines()));
     assertTrue(MovementAdminService.allMovementIds().isEmpty());
     Faction faction = host();
-    assertEquals(List.of("§7No movements."), MovementAdminService.listLines());
+    assertEquals(List.of("No movements."), Said.texts(MovementAdminService.listLines()));
     Movement movement = political(faction, Action.NONE);
     Guild guild = fixture.guild(faction, "merchants", "Eve");
     Faction subject = fixture.saved("subject", "Finn");
@@ -325,7 +325,7 @@ class MovementAdminCoverageTest {
         MovementAdminService.wantedLeaderNames(movement).containsAll(List.of("Bob", "Cara")));
     assertTrue(MovementAdminService.wantedLeaderNames(null).isEmpty());
     assertEquals(List.of("0"), MovementAdminService.causeIndices(movement));
-    String row = MovementAdminService.listLines().getFirst();
+    String row = Said.text(MovementAdminService.listLines().getFirst());
     for (String part :
         List.of(
             movement.getId(),
@@ -333,14 +333,14 @@ class MovementAdminCoverageTest {
             "Bob",
             "GATHERING",
             "false",
-            "causes: §f1",
-            "supporters: §f1",
-            "backers: §f1")) assertTrue(row.contains(part), row);
+            "causes: 1",
+            "supporters: 1",
+            "backers: 1")) assertTrue(row.contains(part), row);
     Player staff = staff();
     execute(staff, "admin", "list");
-    verify(staff).sendMessage(row);
+    Said.told(staff, row);
     movement.setLeader(null);
-    assertTrue(MovementAdminService.listLines().getFirst().contains("leader: §fNone"));
+    assertTrue(Said.text(MovementAdminService.listLines().getFirst()).contains("leader: None"));
   }
 
   @Test
@@ -359,7 +359,7 @@ class MovementAdminCoverageTest {
     execute(staff, "admin", "target", movement.getId(), "0", "Cara");
     assertEquals("Cara", movement.getCauses().getFirst().getProposal().getTarget());
     assertEquals("Cara", persistedMovement().causes.getFirst().proposal.target);
-    verify(staff).sendMessage(contains("Set wanted leader"));
+    Said.part(staff, "Set wanted leader");
   }
 
   @ParameterizedTest
@@ -373,7 +373,7 @@ class MovementAdminCoverageTest {
     else execute(staff, "admin", "demands", movement.getId(), "accept");
     assertEquals("Cara", faction.getLeader());
     assertTrue(faction.getGovernment().getMovements().isEmpty());
-    verify(staff).sendMessage(contains("Accepted demands"));
+    Said.part(staff, "Accepted demands");
   }
 
   @Test
@@ -485,12 +485,12 @@ class MovementAdminCoverageTest {
     faction.getGovernment().getMovements().addFirst(null);
     assertEquals(List.of(movement.getId()), MovementAdminService.allMovementIds());
     assertEquals(1, MovementAdminService.listLines().size());
-    assertTrue(MovementAdminService.listLines().getFirst().contains(movement.getId()));
+    assertTrue(Said.text(MovementAdminService.listLines().getFirst()).contains(movement.getId()));
     assertEquals(List.of(foreign.getId()), MovementAdminService.otherFactionIds(movement));
     List<Faction> registry = FactionManager.factions;
     try {
       FactionManager.factions = null;
-      assertEquals(List.of("§7No movements."), MovementAdminService.listLines());
+      assertEquals(List.of("No movements."), Said.texts(MovementAdminService.listLines()));
       assertTrue(MovementAdminService.allMovementIds().isEmpty());
       assertTrue(MovementAdminService.otherFactionIds(movement).isEmpty());
     } finally {
@@ -505,7 +505,7 @@ class MovementAdminCoverageTest {
     movement.getCauses().addFirst(null);
     MovementAdminService.Result result = MovementAdminService.demands(movement.getId(), "accept");
     assertFalse(result.ok());
-    assertEquals("§cOne or more causes lack a target.", result.message());
+    Said.refusal("One or more causes lack a target.", result.message());
     assertTrue(faction.getGovernment().getMovements().contains(movement));
     assertEquals("Alice", faction.getLeader());
   }

@@ -101,7 +101,7 @@ class RequestManagerDeclineTest {
 		assertTrue(new CommandManager().onCommand(player, commandNamed("faction"), "faction", new String[] {"decline"}));
 
 		assertFalse(RequestManager.hasRequest(player));
-		verify(player).sendMessage("§7You declined the request.");
+		Said.told(player, "You declined the request.");
 		verify(government, never()).addStabilityModifier(org.mockito.ArgumentMatchers.any());
 	}
 

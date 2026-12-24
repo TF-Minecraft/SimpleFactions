@@ -32,6 +32,8 @@ import net.tfminecraft.simplefactions.mercenary.contract.ContractStatus;
 import net.tfminecraft.simplefactions.mercenary.contract.ContractTerminationService;
 import net.tfminecraft.simplefactions.mercenary.contract.MercenaryContract;
 import net.tfminecraft.simplefactions.mercenary.contract.TerminationReason;
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.war.freeze.PreparationFreeze;
 
 /**
@@ -284,26 +286,26 @@ public class MercenaryCompany {
      */
     public MercenaryResult canExpand() {
         if (regiment == null) {
-            return MercenaryResult.deny("Mercenary companies are not configured on this server.");
+            return MercenaryResult.deny(Reply.of("company.not-configured"));
         }
         if (isForming()) {
-            return MercenaryResult.deny("Your company is still being founded.");
+            return MercenaryResult.deny(Reply.of("company.still-founding"));
         }
         if (slotQueue.size() >= MAX_QUEUED_SLOTS) {
-            return MercenaryResult.deny("The slot queue is full.");
+            return MercenaryResult.deny(Reply.of("company.slot.queue-full"));
         }
         if (enlisted.size() < getSlots() + slotQueue.size()) {
-            return MercenaryResult.deny("Fill every slot before adding another.");
+            return MercenaryResult.deny(Reply.of("company.slot.fill-first"));
         }
-        String frozen = PreparationFreeze.refusal(this, "company slots");
+        Reply frozen = PreparationFreeze.block(this, Reply.of("war.freeze.company-slots"));
         if (frozen != null) {
             return MercenaryResult.deny(frozen);
         }
-        return MercenaryResult.ok("Slot queued.");
+        return MercenaryResult.ok(Reply.of("company.slot.queued"));
     }
 
     /** Null when expansion is allowed, otherwise the shared refusal text. */
-    public String getExpansionBlockedReason() {
+    public Reply getExpansionBlockedReason() {
         MercenaryResult result = canExpand();
         return result.ok() ? null : result.message();
     }
@@ -322,28 +324,33 @@ public class MercenaryCompany {
 
     public MercenaryResult adminAdjustSlots(int delta) {
         if (delta == 0) {
-            return MercenaryResult.deny("Amount must be non-zero.");
+            return MercenaryResult.deny(Reply.of("company.admin.zero"));
         }
         if (regiment == null) {
-            return MercenaryResult.deny("Mercenary companies are not configured on this server.");
+            return MercenaryResult.deny(Reply.of("company.not-configured"));
         }
         if (isForming()) {
-            return MercenaryResult.deny("Your company is still being founded.");
+            return MercenaryResult.deny(Reply.of("company.still-founding"));
         }
         if (delta > 0) {
             for (int i = 0; i < delta; i++) {
                 regiment.sizeIncrease();
             }
-            return MercenaryResult.ok("Added " + delta + " slot" + (delta == 1 ? "" : "s") + ".");
+            return MercenaryResult.ok(Reply.of("company.admin.slots-added", "slots", slots(delta)));
         }
         long remove = -(long) delta;
         if (getSlots() < remove) {
-            return MercenaryResult.deny("Not enough slots to remove.");
+            return MercenaryResult.deny(Reply.of("company.admin.not-enough-slots"));
         }
         for (int i = 0; i < remove; i++) {
             dropSlot();
         }
-        return MercenaryResult.ok("Removed " + remove + " slot" + (remove == 1 ? "" : "s") + ".");
+        return MercenaryResult.ok(Reply.of("company.admin.slots-removed", "slots", slots(remove)));
+    }
+
+    /** "1 slot" or "4 slots", as a part of another text. */
+    public static Reply slots(long count) {
+        return count == 1 ? Reply.of("company.one-slot") : Reply.of("company.slots", "count", count);
     }
 
     /**
@@ -627,10 +634,9 @@ public class MercenaryCompany {
             disband();
             for (String player : players) {
                 if (isLeader(player)) {
-                    tell(player, "§c" + companyName + " disbanded because no character in the company"
-                            + " is a living mercenary.");
+                    tell(player, Reply.of("company.disbanded-no-mercenary", "company", Texts.name(companyName)));
                 } else {
-                    tell(player, "§c" + companyName + " has disbanded.");
+                    tell(player, Reply.of("company.disbanded", "company", Texts.name(companyName)));
                 }
             }
             return true;
@@ -638,11 +644,9 @@ public class MercenaryCompany {
         for (String member : new ArrayList<>(enlisted)) {
             if (!withoutMercenary.contains(member)) continue;
             kick(member);
-            tell(member, "§cYou were dismissed from " + name
-                    + ". This character is not a living mercenary.");
+            tell(member, Reply.of("company.dismiss.you-no-mercenary", "company", Texts.name(name)));
             if (!isLeader(member)) {
-                tell(getLeader(), "§c" + Members.display(member)
-                        + " was dismissed from the company. They are not a living mercenary.");
+                tell(getLeader(), Reply.of("company.dismiss.no-mercenary", "player", Members.display(member)));
             }
         }
         return false;
@@ -679,9 +683,9 @@ public class MercenaryCompany {
         }
     }
 
-    private static void tell(String player, String message) {
+    private static void tell(String player, Reply message) {
         if (player == null || message == null || SimpleFactions.plugin == null) return;
-        Members.online(player).ifPresent(online -> online.sendMessage(message));
+        Members.online(player).ifPresent(online -> message.send(online));
     }
 
     private void tickSlotQueue() {

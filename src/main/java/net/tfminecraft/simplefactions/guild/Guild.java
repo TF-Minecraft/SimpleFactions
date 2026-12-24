@@ -60,6 +60,8 @@ import net.tfminecraft.simplefactions.enums.SFGUI;
 import net.tfminecraft.simplefactions.enums.Scope;
 import net.tfminecraft.simplefactions.enums.Stance;
 import net.tfminecraft.simplefactions.government.StabilityModifier;
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.war.resolution.PillageTradeHit;
 import net.tfminecraft.tlibs.objects.api.subapi.StringFormatter;
 
@@ -317,14 +319,14 @@ public class Guild {
         if(newCapital != -1 && actor != null) {
             CapitalResult result = newFaction.getSettlementHandler()
                     .onGuildRelocateTo(actor, this, newCapital, settlementNameOpt);
-            actor.sendMessage(result.getMessage());
+            result.getMessage().send(actor);
         }
         newFaction.updateWealth();
     }
 
     public CapitalResult relocateWithinFaction(Player actor, int newCapital, String settlementNameOpt) {
         if(isBase()) {
-            return CapitalResult.fail("§cCannot relocate the main guild");
+            return CapitalResult.fail(Reply.of("guild.relocate.main-guild"));
         }
         Faction faction = host;
 
@@ -332,7 +334,7 @@ public class Guild {
                 .onGuildRelocateTo(actor, this, newCapital, settlementNameOpt);
         if (result.isSuccess()) setCapital(newCapital);
         if(actor != null) {
-            actor.sendMessage(result.getMessage());
+            result.getMessage().send(actor);
         }
         return result;
     }
@@ -403,9 +405,9 @@ public class Guild {
             }
             dummy = dummy+x;
             members.set(i, dummy);
-            p.sendMessage("§a"+dummy+" replaced "+Members.display(member));
+            Texts.send(p, "guild.admin.dummy-replaced", "dummy", dummy, "player", Members.display(member));
             if(isLeader(member)) {
-                p.sendMessage("§a"+dummy+" became leader");
+                Texts.send(p, "guild.admin.dummy-leads", "dummy", dummy);
                 if(isBase()) host.setLeader(dummy);
                 else setLeader(dummy);
             }
@@ -421,7 +423,7 @@ public class Guild {
         addMember(dummy);
         if(isBase()) host.setLeader(dummy);
         else setLeader(dummy);
-        p.sendMessage("§a"+dummy+" became leader");
+        Texts.send(p, "guild.admin.dummy-leads", "dummy", dummy);
     }
     public boolean isBase() { return type.isBase(); }
     public Faction getFaction() { return host; }
@@ -1027,15 +1029,15 @@ public class Guild {
 
     public boolean canBeEvicted(Player p) {
         if(isBase()) {
-            if(p != null) p.sendMessage("§cCannot evict the main guild");
+            if(p != null) Texts.send(p, "guild.evict.main-guild");
             return false;
         }
         if(isLeaderless()) {
-            if(p != null) p.sendMessage("§cAppoint a leader for this guild first");
+            if(p != null) Texts.send(p, "guild.needs-leader");
             return false;
         }
         if(host.getGovernment().getMovementByMember(leader) != null) {
-            if(p != null) p.sendMessage("§cGuild is currently involved in a movement");
+            if(p != null) Texts.send(p, "guild.evict.in-movement");
             return false;
         }
         return true;
@@ -1052,20 +1054,20 @@ public class Guild {
      */
     public boolean canBeElevated(Player p, Set<Guild> departed, java.util.function.ToIntFunction<Guild> capitalOf) {
         if(isBase()) {
-            if(p != null) p.sendMessage("§cCannot elevate the main guild");
+            if(p != null) Texts.send(p, "guild.elevate.main-guild");
             return false;
         }
         if(isLeaderless()) {
-            if(p != null) p.sendMessage("§cAppoint a leader for this guild first");
+            if(p != null) Texts.send(p, "guild.needs-leader");
             return false;
         }
         if(!host.hasFactionRule(Rules.CAN_HAVE_VASSALS)) {
-            if(p != null) p.sendMessage("§cHost faction cannot have vassals");
+            if(p != null) Texts.send(p, "guild.elevate.host-no-vassals");
             return false;
         }
         int own = capitalOf.applyAsInt(this);
         if(own != -1 && own == host.getCapital()) {
-            if(p != null) p.sendMessage("§cGuild capital is the same as the faction capital, move it first");
+            if(p != null) Texts.send(p, "guild.elevate.capital-is-factions");
             return false;
         }
         for(Guild g : host.getGuildHandler().getGuilds()) {
@@ -1073,7 +1075,7 @@ public class Guild {
             if(g.getId().equalsIgnoreCase(id)) continue;
             if(departed.contains(g)) continue;
             if(capitalOf.applyAsInt(g) == own) {
-                if(p != null) p.sendMessage("§cAnother guild already has that capital, move it first");
+                if(p != null) Texts.send(p, "guild.elevate.capital-shared");
                 return false;
             }
         }

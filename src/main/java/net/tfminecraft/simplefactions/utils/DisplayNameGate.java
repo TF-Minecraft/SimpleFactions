@@ -14,6 +14,7 @@ import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.scheduler.BukkitRunnable;
 
 import net.tfminecraft.simplefactions.SimpleFactions;
+import net.tfminecraft.simplefactions.messages.Texts;
 
 /**
  * Soft gates for display names. Warns on camelCase without {@code _} for spaces,
@@ -171,22 +172,21 @@ public final class DisplayNameGate implements Listener {
 	private static void sendSpaceHint(Player player, String raw, boolean chatConfirm) {
 		String shown = Formatter.formatId(raw).trim();
 		String suggestion = suggestUnderscores(raw);
-		player.sendMessage("§cThat name looks like multiple words run together (it will show as "
-				+ shown + ").");
-		player.sendMessage("§7Use §e_ §7for spaces, e.g. §e" + suggestion + "§7.");
+		Texts.send(player, "name.run-together", "name", shown);
+		Texts.send(player, "name.use-underscores", "name", suggestion);
 		sendRetryHint(player, chatConfirm);
 	}
 
 	private static void sendCapitalizationHint(Player player, String word, boolean chatConfirm) {
-		player.sendMessage("§cDid you forget to make §e" + word + "§c a capital letter?");
+		Texts.send(player, "name.no-capital", "word", word);
 		sendRetryHint(player, chatConfirm);
 	}
 
 	private static void sendRetryHint(Player player, boolean chatConfirm) {
 		if (chatConfirm) {
-			player.sendMessage("§7Type the same name again in chat to keep it anyway.");
+			Texts.send(player, "name.keep-chat");
 		} else {
-			player.sendMessage("§7Run the same command again to keep this name anyway.");
+			Texts.send(player, "name.keep-command");
 		}
 	}
 

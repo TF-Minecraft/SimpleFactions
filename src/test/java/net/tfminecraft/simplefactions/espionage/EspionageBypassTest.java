@@ -13,6 +13,7 @@ import net.tfminecraft.simplefactions.guild.Guild;
 import net.tfminecraft.simplefactions.managers.FactionManager;
 import net.tfminecraft.simplefactions.managers.holder.SFInventoryHolder;
 import net.tfminecraft.simplefactions.objects.Faction;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.utils.FactionRanker;
 
 class EspionageBypassTest {
@@ -79,6 +80,7 @@ class EspionageBypassTest {
             verify(poor, never()).getEspionage();
             factions.verify(() -> FactionManager.getByMember("Staff"), never());
             verify(staff, never()).sendMessage(anyString());
+            Said.nothing(staff);
         }
     }
 

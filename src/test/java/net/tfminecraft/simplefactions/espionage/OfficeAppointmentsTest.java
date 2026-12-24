@@ -6,6 +6,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import net.tfminecraft.simplefactions.database.JsonUtil;
 import net.tfminecraft.simplefactions.objects.Faction;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.tlibs.character.CharacterRef;
 import net.tfminecraft.tlibs.character.CharacterSession;
 
@@ -75,7 +76,7 @@ class OfficeAppointmentsTest {
             assertEquals(0, state.appointmentCount(SpecialPosition.SPYMASTER), "The default holding keeps the free appointment");
             assertFalse(state.hasPendingFounder());
             verify(databases.constructed().getFirst()).saveFaction(faction);
-            verify(leader).sendMessage(contains("you hold the keys"));
+            Said.part(leader, "you hold the keys");
             characters.verify(() -> OfficeCharacters.attributes(leader, session), never());
         } finally { field.set(null, previous); }
     }

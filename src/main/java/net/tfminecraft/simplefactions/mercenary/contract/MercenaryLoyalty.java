@@ -14,6 +14,8 @@ import net.tfminecraft.simplefactions.war.core.Side;
 import net.tfminecraft.simplefactions.war.core.War;
 import net.tfminecraft.simplefactions.mercenary.MercenaryResult;
 import net.tfminecraft.simplefactions.mercenary.company.MercenaryCompany;
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.messages.Texts;
 
 /**
  * The two loyalty rules, as services rather than GUI checks.
@@ -42,17 +44,17 @@ public final class MercenaryLoyalty {
     public static MercenaryResult canServe(
             MercenaryCompany company, Faction hirer, Collection<War> wars) {
         if (company == null) {
-            return MercenaryResult.deny("That company no longer exists.");
+            return MercenaryResult.deny(Reply.of("company.gone"));
         }
         if (hirer == null) {
-            return MercenaryResult.deny("That faction no longer exists.");
+            return MercenaryResult.deny(Reply.of("company.contract.faction-gone"));
         }
         Faction host = hostFaction(company);
         if (host == null) {
-            return MercenaryResult.ok("No host realm to betray.");
+            return MercenaryResult.allowed();
         }
         if (wars == null) {
-            return MercenaryResult.ok("No conflict of loyalty.");
+            return MercenaryResult.allowed();
         }
         for (War war : wars) {
             if (war == null || !war.isParticipating(hirer)) continue;
@@ -61,7 +63,7 @@ public final class MercenaryLoyalty {
             MercenaryResult conflict = conflictWith(host, opposing);
             if (!conflict.ok()) return conflict;
         }
-        return MercenaryResult.ok("No conflict of loyalty.");
+        return MercenaryResult.allowed();
     }
 
     /**
@@ -76,13 +78,13 @@ public final class MercenaryLoyalty {
     public static MercenaryResult canServeAlongside(
             MercenaryCompany company, Faction hirer, Collection<War> wars) {
         if (company == null) {
-            return MercenaryResult.deny("That company no longer exists.");
+            return MercenaryResult.deny(Reply.of("company.gone"));
         }
         if (hirer == null) {
-            return MercenaryResult.deny("That faction no longer exists.");
+            return MercenaryResult.deny(Reply.of("company.contract.faction-gone"));
         }
         if (wars == null) {
-            return MercenaryResult.ok("No opposing contract.");
+            return MercenaryResult.allowed();
         }
         for (War war : wars) {
             if (war == null || !war.isParticipating(hirer)) continue;
@@ -92,12 +94,11 @@ public final class MercenaryLoyalty {
                 Faction other = contract.getHirer();
                 if (other == null || sameFaction(other, hirer)) continue;
                 if (opposing.isParticipating(other)) {
-                    return MercenaryResult.deny(
-                            "Your company is already serving the other side of this war.");
+                    return MercenaryResult.deny(Reply.of("company.contract.serves-other-side"));
                 }
             }
         }
-        return MercenaryResult.ok("No opposing contract.");
+        return MercenaryResult.allowed();
     }
 
     /**
@@ -109,16 +110,16 @@ public final class MercenaryLoyalty {
     private static MercenaryResult conflictWith(Faction host, Side opposing) {
         if (opposing.isParticipating(host)) {
             return MercenaryResult.deny(
-                    "Your company will not take arms against " + name(host) + ".");
+                    Reply.of("company.contract.host-is-enemy", "faction", Texts.name(name(host))));
         }
         for (Faction enemy : factionsOn(opposing)) {
             if (enemy == null || sameFaction(enemy, host)) continue;
             if (isBoundTo(host, enemy)) {
-                return MercenaryResult.deny("Your company will not take arms against "
-                        + name(enemy) + ", who " + name(host) + " is bound to.");
+                return MercenaryResult.deny(Reply.of("company.contract.host-bound",
+                        "enemy", Texts.name(name(enemy)), "faction", Texts.name(name(host))));
             }
         }
-        return MercenaryResult.ok("No conflict of loyalty.");
+        return MercenaryResult.allowed();
     }
 
     /** Allies, overlords and subjects all make a target off limits. */

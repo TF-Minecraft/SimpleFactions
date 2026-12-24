@@ -37,6 +37,7 @@ import net.tfminecraft.simplefactions.map.provinces.Province;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.testsupport.FactionDomainFixture;
 import net.tfminecraft.simplefactions.identity.Members;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.tlibs.TLibs;
 import net.tfminecraft.tlibs.objects.api.ItemAPI;
 import net.tfminecraft.tlibs.objects.api.subapi.ItemCreator;
@@ -165,11 +166,11 @@ class EspionageOperationsCoverageTest {
     Player duplicate = characterPlayer("Duplicate");
     when(characters.get("Duplicate").getName()).thenReturn("Lady Rowan");
     assertNull(Members.resolveOnline(leader, "Lady Rowan"));
-    verify(leader).sendMessage(contains("Several characters"));
+    Said.part(leader, "Several characters");
     assertSame(candidate, Members.resolveOnline(leader, "Candidate"));
     assertSame(duplicate, Members.resolveOnline(leader, "Duplicate"));
     assertNull(Members.resolveOnline(leader, "No Such Player"));
-    verify(leader).sendMessage(contains("No online player"));
+    Said.part(leader, "No online player");
     assertEquals("Lady Rowan", Members.display(key("Candidate")));
   }
 
@@ -216,7 +217,7 @@ class EspionageOperationsCoverageTest {
     assertEquals(
         characterId("replacement-character"),
         home.getEspionage().pendingFounderCharacter(SpecialPosition.SPYMASTER));
-    verify(leader).sendMessage(contains("could not be initialized"));
+    Said.part(leader, "could not be initialized");
     Files.delete(aptitudeFile);
     EspionageService.initializeFounder(home);
     assertEquals(characterId("replacement-character"), home.getEspionage().getSpymaster().characterId);
@@ -264,7 +265,7 @@ class EspionageOperationsCoverageTest {
         home.getEspionage().pendingFounderCharacter(SpecialPosition.SPYMASTER));
     assertEquals(before + 1, databases.constructed().size());
     verify(databases.constructed().getLast()).saveFaction(home);
-    verify(leader).sendMessage(contains("could not be initialized"));
+    Said.part(leader, "could not be initialized");
   }
 
   @Test
@@ -449,6 +450,7 @@ class EspionageOperationsCoverageTest {
     assertEquals(candidate.getUniqueId(), appointed.playerId);
     assertFalse(appointed.automatic);
     clearInvocations(leader, candidate);
+    Said.clear();
     assertTrue(
         EspionageCommands.handle(
             candidate, new String[] {"spymaster", "sabotage", "offense", "50"}));
@@ -458,6 +460,7 @@ class EspionageOperationsCoverageTest {
     assertEquals(50, appointed.offenseReduction);
     assertEquals(25, appointed.defenseReduction);
     verifyNoInteractions(leader);
+    Said.nothing(leader);
     assertTrue(
         EspionageCommands.handle(leader, new String[] {"spymaster", "sabotage", "offense", "100"}));
     assertEquals(50, appointed.offenseReduction);
@@ -492,9 +495,8 @@ class EspionageOperationsCoverageTest {
     assertSame(before, home.getEspionage().getSpymaster());
     assertEquals(0, before.offenseReduction);
     assertEquals(0, before.defenseReduction);
-    verify(leader)
-        .sendMessage(
-            contains(kind.equals("missing-player") ? "No online player" : "<player|remove>"));
+    if (kind.equals("missing-player")) Said.part(leader, "No online player");
+    else verify(leader).sendMessage(contains("<player|remove>"));
   }
 
   @Test
@@ -601,7 +603,7 @@ class EspionageOperationsCoverageTest {
     assertSame(before, home.getEspionage().getSpymaster());
     assertEquals(0, home.getEspionage().appointmentCount(SpecialPosition.SPYMASTER));
     assertTrue(home.getEspionage().unrestModifiers(System.currentTimeMillis()).isEmpty());
-    verify(leader).sendMessage(contains("could not be saved"));
+    Said.part(leader, "could not be saved");
   }
 
   @ParameterizedTest

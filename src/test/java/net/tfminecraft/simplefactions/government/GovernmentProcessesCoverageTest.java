@@ -24,6 +24,7 @@ import net.tfminecraft.simplefactions.guild.Guild;
 import net.tfminecraft.simplefactions.managers.SessionManager;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.testsupport.FactionDomainFixture;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -245,12 +246,15 @@ class GovernmentProcessesCoverageTest {
     election.addVote(Candidate.LEADER, "Bob", "Bob");
     for (int i = 0; i < 301; i++) election.tick();
     verify(alice, never()).sendMessage(anyString());
+    Said.nothing(alice);
     faction.getGovernment().addVotingBooth(new Location(fixture.ui.world, 4, 65, -3));
     for (int i = 0; i < 301; i++) election.tick();
-    verify(alice).sendMessage(contains("Active Election!"));
-    verify(alice).sendMessage(contains("4§fx §e65§fy §e-3§fz"));
+    Said.part(alice, "Active Election!");
+    Said.told(alice, "1. 4x 65y -3z");
     verify(bob, never()).sendMessage(anyString());
+    Said.nothing(bob);
     verify(stranger, never()).sendMessage(anyString());
+    Said.nothing(stranger);
   }
 
   private Faction sessionFaction() {
@@ -362,7 +366,7 @@ class GovernmentProcessesCoverageTest {
     Session denied = session(faction);
     denied.onLanternClick(lantern());
     assertFalse(denied.isStarted());
-    verify(fixture.online.get("Alice")).sendMessage(contains("Not enough council members online"));
+    Said.part(fixture.online.get("Alice"), "Not enough council members online");
     assertEquals(
         List.of(proposal),
         faction.getGovernment().getCouncil().getProposalHandler().getProposals());

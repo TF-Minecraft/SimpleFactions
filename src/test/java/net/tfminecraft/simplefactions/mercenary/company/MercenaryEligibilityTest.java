@@ -15,6 +15,7 @@ import net.tfminecraft.simplefactions.mercenary.MercenaryResult;
 import net.tfminecraft.simplefactions.mercenary.contract.ContractFixture;
 import net.tfminecraft.simplefactions.mercenary.contract.ContractStatus;
 import net.tfminecraft.simplefactions.mercenary.contract.MercenaryContract;
+import net.tfminecraft.simplefactions.testsupport.Said;
 
 class MercenaryEligibilityTest {
 
@@ -39,7 +40,7 @@ class MercenaryEligibilityTest {
 
         MercenaryResult create = fixture.requestFormation("Ivar", "Hired Blades");
         assertFalse(create.ok());
-        assertEquals("You are not the sort to run a mercenary company.", create.message());
+        Said.refusal("You are not the sort to run a mercenary company.", create.message());
         assertNull(fixture.company());
 
         MercenaryEligibility.reset();
@@ -49,7 +50,7 @@ class MercenaryEligibilityTest {
         MercenaryResult join = MercenaryCompanyService
                 .join(company, "Sigrun", List.of(fixture.guild));
         assertFalse(join.ok());
-        assertEquals("You are not the sort to take mercenary work.", join.message());
+        Said.refusal("You are not the sort to take mercenary work.", join.message());
         assertTrue(company.getEnlisted().isEmpty());
 
         CompanyFixture.clearRegiments();

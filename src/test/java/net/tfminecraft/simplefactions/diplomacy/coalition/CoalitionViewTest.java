@@ -215,7 +215,7 @@ class CoalitionViewTest extends CoalitionTestBase {
 		click(tom, 48);
 
 		click(tom, 47);
-		org.mockito.Mockito.verify(tom).sendMessage("§eEnter the offensive coalition code staff gave you in chat:");
+		Said.told(tom, "Enter the offensive coalition code staff gave you in chat:");
 
 		// A disband refused for a running war keeps the menu open.
 		view.menu(tom, league);
@@ -223,7 +223,7 @@ class CoalitionViewTest extends CoalitionTestBase {
 		org.mockito.Mockito.verify(tom).sendMessage("§7Click again to confirm.");
 		War war = WarManager.addWar(new War(96, holy, bog));
 		click(tom, 49);
-		org.mockito.Mockito.verify(tom).sendMessage("§cYou cannot disband the coalition while one of its wars is running.");
+		Said.refused(tom, "You cannot disband the coalition while one of its wars is running.");
 		assertNotNull(CoalitionRegistry.get(league.getId()));
 		WarManager.get().remove(war);
 
@@ -355,7 +355,7 @@ class CoalitionViewTest extends CoalitionTestBase {
 		assertEquals("holy", data(menu.getItem(9), "id"));
 
 		warView.click(fixture.ui.click(rex, 9), menu, rex);
-		verify(rex).sendMessage("§7Click again to call them anyway.");
+		Said.told(rex, "Click again to call them anyway.");
 		assertNull(war.getCallsToArms().get("holy"));
 		warView.click(fixture.ui.click(rex, 9), menu, rex);
 		assertNotNull(war.getCallsToArms().get("holy"));

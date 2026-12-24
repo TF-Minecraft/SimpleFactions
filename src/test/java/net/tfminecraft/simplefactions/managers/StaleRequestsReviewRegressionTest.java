@@ -16,6 +16,7 @@ import net.tfminecraft.simplefactions.objects.request.RelocateRequest;
 import net.tfminecraft.simplefactions.testsupport.FactionDomainFixture;
 import net.tfminecraft.simplefactions.testsupport.TestTreasuries;
 import net.tfminecraft.simplefactions.testsupport.PersistenceFilesFixture;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import org.bukkit.entity.Player;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -187,8 +188,7 @@ class StaleRequestsReviewRegressionTest {
     guild = domain.guild(origin, "traders", "GuildLeader");
     Player sender = org.mockito.Mockito.mock(Player.class); // no name, so no ready session
     FactionManager.requestRelocation(sender, guild, target, 2, "Destination");
-    org.mockito.Mockito.verify(sender)
-        .sendMessage("§cBoth characters must be ready before requesting relocation.");
+    Said.refused(sender, "Both characters must be ready before requesting relocation.");
     assertFalse(RequestManager.hasRequest(bob), "no consent request may be registered");
   }
 

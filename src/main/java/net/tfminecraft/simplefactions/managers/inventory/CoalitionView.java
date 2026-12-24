@@ -281,7 +281,7 @@ public class CoalitionView {
 				result = CoalitionService.disband(led);
 			}
 		}
-		player.sendMessage(result.message());
+		result.message().send(player);
 		if (CoalitionRegistry.get(coalition.getId()) != null && result.ok()) {
 			menu(player, coalition);
 		} else if (result.ok()) {

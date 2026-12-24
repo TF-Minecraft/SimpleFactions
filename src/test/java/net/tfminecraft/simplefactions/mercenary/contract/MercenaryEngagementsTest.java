@@ -24,6 +24,7 @@ import net.tfminecraft.simplefactions.war.battle.warband.Warband;
 import net.tfminecraft.simplefactions.war.core.Side;
 import net.tfminecraft.simplefactions.war.core.War;
 import net.tfminecraft.simplefactions.mercenary.MercenaryResult;
+import net.tfminecraft.simplefactions.testsupport.Said;
 
 class MercenaryEngagementsTest {
     private ContractFixture fixture;
@@ -154,7 +155,7 @@ class MercenaryEngagementsTest {
             MercenaryResult result = MercenaryLoyalty.canServeAlongside(
                     fixture.company, enemy, List.of(war));
             assertFalse(result.ok());
-            assertTrue(result.message().contains("already serving the other side"));
+            assertTrue(Said.text(result.message()).contains("already serving the other side"));
 
             ContractHandler.Offer offer = fixture.company.getContractHandler()
                     .offer(enemy, ContractFixture.validTerms(1));

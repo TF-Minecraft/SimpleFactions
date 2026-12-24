@@ -13,6 +13,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import org.junit.jupiter.api.Test;
 
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.testsupport.SharedIdentity;
 import net.tfminecraft.tlibs.character.CharacterRef;
 import net.tfminecraft.tlibs.character.CharacterSession;
@@ -182,9 +183,9 @@ class MembersTest {
             assertNull(Members.findOnline("Twin"));
             Player sender = mock(Player.class);
             assertNull(Members.resolveOnline(sender, "Twin"));
-            verify(sender).sendMessage("§cSeveral characters share that name. Use their Minecraft name.");
+            Said.refused(sender, "Several characters share that name. Use their Minecraft name.");
             assertNull(Members.resolveOnline(sender, "Nobody"));
-            verify(sender).sendMessage("§cNo online player found by that character or Minecraft name.");
+            Said.refused(sender, "No online player found by that character or Minecraft name.");
             assertEquals(one, Members.resolveOnline(sender, "One"));
             assertNull(Members.resolveOnline(null, "Nobody"));
         }

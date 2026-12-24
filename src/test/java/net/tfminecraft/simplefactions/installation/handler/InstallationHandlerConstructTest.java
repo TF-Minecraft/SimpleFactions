@@ -31,6 +31,8 @@ import net.tfminecraft.simplefactions.objects.handler.ProvinceHandler;
 import net.tfminecraft.simplefactions.SimpleFactions;
 import net.tfminecraft.simplefactions.installation.Installation;
 import net.tfminecraft.simplefactions.installation.InstallationKind;
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.testsupport.Said;
 
 class InstallationHandlerConstructTest {
 	private static final int PROVINCE = 42;
@@ -116,19 +118,16 @@ class InstallationHandlerConstructTest {
 				MockedStatic<net.tfminecraft.simplefactions.war.freeze.PreparationFreeze> freeze = mockStatic(
 						net.tfminecraft.simplefactions.war.freeze.PreparationFreeze.class,
 						org.mockito.Mockito.CALLS_REAL_METHODS)) {
-			freeze.when(() -> net.tfminecraft.simplefactions.war.freeze.PreparationFreeze.refusal(eq(fx.faction), anyString()))
-					.thenAnswer(call -> "Your war is in its buildup. No new " + call.getArgument(1)
-							+ " can be started until the first battle.");
+			freeze.when(() -> net.tfminecraft.simplefactions.war.freeze.PreparationFreeze.block(eq(fx.faction), any(Reply.class)))
+					.thenAnswer(call -> Reply.of("war.freeze.buildup", "what", call.getArgument(1)));
 
 			ConstructResult build = fx.handler.construct(InstallationKind.FORT, DISPLAY_NAME, PROVINCE, X, Z);
 			ConstructResult upgrade = fx.handler.upgrade(station.getId());
 
 			assertFalse(build.isSuccess());
-			assertEquals("§cYour war is in its buildup. No new installations can be started until the first battle.",
-					build.getMessage());
+			Said.refusal("Your war is in its buildup. No new installations can be started until the first battle.", build.getMessage());
 			assertFalse(upgrade.isSuccess());
-			assertEquals("§cYour war is in its buildup. No new installation upgrades can be started until the first battle.",
-					upgrade.getMessage());
+			Said.refusal("Your war is in its buildup. No new installation upgrades can be started until the first battle.", upgrade.getMessage());
 			assertNull(fx.handler.getPendingConstruction());
 			assertEquals(1, station.getLevel());
 			assertTrue(fx.handler.constructInstant(InstallationKind.FORT, DISPLAY_NAME, PROVINCE, X, Z).isSuccess());
@@ -147,7 +146,7 @@ class InstallationHandlerConstructTest {
 			assertNotNull(fx.handler.getById("green_fort"));
 			assertNull(fx.handler.getPendingConstruction());
 			assertNotNull(fx.handler.getByProvince(InstallationKind.FORT, PROVINCE));
-			assertTrue(result.getMessage().contains("Constructed"));
+			assertTrue(Said.text(result.getMessage()).contains("Constructed"));
 			mocks.verifyMapEnqueue();
 		}
 	}
@@ -162,7 +161,7 @@ class InstallationHandlerConstructTest {
 			assertTrue(result.isSuccess());
 			assertNotNull(fx.handler.getPendingConstruction());
 			assertNull(fx.handler.getById("green_fort"));
-			assertTrue(result.getMessage().contains("remaining"));
+			assertTrue(Said.text(result.getMessage()).contains("remaining"));
 		}
 	}
 
@@ -173,7 +172,7 @@ class InstallationHandlerConstructTest {
 			ConstructResult result = fx.handler.constructInstant(null, DISPLAY_NAME, PROVINCE, X, Z);
 
 			assertFalse(result.isSuccess());
-			assertTrue(result.getMessage().contains("Unknown installation type"));
+			assertTrue(Said.text(result.getMessage()).contains("Unknown installation type"));
 			mocks.verifyNoMapEnqueue();
 		}
 	}
@@ -186,7 +185,7 @@ class InstallationHandlerConstructTest {
 					InstallationKind.FORT, "   ", PROVINCE, X, Z);
 
 			assertFalse(result.isSuccess());
-			assertTrue(result.getMessage().contains("Name required"));
+			assertTrue(Said.text(result.getMessage()).contains("Name required"));
 			mocks.verifyNoMapEnqueue();
 		}
 	}
@@ -201,7 +200,7 @@ class InstallationHandlerConstructTest {
 					InstallationKind.FORT, DISPLAY_NAME, PROVINCE, X, Z);
 
 			assertFalse(result.isSuccess());
-			assertTrue(result.getMessage().contains("already building"));
+			assertTrue(Said.text(result.getMessage()).contains("already building"));
 			assertNotNull(fx.handler.getPendingConstruction());
 			assertNull(fx.handler.getById("green_fort"));
 			mocks.verifyNoMapEnqueue();
@@ -217,7 +216,7 @@ class InstallationHandlerConstructTest {
 					InstallationKind.FORT, DISPLAY_NAME, PROVINCE, X, Z);
 
 			assertFalse(result.isSuccess());
-			assertTrue(result.getMessage().contains("doesn't own this province"));
+			assertTrue(Said.text(result.getMessage()).contains("doesn't own this province"));
 			mocks.verifyNoMapEnqueue();
 		}
 	}
@@ -233,7 +232,7 @@ class InstallationHandlerConstructTest {
 					InstallationKind.FORT, DISPLAY_NAME, PROVINCE, X, Z);
 
 			assertFalse(result.isSuccess());
-			assertTrue(result.getMessage().contains("already has a fort"));
+			assertTrue(Said.text(result.getMessage()).contains("already has a fort"));
 			mocks.verifyNoMapEnqueue();
 		}
 	}
@@ -246,7 +245,7 @@ class InstallationHandlerConstructTest {
 					InstallationKind.FORT, DISPLAY_NAME, PROVINCE, X, Z);
 
 			assertFalse(result.isSuccess());
-			assertTrue(result.getMessage().contains("no province"));
+			assertTrue(Said.text(result.getMessage()).contains("no province"));
 			mocks.verifyNoMapEnqueue();
 		}
 	}
@@ -259,7 +258,7 @@ class InstallationHandlerConstructTest {
 					InstallationKind.FORT, DISPLAY_NAME, PROVINCE, X, Z);
 
 			assertFalse(result.isSuccess());
-			assertTrue(result.getMessage().contains("cannot construct on water"));
+			assertTrue(Said.text(result.getMessage()).contains("cannot construct on water"));
 			mocks.verifyNoMapEnqueue();
 		}
 	}
@@ -275,7 +274,7 @@ class InstallationHandlerConstructTest {
 					InstallationKind.FORT, DISPLAY_NAME, PROVINCE, X, Z);
 
 			assertFalse(result.isSuccess());
-			assertTrue(result.getMessage().contains("already exists"));
+			assertTrue(Said.text(result.getMessage()).contains("already exists"));
 			mocks.verifyNoMapEnqueue();
 		}
 	}
@@ -290,7 +289,7 @@ class InstallationHandlerConstructTest {
 					InstallationKind.PORT, "harbour", PROVINCE, X, Z);
 
 			assertFalse(result.isSuccess());
-			assertTrue(result.getMessage().contains("blocks of sea or river"));
+			assertTrue(Said.text(result.getMessage()).contains("blocks of sea or river"));
 			mocks.verifyNoMapEnqueue();
 		}
 	}
@@ -337,7 +336,7 @@ class InstallationHandlerConstructTest {
 					InstallationKind.TRAIN_STATION, "central_station", PROVINCE, X, Z);
 
 			assertFalse(result.isSuccess());
-			assertTrue(result.getMessage().contains("already has a train station"));
+			assertTrue(Said.text(result.getMessage()).contains("already has a train station"));
 			mocks.verifyNoMapEnqueue();
 		}
 	}
@@ -350,7 +349,7 @@ class InstallationHandlerConstructTest {
 					InstallationKind.TRAIN_STATION, "central_station", PROVINCE, X, Z);
 
 			assertFalse(result.isSuccess());
-			assertTrue(result.getMessage().contains("cannot construct on water"));
+			assertTrue(Said.text(result.getMessage()).contains("cannot construct on water"));
 			mocks.verifyNoMapEnqueue();
 		}
 	}

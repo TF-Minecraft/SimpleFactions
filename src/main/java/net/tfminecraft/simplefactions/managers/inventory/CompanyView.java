@@ -266,7 +266,7 @@ public class CompanyView {
 	}
 
 	private static void report(Player p, MercenaryResult result) {
-		p.sendMessage((result.ok() ? "§a" : "§c") + result.message());
+		result.message().send(p);
 		p.playSound(p, result.ok() ? Sound.BLOCK_NOTE_BLOCK_BIT : Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 1f);
 	}
 

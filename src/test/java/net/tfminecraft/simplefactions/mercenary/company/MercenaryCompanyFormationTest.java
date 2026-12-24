@@ -12,6 +12,8 @@ import org.junit.jupiter.api.Test;
 
 import net.tfminecraft.simplefactions.Cache;
 import net.tfminecraft.simplefactions.mercenary.MercenaryResult;
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.testsupport.Said;
 
 class MercenaryCompanyFormationTest {
     private double oldCost;
@@ -40,9 +42,9 @@ class MercenaryCompanyFormationTest {
         MercenaryResult result = fixture.requestFormation("Ivar", "Hired Blades");
 
         assertTrue(result.ok());
-        assertTrue(result.message().startsWith("Founding "), result.message());
-        assertTrue(result.message().contains("Hired Blades"), result.message());
-        assertTrue(result.message().contains("100.00d"), result.message());
+        assertTrue(Said.text(result.message()).startsWith("Founding "), Said.text(result.message()));
+        assertTrue(Said.text(result.message()).contains("Hired Blades"), Said.text(result.message()));
+        assertTrue(Said.text(result.message()).contains("100.00d"), Said.text(result.message()));
         assertEquals(400.0, fixture.balance());
         MercenaryCompany company = fixture.company();
         assertNotNull(company);
@@ -71,7 +73,7 @@ class MercenaryCompanyFormationTest {
                     .thenReturn(false);
             MercenaryResult result = MercenaryCompanyService.requestFormation(fixture.guild, "Ivar", "Hired Blades");
             assertFalse(result.ok());
-            assertEquals("Company formation is awaiting treasury recovery or could not be funded.", result.message());
+            Said.refusal("Company formation is awaiting treasury recovery or could not be funded.", result.message());
         }
         assertNull(fixture.company(), "a denied formation must not attach a company");
         assertEquals(500.0, fixture.balance());
@@ -128,16 +130,15 @@ class MercenaryCompanyFormationTest {
         try (org.mockito.MockedStatic<net.tfminecraft.simplefactions.war.freeze.PreparationFreeze> freeze =
                 org.mockito.Mockito.mockStatic(net.tfminecraft.simplefactions.war.freeze.PreparationFreeze.class,
                         org.mockito.Mockito.CALLS_REAL_METHODS)) {
-            freeze.when(() -> net.tfminecraft.simplefactions.war.freeze.PreparationFreeze.refusal(
+            freeze.when(() -> net.tfminecraft.simplefactions.war.freeze.PreparationFreeze.block(
                     (net.tfminecraft.simplefactions.objects.Faction) org.mockito.ArgumentMatchers.any(),
-                    org.mockito.ArgumentMatchers.eq("mercenary companies")))
-                    .thenReturn("Your war is in its buildup. No new mercenary companies can be started until the first battle.");
+                    org.mockito.ArgumentMatchers.eq(Reply.of("war.freeze.companies"))))
+                    .thenReturn(Reply.of("war.freeze.buildup", "what", Reply.of("war.freeze.companies")));
 
             MercenaryResult check = MercenaryCompanyService.canFound(fixture.guild, "Ivar", "Hired Blades");
 
             assertFalse(check.ok());
-            assertEquals("Your war is in its buildup. No new mercenary companies can be started until the first battle.",
-                    check.message());
+            Said.refusal("Your war is in its buildup. No new mercenary companies can be started until the first battle.", check.message());
             assertEquals(500.0, fixture.balance());
             assertNull(fixture.company());
         }
@@ -150,7 +151,7 @@ class MercenaryCompanyFormationTest {
         MercenaryResult check = MercenaryCompanyService.canFound(fixture.guild, "Ivar", "Hired Blades");
 
         assertFalse(check.ok());
-        assertEquals("Your guild bank needs 100.00d to found a company.", check.message());
+        Said.refusal("Your guild bank needs 100.00d to found a company.", check.message());
     }
 
     @Test
@@ -161,7 +162,7 @@ class MercenaryCompanyFormationTest {
         MercenaryResult second = fixture.requestFormation("Ivar", "Second Blades");
 
         assertFalse(second.ok());
-        assertEquals("Your guild is already founding a mercenary company.", second.message());
+        Said.refusal("Your guild is already founding a mercenary company.", second.message());
         assertEquals(400.0, fixture.balance());
     }
 
@@ -175,7 +176,7 @@ class MercenaryCompanyFormationTest {
         MercenaryResult second = fixture.requestFormation("Ivar", "Second Blades");
 
         assertFalse(second.ok());
-        assertEquals("Your guild already has a mercenary company.", second.message());
+        Said.refusal("Your guild already has a mercenary company.", second.message());
         assertEquals(400.0, fixture.balance());
     }
 
@@ -186,7 +187,7 @@ class MercenaryCompanyFormationTest {
         MercenaryResult result = fixture.requestFormation("Sigrun", "Hired Blades");
 
         assertFalse(result.ok());
-        assertEquals("Only the guild leader can found a mercenary company.", result.message());
+        Said.refusal("Only the guild leader can found a mercenary company.", result.message());
         assertEquals(500.0, fixture.balance());
         assertNull(fixture.company());
     }
@@ -198,7 +199,7 @@ class MercenaryCompanyFormationTest {
         MercenaryResult result = fixture.requestFormation("Ivar", "Hired Blades");
 
         assertFalse(result.ok());
-        assertEquals("Your guild bank needs 100.00d to found a company.", result.message());
+        Said.refusal("Your guild bank needs 100.00d to found a company.", result.message());
         assertEquals(99.0, fixture.balance());
         assertNull(fixture.company());
     }
@@ -210,7 +211,7 @@ class MercenaryCompanyFormationTest {
         MercenaryResult result = fixture.requestFormation("Ivar", "   ");
 
         assertFalse(result.ok());
-        assertEquals("Give the company a name.", result.message());
+        Said.refusal("Give the company a name.", result.message());
         assertEquals(500.0, fixture.balance());
     }
 
@@ -222,7 +223,7 @@ class MercenaryCompanyFormationTest {
         MercenaryResult result = fixture.requestFormation("Ivar", "Hired Blades");
 
         assertFalse(result.ok());
-        assertEquals("Mercenary companies are not configured on this server.", result.message());
+        Said.refusal("Mercenary companies are not configured on this server.", result.message());
         assertEquals(500.0, fixture.balance());
     }
 

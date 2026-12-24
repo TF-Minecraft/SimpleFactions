@@ -21,6 +21,7 @@ import net.tfminecraft.simplefactions.map.provinces.Province;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.rest.RestServer;
 import net.tfminecraft.simplefactions.testsupport.FactionDomainFixture;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.tiers.Tier;
 import net.tfminecraft.simplefactions.tiers.Title;
 import net.tfminecraft.simplefactions.tiers.admin.TitleAdminCommand;
@@ -217,7 +218,7 @@ class TitleManagementCoverageTest {
     assertTrue(created.isEmpty());
     assertEquals(List.of(90), existing.getProvinces());
     assertTrue(faction.getTitles().isEmpty());
-    verify(player).sendMessage("§cA title with that ID already exists!");
+    Said.refused(player, "A title with that ID already exists!");
     assertFalse(TitleManager.isFormingTitle.containsKey(player));
   }
 
@@ -599,7 +600,7 @@ class TitleManagementCoverageTest {
     manager.formTitle(chat("North Vale"));
     fixture.ui.runTasks();
     assertTrue(created.isEmpty());
-    verify(player).sendMessage(TitleManager.STAND_IN_COUNTY_LAND);
+    Said.told(player, TitleManager.STAND_IN_COUNTY_LAND);
   }
 
   @Test
@@ -613,7 +614,7 @@ class TitleManagementCoverageTest {
     manager.formTitle(chat("North Vale"));
     fixture.ui.runTasks();
     assertTrue(created.isEmpty());
-    verify(player).sendMessage(TitleManager.tooSmallForCounty(2, county));
+    Said.told(player, TitleManager.tooSmallForCounty(2, county));
   }
 
   @Test
@@ -654,7 +655,7 @@ class TitleManagementCoverageTest {
     manager.formTitle(chat("River Duchy"));
     fixture.ui.runTasks();
     assertTrue(created.isEmpty());
-    verify(player).sendMessage(TitleManager.standInTitles(TierLoader.getByString("county"), duchy));
+    Said.told(player, TitleManager.standInTitles(TierLoader.getByString("county"), duchy));
   }
 
   @Test
@@ -671,7 +672,7 @@ class TitleManagementCoverageTest {
     manager.formTitle(chat("River Duchy"));
     fixture.ui.runTasks();
     assertTrue(created.isEmpty());
-    verify(player).sendMessage(TitleManager.tooFewConnectedTitles(1, TierLoader.getByString("county"), duchy));
+    Said.told(player, TitleManager.tooFewConnectedTitles(1, TierLoader.getByString("county"), duchy));
   }
 
   private Province land(int id) {

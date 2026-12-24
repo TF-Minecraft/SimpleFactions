@@ -15,6 +15,7 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
 import net.tfminecraft.simplefactions.map.export.CoalitionMapExport;
+import net.tfminecraft.simplefactions.testsupport.Said;
 
 class CoalitionMapExportTest extends CoalitionTestBase {
 	@TempDir
@@ -78,10 +79,10 @@ class CoalitionMapExportTest extends CoalitionTestBase {
 		Coalition league = league();
 		assertEquals(CoalitionService.NOT_IN_COALITION, CoalitionService.setColour(holy, "1,2,3").message());
 		assertEquals(CoalitionService.NOT_LEADER, CoalitionService.setColour(bog, "1,2,3").message());
-		assertEquals("§cInvalid format. Use: R,G,B (e.g. 255,0,0)", CoalitionService.setColour(thalendor, "1,2").message());
-		assertEquals("§cRGB values must be numbers (e.g. 128,128,128)", CoalitionService.setColour(thalendor, "a,b,c").message());
-		assertEquals("§cEach RGB value must be between 0 and 255", CoalitionService.setColour(thalendor, "1,2,300").message());
-		assertEquals("§c0,0,0 is reserved for unclaimed land; pick another colour", CoalitionService.setColour(thalendor, "0,0,0").message());
+		Said.refusal("Invalid format. Use: R,G,B (e.g. 255,0,0)", CoalitionService.setColour(thalendor, "1,2").message());
+		Said.refusal("RGB values must be numbers (e.g. 128,128,128)", CoalitionService.setColour(thalendor, "a,b,c").message());
+		Said.refusal("Each RGB value must be between 0 and 255", CoalitionService.setColour(thalendor, "1,2,300").message());
+		Said.refusal("0,0,0 is reserved for unclaimed land; pick another colour", CoalitionService.setColour(thalendor, "0,0,0").message());
 		assertTrue(CoalitionService.setColour(thalendor, "10,20,30").ok());
 		assertEquals("10,20,30", CoalitionService.colour(league));
 		assertTrue(CoalitionService.setColour(thalendor, "RESET").ok());

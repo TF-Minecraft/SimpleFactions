@@ -10,6 +10,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import net.tfminecraft.simplefactions.mercenary.MercenaryResult;
+import net.tfminecraft.simplefactions.testsupport.Said;
 
 /**
  * The reservation calendar. The whole point is that capacity is a question about
@@ -62,7 +63,7 @@ class SlotReservationsTest {
         active(4, 0, 7);
         MercenaryResult result = canPromise(1, 0, 7);
         assertFalse(result.ok());
-        assertTrue(result.message().contains("only 0 of its 4 slots free"));
+        assertTrue(Said.text(result.message()).contains("only 0 of its 4 slots free"));
     }
 
     @Test
@@ -136,6 +137,6 @@ class SlotReservationsTest {
         MercenaryResult result = ContractValidator.validate(
                 ContractFixture.validTerms(1), fixture.company, day0);
         assertFalse(result.ok());
-        assertTrue(result.message().contains("free for those dates"));
+        assertTrue(Said.text(result.message()).contains("free for those dates"));
     }
 }

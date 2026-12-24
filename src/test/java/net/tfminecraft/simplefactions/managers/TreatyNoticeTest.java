@@ -10,6 +10,7 @@ import java.util.function.LongSupplier;
 import net.tfminecraft.simplefactions.diplomacy.RelationType;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.testsupport.FactionDomainFixture;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import org.bukkit.entity.Player;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -83,8 +84,8 @@ class TreatyNoticeTest {
     assertEquals("14d 0h", RelationManager.treatyNoticeRemaining(target, origin));
     assertTrue(RelationManager.gaveTreatyNotice(origin, target));
     assertFalse(RelationManager.gaveTreatyNotice(target, origin));
-    verify(alice).sendMessage(contains("We gave notice"));
-    verify(bob).sendMessage(contains("gave notice to end"));
+    Said.part(alice, "We gave notice");
+    Said.part(bob, "gave notice to end");
 
     // Neither side can restart the clock while it runs.
     long deadline = now + 14 * DAY;
@@ -92,8 +93,8 @@ class TreatyNoticeTest {
     RelationManager.setTreatyRelation(alice, clear, target, origin, true);
     RelationManager.setTreatyRelation(bob, clear, origin, target, true);
     RelationManager.setTreatyRelation(null, clear, target, origin, true);
-    verify(alice).sendMessage(contains("already ends in"));
-    verify(bob).sendMessage(contains("already ends in"));
+    Said.part(alice, "already ends in");
+    Said.part(bob, "already ends in");
     assertEquals(deadline, RelationManager.treatyNoticeEnd(origin, target));
     assertEquals(deadline, RelationManager.treatyNoticeEnd(target, origin));
 
@@ -107,8 +108,8 @@ class TreatyNoticeTest {
     assertNull(target.getDiplomacyHandler().getTreatyRelation(origin.getId()));
     assertNull(RelationManager.treatyNoticeEnd(origin, target));
     assertFalse(RelationManager.hasNonAggressionPact(origin, target));
-    verify(alice).sendMessage(contains("has ended"));
-    verify(bob).sendMessage(contains("has ended"));
+    Said.part(alice, "has ended");
+    Said.part(bob, "has ended");
   }
 
   @Test
@@ -118,8 +119,8 @@ class TreatyNoticeTest {
 
     assertNull(RelationManager.treatyNoticeEnd(origin, target));
     assertSame(pact, target.getDiplomacyHandler().getTreatyRelation(origin.getId()));
-    verify(alice).sendMessage(contains("We withdrew our notice"));
-    verify(bob).sendMessage(contains("withdrew its notice"));
+    Said.part(alice, "We withdrew our notice");
+    Said.part(bob, "withdrew its notice");
   }
 
   @Test
@@ -130,8 +131,8 @@ class TreatyNoticeTest {
     RelationManager.setTreatyRelation(alice, pact, target, origin, false);
     assertNull(RelationManager.treatyNoticeEnd(origin, target));
     assertSame(pact, origin.getDiplomacyHandler().getTreatyRelation(target.getId()));
-    verify(alice).sendMessage(contains("The notice is withdrawn"));
-    verify(bob).sendMessage(contains("The notice is withdrawn"));
+    Said.part(alice, "The notice is withdrawn");
+    Said.part(bob, "The notice is withdrawn");
 
     RelationManager.setTreatyRelation(bob, clear, origin, target, true);
     RelationManager.setTreatyRelationForced(pact, target, origin);
@@ -145,7 +146,7 @@ class TreatyNoticeTest {
     RelationManager.setTreatyRelation(null, guarantee, target, origin, true);
     assertSame(pact, origin.getDiplomacyHandler().getTreatyRelation(target.getId()));
     assertTrue(RelationManager.hasNonAggressionPact(origin, target));
-    verify(alice).sendMessage(contains("Give notice to end the"));
+    Said.part(alice, "Give notice to end the");
 
     // A pact both sides agree to may still replace it, and without a notice-bound pact a one-sided treaty applies.
     RelationType alliance = fixture.relationType("alliance", Map.of("treaty", true, "mutual", true));
@@ -153,7 +154,7 @@ class TreatyNoticeTest {
     assertSame(alliance, origin.getDiplomacyHandler().getTreatyRelation(target.getId()));
     RelationManager.setTreatyRelation(alice, guarantee, target, origin, true);
     assertSame(guarantee, origin.getDiplomacyHandler().getTreatyRelation(target.getId()));
-    verify(alice, never()).sendMessage(contains("The notice is withdrawn"));
+    Said.parts(0, alice, "The notice is withdrawn");
   }
 
   @Test
@@ -174,7 +175,7 @@ class TreatyNoticeTest {
     RelationManager.expireTreatyNotices(now);
 
     assertTrue(origin.getDiplomacyHandler().getTreatyNotices().isEmpty());
-    verify(alice, never()).sendMessage(contains("has ended"));
+    Said.parts(0, alice, "has ended");
     assertNull(RelationManager.treatyNoticeEnd(null, target));
     assertNull(RelationManager.treatyNoticeEnd(origin, null));
   }
@@ -184,12 +185,13 @@ class TreatyNoticeTest {
     when(bob.isOnline()).thenReturn(false);
     RelationManager.setTreatyRelation(alice, clear, target, origin, true);
     verify(bob, never()).sendMessage(anyString());
+    Said.nothing(bob);
   }
 
   @Test
   void clearingWithoutAPactStillWorksAtOnce() {
     RelationManager.setTreatyRelationForced(clear, target, origin);
     RelationManager.setTreatyRelation(alice, clear, target, origin, true);
-    verify(alice).sendMessage(contains("Cleared treaty"));
+    Said.part(alice, "Cleared treaty");
   }
 }

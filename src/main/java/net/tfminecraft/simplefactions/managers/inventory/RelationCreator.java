@@ -23,6 +23,7 @@ import net.tfminecraft.simplefactions.guild.network.InstallationTradeCopy;
 import net.tfminecraft.simplefactions.loaders.RelationLoader;
 import net.tfminecraft.simplefactions.laws.CanHaveLaw;
 import net.tfminecraft.simplefactions.managers.RelationManager;
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.objects.FactionModifier;
 import net.tfminecraft.simplefactions.utils.EconomicImpact;
@@ -327,13 +328,13 @@ public class RelationCreator {
 		lore.add(" ");
 		if(full) {
 			RelationType current = origin.getRelation(target.getId()).getType();
-			String wartime = RelationManager.wartimeBlock(t, target, origin);
+			Reply wartime = RelationManager.wartimeBlock(t, target, origin);
 			if(current.hasLock()) {
 				lore.add(StringFormatter.formatHex("#d4bb98You have the relation "+current.getName()+"#d4bb98, which binds you and cannot be changed by you alone."));
 				lore.add(" ");
 				lore.add(StringFormatter.formatHex("#ba3439Unavailable"));
 			} else if(wartime != null) {
-				lore.add(StringFormatter.formatHex(wartime));
+				lore.add(wartime.legacy());
 				lore.add(" ");
 				lore.add(StringFormatter.formatHex("#ba3439Unavailable"));
 			} else if(RelationManager.actorLacksCapacity(origin, target, t, current) || RelationManager.partnerLacksRelationCapacity(origin, target, t)) {

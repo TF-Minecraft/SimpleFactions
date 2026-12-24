@@ -17,6 +17,7 @@ import net.tfminecraft.simplefactions.guild.Guild;
 import net.tfminecraft.simplefactions.managers.FactionManager;
 import net.tfminecraft.simplefactions.utils.Formatter;
 import net.tfminecraft.simplefactions.keys.Keys;
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.tlibs.objects.api.subapi.StringFormatter;
 import net.md_5.bungee.api.ChatColor;
 import net.md_5.bungee.api.chat.BaseComponent;
@@ -32,9 +33,8 @@ public class LoanBook {
     /** The longest a loan may run, in days. */
     public static final int MAX_DURATION_DAYS = 365;
 
-    public static final String INVALID_TERMS_MESSAGE = "§cThose loan terms are not valid. Use a positive amount, "
-            + "a duration of 1 to " + MAX_DURATION_DAYS + " days, interest of 0 to " + (int) MAX_INTEREST
-            + "% and an overdue fee of 0 to " + (int) MAX_OVERDUE_FEE + "%.";
+    public static final Reply INVALID_TERMS = Reply.of("loan.invalid-terms",
+            "days", MAX_DURATION_DAYS, "interest", (int) MAX_INTEREST, "fee", (int) MAX_OVERDUE_FEE);
 
     // Keep the existing legacy text representation, formatting, and exact-string comparisons.
     @SuppressWarnings("deprecation")

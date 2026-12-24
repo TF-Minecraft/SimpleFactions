@@ -124,7 +124,7 @@ public class MercenaryMarketView {
         if (viewer == null) return lore;
         MercenaryResult canSign = MercenaryMarket.canSign(company, viewer);
         lore.add(StringFormatter.formatHex(
-                (canSign.ok() ? "#7ba85f" : "#c74d32") + canSign.message()));
+                (canSign.ok() ? "#7ba85f" : "#c74d32") + canSign.message().plain()));
         return lore;
     }
 

@@ -6,6 +6,8 @@ import java.util.List;
 import java.util.Set;
 
 import net.tfminecraft.simplefactions.managers.WarManager;
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.war.civilwar.wartime.CivilWarBorderLock;
 import net.tfminecraft.simplefactions.war.core.CallToArmsEligibility;
@@ -99,12 +101,12 @@ public final class CoalitionWars {
 	 * Why the target may not join the caller's side because a fellow coalition member
 	 * leads the other side, or null when it may.
 	 */
-	public static String enemyCoalitionBlock(War war, Faction caller, Faction target) {
+	public static Reply enemyCoalitionBlock(War war, Faction caller, Faction target) {
 		Side callerSide = war.getSide(caller);
 		Side enemySide = callerSide == war.getAttackers() ? war.getDefenders() : war.getAttackers();
 		for (Participant enemy : enemySide.getMainParticipants()) {
 			if (CoalitionService.sameCoalition(target, enemy.getLeader())) {
-				return "§cThat faction is in a coalition with your enemy.";
+				return Reply.of("war.call.enemy-coalition");
 			}
 		}
 		return null;
@@ -132,19 +134,18 @@ public final class CoalitionWars {
 	 * Calling a coalition's target in as an ally hands that coalition a war. Returns the
 	 * warning for the caller, or null when the call would not.
 	 */
-	public static String allyCallWarning(War war, Faction caller, Faction ally) {
+	public static Reply allyCallWarning(War war, Faction caller, Faction ally) {
 		Coalition coalition = coalitionOpposing(war, caller, ally);
 		if (coalition == null) return null;
-		return "§cCalling " + ally.getName() + " §cwill let the " + CoalitionService.displayName(coalition)
-				+ " §ccoalition (" + names(coalition) + "§c) join this war against you.";
+		return Reply.of("war.call.warn-coalition", "faction", Texts.name(ally.getName()),
+				"coalition", Texts.name(CoalitionService.displayName(coalition)), "members", Texts.name(names(coalition)));
 	}
 
 	/** The same warning, worded for the ally reading the call. */
-	public static String acceptWarning(War war, Faction caller, Faction ally) {
+	public static Reply acceptWarning(War war, Faction caller, Faction ally) {
 		Coalition coalition = coalitionOpposing(war, caller, ally);
 		if (coalition == null) return null;
-		return "§cAccepting will let the " + CoalitionService.displayName(coalition)
-				+ " §ccoalition, which targets you, join this war.";
+		return Reply.of("war.call.warn-coalition-yours", "coalition", Texts.name(CoalitionService.displayName(coalition)));
 	}
 
 	/**
@@ -171,8 +172,9 @@ public final class CoalitionWars {
 			Coalition coalition = CoalitionService.of(member);
 			if (coalition == null || !isCoalitionWar(war, coalition, member)) continue;
 			if (!announced.add(coalition.getId() + "|" + war.getId())) continue;
-			CoalitionService.notifyMembers(coalition, "§e" + CoalitionService.displayName(coalition)
-					+ " §ecan now be called into " + war.getName() + " §eby " + member.getName() + "§e.");
+			CoalitionService.notifyMembers(coalition, Reply.of("coalition.can-be-called",
+					"coalition", Texts.name(CoalitionService.displayName(coalition)),
+					"war", Texts.name(war.getName()), "faction", Texts.name(member.getName())));
 		}
 	}
 
@@ -185,7 +187,7 @@ public final class CoalitionWars {
 	private static String names(Coalition coalition) {
 		List<String> names = new ArrayList<>();
 		for (Faction member : CoalitionService.members(coalition)) names.add(member.getName());
-		return String.join("§c, ", names);
+		return String.join("§r, ", names);
 	}
 
 	/** Test hook: forgets which wars were announced. */

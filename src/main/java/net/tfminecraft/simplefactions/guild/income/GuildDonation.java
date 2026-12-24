@@ -6,6 +6,7 @@ import org.bukkit.entity.Player;
 import net.tfminecraft.simplefactions.guild.Guild;
 import net.tfminecraft.simplefactions.utils.Formatter;
 import net.tfminecraft.simplefactions.identity.Members;
+import net.tfminecraft.simplefactions.messages.Texts;
 
 /**
  * A guild's daily gift to its realm treasury. The amount is what the realm receives.
@@ -46,7 +47,6 @@ public final class GuildDonation {
         if (leader == null) {
             return;
         }
-        leader.sendMessage("§cDaily donation of §e" + Formatter.formatMoney(sent)
-                + "d §cwas cancelled. The guild could not cover the day.");
+        Texts.send(leader, "guild.donation-cancelled", "amount", Formatter.formatMoney(sent));
     }
 }

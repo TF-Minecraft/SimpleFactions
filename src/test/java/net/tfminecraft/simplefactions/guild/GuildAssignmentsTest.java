@@ -22,6 +22,7 @@ import net.tfminecraft.simplefactions.database.Database;
 import net.tfminecraft.simplefactions.managers.CommandManager;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.testsupport.FactionDomainFixture;
+import net.tfminecraft.simplefactions.testsupport.Said;
 
 class GuildAssignmentsTest {
     private FactionDomainFixture fixture;
@@ -79,7 +80,7 @@ class GuildAssignmentsTest {
         assertTrue(run(rulerPlayer, "assign", "smiths", "Offline", "Cora"));
         assertTrue(smiths.isMember(offlineMember));
         assertFalse(realm.getOrCreateMainGuild().isMember(offlineMember));
-        verify(rulerPlayer).sendMessage(contains("Assigned Offline Cora"));
+        Said.part(rulerPlayer, "Assigned Offline Cora");
 
         assertTrue(run(rulerPlayer, "assign", "bakers", "Offline", "Cora"));
         assertTrue(bakers.isMember(offlineMember));
@@ -90,31 +91,31 @@ class GuildAssignmentsTest {
     void leaderAssignsOnlineMemberAndNotifiesThem() {
         assertTrue(run(rulerPlayer, "assign", "smiths", "Online", "Dax"));
         assertTrue(smiths.isMember(onlineMember));
-        verify(onlineMemberPlayer).sendMessage(contains("assigned you to"));
+        Said.part(onlineMemberPlayer, "assigned you to");
     }
 
     @Test
     void rejectsNonLeaderOtherFactionGuildLeaderDeadAndFactionLeader() {
         assertTrue(run(onlineMemberPlayer, "assign", "smiths", "Offline", "Cora"));
-        verify(onlineMemberPlayer).sendMessage(contains("Only a faction leader"));
+        Said.part(onlineMemberPlayer, "Only a faction leader");
 
         String otherLeader = characters.character(UUID.randomUUID(), "Other King");
         Faction other = fixture.saved("other", otherLeader);
         fixture.guild(other, "masons", characters.character(UUID.randomUUID(), "Mason Lead"));
         assertTrue(run(rulerPlayer, "assign", "masons", "Offline", "Cora"));
-        verify(rulerPlayer).sendMessage(contains("not a guild in your faction"));
+        Said.part(rulerPlayer, "not a guild in your faction");
 
         assertTrue(run(rulerPlayer, "assign", "bakers", "Master", "Borin"));
-        verify(rulerPlayer).sendMessage(contains("cannot be moved to another guild"));
+        Said.part(rulerPlayer, "cannot be moved to another guild");
         assertTrue(smiths.isMember(smithLeader));
         assertFalse(bakers.isMember(smithLeader));
 
         assertTrue(run(rulerPlayer, "assign", "smiths", "Queen", "Ada"));
-        verify(rulerPlayer).sendMessage(contains("faction leader cannot be assigned"));
+        Said.part(rulerPlayer, "faction leader cannot be assigned");
 
         characters.kill(offlineMember);
         assertTrue(run(rulerPlayer, "assign", "smiths", "Offline", "Cora"));
-        verify(rulerPlayer).sendMessage(contains("is not alive"));
+        Said.part(rulerPlayer, "is not alive");
     }
 
     @Test
@@ -126,7 +127,7 @@ class GuildAssignmentsTest {
         base.restoreDividendEligible(offlineMember);
         saveFailures = 1;
         assertTrue(run(rulerPlayer, "assign", "smiths", "Offline", "Cora"));
-        verify(rulerPlayer).sendMessage(contains("Could not save"));
+        Said.part(rulerPlayer, "Could not save");
         assertFalse(smiths.isMember(offlineMember));
         assertTrue(base.isMember(offlineMember));
         assertTrue(smiths.isInvited(offlineMember));
@@ -138,13 +139,13 @@ class GuildAssignmentsTest {
     @Test
     void coversUsageClosingUnknownMemberAlreadyInGuildNotificationsAndCandidates() {
         assertTrue(run(rulerPlayer, "assign", "smiths"));
-        verify(rulerPlayer).sendMessage(contains("Usage:"));
+        Said.part(rulerPlayer, "Usage:");
 
         assertTrue(run(rulerPlayer, "assign", "missing", "Offline", "Cora"));
-        verify(rulerPlayer).sendMessage(contains("No guild by the id missing"));
+        Said.refused(rulerPlayer, "No guild by the id missing");
 
         assertTrue(run(rulerPlayer, "assign", "smiths", "Nobody"));
-        verify(rulerPlayer).sendMessage(contains("not a member of"));
+        Said.part(rulerPlayer, "not a member of");
 
         // Notify both target guild leader and previous guild leader when online.
         Player smithLeadPlayer = fixture.player("borin");
@@ -153,22 +154,22 @@ class GuildAssignmentsTest {
         characters.play(bakerLeadPlayer, bakers.getLeader());
 
         assertTrue(run(rulerPlayer, "assign", "smiths", "Online", "Dax"));
-        verify(smithLeadPlayer).sendMessage(contains("assigned Online Dax"));
+        Said.part(smithLeadPlayer, "assigned Online Dax");
 
         // Already in guild.
         assertTrue(run(rulerPlayer, "assign", "smiths", "Online", "Dax"));
-        verify(rulerPlayer).sendMessage(contains("already in"));
+        Said.part(rulerPlayer, "already in");
 
         // Move from smiths to bakers notifies both guild leaders.
         assertTrue(run(rulerPlayer, "assign", "bakers", "Online", "Dax"));
-        verify(bakerLeadPlayer).sendMessage(contains("assigned Online Dax"));
-        verify(smithLeadPlayer).sendMessage(contains("moved Online Dax"));
+        Said.part(bakerLeadPlayer, "assigned Online Dax");
+        Said.part(smithLeadPlayer, "moved Online Dax");
 
         // Closing realm check.
         try (var closing = org.mockito.Mockito.mockStatic(HeldRealms.class)) {
             closing.when(() -> HeldRealms.isClosing(realm)).thenReturn(true);
             assertTrue(run(rulerPlayer, "assign", "smiths", "Offline", "Cora"));
-            verify(rulerPlayer).sendMessage(HeldRealms.CLOSING);
+            Said.told(rulerPlayer, HeldRealms.CLOSING);
         }
 
         // Candidates + TabCompletion coverage.

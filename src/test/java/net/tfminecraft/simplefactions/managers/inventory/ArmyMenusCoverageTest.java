@@ -39,6 +39,7 @@ import net.tfminecraft.simplefactions.mercenary.company.MercenaryCompany;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.objects.FactionModifier;
 import net.tfminecraft.simplefactions.testsupport.FactionDomainFixture;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.tiers.Tier;
 import net.tfminecraft.simplefactions.tiers.Title;
 import net.tfminecraft.simplefactions.vehicles.maintenance.VehicleMaintenanceStore;
@@ -361,7 +362,7 @@ class ArmyMenusCoverageTest {
     assertTrue(lore(top().getItem(52)).contains("Stand in the land the new county should take."));
     titles.click(fixture.ui.click(player, 52), top(), player);
     assertFalse(TitleManager.isFormingTitle.containsKey(player));
-    verify(player).sendMessage(TitleManager.tooSmallForCounty(1, county));
+    Said.told(player, TitleManager.tooSmallForCounty(1, county));
     home.addNeighbour(11);
     east.addNeighbour(10);
     titles.titleTypeView(null, player, faction, county, true, 0);
@@ -379,7 +380,7 @@ class ArmyMenusCoverageTest {
     titles.titleTypeView(null, player, faction, county, true, 0);
     titles.click(fixture.ui.click(player, 52), top(), player);
     assertFalse(TitleManager.isFormingTitle.containsKey(player));
-    verify(player).sendMessage(TitleManager.STAND_IN_COUNTY_LAND);
+    Said.told(player, TitleManager.STAND_IN_COUNTY_LAND);
   }
 
   @Test
@@ -404,11 +405,11 @@ class ArmyMenusCoverageTest {
     titles.titleTypeView(null, player, faction, duchy, true, 0);
     assertTrue(lore(top().getItem(52)).contains("Largest connected group: 1 [50%]"));
     titles.click(fixture.ui.click(player, 52), top(), player);
-    verify(player).sendMessage(TitleManager.tooFewConnectedTitles(1, county, duchy));
+    Said.told(player, TitleManager.tooFewConnectedTitles(1, county, duchy));
     position.when(() -> RestServer.getProvince(player)).thenReturn(99);
     titles.titleTypeView(null, player, faction, duchy, true, 0);
     titles.click(fixture.ui.click(player, 52), top(), player);
-    verify(player).sendMessage(TitleManager.standInTitles(county, duchy));
+    Said.told(player, TitleManager.standInTitles(county, duchy));
     assertFalse(TitleManager.isFormingTitle.containsKey(player));
   }
 

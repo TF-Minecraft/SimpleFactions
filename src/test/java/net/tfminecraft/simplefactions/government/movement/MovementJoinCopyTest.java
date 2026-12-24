@@ -1,13 +1,12 @@
 package net.tfminecraft.simplefactions.government.movement;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import org.junit.jupiter.api.Test;
 
 import net.tfminecraft.simplefactions.objects.Faction;
+import net.tfminecraft.simplefactions.testsupport.Said;
 
 class MovementJoinCopyTest {
 
@@ -18,9 +17,8 @@ class MovementJoinCopyTest {
 		when(joining.getId()).thenReturn("Invaders");
 		when(host.getId()).thenReturn("Lantan");
 
-		String player = MovementJoinCopy.notVassalSupporter(false, joining, host);
-		assertTrue(player.contains("Your faction"));
-		assertTrue(player.startsWith("§c"));
+		Said.refusal("Your faction must be a vassal of the movement's faction to support it.",
+				MovementJoinCopy.notVassalSupporter(false, joining, host));
 	}
 
 	@Test
@@ -30,9 +28,7 @@ class MovementJoinCopyTest {
 		when(joining.getId()).thenReturn("Invaders");
 		when(host.getId()).thenReturn("Lantan");
 
-		assertEquals(
-				"§cInvaders is not a vassal of Lantan.",
-				MovementJoinCopy.notVassalSupporter(true, joining, host));
+		Said.refusal("Invaders is not a vassal of Lantan.", MovementJoinCopy.notVassalSupporter(true, joining, host));
 	}
 
 	@Test
@@ -42,9 +38,7 @@ class MovementJoinCopyTest {
 		when(joining.getId()).thenReturn("Invaders");
 		when(host.getId()).thenReturn("Lantan");
 
-		String staff = MovementJoinCopy.backerSameRealm(true, joining, host);
-		assertTrue(staff.contains("Invaders"));
-		assertTrue(staff.contains("Lantan"));
-		assertTrue(staff.contains("same realm"));
+		Said.refusal("Invaders is in the same realm as Lantan and cannot be a foreign backer.",
+				MovementJoinCopy.backerSameRealm(true, joining, host));
 	}
 }

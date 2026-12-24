@@ -1,5 +1,6 @@
 package net.tfminecraft.simplefactions.objects.handler;
 
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -32,6 +33,7 @@ import net.tfminecraft.simplefactions.map.MapSystem;
 import net.tfminecraft.simplefactions.map.provinces.Province;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.settlement.handler.SettlementHandler;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.war.civilwar.wartime.CivilWarBorderLock;
 
 /** A vassal's land connects its overlord's realm: claims may border it and the claim check runs through it. */
@@ -80,7 +82,7 @@ class ProvinceHandlerVassalLandTest {
 		ProvinceHandler handler = new ProvinceHandler(overlord, 1, List.of(1));
 
 		assertTrue(handler.canClaim(3, false));
-		assertEquals("Success", handler.getClaimDeniedReason(3, false));
+		assertNull(handler.getClaimDeniedReason(3, false));
 	}
 
 	@Test
@@ -91,8 +93,7 @@ class ProvinceHandlerVassalLandTest {
 		ProvinceHandler handler = new ProvinceHandler(overlord, 1, List.of(1));
 
 		assertFalse(handler.canClaim(3, false));
-		assertEquals("§cThis province does not border your realm or your vassals' land.",
-				handler.getClaimDeniedReason(3, false));
+		Said.refusal("This province does not border your realm or your vassals' land.", handler.getClaimDeniedReason(3, false));
 	}
 
 	@Test
@@ -103,7 +104,7 @@ class ProvinceHandlerVassalLandTest {
 		ProvinceHandler handler = new ProvinceHandler(overlord, 1, List.of(1));
 
 		assertTrue(handler.canClaim(6, false));
-		assertEquals("Success", handler.getClaimDeniedReason(6, false));
+		assertNull(handler.getClaimDeniedReason(6, false));
 	}
 
 	@Test
@@ -133,8 +134,7 @@ class ProvinceHandlerVassalLandTest {
 		assertFalse(handler.canClaim(8, false));
 		assertFalse(handler.canClaim(8, true));
 		assertFalse(handler.canClaimAny(List.of(8)));
-		assertEquals("§cThis province must be connected to your realm by land or by sea.",
-				handler.getClaimDeniedReason(8, true));
+		Said.refusal("This province must be connected to your realm by land or by sea.", handler.getClaimDeniedReason(8, true));
 	}
 
 	@Test

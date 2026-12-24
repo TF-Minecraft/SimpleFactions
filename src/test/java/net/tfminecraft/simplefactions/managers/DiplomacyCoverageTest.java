@@ -14,6 +14,7 @@ import net.tfminecraft.simplefactions.loaders.RelationLoader;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.objects.request.RelationRequest;
 import net.tfminecraft.simplefactions.testsupport.FactionDomainFixture;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.war.core.War;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
@@ -250,12 +251,12 @@ class DiplomacyCoverageTest {
     assertSame(pact, request.getType());
     assertSame(origin, request.getFaction());
     assertNotSame(pact, selected(kind, origin, target));
-    verify(bob).sendMessage("§7Type §a/faction accept §7to accept");
+    Said.told(bob, "Type /faction accept to accept");
     RequestManager.accept(bob);
     assertFalse(RequestManager.hasRequest(bob));
     assertSame(pact, selected(kind, origin, target));
     assertSame(pact, selected(kind, target, origin));
-    verify(alice).sendMessage(contains("accepted your request"));
+    Said.part(alice, "accepted your request");
   }
 
   @ParameterizedTest
@@ -266,12 +267,13 @@ class DiplomacyCoverageTest {
     Player alice = fixture.player("Alice");
     RelationType pact = fixture.relationType(kind, Map.of("mutual", true));
     set(kind, alice, pact, target, origin, true);
-    verify(alice).sendMessage(contains("leader is not online"));
+    Said.part(alice, "leader is not online");
     Player bob = fixture.player("Bob");
     when(bob.isOnline()).thenReturn(false);
     clearInvocations(alice);
+    Said.clear();
     set(kind, alice, pact, target, origin, true);
-    verify(alice).sendMessage(contains("leader is not online"));
+    Said.part(alice, "leader is not online");
     assertFalse(RequestManager.hasRequest(bob));
     when(bob.isOnline()).thenReturn(true);
     set(kind, alice, pact, target, origin, true);
@@ -280,7 +282,7 @@ class DiplomacyCoverageTest {
     target.setLeader("Cara");
     RequestManager.accept(bob);
     assertFalse(RequestManager.hasRequest(bob));
-    verify(bob).sendMessage("§cYou do not have a faction");
+    Said.refused(bob, "You do not have a faction");
     assertNotSame(pact, selected(kind, origin, target));
     assertNotSame(pact, selected(kind, target, origin));
   }
@@ -296,8 +298,8 @@ class DiplomacyCoverageTest {
             kind, Map.of("mutual", true, "threshold.amount", 20, "threshold.mutual", true));
     set(kind, alice, pact, target, origin, false);
     assertNotSame(pact, selected(kind, origin, target));
-    verify(alice).sendMessage(contains("You need an opinion"));
-    verify(alice).sendMessage(contains("They need an opinion"));
+    Said.part(alice, "You need an opinion");
+    Said.part(alice, "They need an opinion");
     opinion(origin, target, 20);
     set(kind, null, pact, target, origin, false);
     assertNotSame(pact, selected(kind, origin, target));
@@ -339,7 +341,7 @@ class DiplomacyCoverageTest {
     RelationManager.setTreatyRelationForced(treaty, target, origin);
     Player alice = fixture.player("Alice");
     RelationManager.setTreatyRelation(alice, clear, target, origin, false);
-    verify(alice).sendMessage(contains("Cleared treaty"));
+    Said.part(alice, "Cleared treaty");
     assertNull(target.getDiplomacyHandler().getTreatyRelation(origin.getId()));
   }
 
@@ -359,8 +361,8 @@ class DiplomacyCoverageTest {
     assertNull(origin.getDiplomacyHandler().getTradeRelation(target.getId()));
     assertSame(embargo, target.getDiplomacyHandler().getTradeRelation(origin.getId()));
     assertFalse(RequestManager.hasRequest(bob));
-    verify(alice).sendMessage(contains("Ended"));
-    verify(bob, never()).sendMessage(contains("ended"));
+    Said.part(alice, "Ended");
+    Said.parts(0, bob, "ended");
     assertFalse(RelationManager.endTradeRelation(alice, target, origin));
   }
 
@@ -376,7 +378,7 @@ class DiplomacyCoverageTest {
     assertTrue(RelationManager.endTradeRelation(null, target, origin));
     assertNull(origin.getDiplomacyHandler().getTradeRelation(target.getId()));
     assertNull(target.getDiplomacyHandler().getTradeRelation(origin.getId()));
-    verify(bob).sendMessage(contains("ended the"));
+    Said.part(bob, "ended the");
     FactionManager.migrateMisplacedTradeRelations();
     assertNull(target.getDiplomacyHandler().getTradeRelation(origin.getId()));
   }
@@ -397,7 +399,7 @@ class DiplomacyCoverageTest {
     assertSame(deal, target.getDiplomacyHandler().getTradeRelation(origin.getId()));
     assertTrue(RelationManager.endTradeRelation(alice, target, origin));
     assertNull(target.getDiplomacyHandler().getTradeRelation(origin.getId()));
-    verify(bob).sendMessage(contains("ended the"));
+    Said.part(bob, "ended the");
     FactionManager.migrateMisplacedTradeRelations();
     assertNull(origin.getDiplomacyHandler().getTradeRelation(target.getId()));
     assertNull(target.getDiplomacyHandler().getTradeRelation(origin.getId()));
@@ -448,8 +450,8 @@ class DiplomacyCoverageTest {
     assertFalse(RelationManager.setRelation(player, vassal, root, leaf, false, false));
     assertFalse(RelationManager.setRelation(player, vassal, middle, leaf, false, false));
     assertFalse(RelationManager.setRelation(player, vassal, leaf, foreign, false, false));
-    verify(player).sendMessage("§cThis faction is your top overlord");
-    verify(player, times(2)).sendMessage("§cThis faction is already a subject of someone else");
+    Said.refused(player, "This faction is your top overlord");
+    Said.times(2, player, "This faction is already a subject of someone else");
     var law =
         fixture.law(
             "government",
@@ -457,10 +459,10 @@ class DiplomacyCoverageTest {
             Map.of("effects.faction.rules", List.of("CAN_HAVE_VASSALS false")));
     foreign.getLawHandler().getGroup("government").setCurrent(law);
     assertFalse(RelationManager.setRelation(player, vassal, root, foreign, false, false));
-    verify(player).sendMessage("§cYour faction cannot have vassals!");
+    Said.refused(player, "Your faction cannot have vassals!");
     RelationType limited = fixture.relationType("limited", Map.of("limit", 0));
     assertFalse(RelationManager.setRelation(player, limited, foreign, root, false, false));
-    verify(player).sendMessage("§cYou have reached the limit for this relation type");
+    Said.refused(player, "You have reached the limit for this relation type");
     assertEquals(1, RelationManager.getRelationCount(root, vassal));
     assertFalse(RelationManager.atLimit(root, vassal));
     assertFalse(RelationManager.setRelationForced(null, root, foreign));
@@ -487,7 +489,7 @@ class DiplomacyCoverageTest {
     RelationType ally = fixture.relationType("ally", Map.of("mutual", true));
     assertTrue(RelationManager.reverseChange(target, origin, ally));
     assertTrue(RelationManager.setRelation(alice, ally, target, origin, false, false));
-    verify(bob).sendMessage(contains("has been changed"));
+    Said.part(bob, "has been changed");
     assertSame(ally, target.getRelation(origin.getId()).getType());
     assertEquals(17, origin.getRelation(target.getId()).getOpinion());
     assertEquals(-3, target.getRelation(origin.getId()).getOpinion());
@@ -513,9 +515,9 @@ class DiplomacyCoverageTest {
     RequestManager.accept(bob);
     assertFalse(RequestManager.hasRequest(bob));
     assertNotSame(ally, origin.getRelation(target.getId()).getType());
-    verify(bob).sendMessage(contains("cannot make new allies while at war"));
-    verify(alice).sendMessage(contains("cannot make new allies while at war"));
-    verify(alice, never()).sendMessage(contains("accepted your request"));
+    Said.part(bob, "cannot make new allies while at war");
+    Said.part(alice, "cannot make new allies while at war");
+    Said.parts(0, alice, "accepted your request");
   }
 
   @Test
@@ -528,7 +530,7 @@ class DiplomacyCoverageTest {
     Attitude free = attitude("free", 10, 0);
     assertFalse(RelationManager.setAttitude(null, costly, target, origin));
     assertFalse(RelationManager.setAttitude(player, costly, target, origin));
-    verify(player).sendMessage("§cYou lack diplomatic capacity for this attitude!");
+    Said.refused(player, "You lack diplomatic capacity for this attitude!");
     origin.setRelation(target, new Relation(RelationLoader.getDefaultType(), costly));
     assertTrue(RelationManager.setAttitude(player, costly, target, origin));
     assertSame(costly, origin.getRelation(target.getId()).getAttitude());
@@ -596,7 +598,7 @@ class DiplomacyCoverageTest {
     assertFalse(RequestManager.hasRequest(bob));
     assertNotSame(pact, selected(kind, origin, target));
     assertNotSame(pact, selected(kind, target, origin));
-    verify(alice, never()).sendMessage(contains("accepted your request"));
+    Said.parts(0, alice, "accepted your request");
   }
 
   @Test

@@ -31,8 +31,8 @@ import net.tfminecraft.tlibs.character.CharacterInfo;
 public final class StaffJoins {
 	private StaffJoins() {}
 
-	static String noMatch(String input) {
-		return "§cNo living character matches " + input + "§c; use an online character's name or a character ID";
+	static Reply noMatch(String input) {
+		return Reply.of("common.admin.no-character", "name", input);
 	}
 
 	/** Typed character IDs reach offline and dead characters too, so only the living pass. */
@@ -42,54 +42,56 @@ public final class StaffJoins {
 	}
 
 	/** {@code /guild forcejoin}: a stranger or a member of the base guild joins a guild of the same realm. */
-	public static String guild(Guild guild, String input) {
-		if (guild.isBase()) return "§cThis is the base guild, use /faction forcejoin instead";
+	public static Reply guild(Guild guild, String input) {
+		if (guild.isBase()) return Reply.of("guild.admin.base-guild");
 		Faction realm = guild.getFaction();
 		if (HeldRealms.isClosing(realm)) return HeldRealms.CLOSING;
 		String key = living(input);
 		if (key == null) return noMatch(input);
-		if (guild.isMember(key)) return "§c" + Members.display(key) + " §cis already in " + guild.getName();
+		if (guild.isMember(key)) return Reply.of("guild.admin.already-in", "player", Members.display(key), "guild", Texts.name(guild.getName()));
 		Guild current = FactionManager.getGuildByMember(key);
 		if (current != null && current.getFaction() != realm) {
-			return "§c" + Members.display(key) + " §cbelongs to " + current.getFaction().getName()
-					+ "§c, another faction";
+			return Reply.of("guild.admin.other-faction", "player", Members.display(key),
+					"faction", Texts.name(current.getFaction().getName()));
 		}
 		if (current != null && !current.isBase()) {
-			return "§c" + Members.display(key) + " §cis already in the guild " + current.getName();
+			return Reply.of("guild.admin.in-other-guild", "player", Members.display(key), "guild", Texts.name(current.getName()));
 		}
 		if (current != null && current.isLeader(key)) {
-			return "§c" + Members.display(key) + " §cleads the faction and cannot join a guild";
+			return Reply.of("guild.admin.leads-faction", "player", Members.display(key));
 		}
 		guild.addMember(key);
 		realm.updatePrestige();
-		Members.online(key).ifPresent(joiner -> joiner.sendMessage("§aStaff added you to the guild " + guild.getName()));
+		Members.online(key).ifPresent(joiner ->
+				Texts.send(joiner, "guild.staff-added", "guild", Texts.name(guild.getName())));
 		// The whole realm hears of it, as with an accepted invite.
 		List<String> realmMembers = realm.getMembers();
 		for (Player online : Bukkit.getOnlinePlayers()) {
 			String member = Members.key(online);
 			if (member != null && !member.equals(key) && realmMembers.contains(member)) {
-				online.sendMessage("§a" + Members.display(key) + " joined the guild " + guild.getName() + "§a!");
+				Texts.send(online, "guild.joined", "player", Members.display(key), "guild", Texts.name(guild.getName()));
 			}
 		}
-		return "§aAdded " + Members.display(key) + " §ato " + guild.getName();
+		return Reply.of("guild.admin.added", "player", Members.display(key), "guild", Texts.name(guild.getName()));
 	}
 
 	/** {@code /company admin add}: enlists a character in a free slot. */
-	public static String company(MercenaryCompany company, String input) {
+	public static Reply company(MercenaryCompany company, String input) {
 		String key = living(input);
 		if (key == null) return noMatch(input);
 		// The service words these two refusals for the joining player, so staff get their own.
 		if (!MercenaryEligibility.canJoin(key)) {
-			return "§c" + Members.display(key) + " §cdoes not have the mercenary trait, so cannot enlist";
+			return Reply.of("company.admin.no-trait", "player", Members.display(key));
 		}
 		MercenaryCompany current = MercenaryCompanies.findByMember(key);
-		if (current != null) return "§c" + Members.display(key) + " §calready serves in " + current.getName();
+		if (current != null) return Reply.of("company.admin.already-serves", "player", Members.display(key), "company", Texts.name(current.getName()));
 		MercenaryResult result = MercenaryCompanyService.join(company, key);
-		if (!result.ok()) return "§cCannot enlist " + Members.display(key) + ": " + result.message();
-		Members.online(key).ifPresent(joiner -> joiner.sendMessage("§aStaff enlisted you in " + company.getName() + "."));
+		if (!result.ok()) return Reply.of("company.admin.cannot-enlist", "player", Members.display(key), "reason", result.message().plain());
+		Members.online(key).ifPresent(joiner ->
+				Texts.send(joiner, "company.staff-enlisted", "company", Texts.name(company.getName())));
 		Members.online(company.getLeader()).ifPresent(leader ->
-				leader.sendMessage("§a" + Members.display(key) + " signed on with the company."));
-		return "§aEnlisted " + Members.display(key) + " §ain " + company.getName();
+				Texts.send(leader, "company.member-joined", "player", Members.display(key)));
+		return Reply.of("company.admin.enlisted", "player", Members.display(key), "company", Texts.name(company.getName()));
 	}
 
 	/** {@code /warband forcejoin}: signs a character up as if the warband were open to them. */

@@ -32,6 +32,7 @@ import net.tfminecraft.simplefactions.managers.holder.SFInventoryHolder;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.tiers.Tier;
 import net.tfminecraft.simplefactions.enums.SFGUI;
+import net.tfminecraft.simplefactions.messages.Reply;
 
 public class RelationView {
 	public InventoryManager inv;
@@ -356,9 +357,9 @@ public class RelationView {
 				return;
 			}
 
-			String wartime = RelationManager.wartimeBlock(r, f, origin);
+			Reply wartime = RelationManager.wartimeBlock(r, f, origin);
 			if(wartime != null) {
-				p.sendMessage(wartime);
+				wartime.send(p);
 				return;
 			}
 

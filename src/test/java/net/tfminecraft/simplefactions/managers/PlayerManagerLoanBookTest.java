@@ -31,6 +31,7 @@ import net.tfminecraft.simplefactions.guild.loans.Loan;
 import net.tfminecraft.simplefactions.guild.loans.LoanHandler;
 import net.tfminecraft.simplefactions.keys.Keys;
 import net.tfminecraft.simplefactions.objects.Bank;
+import net.tfminecraft.simplefactions.testsupport.Said;
 
 /** Loan books commit a guild's bank, so each stage checks who signs and that it happens once. */
 class PlayerManagerLoanBookTest {
@@ -125,7 +126,7 @@ class PlayerManagerLoanBookTest {
 			PlayerEditBookEvent event = sign(book(stage, null));
 			verify(event).setCancelled(true);
 		}
-		verify(player, org.mockito.Mockito.times(2)).sendMessage(contains("Only the leader of Lenders"));
+		Said.parts(2, player, "Only the leader of Lenders");
 	}
 
 	@Test
@@ -136,7 +137,7 @@ class PlayerManagerLoanBookTest {
 
 		sign(book(3, "offer-accepted"));
 
-		verify(player).sendMessage(contains("could not be accepted"));
+		Said.part(player, "could not be accepted");
 		money.verify(() -> Denars.post(anyString(), anyString(), anyList()), never());
 	}
 
@@ -149,7 +150,7 @@ class PlayerManagerLoanBookTest {
 
 		sign(book(3, "offer-used"));
 
-		verify(player).sendMessage(contains("could not be accepted"));
+		Said.part(player, "could not be accepted");
 		money.verify(() -> Denars.post(anyString(), anyString(), anyList()), never());
 	}
 
@@ -159,7 +160,7 @@ class PlayerManagerLoanBookTest {
 
 		sign(book(3, null));
 
-		verify(player).sendMessage(contains("out of date"));
+		Said.part(player, "out of date");
 		money.verify(() -> Denars.post(anyString(), anyString(), anyList()), never());
 	}
 }

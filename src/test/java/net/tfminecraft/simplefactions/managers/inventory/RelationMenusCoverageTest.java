@@ -21,6 +21,7 @@ import net.tfminecraft.simplefactions.managers.InventoryManager;
 import net.tfminecraft.simplefactions.managers.RelationManager;
 import net.tfminecraft.simplefactions.managers.WarManager;
 import net.tfminecraft.simplefactions.managers.holder.SFInventoryHolder;
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.testsupport.GuiTestFixture;
 import net.tfminecraft.simplefactions.tiers.Tier;
@@ -438,7 +439,7 @@ class RelationMenusCoverageTest {
     if (scenario.equals("vassal")) when(origin.canHaveVassals()).thenReturn(false);
     if (scenario.equals("tier")) when(origin.getTier().getTier()).thenReturn(1);
     if (scenario.equals("limit")) diplomacy.when(() -> RelationManager.atLimit(origin, choice)).thenReturn(true);
-    if (scenario.equals("war")) diplomacy.when(() -> RelationManager.wartimeBlock(choice, target, origin)).thenReturn("War blocks changes");
+    if (scenario.equals("war")) diplomacy.when(() -> RelationManager.wartimeBlock(choice, target, origin)).thenReturn(Reply.finished("War blocks changes"));
     if (scenario.equals("capacity")) {
       diplomacy.when(() -> RelationManager.actorLacksCapacity(origin, target, choice, neutral)).thenReturn(true);
       diplomacy.when(() -> RelationManager.partnerLacksRelationCapacity(origin, target, choice)).thenReturn(true);
@@ -450,7 +451,7 @@ class RelationMenusCoverageTest {
       assertEquals(SFGUI.DIPLOMACY_VIEW, menu());
     } else {
       assertNoDiplomaticMutation();
-      verify(player, atLeastOnce()).sendMessage(anyString());
+      Said.something(player);
       assertEquals(SFGUI.RELATION_VIEW, menu());
     }
   }
@@ -474,7 +475,7 @@ class RelationMenusCoverageTest {
       assertEquals(SFGUI.DIPLOMACY_VIEW, menu());
     } else {
       assertNoDiplomaticMutation();
-      verify(player, atLeastOnce()).sendMessage(anyString());
+      Said.something(player);
     }
   }
 
@@ -552,7 +553,7 @@ class RelationMenusCoverageTest {
     diplomacy.when(() -> RelationManager.getDiplomaticCost(target, origin, choice)).thenReturn(3.0);
     if (scenario.equals("locked")) outgoing.setType(type("bound", "lock", true));
     if (scenario.equals("current")) outgoing.setType(choice);
-    if (scenario.equals("war")) diplomacy.when(() -> RelationManager.wartimeBlock(choice, target, origin)).thenReturn("Wartime rule");
+    if (scenario.equals("war")) diplomacy.when(() -> RelationManager.wartimeBlock(choice, target, origin)).thenReturn(Reply.finished("Wartime rule"));
     if (scenario.equals("capacity")) {
       diplomacy.when(() -> RelationManager.actorLacksCapacity(origin, target, choice, neutral)).thenReturn(true);
       diplomacy.when(() -> RelationManager.partnerLacksRelationCapacity(origin, target, choice)).thenReturn(true);

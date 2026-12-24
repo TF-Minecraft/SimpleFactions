@@ -166,7 +166,7 @@ public final class StaffAdminService {
 					+ "§c. §e/faction admin info " + faction.getId() + " §clists them.");
 		}
 		CapitalResult result = settlements.rename(settlement.getCenterProvince(), input, false);
-		return List.of(result.getMessage());
+		return List.of(result.getMessage().legacy());
 	}
 
 	/**
@@ -203,7 +203,7 @@ public final class StaffAdminService {
 		// Also refuses a missing or invalid name when a new settlement would be founded.
 		CapitalResult check = settlements.validateFactionCapital(staff, province, name);
 		if (!check.isSuccess()) {
-			lines.add(check.getMessage());
+			lines.add(check.getMessage().legacy());
 			return null;
 		}
 		if (inCapital) {
@@ -230,10 +230,10 @@ public final class StaffAdminService {
 		if (!faction.hasCapital() || faction.getCapital() == move.province()) {
 			// A first capital, or a capital without its settlement, is founded in place.
 			CapitalResult result = faction.getSettlementHandler().applyFactionCapital(staff, move.province(), move.name());
-			if (!result.isSuccess()) return List.of(result.getMessage());
+			if (!result.isSuccess()) return List.of(result.getMessage().legacy());
 			faction.setCapital(move.province());
 			faction.getProvinceHandler().revalidateClaims();
-			return List.of(result.getMessage(), "§aSet the capital of " + faction.getName() + " §ato province " + move.province());
+			return List.of(result.getMessage().legacy(), "§aSet the capital of " + faction.getName() + " §ato province " + move.province());
 		}
 		// The treasury journal records the character that made the change.
 		if (Members.session(staff).isEmpty()) return List.of(NEEDS_CHARACTER);
@@ -297,8 +297,8 @@ public final class StaffAdminService {
 			if (each.equalsIgnoreCase(input)) id = each;
 		}
 		ConstructResult result = faction.getInstallationHandler().deconstruct(id);
-		if (result.isSuccess()) return List.of(result.getMessage());
-		return List.of(result.getMessage() + "§c. §e/faction admin info " + faction.getId() + " §clists them.");
+		if (result.isSuccess()) return List.of(result.getMessage().legacy());
+		return List.of(result.getMessage().legacy() + "§c. §e/faction admin info " + faction.getId() + " §clists them.");
 	}
 
 	/** Removes a character from the faction and any guild in it; leaders must be replaced first. */

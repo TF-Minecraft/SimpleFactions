@@ -23,6 +23,7 @@ import net.tfminecraft.simplefactions.map.provinces.Province;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.testsupport.FactionDomainFixture;
 import net.tfminecraft.simplefactions.testsupport.PersistenceFilesFixture;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.utils.FactionCleanup;
 import net.tfminecraft.simplefactions.war.core.War;
 import org.bukkit.Bukkit;
@@ -304,12 +305,7 @@ class InactivityCoverageTest {
     assertEquals(0, InactivityService.guildPercent(guild));
     assertEquals(0, InactivityService.prestigePercent(faction));
     assertEquals(45, InactivityService.guildPercent(base));
-    verify(bob)
-        .sendMessage(
-            argThat(
-                (String message) ->
-                    message.contains("output penalty cleared")
-                        && message.contains("prestige penalty cleared")));
+    assertEquals(1, Said.all(bob).stream().filter(message -> message.contains("output penalty cleared") && message.contains("prestige penalty cleared")).count());
     verify(fixture.provinces).markDirty();
     verify(fixture.provinces).prepareBackgroundFlood();
     assertFalse(saved().guilds.containsKey(guild.getId()));
@@ -317,15 +313,17 @@ class InactivityCoverageTest {
     Player noCharacter = mock(Player.class);
     InactivityService.onLogin(noCharacter);
     verify(noCharacter, never()).sendMessage(anyString());
+    Said.nothing(noCharacter);
     Player active = fixture.player("Cara");
     InactivityService.onLogin(active);
     verify(active, never()).sendMessage(anyString());
+    Said.nothing(active);
     Player stranger = fixture.player("Stranger");
     InactivityService.onLogin(stranger);
-    verify(stranger).sendMessage("§aYou are active again.");
+    Said.worked(stranger, "You are active again.");
     history(Map.of("Bob", 28));
     InactivityService.onLogin(bob);
-    verify(bob).sendMessage("§aYou are active again.");
+    Said.worked(bob, "You are active again.");
   }
 
   @ParameterizedTest

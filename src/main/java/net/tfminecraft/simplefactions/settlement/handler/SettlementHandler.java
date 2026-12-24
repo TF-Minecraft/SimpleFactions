@@ -18,13 +18,13 @@ import net.tfminecraft.simplefactions.utils.Formatter;
 import net.tfminecraft.simplefactions.war.declare.ActiveAnnexTitles;
 import net.tfminecraft.simplefactions.settlement.Settlement;
 import net.tfminecraft.simplefactions.identity.Members;
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.tlibs.objects.api.subapi.StringFormatter;
 
 public class SettlementHandler {
-    static final String SETTLEMENT_CONTESTED =
-            "§cYou cannot found a settlement here while a de jure annex war claims this land.";
-    static final String CAPITAL_CONTESTED =
-            "§cYou cannot move your capital here while a de jure annex war claims this land.";
+    static final Reply SETTLEMENT_CONTESTED = Reply.of("settlement.contested");
+    static final Reply CAPITAL_CONTESTED = Reply.of("settlement.capital.contested");
 
     private final Faction faction;
     private final Map<String, Settlement> byId = new HashMap<>();
@@ -75,10 +75,10 @@ public class SettlementHandler {
 
     public CapitalResult resolveGuildCapital(Player player, Guild guild, int province, String nameOpt) {
         if (guild.isBase()) {
-            return CapitalResult.fail("§cUse §e/faction setcapital §cto set the faction capital");
+            return CapitalResult.fail(Reply.of("settlement.capital.use-faction"));
         }
         if (!faction.ownsProvince(province)) {
-            return CapitalResult.fail("§cYour faction doesn't own this province!");
+            return CapitalResult.fail(Reply.of("settlement.not-yours"));
         }
         return resolveCapital(player, province, nameOpt, guild.getCapital(), false, false);
     }
@@ -89,11 +89,10 @@ public class SettlementHandler {
 
     public CapitalResult validateFactionCapital(Player player, int province, String nameOpt) {
         if (!faction.ownsProvince(province)) {
-            return CapitalResult.fail("§cYour faction doesn't own this province!");
+            return CapitalResult.fail(Reply.of("settlement.not-yours"));
         }
         if (byId.isEmpty() && (nameOpt == null || nameOpt.isBlank())) {
-            return CapitalResult.fail(
-                    "§cName required to found your capital city: §e/faction setcapital <name>");
+            return CapitalResult.fail(Reply.of("settlement.capital.name-required"));
         }
         if (province != faction.getCapital() && ActiveAnnexTitles.isContested(province, faction)) {
             return CapitalResult.fail(CAPITAL_CONTESTED);
@@ -103,11 +102,10 @@ public class SettlementHandler {
 
     public CapitalResult applyFactionCapital(Player player, int province, String nameOpt) {
         if (!faction.ownsProvince(province)) {
-            return CapitalResult.fail("§cYour faction doesn't own this province!");
+            return CapitalResult.fail(Reply.of("settlement.not-yours"));
         }
         if (byId.isEmpty() && (nameOpt == null || nameOpt.isBlank())) {
-            return CapitalResult.fail(
-                    "§cName required to found your capital city: §e/faction setcapital <name>");
+            return CapitalResult.fail(Reply.of("settlement.capital.name-required"));
         }
         if (province != faction.getCapital() && ActiveAnnexTitles.isContested(province, faction)) {
             return CapitalResult.fail(CAPITAL_CONTESTED);
@@ -134,7 +132,7 @@ public class SettlementHandler {
 
     public CapitalResult onGuildRelocateTo(Player player, Guild guild, int newCapital, String nameOpt) {
         if (!faction.hasProvince(newCapital)) {
-            return CapitalResult.fail("§cYour faction doesn't own this province!");
+            return CapitalResult.fail(Reply.of("settlement.not-yours"));
         }
         return resolveCapital(player, newCapital, nameOpt, -1, true, false);
     }
@@ -153,10 +151,10 @@ public class SettlementHandler {
             boolean dryRun) {
         Province prov = SimpleFactions.getInstance().getProvinceManager().get(province);
         if (province == 0 || prov == null || !prov.isValid()) {
-            return CapitalResult.fail("§cThis location has no province!");
+            return CapitalResult.fail(Reply.of("common.no-province"));
         }
         if (prov.isSea()) {
-            return CapitalResult.fail("§cYou cannot set a capital on water!");
+            return CapitalResult.fail(Reply.of("settlement.capital.on-water"));
         }
 
         if (!fromRelocate && currentCapital != -1 && currentCapital != province) {
@@ -165,15 +163,14 @@ public class SettlementHandler {
             if (currentSettlement == null
                     || targetSettlement == null
                     || currentSettlement != targetSettlement) {
-                return CapitalResult.fail(
-                        "§cCapital already set - use relocate to move between cities");
+                return CapitalResult.fail(Reply.of("settlement.capital.use-relocate"));
             }
         }
 
         Settlement existing = getByProvince(province);
         if (existing != null) {
             return CapitalResult.ok(
-                    "§aCapital set in §f" + existing.getName(), existing);
+                    Reply.of("settlement.capital.set", "settlement", Texts.name(existing.getName())), existing);
         }
 
         // A new settlement would be kept by its holder, shielding land the annex war claims.
@@ -182,18 +179,18 @@ public class SettlementHandler {
         }
 
         if (nameOpt == null || nameOpt.isBlank()) {
-            return CapitalResult.fail("§cName required to found a settlement here");
+            return CapitalResult.fail(Reply.of("settlement.name-required"));
         }
 
         if (dryRun) {
             String id = Formatter.formatId(nameOpt);
             if (id.isBlank()) {
-                return CapitalResult.fail("§cInvalid settlement name");
+                return CapitalResult.fail(Reply.of("settlement.bad-name"));
             }
             if (byId.containsKey(id)) {
-                return CapitalResult.fail("§cA settlement with that id already exists");
+                return CapitalResult.fail(Reply.of("settlement.id-taken"));
             }
-            return CapitalResult.ok("§aReady to found settlement");
+            return CapitalResult.ok(Reply.of("settlement.ready-to-found"));
         }
 
         return found(
@@ -206,13 +203,13 @@ public class SettlementHandler {
     public CapitalResult found(String displayName, int province, int x, int z) {
         String id = Formatter.formatId(displayName);
         if (id.isBlank()) {
-            return CapitalResult.fail("§cInvalid settlement name");
+            return CapitalResult.fail(Reply.of("settlement.bad-name"));
         }
         if (byId.containsKey(id)) {
-            return CapitalResult.fail("§cA settlement with that id already exists");
+            return CapitalResult.fail(Reply.of("settlement.id-taken"));
         }
         if (getByProvince(province) != null) {
-            return CapitalResult.fail("§cThis province already has a settlement");
+            return CapitalResult.fail(Reply.of("settlement.already-here"));
         }
 
         String name = StringFormatter.formatHex(Formatter.formatName(displayName));
@@ -222,7 +219,7 @@ public class SettlementHandler {
         enqueueMapUpdate();
 
         return CapitalResult.ok(
-                "§aFounded settlement §f" + name + " §7(" + id + ")", settlement);
+                Reply.of("settlement.founded", "settlement", Texts.name(name), "id", id), settlement);
     }
 
     /**
@@ -232,27 +229,27 @@ public class SettlementHandler {
     public CapitalResult rename(int province, String newName, boolean dryRun) {
         Settlement settlement = getByProvince(province);
         if (settlement == null) {
-            return CapitalResult.fail("§cThere is no settlement here to rename");
+            return CapitalResult.fail(Reply.of("settlement.none-here"));
         }
         String id = Formatter.formatId(newName);
         if (id.isBlank()) {
-            return CapitalResult.fail("§cInvalid settlement name");
+            return CapitalResult.fail(Reply.of("settlement.bad-name"));
         }
         Settlement clash = byId.get(id);
         if (clash != null && clash != settlement) {
-            return CapitalResult.fail("§cA settlement with that id already exists");
+            return CapitalResult.fail(Reply.of("settlement.id-taken"));
         }
         String name = StringFormatter.formatHex(Formatter.formatName(newName));
         if (name.equals(settlement.getName())) {
-            return CapitalResult.fail("§aCapital is already set here.");
+            return CapitalResult.fail(Reply.of("settlement.capital.already-set"));
         }
         if (dryRun) {
-            return CapitalResult.ok("§aReady to rename settlement", settlement);
+            return CapitalResult.ok(Reply.of("settlement.ready-to-rename"), settlement);
         }
         String oldName = settlement.getName();
         settlement.setName(name);
         enqueueMapUpdate();
-        return CapitalResult.ok("§aRenamed §f" + oldName + " §ato §f" + name, settlement);
+        return CapitalResult.ok(Reply.of("settlement.renamed", "old", Texts.name(oldName), "settlement", Texts.name(name)), settlement);
     }
 
     /**
@@ -261,19 +258,18 @@ public class SettlementHandler {
      */
     public CapitalResult renameGuildCapital(Guild guild, int province, String newName, boolean dryRun) {
         if (guild.isBase()) {
-            return CapitalResult.fail("§cUse §e/faction setcapital <name> §cto rename the faction capital");
+            return CapitalResult.fail(Reply.of("settlement.capital.use-faction-rename"));
         }
         Settlement settlement = getByProvince(province);
         if (settlement == null || guild.getCapital() != province) {
-            return CapitalResult.fail("§cStand in your guild capital to rename it");
+            return CapitalResult.fail(Reply.of("settlement.stand-in-capital"));
         }
         if (faction.hasCapital() && settlement.contains(faction.getCapital())) {
-            return CapitalResult.fail("§cOnly the faction leader can rename the faction capital");
+            return CapitalResult.fail(Reply.of("settlement.capital.rename-not-leader"));
         }
         for (Guild other : getPopulation(settlement)) {
             if (other != guild) {
-                return CapitalResult.fail("§cOther guilds share §f" + settlement.getName()
-                        + "§c, so your guild cannot rename it");
+                return CapitalResult.fail(Reply.of("settlement.shared", "settlement", Texts.name(settlement.getName())));
             }
         }
         return rename(province, newName, dryRun);
@@ -369,7 +365,7 @@ public class SettlementHandler {
 
         Player leader = Members.player(faction.getLeader());
         if (leader != null) {
-            leader.sendMessage("§cSettlement §f" + settlementName + " §chas been destroyed");
+            Texts.send(leader, "settlement.destroyed", "settlement", Texts.name(settlementName));
         }
     }
 

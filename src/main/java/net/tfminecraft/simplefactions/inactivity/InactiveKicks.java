@@ -26,6 +26,7 @@ import net.tfminecraft.simplefactions.identity.LeaderCharacterListener;
 import net.tfminecraft.simplefactions.identity.Members;
 import net.tfminecraft.simplefactions.managers.FactionManager;
 import net.tfminecraft.simplefactions.managers.WarManager;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.utils.FactionCleanup;
 import net.tfminecraft.simplefactions.vehicles.upkeep.UpkeepGuildChanges;
@@ -122,8 +123,8 @@ public final class InactiveKicks {
 		for (String member : leaving) {
 			MemberDepartures.leaveRealm(faction, member, false);
 			AccountActivity.account(member).ifPresent(account -> notices.computeIfAbsent(account.toString(), id -> new ArrayList<>())
-					.add("§e" + Members.display(member) + " §ewas removed from " + realmName + " §eafter "
-							+ InactivityRules.DAYS_UNTIL_KICKED + " days away."));
+					.add(Texts.get("faction.inactive.removed", "player", Members.display(member),
+							"faction", Texts.name(realmName), "days", InactivityRules.DAYS_UNTIL_KICKED).legacy()));
 			log(Level.INFO, "Removed " + Members.display(member) + " (" + member + ") from " + faction.getId()
 					+ ": their account was away for " + InactivityRules.DAYS_UNTIL_KICKED + "+ days", null);
 		}
@@ -180,7 +181,7 @@ public final class InactiveKicks {
 		return null;
 	}
 
-	/** Tells a player which of their characters were removed while they were away, once. */
+	/** Tells a player which of their characters were removed while they were away, once. The saved lines are finished texts. */
 	public static void tellReturning(Player player) {
 		if (player == null) return;
 		String account = player.getUniqueId().toString();

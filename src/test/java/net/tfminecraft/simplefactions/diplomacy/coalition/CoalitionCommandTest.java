@@ -94,7 +94,7 @@ class CoalitionCommandTest extends CoalitionTestBase {
 		run(finn, "kick", "thalendor");
 		assertFalse(league.isMember("thalendor"));
 		run(finn, "target", "holy");
-		verify(finn).sendMessage("§cYou can only choose a new target after losing the old one.");
+		Said.refused(finn, "You can only choose a new target after losing the old one.");
 		run(nobody, "leave");
 
 		ItemStack banner = new ItemStack(Material.BLUE_BANNER);
@@ -136,12 +136,12 @@ class CoalitionCommandTest extends CoalitionTestBase {
 		run(nobody, "offensive");
 		verify(nobody).sendMessage("§cOnly a faction leader can do that.");
 		run(bea, "offensive");
-		verify(bea).sendMessage(CoalitionService.NOT_LEADER);
+		Said.told(bea, CoalitionService.NOT_LEADER);
 		Coalition league = league();
 		CoalitionCodePrompt prompt = new CoalitionCodePrompt();
 
 		run(tom, "offensive");
-		verify(tom).sendMessage("§eEnter the offensive coalition code staff gave you in chat:");
+		Said.told(tom, "Enter the offensive coalition code staff gave you in chat:");
 		AsyncPlayerChatEvent unrelated = new AsyncPlayerChatEvent(true, hana, "hello", Set.of());
 		prompt.onPlayerChat(unrelated);
 		assertFalse(unrelated.isCancelled());
@@ -155,16 +155,16 @@ class CoalitionCommandTest extends CoalitionTestBase {
 		assertTrue(league.isOffensive());
 
 		run(tom, "offensive");
-		verify(tom).sendMessage("§cThe coalition is already offensive.");
+		Said.refused(tom, "The coalition is already offensive.");
 		league.setOffensive(false);
 		league.setTargetLostAt(CoalitionRegistry.now());
 		run(tom, "offensive");
-		verify(tom).sendMessage("§cChoose a new target before asking for an offensive code.");
+		Said.refused(tom, "Choose a new target before asking for an offensive code.");
 		league.setTargetLostAt(null);
 
 		run(tom, "offensive");
 		prompt.onPlayerChat(new AsyncPlayerChatEvent(true, tom, "cancel", Set.of()));
-		verify(tom).sendMessage("§7Cancelled. The coalition stays defensive.");
+		Said.told(tom, "Cancelled. The coalition stays defensive.");
 
 		run(tom, "offensive");
 		prompt.onPlayerQuit(new PlayerQuitEvent(tom, "bye"));
@@ -175,7 +175,7 @@ class CoalitionCommandTest extends CoalitionTestBase {
 		run(tom, "offensive");
 		var deadline = fixture.ui.tasks.getLast();
 		deadline.run();
-		verify(tom).sendMessage("§cCode entry timed out.");
+		Said.refused(tom, "Code entry timed out.");
 	}
 
 	@Test
@@ -202,7 +202,7 @@ class CoalitionCommandTest extends CoalitionTestBase {
 
 		CoalitionCodePrompt.Pending stale = new CoalitionCodePrompt.Pending(league.getId(), "bog", "holy");
 		CoalitionCodePrompt.apply(tom, stale, WarDeclareCodeService.Result.success());
-		verify(tom).sendMessage("§cThe code was used, but the coalition changed meanwhile. Ask staff for help.");
+		Said.refused(tom, "The code was used, but the coalition changed meanwhile. Ask staff for help.");
 		CoalitionCodePrompt.apply(tom, new CoalitionCodePrompt.Pending("gone", "thalendor", "holy"),
 				WarDeclareCodeService.Result.success());
 		CoalitionCodePrompt.apply(tom, new CoalitionCodePrompt.Pending(league.getId(), "thalendor", "other"),
@@ -228,7 +228,7 @@ class CoalitionCommandTest extends CoalitionTestBase {
 		verify(staff).sendMessage("§cUsage: /coalition admin offensive <on|off> <coalition>");
 		run(staff, "admin", "offensive", "on");
 		run(staff, "admin", "offensive", "on", "Unknown");
-		verify(staff).sendMessage(CoalitionService.NO_COALITION);
+		Said.told(staff, CoalitionService.NO_COALITION);
 		run(staff, "admin", "offensive", "on", "Grand", "League");
 		assertTrue(league.isOffensive());
 		run(staff, "admin", "offensive", "OFF", "Grand League");
@@ -242,7 +242,7 @@ class CoalitionCommandTest extends CoalitionTestBase {
 		assertTrue(league.isLeader("fig"));
 		run(staff, "admin", "add", "bog", "Grand League");
 		assertTrue(league.isMember("bog"));
-		verify(staff).sendMessage("§aAdded bog §ato the Grand League §acoalition.");
+		Said.told(staff, "Added bog to the Grand League coalition.");
 
 		run(staff, "admin", "disband");
 		verify(staff).sendMessage("§cUsage: /coalition admin disband <coalition>");

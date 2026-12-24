@@ -2,13 +2,15 @@ package net.tfminecraft.simplefactions.government.movement;
 
 import net.tfminecraft.simplefactions.guild.Guild;
 import net.tfminecraft.simplefactions.identity.Members;
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.war.civilwar.CivilWarCopy;
 
 public final class MovementJoinCopy {
 	private MovementJoinCopy() {}
 
-	public static String pick(boolean staff, String player, String staffLine) {
+	/** What the joiner is told, or the same reason naming them, for the movement's leader and for staff. */
+	public static Reply pick(boolean staff, Reply player, Reply staffLine) {
 		return staff ? staffLine : player;
 	}
 
@@ -26,196 +28,196 @@ public final class MovementJoinCopy {
 		return guild.getId();
 	}
 
-	public static String citizenMustBeMember(boolean staff, String member, Faction host) {
+	public static Reply citizenMustBeMember(boolean staff, String member, Faction host) {
 		return pick(
 				staff,
-				"§cYou must be a member of the movement's faction to support it.",
-				"§c" + Members.display(member) + " is not a citizen of " + factionId(host) + ".");
+				Reply.of("movement.join.citizen-must-be-member"),
+				Reply.of("movement.join.citizen-must-be-member-named", "player", Members.display(member), "faction", factionId(host)));
 	}
 
-	public static String citizenAlreadySupportingOther(boolean staff, String member, Faction host) {
+	public static Reply citizenAlreadySupportingOther(boolean staff, String member, Faction host) {
 		return pick(
 				staff,
-				"§cYou are already supporting another movement in this faction.",
-				"§c" + Members.display(member) + " is already supporting another movement in " + factionId(host) + ".");
+				Reply.of("movement.join.citizen-already-supporting-other"),
+				Reply.of("movement.join.citizen-already-supporting-other-named", "player", Members.display(member), "faction", factionId(host)));
 	}
 
-	public static String oneProvinceHostGuild(boolean staff, Guild guild) {
+	public static Reply oneProvinceHostGuild(boolean staff, Guild guild) {
 		return pick(
 				staff,
-				CivilWarCopy.ONE_PROVINCE_HOST_GUILD.legacy(),
-				"§c" + guildId(guild) + " cannot join: host guilds cannot start or join a movement in a one-province faction.");
+				CivilWarCopy.ONE_PROVINCE_HOST_GUILD,
+				Reply.of("movement.join.one-province-host-guild-named", "guild", guildId(guild)));
 	}
 
-	public static String guildMustBelong(boolean staff, Guild guild, Faction host) {
+	public static Reply guildMustBelong(boolean staff, Guild guild, Faction host) {
 		return pick(
 				staff,
-				"§cYour guild must belong to the movement's faction to support it.",
-				"§c" + guildId(guild) + " does not belong to " + factionId(host) + ".");
+				Reply.of("movement.join.guild-must-belong"),
+				Reply.of("movement.join.guild-must-belong-named", "guild", guildId(guild), "faction", factionId(host)));
 	}
 
-	public static String guildCannotBeBase(boolean staff, Guild guild) {
+	public static Reply guildCannotBeBase(boolean staff, Guild guild) {
 		return pick(
 				staff,
-				"§cYour guild cannot be the base guild to support the movement.",
-				"§c" + guildId(guild) + " is the base guild and cannot support the movement.");
+				Reply.of("movement.join.guild-cannot-be-base"),
+				Reply.of("movement.join.guild-cannot-be-base-named", "guild", guildId(guild)));
 	}
 
-	public static String guildLeaderless(boolean staff, Guild guild) {
+	public static Reply guildLeaderless(boolean staff, Guild guild) {
 		return pick(
 				staff,
-				"§cA guild without a leader cannot support a movement.",
-				"§c" + guildId(guild) + " has no leader and cannot support a movement.");
+				Reply.of("movement.join.guild-leaderless"),
+				Reply.of("movement.join.guild-leaderless-named", "guild", guildId(guild)));
 	}
 
-	public static String guildSupportStance(boolean staff, Guild guild, Faction host) {
+	public static Reply guildSupportStance(boolean staff, Guild guild, Faction host) {
 		return pick(
 				staff,
-				"§cYour guild cannot have SUPPORT stance towards the movement's faction.",
-				"§c" + guildId(guild) + " has SUPPORT stance towards " + factionId(host) + ".");
+				Reply.of("movement.join.guild-support-stance"),
+				Reply.of("movement.join.guild-support-stance-named", "guild", guildId(guild), "faction", factionId(host)));
 	}
 
-	public static String guildMemberInOtherMovement(boolean staff, Guild guild, Faction host) {
+	public static Reply guildMemberInOtherMovement(boolean staff, Guild guild, Faction host) {
 		return pick(
 				staff,
-				"§cA member of your guild is already supporting another movement in this faction.",
-				"§cA member of " + guildId(guild) + " is already supporting another movement in " + factionId(host) + ".");
+				Reply.of("movement.join.guild-member-in-other-movement"),
+				Reply.of("movement.join.guild-member-in-other-movement-named", "guild", guildId(guild), "faction", factionId(host)));
 	}
 
-	public static String notVassalSupporter(boolean staff, Faction joining, Faction host) {
+	public static Reply notVassalSupporter(boolean staff, Faction joining, Faction host) {
 		return pick(
 				staff,
-				"§cYour faction must be a vassal of the movement's faction to support it.",
-				"§c" + factionId(joining) + " is not a vassal of " + factionId(host) + ".");
+				Reply.of("movement.join.not-vassal-supporter"),
+				Reply.of("movement.join.not-vassal-supporter-named", "joiner", factionId(joining), "faction", factionId(host)));
 	}
 
-	public static String factionSupportStance(boolean staff, Faction joining, Faction host) {
+	public static Reply factionSupportStance(boolean staff, Faction joining, Faction host) {
 		return pick(
 				staff,
-				"§cYour faction cannot have SUPPORT stance towards the movement's faction.",
-				"§c" + factionId(joining) + " has SUPPORT stance towards " + factionId(host) + ".");
+				Reply.of("movement.join.faction-support-stance"),
+				Reply.of("movement.join.faction-support-stance-named", "joiner", factionId(joining), "faction", factionId(host)));
 	}
 
-	public static String factionMemberInOtherMovement(boolean staff, Faction joining, Faction host) {
+	public static Reply factionMemberInOtherMovement(boolean staff, Faction joining, Faction host) {
 		return pick(
 				staff,
-				"§cA member of your faction is already supporting another movement in this faction.",
-				"§cA member of " + factionId(joining) + " is already supporting another movement in " + factionId(host) + ".");
+				Reply.of("movement.join.faction-member-in-other-movement"),
+				Reply.of("movement.join.faction-member-in-other-movement-named", "joiner", factionId(joining), "faction", factionId(host)));
 	}
 
-	public static String backerSameRealm(boolean staff, Faction joining, Faction host) {
+	public static Reply backerSameRealm(boolean staff, Faction joining, Faction host) {
 		return pick(
 				staff,
-				"§cYou cannot join as a foreign backer from the same realm.",
-				"§c" + factionId(joining) + " is in the same realm as " + factionId(host) + " and cannot be a foreign backer.");
+				Reply.of("movement.join.backer-same-realm"),
+				Reply.of("movement.join.backer-same-realm-named", "joiner", factionId(joining), "faction", factionId(host)));
 	}
 
-	public static String backerOwnFaction(boolean staff, Faction host) {
+	public static Reply backerOwnFaction(boolean staff, Faction host) {
 		return pick(
 				staff,
-				"§cYour own faction cannot be a foreign backer.",
-				"§c" + factionId(host) + " cannot be a foreign backer of its own movement.");
+				Reply.of("movement.join.backer-own-faction"),
+				Reply.of("movement.join.backer-own-faction-named", "faction", factionId(host)));
 	}
 
-	public static String backerAlreadyBackingOther(boolean staff, Faction joining, Faction host) {
+	public static Reply backerAlreadyBackingOther(boolean staff, Faction joining, Faction host) {
 		return pick(
 				staff,
-				"§cYour faction is already backing another movement in this faction.",
-				"§c" + factionId(joining) + " is already backing another movement in " + factionId(host) + ".");
+				Reply.of("movement.join.backer-already-backing-other"),
+				Reply.of("movement.join.backer-already-backing-other-named", "joiner", factionId(joining), "faction", factionId(host)));
 	}
 
-	public static String causeCitizenMustBeMember(boolean staff, String member, Faction host) {
+	public static Reply causeCitizenMustBeMember(boolean staff, String member, Faction host) {
 		return pick(
 				staff,
-				"§cYou must be a member of the movement's faction to join it.",
-				"§c" + Members.display(member) + " is not a citizen of " + factionId(host) + ".");
+				Reply.of("movement.join.cause-citizen-must-be-member"),
+				Reply.of("movement.join.cause-citizen-must-be-member-named", "player", Members.display(member), "faction", factionId(host)));
 	}
 
-	public static String causeCitizensNotAllowed(boolean staff, String member) {
+	public static Reply causeCitizensNotAllowed(boolean staff, String member) {
 		return pick(
 				staff,
-				"§cCitizens are not allowed to join this movement as members.",
-				"§cCitizens cannot join this cause (blocked for " + Members.display(member) + ").");
+				Reply.of("movement.join.cause-citizens-not-allowed"),
+				Reply.of("movement.join.cause-citizens-not-allowed-named", "player", Members.display(member)));
 	}
 
-	public static String alreadyCauseMember(boolean staff, String member) {
+	public static Reply alreadyCauseMember(boolean staff, String member) {
 		return pick(
 				staff,
-				"§cYou are already a member of this movement.",
-				"§c" + Members.display(member) + " is already a member of this movement.");
+				Reply.of("movement.join.already-cause-member"),
+				Reply.of("movement.join.already-cause-member-named", "player", Members.display(member)));
 	}
 
-	public static String causeGuildsNotAllowed(boolean staff, Guild guild) {
+	public static Reply causeGuildsNotAllowed(boolean staff, Guild guild) {
 		return pick(
 				staff,
-				"§cGuilds are not allowed to join this movement as members.",
-				"§cGuilds cannot join this cause (blocked for " + guildId(guild) + ").");
+				Reply.of("movement.join.cause-guilds-not-allowed"),
+				Reply.of("movement.join.cause-guilds-not-allowed-named", "guild", guildId(guild)));
 	}
 
-	public static String causeGuildBase(boolean staff, Guild guild) {
+	public static Reply causeGuildBase(boolean staff, Guild guild) {
 		return pick(
 				staff,
-				"§cGuild cannot be the base guild of the faction.",
-				"§c" + guildId(guild) + " is the base guild and cannot join this cause.");
+				Reply.of("movement.join.cause-guild-base"),
+				Reply.of("movement.join.cause-guild-base-named", "guild", guildId(guild)));
 	}
 
-	public static String causeGuildWrongFaction(boolean staff, Guild guild, Faction host) {
+	public static Reply causeGuildWrongFaction(boolean staff, Guild guild, Faction host) {
 		return pick(
 				staff,
-				"§cGuild must belong to the same faction as the movement.",
-				"§c" + guildId(guild) + " does not belong to " + factionId(host) + ".");
+				Reply.of("movement.join.cause-guild-wrong-faction"),
+				Reply.of("movement.join.cause-guild-wrong-faction-named", "guild", guildId(guild), "faction", factionId(host)));
 	}
 
-	public static String causeGuildSupportStance(boolean staff, Guild guild, Faction host) {
+	public static Reply causeGuildSupportStance(boolean staff, Guild guild, Faction host) {
 		return pick(
 				staff,
-				"§cGuilds that support the movement's faction cannot join.",
-				"§c" + guildId(guild) + " has SUPPORT stance towards " + factionId(host) + ".");
+				Reply.of("movement.join.cause-guild-support-stance"),
+				Reply.of("movement.join.cause-guild-support-stance-named", "guild", guildId(guild), "faction", factionId(host)));
 	}
 
-	public static String causeGuildLeaderAlreadyMember(boolean staff, Guild guild) {
+	public static Reply causeGuildLeaderAlreadyMember(boolean staff, Guild guild) {
 		return pick(
 				staff,
-				"§cGuild leader is already a member of this movement.",
-				"§cLeader of " + guildId(guild) + " is already a member of this movement.");
+				Reply.of("movement.join.cause-guild-leader-already-member"),
+				Reply.of("movement.join.cause-guild-leader-already-member-named", "guild", guildId(guild)));
 	}
 
-	public static String causeFactionsNotAllowed(boolean staff, Faction joining) {
+	public static Reply causeFactionsNotAllowed(boolean staff, Faction joining) {
 		return pick(
 				staff,
-				"§cFactions are not allowed to join this movement as members.",
-				"§cVassals cannot join this cause (blocked for " + factionId(joining) + ").");
+				Reply.of("movement.join.cause-factions-not-allowed"),
+				Reply.of("movement.join.cause-factions-not-allowed-named", "joiner", factionId(joining)));
 	}
 
-	public static String causeOwnFaction(boolean staff, Faction host) {
+	public static Reply causeOwnFaction(boolean staff, Faction host) {
 		return pick(
 				staff,
-				"§cFaction cannot join its own movement.",
-				"§c" + factionId(host) + " cannot join its own movement as a vassal.");
+				Reply.of("movement.join.cause-own-faction"),
+				Reply.of("movement.join.cause-own-faction-named", "faction", factionId(host)));
 	}
 
-	public static String causeNotVassal(boolean staff, Faction joining, Faction host) {
+	public static Reply causeNotVassal(boolean staff, Faction joining, Faction host) {
 		return pick(
 				staff,
-				"§cYour faction must be a vassal of the movement's faction to join it.",
-				"§c" + factionId(joining) + " is not a vassal of " + factionId(host) + ".");
+				Reply.of("movement.join.cause-not-vassal"),
+				Reply.of("movement.join.cause-not-vassal-named", "joiner", factionId(joining), "faction", factionId(host)));
 	}
 
-	public static String causeFactionSupportStance(boolean staff, Faction joining, Faction host) {
+	public static Reply causeFactionSupportStance(boolean staff, Faction joining, Faction host) {
 		return pick(
 				staff,
-				"§cFactions that support the movement's faction cannot join.",
-				"§c" + factionId(joining) + " has SUPPORT stance towards " + factionId(host) + ".");
+				Reply.of("movement.join.cause-faction-support-stance"),
+				Reply.of("movement.join.cause-faction-support-stance-named", "joiner", factionId(joining), "faction", factionId(host)));
 	}
 
-	public static String causeFactionLeaderAlreadyMember(boolean staff, Faction joining) {
+	public static Reply causeFactionLeaderAlreadyMember(boolean staff, Faction joining) {
 		return pick(
 				staff,
-				"§cFaction leader is already a member of this movement.",
-				"§cLeader of " + factionId(joining) + " is already a member of this movement.");
+				Reply.of("movement.join.cause-faction-leader-already-member"),
+				Reply.of("movement.join.cause-faction-leader-already-member-named", "joiner", factionId(joining)));
 	}
 
-	public static String unknownJoinType() {
-		return "§cCannot join as that member type.";
+	public static Reply unknownJoinType() {
+		return Reply.of("movement.join.unknown-type");
 	}
 }

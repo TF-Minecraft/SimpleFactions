@@ -29,6 +29,7 @@ import net.tfminecraft.simplefactions.managers.holder.SFInventoryHolder;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.util.LegacyModelData;
 import net.tfminecraft.simplefactions.testsupport.FactionDomainFixture;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.vehicles.berth.InstallationVehicleUnberthService;
 import net.tfminecraft.simplefactions.vehicles.registry.OwnershipMode;
 import net.tfminecraft.simplefactions.vehicles.registry.PlayerVehicleRecord;
@@ -359,6 +360,7 @@ class InstallationMenusCoverageTest {
     clearInvocations(leader);
     view.installationDetailView(leader, faction, "deleted", top());
     verify(leader, never()).sendMessage(anyString());
+    Said.nothing(leader);
     assertEquals(SFGUI.INSTALLATIONS_VIEW, ((SFInventoryHolder) top().getHolder()).getType());
   }
 

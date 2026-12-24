@@ -11,6 +11,7 @@ import net.tfminecraft.simplefactions.guild.Guild;
 import net.tfminecraft.simplefactions.economy.settlement.SettlementGuilds;
 import net.tfminecraft.simplefactions.loaders.TitleLoader;
 import net.tfminecraft.simplefactions.managers.*;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.settlement.Settlement;
 import net.tfminecraft.simplefactions.tiers.Title;
@@ -35,7 +36,7 @@ public final class TreasuryTopology {
         if (prior != null) return prior;
         var result = rename ? faction.getSettlementHandler().rename(province, name, true)
                 : faction.getSettlementHandler().validateFactionCapital(actor, province, name);
-        if (!result.isSuccess()) { actor.sendMessage(result.getMessage()); return false; }
+        if (!result.isSuccess()) { result.getMessage().send(actor); return false; }
         JsonObject before = capture(), after = before.deepCopy();
         JsonObject state = realm(after, faction);
         if (rename) {
@@ -78,7 +79,7 @@ public final class TreasuryTopology {
                     || target.getPrestige() < TitleManager.getClaimCost(target)
                     || TitleLoader.getByProvince(province) == null
                        && net.tfminecraft.simplefactions.tiers.CountyLand.mustFormCounty(target)) {
-                actor.sendMessage("§cRelocation failed, cannot claim province!"); return false;
+                Texts.send(actor, "guild.relocate.failed-claim"); return false;
             }
             to.getAsJsonArray("provinces").add(province);
         }

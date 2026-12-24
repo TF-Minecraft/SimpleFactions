@@ -17,6 +17,7 @@ import net.tfminecraft.simplefactions.guild.Guild;
 import net.tfminecraft.simplefactions.managers.FactionManager;
 import net.tfminecraft.simplefactions.managers.holder.SFInventoryHolder;
 import net.tfminecraft.simplefactions.objects.Faction;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.utils.FactionRanker;
 
 class UnguardedFactionTest {
@@ -135,6 +136,7 @@ class UnguardedFactionTest {
             assertNull(first.getEspionage().cachedReport("second", 1, day));
             assertTrue(databases.constructed().isEmpty());
             verify(viewer, never()).sendMessage(anyString());
+            Said.nothing(viewer);
             verify(second, never()).getWealth();
             assertEquals(0, EspionageService.regenerateReports());
             assertNull(first.getEspionage().cachedReport("second", 1, day));
@@ -172,6 +174,7 @@ class UnguardedFactionTest {
             EspionageService.refreshReports(viewer);
             assertTrue(databases.constructed().isEmpty());
             verify(viewer, never()).sendMessage(anyString());
+            Said.nothing(viewer);
             assertSame(cached, observer.getEspionage().cachedReport("target", 1, day), "Office changes cannot reroll the day");
             appoint(observer, "ObserverSpy", 0);
             assertSame(cached, EspionageService.report(viewer, target));

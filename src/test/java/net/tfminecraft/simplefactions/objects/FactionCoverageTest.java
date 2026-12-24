@@ -47,6 +47,7 @@ import net.tfminecraft.tlibs.character.CharacterRef;
 import net.tfminecraft.tlibs.character.CharacterSession;
 import net.tfminecraft.tlibs.character.CharacterStatus;
 import net.tfminecraft.simplefactions.testsupport.FactionDomainFixture;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.testsupport.TestRegistryAccess;
 import net.tfminecraft.simplefactions.tiers.Title;
 import net.tfminecraft.simplefactions.utils.Formatter;
@@ -1015,7 +1016,7 @@ class FactionCoverageTest {
     ruler.stripTitle(duchy);
     assertNull(child.getOverlord());
     assertTrue(ruler.getVassals().isEmpty());
-    verify(leader).sendMessage(contains("rank difference"));
+    Said.part(leader, "rank difference");
     assertEquals(List.of(7), ruler.getProvinceHandler().getProvinces());
   }
 

@@ -8,6 +8,7 @@ import java.util.*;
 import net.tfminecraft.simplefactions.installation.*;
 import net.tfminecraft.simplefactions.managers.WarManager;
 import net.tfminecraft.simplefactions.objects.Faction;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.testsupport.*;
 import net.tfminecraft.simplefactions.vehicles.berth.*;
 import net.tfminecraft.simplefactions.vehicles.handover.VehicleHandoverSessionManager;
@@ -236,7 +237,7 @@ class VehicleCommandsCoverageTest {
     assertSame(pending, transfer.get(leader.getUniqueId()));
     VehicleFactionCommands.armHandover(leader, target);
     assertSame(pending, transfer.get(leader.getUniqueId()));
-    verify(leader, atLeastOnce()).sendMessage(anyString());
+    Said.something(leader);
   }
 
   @Test

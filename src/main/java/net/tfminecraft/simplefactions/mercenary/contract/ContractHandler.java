@@ -16,6 +16,8 @@ import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.utils.Formatter;
 import net.tfminecraft.simplefactions.mercenary.MercenaryResult;
 import net.tfminecraft.simplefactions.mercenary.company.MercenaryCompany;
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.messages.Texts;
 
 /**
  * The contracts a company holds, in the shape of
@@ -105,7 +107,7 @@ public class ContractHandler {
             return result.ok();
         }
 
-        public String message() {
+        public Reply message() {
             return result.message();
         }
     }
@@ -121,7 +123,7 @@ public class ContractHandler {
      */
     public Offer offer(Faction hirer, ContractKind kind, ContractTerms terms, long now) {
         if (hirer == null) {
-            return new Offer(MercenaryResult.deny("That faction no longer exists."), null);
+            return new Offer(MercenaryResult.deny(Reply.of("company.contract.faction-gone")), null);
         }
         MercenaryResult valid = ContractValidator.validate(terms, company, now);
         if (!valid.ok()) return new Offer(valid, null);
@@ -133,7 +135,7 @@ public class ContractHandler {
 
         MercenaryContract contract = new MercenaryContract(company, hirer, kind, terms, now);
         add(contract);
-        return new Offer(MercenaryResult.ok("Offer sent to " + hirer.getName() + "."), contract);
+        return new Offer(MercenaryResult.ok(Reply.of("company.contract.offer-sent", "faction", Texts.name(hirer.getName()))), contract);
     }
 
     /**
@@ -149,20 +151,20 @@ public class ContractHandler {
     public MercenaryResult accept(String contractId, Faction hirer, String signer) {
         MercenaryContract contract = getById(contractId);
         if (contract == null) {
-            return MercenaryResult.deny("That contract no longer exists.");
+            return MercenaryResult.deny(Reply.of("company.contract.gone"));
         }
         if (!contract.isOffered()) {
-            return MercenaryResult.deny("That offer is no longer open.");
+            return MercenaryResult.deny(Reply.of("company.contract.offer-closed"));
         }
         if (!contract.isHirer(hirer)) {
-            return MercenaryResult.deny("That offer was not made to your faction.");
+            return MercenaryResult.deny(Reply.of("company.contract.offer-not-yours"));
         }
         if (contract.isOfferExpired()) {
             expire(contract);
-            return MercenaryResult.deny("That offer has lapsed.");
+            return MercenaryResult.deny(Reply.of("company.contract.offer-lapsed"));
         }
         if (hirer.getGovernment() == null || !hirer.getGovernment().isCouncilMember(signer)) {
-            return MercenaryResult.deny("Only a member of your government may sign a contract.");
+            return MercenaryResult.deny(Reply.of("company.contract.sign-not-in-government"));
         }
         MercenaryResult loyal = MercenaryLoyalty.canServe(company, hirer);
         if (!loyal.ok()) {
@@ -177,20 +179,20 @@ public class ContractHandler {
         contract.activate();
         // The company now votes on the hirer's battles.
         WarVoting.mercenaryVotersChanged(hirer);
-        return MercenaryResult.ok(company.getName() + " has entered your service.");
+        return MercenaryResult.ok(Reply.of("company.contract.signed", "company", Texts.name(company.getName())));
     }
 
     /** The hirer refuses, or the company withdraws. Either way the hold is released. */
     public MercenaryResult decline(String contractId) {
         MercenaryContract contract = getById(contractId);
         if (contract == null) {
-            return MercenaryResult.deny("That contract no longer exists.");
+            return MercenaryResult.deny(Reply.of("company.contract.gone"));
         }
         if (!contract.isOffered()) {
-            return MercenaryResult.deny("That offer is no longer open.");
+            return MercenaryResult.deny(Reply.of("company.contract.offer-closed"));
         }
         expire(contract);
-        return MercenaryResult.ok("Offer declined.");
+        return MercenaryResult.ok(Reply.of("company.contract.offer-declined"));
     }
 
     private void expire(MercenaryContract contract) {
@@ -205,66 +207,64 @@ public class ContractHandler {
     public MercenaryResult proposeSlots(String contractId, String actor, int slots, long now) {
         MercenaryContract contract = getById(contractId);
         if (contract == null) {
-            return MercenaryResult.deny("That contract no longer exists.");
+            return MercenaryResult.deny(Reply.of("company.contract.gone"));
         }
         if (!company.isLeader(actor)) {
-            return MercenaryResult.deny("Only the guild leader can change a contract's slots.");
+            return MercenaryResult.deny(Reply.of("company.contract.slots.not-leader"));
         }
         if (!contract.isActive()) {
-            return MercenaryResult.deny("Only an active contract can change size.");
+            return MercenaryResult.deny(Reply.of("company.contract.slots.not-active"));
         }
         contract.takeExpiredSlotChange(now);
         if (contract.hasPendingSlots(now)) {
-            return MercenaryResult.deny("A slot change is already waiting on the hirer.");
+            return MercenaryResult.deny(Reply.of("company.contract.slots.already-waiting"));
         }
         if (now >= contract.getDueDate()) {
-            return MercenaryResult.deny("That contract has already ended.");
+            return MercenaryResult.deny(Reply.of("company.contract.slots.contract-over"));
         }
         if (slots < 1) {
-            return MercenaryResult.deny("A contract must keep at least one slot.");
+            return MercenaryResult.deny(Reply.of("company.contract.slots.too-few"));
         }
         if (slots == contract.getSlots()) {
-            return MercenaryResult.deny("That contract already hires that many slots.");
+            return MercenaryResult.deny(Reply.of("company.contract.slots.same"));
         }
         int room = SlotReservations.maxForAmendment(company, contract, now);
         if (slots > room) {
             int more = Math.max(0, room - contract.getSlots());
             if (more == 0) {
-                return MercenaryResult.deny("No more slots are free for the rest of this contract.");
+                return MercenaryResult.deny(Reply.of("company.contract.slots.none-free"));
             }
-            return MercenaryResult.deny("Only " + more + " more slot"
-                    + (more == 1 ? " is" : "s are") + " free for the rest of this contract.");
+            return MercenaryResult.deny(more == 1 ? Reply.of("company.contract.slots.one-free")
+                    : Reply.of("company.contract.slots.some-free", "count", more));
         }
         int from = contract.getSlots();
         contract.offerSlotChange(slots, now + MercenaryContract.OFFER_WINDOW_MS);
         Faction hirer = contract.getHirer();
-        tellGovernment(hirer, "§e" + company.getName()
-                + " offered to change your contract from " + from + " slots to " + slots
-                + ". A day would cost " + Formatter.formatMoney(contract.getPricePerSlotPerDay() * slots)
-                + "d, a battle " + Formatter.formatMoney(contract.getPricePerSlotPerBattle() * slots)
-                + "d. Open the company contracts to accept or decline.");
-        String hirerName = hirer == null ? "the hiring faction" : hirer.getName();
-        return MercenaryResult.ok("Slot change offered to " + hirerName + ".");
+        tellGovernment(hirer, Reply.of("company.contract.slots.offered", "company", Texts.name(company.getName()),
+                "from", from, "slots", slots,
+                "day", Formatter.formatMoney(contract.getPricePerSlotPerDay() * slots),
+                "battle", Formatter.formatMoney(contract.getPricePerSlotPerBattle() * slots)));
+        return MercenaryResult.ok(Reply.of("company.contract.slots.offer-sent", "faction", hirerName(hirer)));
     }
 
     /** The company leader takes the offer back. The signed slot count stays. */
     public MercenaryResult withdrawSlots(String contractId, String actor, long now) {
         MercenaryContract contract = getById(contractId);
         if (contract == null) {
-            return MercenaryResult.deny("That contract no longer exists.");
+            return MercenaryResult.deny(Reply.of("company.contract.gone"));
         }
         if (!company.isLeader(actor)) {
-            return MercenaryResult.deny("Only the guild leader can withdraw a slot change.");
+            return MercenaryResult.deny(Reply.of("company.contract.slots.withdraw-not-leader"));
         }
         if (!contract.hasPendingSlots(now)) {
             contract.takeExpiredSlotChange(now);
-            return MercenaryResult.deny("There is no slot change waiting.");
+            return MercenaryResult.deny(Reply.of("company.contract.slots.none-waiting"));
         }
         int slots = contract.getPendingSlots(now);
         contract.clearPendingSlots();
-        tellGovernment(contract.getHirer(), "§e" + company.getName()
-                + " withdrew the offer to change your contract to " + slots + " slots.");
-        return MercenaryResult.ok("Slot change withdrawn.");
+        tellGovernment(contract.getHirer(), Reply.of("company.contract.slots.offer-withdrawn", "company", Texts.name(company.getName()),
+                "slots", slots));
+        return MercenaryResult.ok(Reply.of("company.contract.slots.withdrawn"));
     }
 
     /**
@@ -274,58 +274,55 @@ public class ContractHandler {
     public MercenaryResult acceptSlots(String contractId, Faction hirer, String signer, long now) {
         MercenaryContract contract = getById(contractId);
         if (contract == null) {
-            return MercenaryResult.deny("That contract no longer exists.");
+            return MercenaryResult.deny(Reply.of("company.contract.gone"));
         }
         if (!contract.isActive()) {
-            return MercenaryResult.deny("That contract is no longer running.");
+            return MercenaryResult.deny(Reply.of("company.contract.slots.not-running"));
         }
         if (!contract.isHirer(hirer)) {
-            return MercenaryResult.deny("That slot change was not offered to your faction.");
+            return MercenaryResult.deny(Reply.of("company.contract.slots.not-yours"));
         }
         if (!contract.hasPendingSlots(now)) {
             contract.takeExpiredSlotChange(now);
-            return MercenaryResult.deny("That slot change has lapsed.");
+            return MercenaryResult.deny(Reply.of("company.contract.slots.lapsed"));
         }
         if (hirer.getGovernment() == null || !hirer.getGovernment().isCouncilMember(signer)) {
-            return MercenaryResult.deny("Only a member of your government may accept a slot change.");
+            return MercenaryResult.deny(Reply.of("company.contract.slots.accept-not-in-government"));
         }
         if (ContractBattleGate.hirerIsFighting(hirer)) {
-            return MercenaryResult.deny("A battle is underway. Accept the slot change when it ends.");
+            return MercenaryResult.deny(Reply.of("company.contract.slots.in-battle"));
         }
         int slots = contract.getPendingSlots(now);
         if (slots > SlotReservations.maxForAmendment(company, contract, now)) {
             contract.clearPendingSlots();
-            tell(company.getLeader(), "§cThe slot change on your contract with "
-                    + hirer.getName() + " was dropped. The company no longer has room for it.");
-            return MercenaryResult.deny("The company no longer has room for that many slots.");
+            tell(company.getLeader(), Reply.of("company.contract.slots.dropped", "faction", hirerName(hirer)));
+            return MercenaryResult.deny(Reply.of("company.contract.slots.no-room"));
         }
         contract.applyPendingSlots(now);
-        tell(company.getLeader(), "§a" + hirer.getName()
-                + " accepted the slot change. The contract now hires " + slots + " slots.");
-        return MercenaryResult.ok("The contract now hires " + slots + " slots.");
+        tell(company.getLeader(), Reply.of("company.contract.slots.accepted", "faction", Texts.name(hirer.getName()), "slots", slots));
+        return MercenaryResult.ok(Reply.of("company.contract.slots.accepted-yours", "slots", slots));
     }
 
     /** The hiring government refuses. The signed slot count stays. */
     public MercenaryResult declineSlots(String contractId, Faction hirer, String signer, long now) {
         MercenaryContract contract = getById(contractId);
         if (contract == null) {
-            return MercenaryResult.deny("That contract no longer exists.");
+            return MercenaryResult.deny(Reply.of("company.contract.gone"));
         }
         if (!contract.isHirer(hirer)) {
-            return MercenaryResult.deny("That slot change was not offered to your faction.");
+            return MercenaryResult.deny(Reply.of("company.contract.slots.not-yours"));
         }
         if (!contract.hasPendingSlots(now)) {
             contract.takeExpiredSlotChange(now);
-            return MercenaryResult.deny("There is no slot change waiting.");
+            return MercenaryResult.deny(Reply.of("company.contract.slots.none-waiting"));
         }
         if (hirer.getGovernment() == null || !hirer.getGovernment().isCouncilMember(signer)) {
-            return MercenaryResult.deny("Only a member of your government may decline a slot change.");
+            return MercenaryResult.deny(Reply.of("company.contract.slots.decline-not-in-government"));
         }
         int slots = contract.getPendingSlots(now);
         contract.clearPendingSlots();
-        tell(company.getLeader(), "§c" + hirer.getName()
-                + " declined the change to " + slots + " slots.");
-        return MercenaryResult.ok("Slot change declined.");
+        tell(company.getLeader(), Reply.of("company.contract.slots.refused", "faction", Texts.name(hirer.getName()), "slots", slots));
+        return MercenaryResult.ok(Reply.of("company.contract.slots.declined"));
     }
 
     /**
@@ -341,11 +338,8 @@ public class ContractHandler {
             c.clearPendingSlots();
             lapsed.add(c);
             Faction hirer = c.getHirer();
-            String hirerName = hirer == null ? "the hiring faction" : hirer.getName();
-            tell(company.getLeader(), "§cThe slot change on your contract with "
-                    + hirerName + " was dropped. The company no longer has room for it.");
-            tellGovernment(hirer, "§c" + company.getName()
-                    + " can no longer cover the extra slots it offered. The change was dropped.");
+            tell(company.getLeader(), Reply.of("company.contract.slots.dropped", "faction", hirerName(hirer)));
+            tellGovernment(hirer, Reply.of("company.contract.slots.dropped-yours", "company", Texts.name(company.getName())));
         }
         return lapsed;
     }
@@ -368,24 +362,26 @@ public class ContractHandler {
             if (!c.takeExpiredSlotChange(now)) continue;
             lapsed.add(c);
             Faction hirer = c.getHirer();
-            String hirerName = hirer == null ? "the hiring faction" : hirer.getName();
-            tell(company.getLeader(), "§cThe slot change on your contract with "
-                    + hirerName + " lapsed.");
-            tellGovernment(hirer, "§cThe slot change from " + company.getName() + " lapsed.");
+            tell(company.getLeader(), Reply.of("company.contract.slots.offer-lapsed", "faction", hirerName(hirer)));
+            tellGovernment(hirer, Reply.of("company.contract.slots.offer-lapsed-yours", "company", Texts.name(company.getName())));
         }
         return lapsed;
     }
 
-    private static void tell(String player, String message) {
-        if (player == null || message == null || SimpleFactions.plugin == null) return;
-        Members.online(player).ifPresent(online -> online.sendMessage(message));
+    private static Object hirerName(Faction hirer) {
+        return hirer == null ? Reply.of("company.contract.nameless-hirer") : Texts.name(hirer.getName());
     }
 
-    private static void tellGovernment(Faction hirer, String message) {
+    private static void tell(String player, Reply message) {
+        if (player == null || message == null || SimpleFactions.plugin == null) return;
+        Members.online(player).ifPresent(online -> message.send(online));
+    }
+
+    private static void tellGovernment(Faction hirer, Reply message) {
         if (hirer == null || hirer.getGovernment() == null || SimpleFactions.plugin == null) return;
         for (Player online : Bukkit.getOnlinePlayers()) {
             if (online != null && hirer.getGovernment().isCouncilMember(Members.key(online))) {
-                online.sendMessage(message);
+                message.send(online);
             }
         }
     }

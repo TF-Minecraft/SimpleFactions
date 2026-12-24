@@ -31,6 +31,7 @@ import net.tfminecraft.simplefactions.managers.FactionManager;
 import net.tfminecraft.simplefactions.objects.handler.LawHandler;
 import net.tfminecraft.simplefactions.prestige.TradePrestige;
 import net.tfminecraft.simplefactions.testsupport.FactionDomainFixture;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.tiers.Tier;
 import net.tfminecraft.simplefactions.tiers.Title;
 import net.tfminecraft.simplefactions.tiers.admin.TitleAdminService;
@@ -417,11 +418,9 @@ class DomainConfigurationBoundaryCoverageTest {
     west.destroy(faction, List.of(), owned);
     assertFalse(faction.hasTitle(west));
     assertTrue(owned.isEmpty());
-    verify(leader)
-        .sendMessage("§cYou lost the title §ewest §cdue to a lack of provinces or required titles");
+    Said.told(leader, "You lost the title west due to a lack of provinces or required titles");
     west.destroy(faction, List.of(), owned);
-    verify(leader, times(1))
-        .sendMessage("§cYou lost the title §ewest §cdue to a lack of provinces or required titles");
+    Said.told(leader, "You lost the title west due to a lack of provinces or required titles");
   }
 
   @Test

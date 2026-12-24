@@ -30,6 +30,7 @@ import net.tfminecraft.simplefactions.managers.FactionManager;
 import net.tfminecraft.simplefactions.map.provinces.Province;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.testsupport.FactionDomainFixture;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.vehicles.registry.OwnershipMode;
 import net.tfminecraft.simplefactions.vehicles.registry.PlayerVehicleRecord;
 import net.tfminecraft.simplefactions.vehicles.registry.PlayerVehicleRegistry;
@@ -307,8 +308,7 @@ class InstallationLifecycleCoverageTest {
     assertNull(home.getInstallationHandler().serializeConstruction());
     home.getInstallationHandler().tick();
     assertEquals(1, home.getInstallationHandler().getAll().size());
-    verify(fixture.online.get("Leader"), times(1))
-        .sendMessage(argThat((String message) -> message.contains("finished construction")));
+    assertEquals(1, Said.all(fixture.online.get("Leader")).stream().filter(message -> message.contains("finished construction")).count());
   }
 
   @ParameterizedTest
@@ -348,9 +348,7 @@ class InstallationLifecycleCoverageTest {
     assertNull(home.getInstallationHandler().getPendingConstruction());
     if (existing) {
       assertEquals(2, home.getInstallationHandler().getById("station").getLevel());
-      verify(fixture.online.get("Leader"))
-          .sendMessage(
-              argThat((String message) -> message.contains("finished upgrading to level 2")));
+      assertEquals(1, Said.all(fixture.online.get("Leader")).stream().filter(message -> message.contains("finished upgrading to level 2")).count());
     } else assertTrue(home.getInstallationHandler().getAll().isEmpty());
   }
 
@@ -365,10 +363,7 @@ class InstallationLifecycleCoverageTest {
     assertSame(cheap, home.getInstallationHandler().getById("station"));
     assertSame(port, home.getInstallationHandler().getById("port"));
     assertNull(home.getInstallationHandler().getById("fort"));
-    verify(fixture.online.get("Leader"))
-        .sendMessage(
-            argThat(
-                (String message) -> message.contains("destroyed") && message.contains("upkeep")));
+    assertEquals(1, Said.all(fixture.online.get("Leader")).stream().filter(message -> message.contains("destroyed") && message.contains("upkeep")).count());
   }
 
   @Test
@@ -405,8 +400,7 @@ class InstallationLifecycleCoverageTest {
     assertEquals(1, station.getLevel());
     assertNull(home.getInstallationHandler().getPendingConstruction());
     if (online)
-      verify(fixture.online.get("Leader"))
-          .sendMessage(argThat((String message) -> message.contains("dropped to level 1")));
+      assertEquals(1, Said.all(fixture.online.get("Leader")).stream().filter(message -> message.contains("dropped to level 1")).count());
     net.tfminecraft.simplefactions.testsupport.TestSettlements.upkeep(home);
     assertTrue(home.getInstallationHandler().getAll().isEmpty());
     assertEquals(0.0, home.getBank().getWealth());
@@ -481,7 +475,7 @@ class InstallationLifecycleCoverageTest {
     home.getInstallationHandler().loadConstruction(construction("pending", 44, 10, false));
     ConstructResult result = home.getInstallationHandler().deconstruct("PENDING");
     assertTrue(result.isSuccess());
-    assertTrue(result.getMessage().contains("Cancelled"));
+    assertTrue(Said.text(result.getMessage()).contains("Cancelled"));
     assertNull(home.getInstallationHandler().getPendingConstruction());
     assertSame(port, home.getInstallationHandler().getById("port"));
   }
@@ -497,9 +491,7 @@ class InstallationLifecycleCoverageTest {
     assertNull(home.getInstallationHandler().getByProvince(InstallationKind.PORT, 42));
     assertNull(home.getInstallationHandler().getPendingConstruction());
     assertSame(retained, home.getInstallationHandler().getById("station"));
-    verify(fixture.online.get("Leader"))
-        .sendMessage(
-            argThat((String message) -> message.contains("destroyed") && message.contains("port")));
+    assertEquals(1, Said.all(fixture.online.get("Leader")).stream().filter(message -> message.contains("destroyed") && message.contains("port")).count());
   }
 
   @Test
@@ -522,7 +514,7 @@ class InstallationLifecycleCoverageTest {
     ConstructResult result =
         home.getInstallationHandler().construct(InstallationKind.FORT, "!!!", 42, 0, 0);
     assertFalse(result.isSuccess());
-    assertTrue(result.getMessage().contains("Invalid installation name"));
+    assertTrue(Said.text(result.getMessage()).contains("Invalid installation name"));
     assertTrue(home.getInstallationHandler().getAll().isEmpty());
     assertNull(home.getInstallationHandler().getPendingConstruction());
   }

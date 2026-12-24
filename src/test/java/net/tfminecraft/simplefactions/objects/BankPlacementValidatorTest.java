@@ -8,6 +8,7 @@ import static org.mockito.Mockito.when;
 import org.junit.jupiter.api.Test;
 
 import net.tfminecraft.simplefactions.guild.Guild;
+import net.tfminecraft.simplefactions.testsupport.Said;
 
 class BankPlacementValidatorTest {
 	@Test
@@ -34,9 +35,7 @@ class BankPlacementValidatorTest {
 		when(guild.hasCapital()).thenReturn(true);
 		when(guild.getCapital()).thenReturn(10);
 
-		assertEquals(
-				"§cYour bank must be placed in your guild capital province.",
-				BankPlacementValidator.failureReasonForGuild(guild, 11));
+		Said.refusal("Your bank must be placed in your guild capital province.", BankPlacementValidator.failureReasonForGuild(guild, 11));
 	}
 
 	@Test
@@ -45,9 +44,7 @@ class BankPlacementValidatorTest {
 		when(guild.hasCapital()).thenReturn(true);
 		when(guild.getCapital()).thenReturn(10);
 
-		assertEquals(
-				"§a[SimpleFactions] §cError! could not resolve province",
-				BankPlacementValidator.failureReasonForGuild(guild, -2));
+		Said.refusal("Could not resolve your province.", BankPlacementValidator.failureReasonForGuild(guild, -2));
 	}
 
 	@Test
@@ -56,9 +53,7 @@ class BankPlacementValidatorTest {
 		when(guild.hasCapital()).thenReturn(true);
 		when(guild.getCapital()).thenReturn(10);
 
-		assertEquals(
-				"§cThis location has no province!",
-				BankPlacementValidator.failureReasonForGuild(guild, 0));
+		Said.refusal("This location has no province.", BankPlacementValidator.failureReasonForGuild(guild, 0));
 	}
 
 	@Test
@@ -84,9 +79,7 @@ class BankPlacementValidatorTest {
 		when(faction.hasCapital()).thenReturn(true);
 		when(faction.getCapital()).thenReturn(25);
 
-		assertEquals(
-				"§cYour faction bank must be placed in your capital province.",
-				BankPlacementValidator.failureReasonForFaction(faction, 30));
+		Said.refusal("Your faction bank must be placed in your capital province.", BankPlacementValidator.failureReasonForFaction(faction, 30));
 	}
 
 	@Test
@@ -95,9 +88,7 @@ class BankPlacementValidatorTest {
 		when(faction.hasCapital()).thenReturn(true);
 		when(faction.getCapital()).thenReturn(25);
 
-		assertEquals(
-				"§a[SimpleFactions] §cError! could not resolve province",
-				BankPlacementValidator.failureReasonForFaction(faction, -2));
+		Said.refusal("Could not resolve your province.", BankPlacementValidator.failureReasonForFaction(faction, -2));
 	}
 
 	@Test
@@ -106,8 +97,6 @@ class BankPlacementValidatorTest {
 		when(faction.hasCapital()).thenReturn(true);
 		when(faction.getCapital()).thenReturn(25);
 
-		assertEquals(
-				"§cThis location has no province!",
-				BankPlacementValidator.failureReasonForFaction(faction, 0));
+		Said.refusal("This location has no province.", BankPlacementValidator.failureReasonForFaction(faction, 0));
 	}
 }

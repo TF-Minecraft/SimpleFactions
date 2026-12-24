@@ -38,6 +38,7 @@ import net.tfminecraft.simplefactions.objects.FactionModifier;
 import net.tfminecraft.simplefactions.objects.Modifier;
 import net.tfminecraft.simplefactions.objects.PrestigeRank;
 import net.tfminecraft.simplefactions.testsupport.FactionDomainFixture;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.tiers.Title;
 import net.tfminecraft.simplefactions.util.LegacyModelData;
 import net.tfminecraft.simplefactions.utils.FactionRanker;
@@ -840,6 +841,7 @@ class FactionMenusCoverageTest {
     clearInvocations(player);
     fixture.bannerCallbacks.get(2).accept(null);
     verify(player, never()).sendMessage(anyString());
+    Said.nothing(player);
     click(19);
     clearInvocations(player);
     fixture.bannerCallbacks.get(3).accept(new ArrayList<>(List.of("blue")));

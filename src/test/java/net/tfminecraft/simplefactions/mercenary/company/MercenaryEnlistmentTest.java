@@ -14,6 +14,7 @@ import org.junit.jupiter.api.Test;
 
 import net.tfminecraft.simplefactions.guild.Guild;
 import net.tfminecraft.simplefactions.mercenary.MercenaryResult;
+import net.tfminecraft.simplefactions.testsupport.Said;
 
 class MercenaryEnlistmentTest {
 
@@ -38,7 +39,7 @@ class MercenaryEnlistmentTest {
                 .join(company, "Sigrun", List.of(fixture.guild));
 
         assertTrue(result.ok());
-        assertEquals("You joined Hired Blades.", result.message());
+        Said.success("You joined Hired Blades.", result.message());
         assertEquals(List.of("Sigrun"), company.getEnlisted());
         assertEquals(1, company.getFilledSlots());
         assertFalse(company.hasFreeSlot());
@@ -56,7 +57,7 @@ class MercenaryEnlistmentTest {
                 .join(other, "Sigrun", List.of(host.guild, rival.guild));
 
         assertFalse(result.ok());
-        assertEquals("You already serve in Hired Blades.", result.message());
+        Said.refusal("You already serve in Hired Blades.", result.message());
         assertTrue(other.getEnlisted().isEmpty());
     }
 
@@ -71,7 +72,7 @@ class MercenaryEnlistmentTest {
                 .join(company, "Sigrun", List.of(fixture.guild));
 
         assertFalse(result.ok());
-        assertEquals("You already serve in that company.", result.message());
+        Said.refusal("You already serve in that company.", result.message());
         assertEquals(1, company.getEnlisted().size());
     }
 
@@ -85,7 +86,7 @@ class MercenaryEnlistmentTest {
                 .join(company, "Bjorn", List.of(fixture.guild));
 
         assertFalse(result.ok());
-        assertEquals("That company has no free slot.", result.message());
+        Said.refusal("That company has no free slot.", result.message());
         assertEquals(List.of("Sigrun"), company.getEnlisted());
     }
 
@@ -99,7 +100,7 @@ class MercenaryEnlistmentTest {
                 .join(company, "Sigrun", List.of(fixture.guild));
 
         assertFalse(result.ok());
-        assertEquals("That company is still being founded.", result.message());
+        Said.refusal("That company is still being founded.", result.message());
     }
 
     @Test
@@ -108,20 +109,19 @@ class MercenaryEnlistmentTest {
         MercenaryCompany company = formed(fixture);
 
         assertTrue(MercenaryCompanyService.canInvite(fixture.guild, "Ivar", "Sigrun").ok());
-        assertEquals("Only the guild leader can enlist mercenaries.",
-                MercenaryCompanyService.canInvite(fixture.guild, "Bjorn", "Sigrun").message());
+        Said.refusal("Only the guild leader can enlist mercenaries.", MercenaryCompanyService.canInvite(fixture.guild, "Bjorn", "Sigrun").message());
 
         company.enlist("Sigrun");
 
         MercenaryResult full = MercenaryCompanyService.canInvite(fixture.guild, "Ivar", "Bjorn");
         assertFalse(full.ok());
-        assertEquals("Every slot is already filled.", full.message());
+        Said.refusal("Every slot is already filled.", full.message());
 
         company.getRegiment().setCurrentSlots(2);
 
         MercenaryResult already = MercenaryCompanyService.canInvite(fixture.guild, "Ivar", "Sigrun");
         assertFalse(already.ok());
-        assertEquals("Sigrun already serves in your company.", already.message());
+        Said.refusal("Sigrun already serves in your company.", already.message());
     }
 
     @Test
@@ -134,10 +134,10 @@ class MercenaryEnlistmentTest {
         MercenaryResult result = MercenaryCompanyService.kick(fixture.guild, "Ivar", "Sigrun");
 
         assertTrue(result.ok());
-        assertEquals("Sigrun was dismissed from the company.", result.message());
+        Said.success("Sigrun was dismissed from the company.", result.message());
         assertTrue(company.getEnlisted().isEmpty());
         assertEquals(1, company.getSlots());
-        assertEquals("Fill every slot before adding another.", company.getExpansionBlockedReason());
+        Said.refusal("Fill every slot before adding another.", company.getExpansionBlockedReason());
     }
 
     @Test
@@ -150,7 +150,7 @@ class MercenaryEnlistmentTest {
         MercenaryResult result = MercenaryCompanyService.kick(fixture.guild, "Ivar", "Sigrun");
 
         assertFalse(result.ok());
-        assertEquals("Fill every slot before dismissing a mercenary.", result.message());
+        Said.refusal("Fill every slot before dismissing a mercenary.", result.message());
         assertEquals(List.of("Sigrun"), company.getEnlisted());
     }
 
@@ -177,7 +177,7 @@ class MercenaryEnlistmentTest {
         MercenaryResult result = MercenaryCompanyService.removeSlot(fixture.guild, "Ivar");
 
         assertFalse(result.ok());
-        assertEquals("Dismiss a mercenary before removing a slot.", result.message());
+        Said.refusal("Dismiss a mercenary before removing a slot.", result.message());
         assertEquals(1, company.getSlots());
         assertEquals(List.of("Sigrun"), company.getEnlisted());
     }
@@ -191,7 +191,7 @@ class MercenaryEnlistmentTest {
         MercenaryResult result = MercenaryCompanyService.kick(fixture.guild, "Sigrun", "Sigrun");
 
         assertFalse(result.ok());
-        assertEquals("Only the guild leader can dismiss mercenaries.", result.message());
+        Said.refusal("Only the guild leader can dismiss mercenaries.", result.message());
         assertEquals(List.of("Sigrun"), company.getEnlisted());
     }
 
@@ -203,7 +203,7 @@ class MercenaryEnlistmentTest {
         MercenaryResult result = MercenaryCompanyService.kick(fixture.guild, "Ivar", "Bjorn");
 
         assertFalse(result.ok());
-        assertEquals("Bjorn does not serve in your company.", result.message());
+        Said.refusal("Bjorn does not serve in your company.", result.message());
     }
 
     @Test

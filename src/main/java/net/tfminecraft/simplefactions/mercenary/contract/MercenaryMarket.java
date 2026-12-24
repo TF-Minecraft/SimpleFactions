@@ -15,6 +15,8 @@ import net.tfminecraft.simplefactions.utils.HomeSettlementNames;
 import net.tfminecraft.simplefactions.utils.Formatter;
 import net.tfminecraft.simplefactions.mercenary.MercenaryResult;
 import net.tfminecraft.simplefactions.mercenary.company.MercenaryCompany;
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.messages.Texts;
 
 /**
  * Who is for hire and who may hire them.
@@ -73,10 +75,10 @@ public final class MercenaryMarket {
      */
     public static MercenaryResult canSign(MercenaryCompany company, Player signer) {
         if (company == null || !company.isFormed()) {
-            return MercenaryResult.deny("That company is not open for hire.");
+            return MercenaryResult.deny(Reply.of("company.contract.not-for-hire"));
         }
         if (signer == null) {
-            return MercenaryResult.deny("Only a player may sign a contract.");
+            return MercenaryResult.deny(Reply.of("company.contract.not-a-player"));
         }
         MercenaryResult local = isLocal(company, RestServer.getProvince(signer));
         if (!local.ok()) return local;
@@ -94,19 +96,19 @@ public final class MercenaryMarket {
         Guild host = company.getGuild();
         if (host == null || !host.hasCapital() || host.getCapital() <= 0) {
             return MercenaryResult.deny(
-                    company.getName() + " has no hall to sign a contract in.");
+                    Reply.of("company.contract.no-hall", "company", Texts.name(company.getName())));
         }
         if (provinceAtSigner == -2) {
-            return MercenaryResult.deny("Could not resolve your province.");
+            return MercenaryResult.deny(Reply.of("common.province-unresolved"));
         }
         if (provinceAtSigner <= 0) {
-            return MercenaryResult.deny("This location has no province.");
+            return MercenaryResult.deny(Reply.of("common.no-province"));
         }
         if (provinceAtSigner != host.getCapital()) {
-            return MercenaryResult.deny("You must be in " + homeSettlement(company)
-                    + " to sign with " + company.getName() + ".");
+            return MercenaryResult.deny(Reply.of("company.contract.wrong-place",
+                    "settlement", Texts.name(homeSettlement(company)), "company", Texts.name(company.getName())));
         }
-        return MercenaryResult.ok("You are at the company hall.");
+        return MercenaryResult.allowed();
     }
 
     /**
@@ -116,16 +118,15 @@ public final class MercenaryMarket {
     public static MercenaryResult hasAuthority(MercenaryCompany company, String signer) {
         Faction faction = factionOf(signer);
         if (faction == null) {
-            return MercenaryResult.deny("You are not in a faction.");
+            return MercenaryResult.deny(Reply.of("company.contract.no-faction"));
         }
         if (faction.getGovernment() == null
                 || !faction.getGovernment().isCouncilMember(signer)) {
-            return MercenaryResult.deny(
-                    "Only a member of your government may hire a mercenary company.");
+            return MercenaryResult.deny(Reply.of("company.contract.not-in-government"));
         }
         MercenaryResult loyal = MercenaryLoyalty.canServe(company, faction);
         if (!loyal.ok()) return loyal;
-        return MercenaryResult.ok("You may hire " + company.getName() + ".");
+        return MercenaryResult.ok(Reply.of("company.contract.may-hire", "company", Texts.name(company.getName())));
     }
 
     public static Faction factionOf(String player) {

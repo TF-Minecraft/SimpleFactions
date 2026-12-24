@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 
 import net.tfminecraft.simplefactions.espionage.OfficeOptionalIntegrationsTest.IdentityFixture;
 import net.tfminecraft.simplefactions.identity.Members;
+import net.tfminecraft.simplefactions.testsupport.Said;
 
 /** Names espionage shows and resolves now come from member keys through {@link Members}. */
 class CharacterNameResolutionTest {
@@ -51,12 +52,12 @@ class CharacterNameResolutionTest {
             assertSame(f.player, Members.resolveOnline(sender, "Account"));
             assertEquals(Members.key(session.ref()), Members.findOnline(name));
             assertNull(Members.resolveOnline(sender, "No Such Player"));
-            verify(sender).sendMessage(contains("No online player found"));
+            Said.part(sender, "No online player found");
             var twin = mock(Player.class);
             when(twin.getName()).thenReturn(name);
             f.bukkit.when(Bukkit::getOnlinePlayers).thenAnswer(call -> List.of(f.player, twin));
             assertNull(Members.resolveOnline(sender, name.toUpperCase()));
-            verify(sender).sendMessage(contains("Several characters share that name"));
+            Said.part(sender, "Several characters share that name");
         }
     }
 

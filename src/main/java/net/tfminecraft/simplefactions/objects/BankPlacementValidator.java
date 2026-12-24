@@ -3,26 +3,27 @@ package net.tfminecraft.simplefactions.objects;
 import org.bukkit.Location;
 
 import net.tfminecraft.simplefactions.guild.Guild;
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.war.battle.engine.core.BattlePlacementValidator;
 
 public final class BankPlacementValidator {
-	private static final String PROVINCE_RESOLVE_ERROR = "§a[SimpleFactions] §cError! could not resolve province";
-	private static final String NO_PROVINCE_ERROR = "§cThis location has no province!";
-	private static final String GUILD_CAPITAL_ERROR = "§cYour bank must be placed in your guild capital province.";
-	private static final String FACTION_CAPITAL_ERROR = "§cYour faction bank must be placed in your capital province.";
+	private static final Reply PROVINCE_RESOLVE_ERROR = Reply.of("common.province-unresolved");
+	private static final Reply NO_PROVINCE_ERROR = Reply.of("common.no-province");
+	private static final Reply GUILD_CAPITAL_ERROR = Reply.of("treasury.bank-guild-capital");
+	private static final Reply FACTION_CAPITAL_ERROR = Reply.of("treasury.bank-faction-capital");
 
 	private BankPlacementValidator() {
 	}
 
-	public static String failureReasonForGuild(Guild guild, Location location) {
+	public static Reply failureReasonForGuild(Guild guild, Location location) {
 		return failureReasonForGuild(guild, BattlePlacementValidator.provinceAt(location));
 	}
 
-	public static String failureReasonForFaction(Faction faction, Location location) {
+	public static Reply failureReasonForFaction(Faction faction, Location location) {
 		return failureReasonForFaction(faction, BattlePlacementValidator.provinceAt(location));
 	}
 
-	public static String failureReasonForGuild(Guild guild, int provinceAtLocation) {
+	public static Reply failureReasonForGuild(Guild guild, int provinceAtLocation) {
 		if (guild == null || !guild.hasCapital()) {
 			return null;
 		}
@@ -33,7 +34,7 @@ public final class BankPlacementValidator {
 		return failureReasonForCapital(capital, provinceAtLocation, GUILD_CAPITAL_ERROR);
 	}
 
-	public static String failureReasonForFaction(Faction faction, int provinceAtLocation) {
+	public static Reply failureReasonForFaction(Faction faction, int provinceAtLocation) {
 		if (faction == null || !faction.hasCapital()) {
 			return null;
 		}
@@ -44,7 +45,7 @@ public final class BankPlacementValidator {
 		return failureReasonForCapital(capital, provinceAtLocation, FACTION_CAPITAL_ERROR);
 	}
 
-	private static String failureReasonForCapital(int capital, int provinceAtLocation, String wrongProvinceMessage) {
+	private static Reply failureReasonForCapital(int capital, int provinceAtLocation, Reply wrongProvinceMessage) {
 		if (provinceAtLocation == -2) {
 			return PROVINCE_RESOLVE_ERROR;
 		}
