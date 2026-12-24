@@ -206,6 +206,11 @@ public final class WarbandCharacters {
         return HELD.contains(file.toPath().toAbsolutePath());
     }
 
+    /** Keeps a readable file that a battle which could not be loaded still needs. */
+    static void hold(File file) {
+        HELD.add(file.toPath().toAbsolutePath());
+    }
+
     public static void save(File file, Warband band) throws IOException {
         if (isHeld(file)) throw new IOException("Cannot overwrite held warband: " + file);
         HELD.add(file.toPath().toAbsolutePath());

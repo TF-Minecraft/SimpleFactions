@@ -61,14 +61,9 @@ public class Database {
 	}
 
 	private TimerData readTimerData() {
-		try {
-			File file = new File("plugins/SimpleFactions/Cache", "data.json");
-			if (!file.exists()) return null;
-			return JsonUtil.readJson(file, TimerData.class);
-		} catch (Exception e) {
-			e.printStackTrace();
-			return null;
-		}
+		File file = new File("plugins/SimpleFactions/Cache", "data.json");
+		if (java.nio.file.Files.notExists(file.toPath())) return null;
+		return SaveFiles.read(file, () -> JsonUtil.readJson(file, TimerData.class));
 	}
 
 	public void saveTimer(int time, int day, long lastNewDay) {
@@ -77,13 +72,15 @@ public class Database {
 			if (!folder.exists()) folder.mkdirs();
 
 			File file = new File(folder, "data.json");
+			// A clock that could not be read stays for the next start; only a settled day replaces it.
+			if (SaveFiles.isHeld(file)) return;
 
 			TimerData data = new TimerData();
 			data.time = time;
 			data.day = day;
 			data.lastNewDay = lastNewDay;
 
-			JsonUtil.writeJson(file, data);
+			SaveFiles.write(file, data);
 
 		} catch (Exception e) {
 			e.printStackTrace();
@@ -624,7 +621,7 @@ public class Database {
 
 			File file = new File(folder, "war_" + war.getId() + ".json");
 			WarData data = WarMapper.toData(war);
-			JsonUtil.writeJson(file, data);
+			SaveFiles.write(file, data);
 
 		} catch (Exception e) {
 			e.printStackTrace();
@@ -633,31 +630,13 @@ public class Database {
 
 	public List<War> loadWars() {
 		List<War> wars = new ArrayList<>();
-		File folder = new File("plugins/SimpleFactions/Wars");
-
-		if (!folder.exists() || !folder.isDirectory()) return wars;
-
-		File[] files = folder.listFiles();
-		if (files == null) return wars;
-
-		for (File file : files) {
+		for (File file : SaveFiles.list(new File("plugins/SimpleFactions/Wars"))) {
 			if (!file.getName().endsWith(".json")) continue;
 
-			WarData data;
-			War war;
-			try {
-				data = JsonUtil.readJson(file, WarData.class);
-				if (data == null) continue;
-				war = WarMapper.fromData(data);
-			} catch (Exception e) {
-				e.printStackTrace();
-				continue;
-			}
-			if (war == null) {
-				java.util.logging.Logger.getLogger(Database.class.getName()).warning(
-						"Cannot restore war from " + file + "; keeping its file for recovery");
-				continue;
-			}
+			WarData data = SaveFiles.read(file, () -> JsonUtil.readJson(file, WarData.class));
+			if (data == null) continue;
+			War war = SaveFiles.read(file, () -> WarMapper.fromData(data));
+			if (war == null) continue;
 			if (data.installationReferenceVersion < 1) {
 				net.tfminecraft.simplefactions.installation.WarInstallationMigration.migrate(war);
 				try {
@@ -670,6 +649,11 @@ public class Database {
 		}
 
 		return wars;
+	}
+
+	/** Whether this war has a file that could not be read. */
+	public static boolean isWarHeld(int warId) {
+		return SaveFiles.isHeld(new File("plugins/SimpleFactions/Wars", "war_" + warId + ".json"));
 	}
 
 	public void deleteWar(War war) {
@@ -689,17 +673,7 @@ public class Database {
 			File file = new File(folder, "battle_" + battle.getId() + ".json");
 			net.tfminecraft.simplefactions.database.BattleData data =
 					net.tfminecraft.simplefactions.war.battle.persistence.BattleMapper.toData(battle);
-			java.nio.file.Path path = file.toPath();
-			byte[] next = JsonUtil.GSON.toJson(data).getBytes(java.nio.charset.StandardCharsets.UTF_8);
-			try {
-				if (java.nio.file.Files.isRegularFile(path, java.nio.file.LinkOption.NOFOLLOW_LINKS)
-						&& java.util.Arrays.equals(java.nio.file.Files.readAllBytes(path), next)) {
-					return;
-				}
-			} catch (java.io.IOException ignored) {
-				// Fall through to overwrite when the existing battle file cannot be read.
-			}
-			JsonUtil.writeJson(file, data);
+			SaveFiles.write(file, data);
 		} catch (Exception e) {
 			e.printStackTrace();
 		}
@@ -726,7 +700,7 @@ public class Database {
 			return;
 		}
 		File file = new File("plugins/SimpleFactions/Battles", "battle_" + battleId + ".json");
-		if (file.exists()) {
+		if (file.exists() && !SaveFiles.isHeld(file)) {
 			file.delete();
 		}
 	}
@@ -745,15 +719,7 @@ public class Database {
 
 	public java.util.List<net.tfminecraft.simplefactions.war.battle.warband.Warband> loadWarbands() {
 		java.util.List<net.tfminecraft.simplefactions.war.battle.warband.Warband> warbands = new ArrayList<>();
-		File folder = new File("plugins/SimpleFactions/Warbands");
-		if (!folder.exists() || !folder.isDirectory()) {
-			return warbands;
-		}
-		File[] files = folder.listFiles();
-		if (files == null) {
-			return warbands;
-		}
-		for (File file : files) {
+		for (File file : SaveFiles.list(new File("plugins/SimpleFactions/Warbands"))) {
 			if (!file.getName().endsWith(".json")) {
 				continue;
 			}
@@ -772,15 +738,7 @@ public class Database {
 
 	public java.util.List<net.tfminecraft.simplefactions.war.battle.engine.core.Battle> loadBattles() {
 		java.util.List<net.tfminecraft.simplefactions.war.battle.engine.core.Battle> loaded = new ArrayList<>();
-		File folder = new File("plugins/SimpleFactions/Battles");
-		if (!folder.exists() || !folder.isDirectory()) {
-			return loaded;
-		}
-		File[] files = folder.listFiles();
-		if (files == null) {
-			return loaded;
-		}
-		for (File file : files) {
+		for (File file : SaveFiles.list(new File("plugins/SimpleFactions/Battles"))) {
 			if (!file.getName().endsWith(".json")) {
 				continue;
 			}

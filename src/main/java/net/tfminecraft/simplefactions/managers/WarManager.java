@@ -506,7 +506,8 @@ public class WarManager {
 	
 	public static int newId() {
 		int i = 0;
-		while(getById(i) != null || new java.io.File("plugins/SimpleFactions/Wars", "war_" + i + ".json").exists()) i++;
+		while(getById(i) != null || Database.isWarHeld(i)
+				|| new java.io.File("plugins/SimpleFactions/Wars", "war_" + i + ".json").exists()) i++;
 		return i;
 	}
 	

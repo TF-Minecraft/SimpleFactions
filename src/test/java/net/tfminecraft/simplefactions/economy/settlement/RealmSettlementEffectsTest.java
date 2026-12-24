@@ -55,7 +55,16 @@ class RealmSettlementEffectsTest {
             var effects = new RealmSettlementEffects(folder, database, economy, deaths, vehicles);
             assertThrows(IOException.class, () -> effects.apply(plan));
             verifyNoInteractions(deaths, vehicles);
+            // A clock that could not be read at the start makes room for the settled day's.
+            Path clock = java.nio.file.Files.createDirectories(folder.resolve("Cache")).resolve("data.json");
+            java.nio.file.Files.writeString(clock, "{cut off");
+            net.tfminecraft.simplefactions.database.SaveFiles.hold(clock.toFile(), "test", null);
             effects.apply(plan);
+            assertFalse(net.tfminecraft.simplefactions.database.SaveFiles.isHeld(clock.toFile()));
+            try (var saves = java.nio.file.Files.list(clock.getParent())) {
+                Path aside = saves.filter(path -> !path.equals(clock)).findFirst().orElseThrow();
+                assertEquals("{cut off", java.nio.file.Files.readString(aside));
+            }
             double owed = loan.getTotalOwed();
             effects.apply(plan);
             assertEquals(owed, loan.getTotalOwed());

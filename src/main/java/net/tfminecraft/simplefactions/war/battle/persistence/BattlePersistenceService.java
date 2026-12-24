@@ -15,6 +15,7 @@ import net.tfminecraft.simplefactions.database.BattleData;
 import net.tfminecraft.simplefactions.database.BattleSideData;
 import net.tfminecraft.simplefactions.database.Database;
 import net.tfminecraft.simplefactions.database.JsonUtil;
+import net.tfminecraft.simplefactions.database.SaveFiles;
 import net.tfminecraft.simplefactions.managers.WarManager;
 import net.tfminecraft.simplefactions.SimpleFactions;
 import net.tfminecraft.simplefactions.war.core.War;
@@ -34,6 +35,8 @@ import net.tfminecraft.simplefactions.war.campaign.raid.fight.CampaignRaidResume
 public final class BattlePersistenceService {
 	private static final Database DATABASE = new Database();
 	private static BukkitTask autosaveTask;
+	/** Warbands in the save folder that a battle which could not be loaded has, or may have. */
+	private static final Set<String> HELD_BANDS = new HashSet<>();
 
 	private BattlePersistenceService() {
 	}
@@ -57,6 +60,7 @@ public final class BattlePersistenceService {
 	public static void loadAll() {
 		WarbandManager.resetForTests();
 		BattleManager.resetForTests();
+		HELD_BANDS.clear();
 
 		for (Warband warband : DATABASE.loadWarbands()) {
 			if (WarbandManager.getByString(warband.getId()) == null) {
@@ -65,22 +69,28 @@ public final class BattlePersistenceService {
 		}
 
 		List<Battle> manualBattles = new ArrayList<>();
+		boolean unknownBands = false;
 		for (File file : listBattleFiles()) {
-			try {
-				BattleData data = JsonUtil.readJson(file, BattleData.class);
-				if (data == null || data.id == null) {
-					continue;
-				}
-				if (!isCampaignBattleValid(data)) {
+			BattleData data = SaveFiles.read(file, () -> JsonUtil.readJson(file, BattleData.class));
+			if (data == null) {
+				unknownBands = true;
+				continue;
+			}
+			if (data.id != null && !isCampaignBattleValid(data)) {
+				if (Database.isWarHeld(data.warId)) {
+					SaveFiles.hold(file, "its war " + data.warId + " cannot be restored", null);
+					holdBands(data);
+				} else {
 					DATABASE.deleteBattleFile(data.id);
-					continue;
 				}
-				Battle battle = BattleMapper.fromData(data);
-				if (battle == null) {
-					continue;
-				}
-				normalizeCapturePointsAfterLoad(battle);
-				linkWarbands(battle, data);
+				continue;
+			}
+			Battle battle = SaveFiles.read(file, () -> restore(data));
+			if (battle == null) {
+				unknownBands = true;
+				continue;
+			}
+			try {
 				if (battle.getWarId() != null) {
 					CampaignRaidResumeService.applyLoadedBattle(battle);
 				}
@@ -102,7 +112,12 @@ public final class BattlePersistenceService {
 					CampaignBattleRosterService.ensureEnrolled(war, battle);
 				}
 			} catch (Exception e) {
-				e.printStackTrace();
+				if (BattleManager.get().contains(battle)) {
+					e.printStackTrace();
+				} else {
+					SaveFiles.hold(file, "it cannot be resumed", e);
+					unknownBands = true;
+				}
 			}
 		}
 
@@ -123,7 +138,34 @@ public final class BattlePersistenceService {
 			}
 		}
 
+		if (unknownBands) {
+			// Which warbands an unreadable battle has is only in its file, so all that are left stay.
+			Set<String> referenced = collectReferencedWarbandIds();
+			for (Warband warband : WarbandManager.get()) {
+				if (!referenced.contains(warband.getId())) HELD_BANDS.add(warband.getId());
+			}
+		}
+
 		CampaignRaidResumeService.resumeAll();
+	}
+
+	private static Battle restore(BattleData data) {
+		Battle battle = BattleMapper.fromData(data);
+		if (battle != null) {
+			normalizeCapturePointsAfterLoad(battle);
+			linkWarbands(battle, data);
+		}
+		return battle;
+	}
+
+	private static void holdBands(BattleData data) {
+		for (BattleSideData side : Objects.requireNonNullElse(data.sides, List.<BattleSideData>of())) {
+			if (side != null && side.warbandIds != null) HELD_BANDS.addAll(side.warbandIds);
+		}
+	}
+
+	private static File warbandFile(String warbandId) {
+		return new File("plugins/SimpleFactions/Warbands", "warband_" + warbandId + ".json");
 	}
 
 	public static void saveAll() {
@@ -200,6 +242,7 @@ public final class BattlePersistenceService {
 		removeAutoBattleWarbands(battle);
 		for (BattleSide side : battle.getSides()) {
 			side.getBands().clear();
+			side.getUnreadBandIds().clear();
 		}
 	}
 
@@ -266,7 +309,8 @@ public final class BattlePersistenceService {
 		}
 		for (Warband warband : toRemove) {
 			WarbandManager.deleteWarband(warband);
-			DATABASE.deleteWarbandFile(warband.getId());
+			if (HELD_BANDS.contains(warband.getId())) WarbandCharacters.hold(warbandFile(warband.getId()));
+			else DATABASE.deleteWarbandFile(warband.getId());
 		}
 	}
 
@@ -320,6 +364,8 @@ public final class BattlePersistenceService {
 				Warband warband = WarbandManager.getByString(warbandId);
 				if (warband != null) {
 					side.addBand(warband);
+				} else if (WarbandCharacters.isHeld(warbandFile(warbandId))) {
+					side.getUnreadBandIds().add(warbandId);
 				}
 			}
 		}
@@ -347,16 +393,9 @@ public final class BattlePersistenceService {
 
 	private static List<File> listBattleFiles() {
 		List<File> files = new ArrayList<>();
-		File folder = new File("plugins/SimpleFactions/Battles");
-		if (!folder.exists() || !folder.isDirectory()) {
-			return files;
-		}
-		File[] listed = folder.listFiles();
-		if (listed == null) {
-			return files;
-		}
-		for (File file : listed) {
-			if (file.isFile() && file.getName().startsWith("battle_") && file.getName().endsWith(".json")) {
+		// No isFile() here: it is false for a file in a folder that may be listed but not entered.
+		for (File file : SaveFiles.list(new File("plugins/SimpleFactions/Battles"))) {
+			if (!file.isDirectory() && file.getName().startsWith("battle_") && file.getName().endsWith(".json")) {
 				files.add(file);
 			}
 		}
@@ -377,7 +416,7 @@ public final class BattlePersistenceService {
 					continue;
 				}
 				String id = file.getName().substring("battle_".length(), file.getName().length() - ".json".length());
-				if (!battleIds.contains(id)) {
+				if (!battleIds.contains(id) && !SaveFiles.isHeld(file)) {
 					file.delete();
 				}
 			}
@@ -389,7 +428,7 @@ public final class BattlePersistenceService {
 					continue;
 				}
 				String id = file.getName().substring("warband_".length(), file.getName().length() - ".json".length());
-				if (!warbandIds.contains(id) && !WarbandCharacters.isHeld(file)) {
+				if (!warbandIds.contains(id) && !HELD_BANDS.contains(id) && !WarbandCharacters.isHeld(file)) {
 					net.tfminecraft.simplefactions.database.DurableJson.forgetPublished(file.toPath());
 					if (file.delete()) {
 						// A band this prune unlinks may stay loaded; its next save starts a new file.

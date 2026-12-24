@@ -197,6 +197,9 @@ public final class BattleMapper {
 				data.warbandIds.add(warband.getId());
 			}
 		}
+		for (String unread : side.getUnreadBandIds()) {
+			if (!data.warbandIds.contains(unread)) data.warbandIds.add(unread);
+		}
 		return data;
 	}
 

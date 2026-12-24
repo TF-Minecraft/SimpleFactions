@@ -66,6 +66,8 @@ class DatabaseCoverageTest {
     disk.write("Cache/data.json","{\"time\":5,\"day\":3}");assertEquals(0,database.getLastNewDay(),"a file saved before calendar days");
     disk.write("Cache/data.json","null");assertEquals(0,database.getTimer());assertEquals(0,database.getDay());assertEquals(0,database.getLastNewDay());
     disk.write("Cache/data.json","not-json{");assertEquals(0,database.getTimer());assertEquals(0,database.getDay());assertEquals(0,database.getLastNewDay());
+    database.saveTimer(10,2,0);
+    assertEquals("not-json{",Files.readString(disk.root.resolve("Cache/data.json")),"an unreadable clock stays for the next start");
     disk.remove("Cache/data.json");Files.createDirectory(disk.root.resolve("Cache/data.json"));
     assertDoesNotThrow(() -> database.saveTimer(10,2,0));
     assertTrue(Files.isDirectory(disk.root.resolve("Cache/data.json")));
@@ -228,14 +230,14 @@ class DatabaseCoverageTest {
   }
 
   @ParameterizedTest @ValueSource(strings={"Wars","Battles","Warbands"})
-  void unreadableDirectoriesDoNotProduceObjects(String kind) throws Exception {
+  void unreadableDirectoriesAreAnErrorAndNeverLookEmpty(String kind) throws Exception {
     Path directory=Files.createDirectories(disk.root.resolve(kind));
     Assumptions.assumeTrue(Files.getFileAttributeView(directory,PosixFileAttributeView.class)!=null);
     Set<PosixFilePermission> original=Files.getPosixFilePermissions(directory);
     try {
       Files.setPosixFilePermissions(directory,Set.of());
       Assumptions.assumeFalse(Files.isReadable(directory),"This user can read directories despite POSIX permissions");
-      assertTrue(load(kind).isEmpty());
+      assertThrows(IllegalStateException.class,() -> load(kind));
     } finally {Files.setPosixFilePermissions(directory,original);}
   }
 
@@ -246,6 +248,34 @@ class DatabaseCoverageTest {
       writes.when(() -> JsonUtil.writeJsonAtomic(any(File.class),any())).thenThrow(new IOException("simulated full disk"));
       assertFalse(database.saveFactionChecked(faction));assertEquals("previous saved state",Files.readString(file));
       assertDoesNotThrow(() -> database.saveFaction(faction));
+    }
+  }
+
+  @Test void aFullDiskKeepsTheLastWarBattleAndClock() throws Exception {
+    War war=new War(7,fixture.saved("attacker","Alice"),fixture.saved("defender","Bob"));
+    Battle battle=BattleFactory.createBlank(BattleType.FIELD,"training");
+    database.saveWar(war);database.saveBattle(battle);database.saveTimer(5,3,9L);
+    List<Path> saves=List.of(disk.root.resolve("Wars/war_7.json"),disk.root.resolve("Battles/battle_training.json"),disk.root.resolve("Cache/data.json"));
+    List<String> before=new ArrayList<>();for(Path save:saves) before.add(Files.readString(save));
+    war.setMovementId("changed");battle.setLives(42);
+    try(var disks=mockStatic(Files.class,CALLS_REAL_METHODS)) {
+      disks.when(() -> Files.writeString(any(Path.class),any(CharSequence.class))).thenThrow(new IOException("No space left on device"));
+      database.saveWar(war);database.saveBattle(battle);database.saveTimer(6,3,9L);
+    }
+    for(int i=0;i<saves.size();i++) {
+      assertEquals(before.get(i),Files.readString(saves.get(i)));
+      try(var folder=Files.list(saves.get(i).getParent())) {assertEquals(1,folder.count(),"no temporary file is left");}
+    }
+    database.saveWar(war);database.saveBattle(battle);database.saveTimer(6,3,9L);
+    for(int i=0;i<saves.size();i++) assertNotEquals(before.get(i),Files.readString(saves.get(i)));
+  }
+
+  @Test void unchangedWarsAndClocksAreNotWrittenAgain() throws Exception {
+    War war=new War(7,fixture.saved("attacker","Alice"),fixture.saved("defender","Bob"));
+    database.saveWar(war);database.saveTimer(5,3,9L);
+    try(var writes=mockStatic(JsonUtil.class,CALLS_REAL_METHODS)) {
+      database.saveWar(war);database.saveTimer(5,3,9L);
+      writes.verify(() -> JsonUtil.writeJsonAtomic(any(File.class),any()),never());
     }
   }
 

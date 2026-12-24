@@ -23,6 +23,7 @@ public final class PersistenceFilesFixture implements AutoCloseable {
     if (hadOriginal) Files.move(root, backup);
     try {
       Files.createDirectory(root);
+      unreadableSaves().removeIf(path -> path.startsWith(root));
       for (Path held : runtimeHolds()) if (held.startsWith(root)) previousHolds.add(held);
       runtimeHolds().removeIf(path -> path.startsWith(root));
     } catch (IOException failure) {
@@ -70,13 +71,22 @@ public final class PersistenceFilesFixture implements AutoCloseable {
     }
     runtimeHolds().removeIf(path -> path.startsWith(root));
     runtimeHolds().addAll(previousHolds);
+    unreadableSaves().removeIf(path -> path.startsWith(root));
     if (failure != null) throw failure;
   }
 
-  @SuppressWarnings("unchecked")
   private static Set<Path> runtimeHolds() {
+    return held(net.tfminecraft.simplefactions.war.battle.persistence.WarbandCharacters.class);
+  }
+
+  private static Set<Path> unreadableSaves() {
+    return held(net.tfminecraft.simplefactions.database.SaveFiles.class);
+  }
+
+  @SuppressWarnings("unchecked")
+  private static Set<Path> held(Class<?> owner) {
     try {
-      var field = net.tfminecraft.simplefactions.war.battle.persistence.WarbandCharacters.class.getDeclaredField("HELD");
+      var field = owner.getDeclaredField("HELD");
       field.setAccessible(true);
       return (Set<Path>) field.get(null);
     } catch (ReflectiveOperationException error) { throw new IllegalStateException(error); }

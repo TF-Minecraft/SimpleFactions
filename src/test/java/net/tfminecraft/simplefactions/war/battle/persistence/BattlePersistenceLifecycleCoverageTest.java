@@ -350,7 +350,7 @@ class BattlePersistenceLifecycleCoverageTest {
     try {
       Files.setPosixFilePermissions(path, Set.of());
       org.junit.jupiter.api.Assumptions.assumeFalse(Files.isReadable(path));
-      BattlePersistenceService.loadAll();
+      assertThrows(IllegalStateException.class, BattlePersistenceService::loadAll);
       assertTrue(BattleManager.get().isEmpty());
     } finally {
       Files.setPosixFilePermissions(path, permissions);
@@ -448,5 +448,124 @@ class BattlePersistenceLifecycleCoverageTest {
         .handleQuit(bob);
     BattlePersistenceService.saveAll();
     assertNull(WarbandManager.getByString("newcomers"));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"", "null", "{}", "{bad", "{\"id\":\"cut\",\"startedAt\":\"x\"}"})
+  void anUnreadableBattleAndItsWarbandsOutliveEverySave(String contents) throws Exception {
+    Warband members = Warband.createWithMemberIds("members", UUID.randomUUID(), false);
+    new Database().saveWarband(members);
+    String roster = Files.readString(files.root.resolve("Warbands/warband_members.json"));
+    Path broken = files.write("Battles/battle_cut.json", contents);
+    for (int start = 0; start < 2; start++) {
+      BattlePersistenceService.loadAll();
+      assertTrue(BattleManager.get().isEmpty());
+      BattlePersistenceService.saveAll();
+      BattlePersistenceService.saveAll();
+      new Database().deleteBattleFile("cut");
+      assertEquals(contents, Files.readString(broken));
+      assertEquals(roster, Files.readString(files.root.resolve("Warbands/warband_members.json")));
+    }
+    // Out of play as before, but its name is taken so that nothing can write over the file.
+    assertNull(WarbandManager.getByString("members"));
+    assertTrue(WarbandCharacters.isHeld(files.root.resolve("Warbands/warband_members.json").toFile()));
+
+    Battle repaired = BattleFactory.createBlank(BattleType.FIELD, "cut");
+    BattleData data = BattleMapper.toData(repaired);
+    data.sides.getFirst().warbandIds.add("members");
+    JsonUtil.writeJson(broken.toFile(), data);
+    BattlePersistenceService.loadAll();
+    assertEquals("members", BattleManager.getByString("cut").getSides().getFirst().getBands().getFirst().getId());
+    BattlePersistenceService.deleteManualBattle(BattleManager.getByString("cut"));
+    assertFalse(Files.exists(broken));
+    assertFalse(Files.exists(files.root.resolve("Warbands/warband_members.json")));
+  }
+
+  @Test
+  void aNewBattleWithTheIdOfAnUnreadableOneMovesTheOldFileAside() throws Exception {
+    Path path = files.write("Battles/battle_arena.json", "{cut off");
+    BattlePersistenceService.loadAll();
+    Battle replacement = battle("arena");
+    BattlePersistenceService.persistBattle(replacement);
+    BattlePersistenceService.saveAll();
+    assertEquals("arena", JsonUtil.readJson(path.toFile(), BattleData.class).id);
+    BattlePersistenceService.deleteManualBattle(replacement);
+    assertFalse(Files.exists(path), "a battle that really ended is cleaned up");
+    BattlePersistenceService.loadAll();
+    BattlePersistenceService.saveAll();
+    try (var left = Files.list(files.root.resolve("Battles"))) {
+      Path aside = left.toList().getFirst();
+      assertTrue(aside.getFileName().toString().startsWith("battle_arena.json.unreadable-"));
+      assertEquals("{cut off", Files.readString(aside));
+    }
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void aCampaignBattleStaysOnlyWhileItsWarFileCannotBeRead(boolean warFileExists) throws Exception {
+    if (warFileExists) files.write("Wars/war_23.json", "");
+    Warband roster = Warband.createWithMemberIds("roster", UUID.randomUUID(), true);
+    Warband orphan = Warband.createWithMemberIds("orphan", UUID.randomUUID(), true);
+    new Database().saveWarband(roster);
+    new Database().saveWarband(orphan);
+    Battle campaign = BattleFactory.createBlank(BattleType.FIELD, "campaign");
+    campaign.setWarId(23);
+    campaign.getSides().getFirst().addBand(roster);
+    new Database().saveBattle(campaign);
+    var wars = new ArrayList<>(net.tfminecraft.simplefactions.managers.WarManager.get());
+    try {
+      net.tfminecraft.simplefactions.managers.WarManager.start();
+      BattlePersistenceService.loadAll();
+      BattlePersistenceService.saveAll();
+      assertTrue(BattleManager.get().isEmpty());
+      assertEquals(warFileExists, Files.exists(files.root.resolve("Battles/battle_campaign.json")));
+      assertEquals(warFileExists, Files.exists(files.root.resolve("Warbands/warband_roster.json")));
+      assertFalse(Files.exists(files.root.resolve("Warbands/warband_orphan.json")));
+      assertEquals(warFileExists, Files.exists(files.root.resolve("Wars/war_23.json")));
+    } finally {
+      net.tfminecraft.simplefactions.managers.WarManager.get().clear();
+      net.tfminecraft.simplefactions.managers.WarManager.get().addAll(wars);
+    }
+  }
+
+  @Test
+  void aBattleStaysLinkedToAWarbandThatCannotBeRead() throws Exception {
+    Battle manual = battle("manual");
+    Warband members = band(manual, "members");
+    BattlePersistenceService.saveAll();
+    Path path = files.root.resolve("Warbands/warband_members.json");
+    String good = Files.readString(path);
+    Files.writeString(path, "");
+    BattlePersistenceService.loadAll();
+    BattlePersistenceService.saveAll();
+    assertTrue(BattleManager.getByString("manual").getSideById("attacker").getBands().isEmpty());
+    assertEquals("", Files.readString(path));
+    Files.writeString(path, good);
+    BattlePersistenceService.loadAll();
+    BattlePersistenceService.saveAll();
+    assertEquals(
+        members.getMemberIds(),
+        BattleManager.getByString("manual").getSideById("attacker").getBands().getFirst().getMemberIds());
+    assertEquals(good, Files.readString(path));
+  }
+
+  @Test
+  void filesInAFolderThatCannotBeEnteredAreHeldNotAbsent() throws Exception {
+    files.write("Battles/battle_locked.json", "{\"id\":\"locked\"}");
+    Path folder = files.root.resolve("Battles");
+    org.junit.jupiter.api.Assumptions.assumeTrue(
+        Files.getFileStore(folder).supportsFileAttributeView("posix"));
+    var permissions = Files.getPosixFilePermissions(folder);
+    try {
+      Files.setPosixFilePermissions(
+          folder, java.nio.file.attribute.PosixFilePermissions.fromString("rw-------"));
+      org.junit.jupiter.api.Assumptions.assumeFalse(
+          Files.isReadable(folder.resolve("battle_locked.json")));
+      BattlePersistenceService.loadAll();
+    } finally {
+      Files.setPosixFilePermissions(folder, permissions);
+    }
+    BattlePersistenceService.saveAll();
+    assertEquals("{\"id\":\"locked\"}", Files.readString(folder.resolve("battle_locked.json")));
   }
 }
