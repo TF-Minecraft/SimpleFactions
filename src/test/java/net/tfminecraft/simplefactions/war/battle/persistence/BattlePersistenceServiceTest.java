@@ -186,12 +186,12 @@ class BattlePersistenceServiceTest {
 				mockStatic(net.tfminecraft.simplefactions.database.JsonUtil.class, org.mockito.Mockito.CALLS_REAL_METHODS)) {
 			db.saveBattle(battle);
 			db.saveBattle(battle);
-			json.verify(() -> net.tfminecraft.simplefactions.database.JsonUtil.writeJson(any(File.class), any()),
+			json.verify(() -> net.tfminecraft.simplefactions.database.JsonUtil.writeJsonAtomic(any(File.class), any()),
 					org.mockito.Mockito.times(1));
 
 			battle.setLocked(true);
 			db.saveBattle(battle);
-			json.verify(() -> net.tfminecraft.simplefactions.database.JsonUtil.writeJson(any(File.class), any()),
+			json.verify(() -> net.tfminecraft.simplefactions.database.JsonUtil.writeJsonAtomic(any(File.class), any()),
 					org.mockito.Mockito.times(2));
 
 			try (MockedStatic<java.nio.file.Files> files =
@@ -200,7 +200,7 @@ class BattlePersistenceServiceTest {
 						.thenThrow(new java.io.IOException("unreadable"));
 				db.saveBattle(battle);
 			}
-			json.verify(() -> net.tfminecraft.simplefactions.database.JsonUtil.writeJson(any(File.class), any()),
+			json.verify(() -> net.tfminecraft.simplefactions.database.JsonUtil.writeJsonAtomic(any(File.class), any()),
 					org.mockito.Mockito.times(3));
 		}
 

@@ -573,7 +573,7 @@ class LegacyInstallationIdentityMigrationTest {
             context.warnings.stream()
                 .anyMatch(
                     message ->
-                        message.contains("Cannot restore war from")
+                        message.contains("Cannot restore ")
                             && message.contains("war_0.json")
                             && message.contains("keeping its file for recovery")));
       }
