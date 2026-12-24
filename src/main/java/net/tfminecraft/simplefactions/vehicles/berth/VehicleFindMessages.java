@@ -92,6 +92,17 @@ public final class VehicleFindMessages {
         return vehicleUuid;
     }
 
+    /** The vehicle's name, or its type in words when VehicleFramework cannot tell. */
+    public static String vehicleName(String vehicleUuid, String typeId) {
+        try {
+            String name = resolveVehicleName(vehicleUuid);
+            if (name != null && !name.isBlank() && !name.equals(vehicleUuid) && !name.equals(typeId)) return name;
+        } catch (RuntimeException | LinkageError unavailable) {
+            // The type says enough.
+        }
+        return typeId.replace('_', ' ');
+    }
+
     public static void sendPersonalVehicles(Player player) {
         var character = VehicleOwnershipQueries.characterId(player);
         var records = SimpleFactions.getVehicleRegistry().getAll().stream()

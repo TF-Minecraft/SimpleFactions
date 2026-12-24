@@ -24,11 +24,10 @@ import net.tfminecraft.tlibs.character.CharacterInfo;
 import net.tfminecraft.tlibs.character.CharacterRef;
 import net.tfminecraft.tlibs.character.CharacterStatus;
 import static org.mockito.Mockito.mockStatic;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import net.tfminecraft.simplefactions.managers.FactionManager;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.objects.Bank;
 import net.tfminecraft.simplefactions.objects.Faction;
 
@@ -48,13 +47,19 @@ import org.bukkit.entity.Player;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.MockedStatic;
 
+import net.tfminecraft.simplefactions.government.proposal.FeeKind;
 import net.tfminecraft.simplefactions.loaders.VehiclesConfigLoader;
+import net.tfminecraft.simplefactions.vehicles.fees.VehicleFeeService;
 import net.tfminecraft.simplefactions.player.PlayerEconomyManager;
 import net.tfminecraft.simplefactions.player.income.PlayerCashflow;
 
+@ExtendWith(Said.class)
 class VehicleUpkeepServiceTest {
+    private static final String FIND = "/vf findvehicles shows where they are and lets you give them up.";
+
     private Path tempDir;
     private PlayerVehicleRegistry registry;
     private PlayerEconomyManager economyManager;
@@ -114,7 +119,7 @@ class VehicleUpkeepServiceTest {
         Player player = mock(Player.class);
         defaultService.warnBankShortfalls(List.of(player), 0);
         defaultService.warnBankShortfalls(List.of(player), -1);
-        verify(player, never()).sendMessage(org.mockito.ArgumentMatchers.anyString());
+        Said.nothing(player);
     }
 
     @Test
@@ -128,8 +133,82 @@ class VehicleUpkeepServiceTest {
 
         service.warnBankShortfalls(List.of(alice), 3 * 3600 + 12 * 60);
 
-        verify(alice).sendMessage("§cYou lack 15.00 denars in your personal bank to pay vehicle maintenance"
-                + " in 3h 12m §7(/deco deposit for the bank, it does not count the pouch)");
+        assertEquals(List.of(heading("20.00", "5.00", "15.00", "3h 12m"), "■ ironclad: 20.00 denars a day", tip()),
+                Said.all(alice));
+    }
+
+    @Test
+    void roundsTheLastPartOfAMinuteUp() {
+        Player alice = mock(Player.class);
+        VehicleMaintenanceMessages.sendBankShortfall(alice, List.of(), 10, 0, 59);
+        VehicleMaintenanceMessages.sendBankShortfall(alice, List.of(), 10, 0, 3601);
+        Said.told(alice, heading("10.00", "0.00", "10.00", "0h 1m"));
+        Said.told(alice, heading("10.00", "0.00", "10.00", "1h 1m"));
+    }
+
+    @Test
+    void namesTheDearestVehiclesAndSumsTheRestSoTheLinesAddUp() throws IOException {
+        Path vehiclesYaml = tempDir.resolve("many.yml");
+        Files.writeString(vehiclesYaml, """
+            categories:
+              ships:
+                ironclad:
+                  upkeep: 10
+                  size: 1
+                aa_turret:
+                  upkeep: 1.25
+                  size: 1
+                karve:
+                  upkeep: 0
+                  size: 1
+            """);
+        VehiclesConfigLoader.load(vehiclesYaml.toFile());
+        UUID id = net.tfminecraft.simplefactions.testsupport.NameKeyedMembers.characterOf("Alice");
+        Player alice = onlinePlayer("Alice", id);
+        FakeOwnerApi owners = FakeOwnerApi.install();
+        String[] types = {"aa_turret", "karve", "aa_turret", "ironclad", "aa_turret"};
+        for (int i = 0; i < types.length; i++) {
+            owners.stored("vehicle-" + i, types[i], "player_Alice");
+            registry.register(new PlayerVehicleRecord(id, "vehicle-" + i, types[i], OwnershipMode.PERSONAL, null));
+        }
+
+        service.warnBankShortfalls(List.of(alice), 600);
+        String turret = "■ aa turret: 1.25 denars a day";
+        assertEquals(List.of(heading("13.75", "0.00", "13.75", "0h 10m"), "■ ironclad: 10.00 denars a day",
+                turret, turret, turret, tip()), Said.all(alice), "four fit, and what costs nothing is left out");
+
+        owners.stored("vehicle-5", "aa_turret", "player_Alice");
+        registry.register(new PlayerVehicleRecord(id, "vehicle-5", "aa_turret", OwnershipMode.PERSONAL, null));
+        Player again = onlinePlayer("Alice", id);
+        service.warnBankShortfalls(List.of(again), 600);
+        assertEquals(List.of(heading("15.00", "0.00", "15.00", "0h 10m"), "■ ironclad: 10.00 denars a day",
+                turret, turret, "■ and 2 more: 2.50 denars a day", tip()), Said.all(again));
+    }
+
+    @Test
+    void theTaxIsPartOfEachVehiclesCostAndOfTheSum() {
+        UUID id = net.tfminecraft.simplefactions.testsupport.NameKeyedMembers.characterOf("Alice");
+        FakeOwnerApi.install().stored("vehicle-1", "ironclad", "player_Alice");
+        registry.register(new PlayerVehicleRecord(id, "vehicle-1", "ironclad", OwnershipMode.PERSONAL, null));
+        bank.setBalance(id, 20.0);
+        Player alice = onlinePlayer("Alice", id);
+        try (var fees = mockStatic(VehicleFeeService.class)) {
+            fees.when(() -> VehicleFeeService.quote(FeeKind.VEHICLE_TAX,
+                    net.tfminecraft.simplefactions.identity.Members.key(id), "ironclad"))
+                    .thenReturn(new VehicleFeeService.Quote(FeeKind.VEHICLE_TAX, "ironclad", null, 12.5, 2.5));
+            service.warnBankShortfalls(List.of(alice), 600);
+        }
+        assertEquals(List.of(heading("22.50", "20.00", "2.50", "0h 10m"),
+                "■ ironclad: 22.50 denars a day, 2.50 of it tax", tip()), Said.all(alice));
+    }
+
+    private static String heading(String total, String balance, String shortfall, String time) {
+        return "Your vehicles cost " + total + " denars a day and your bank holds " + balance + ". Put " + shortfall
+                + " more in it within " + time + ". They are paid from the bank, not your pouch: /deco deposit";
+    }
+
+    private static String tip() {
+        return FIND;
     }
 
     @Test
@@ -143,7 +222,7 @@ class VehicleUpkeepServiceTest {
 
         service.warnBankShortfalls(List.of(alice), 600);
 
-        verify(alice, never()).sendMessage(org.mockito.ArgumentMatchers.anyString());
+        Said.nothing(alice);
     }
 
     @Test
@@ -155,7 +234,7 @@ class VehicleUpkeepServiceTest {
 
         service.warnBankShortfalls(List.of(alice), 600);
 
-        verify(alice, never()).sendMessage(org.mockito.ArgumentMatchers.anyString());
+        Said.nothing(alice);
     }
 
     @Test
@@ -192,10 +271,10 @@ class VehicleUpkeepServiceTest {
         assertEquals(20.0, aliceCost);
         assertEquals(40.0, bobCost);
         assertEquals(5, owners.lists);
-        verify(alice).sendMessage(VehicleMaintenanceMessages.bankShortfall(aliceCost - 5.0, 600));
-        verify(bob).sendMessage(VehicleMaintenanceMessages.bankShortfall(bobCost - 10.0, 600));
-        verify(carol, never()).sendMessage(anyString());
-        verify(loggingIn, never()).sendMessage(anyString());
+        Said.told(alice, heading("20.00", "5.00", "15.00", "0h 10m"));
+        Said.told(bob, heading("40.00", "10.00", "30.00", "0h 10m"));
+        Said.nothing(carol);
+        Said.nothing(loggingIn);
     }
 
     private static Player onlinePlayer(String name, UUID uuid) {

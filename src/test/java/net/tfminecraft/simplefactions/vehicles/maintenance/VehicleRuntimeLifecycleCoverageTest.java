@@ -500,8 +500,6 @@ class VehicleRuntimeLifecycleCoverageTest {
       assertTrue(commands.contains(command), command);
     }
     assertTrue(VehicleMaintenanceMessages.transferUsage().contains("<installation id|pool>"));
-    assertTrue(VehicleMaintenanceMessages.bankShortfall(10, 59).contains("0h 1m"));
-    assertTrue(VehicleMaintenanceMessages.bankShortfall(10, 3601).contains("1h 1m"));
   }
 
   @Test
