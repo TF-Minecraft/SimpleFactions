@@ -15,6 +15,8 @@ import net.tfminecraft.simplefactions.managers.FactionManager;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.utils.StaffConfirm;
 import net.tfminecraft.simplefactions.Cache;
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.war.battle.campaign.warband.BattleWarbandRetreatService.Messages;
 import net.tfminecraft.simplefactions.war.battle.campaign.warband.BattleWarbandRetreatService;
 import net.tfminecraft.simplefactions.war.battle.campaign.warband.BattleWarbandRetreatService.RetreatResult;
@@ -39,6 +41,7 @@ import net.tfminecraft.simplefactions.war.battle.enums.BattleType;
 import net.tfminecraft.simplefactions.war.battle.warband.Warband;
 import net.tfminecraft.simplefactions.war.battle.warband.WarbandManager;
 import net.tfminecraft.simplefactions.war.battle.ui.BattlePermissions;
+import net.tfminecraft.tlibs.feedback.Message;
 
 public class BattleCommandManager implements CommandExecutor{
 	public String cmd1 = "warband";
@@ -49,7 +52,7 @@ public class BattleCommandManager implements CommandExecutor{
 		if(sender instanceof Player) {
 			Player p = (Player) sender;
 			if((cmd.getName().equalsIgnoreCase(cmd1) || cmd.getName().equalsIgnoreCase(cmd2)) && args.length < 1) {
-				p.sendMessage("§a[Battle]§c Error with command format, use the gameplay guide for a list of commands");
+				Texts.send(p, "battle.bad-command");
 				return true;
 			}
 			if(cmd.getName().equalsIgnoreCase(cmd2) && args[0].equalsIgnoreCase("list") && args.length == 1
@@ -60,11 +63,11 @@ public class BattleCommandManager implements CommandExecutor{
 			if(cmd.getName().equalsIgnoreCase(cmd2) && args[0].equalsIgnoreCase("list") && args.length == 1) {
 				Warband w = WarbandManager.getByPlayer(p);
 				if(w == null) {
-					p.sendMessage("§cYou need to lead a warband to view battles");
+					Texts.send(p, "battle.list-no-warband");
 					return true;
 				}
 				if (!w.isLeader(p)) {
-					p.sendMessage("§cOnly the leader can view battles!");
+					Texts.send(p, "battle.list-not-leader");
 					return true;
 				}
 				BattleInventoryManager inv = new BattleInventoryManager();
@@ -74,15 +77,15 @@ public class BattleCommandManager implements CommandExecutor{
 			if(cmd.getName().equalsIgnoreCase(cmd2) && args[0].equalsIgnoreCase("join") && args.length == 3) {
 				Battle b = BattleManager.getByString(args[1]);
 				if(b == null) {
-					p.sendMessage("§cThere is no battle with this id");
+					Texts.send(p, "battle.unknown");
 					return true;
 				}
-				String joinError = BattleJoinService.join(p, b, args[2]);
+				Reply joinError = BattleJoinService.join(p, b, args[2]);
 				if (joinError != null) {
-					p.sendMessage("§c" + joinError);
+					joinError.send(p);
 					return true;
 				}
-				p.sendMessage("§aJoined "+args[2]+" in the battle "+b.getId());
+				Texts.send(p, "battle.joined", "side", args[2], "battle", b.getId());
 				return true;
 			}
 			if(cmd.getName().equalsIgnoreCase(cmd2) && args[0].equalsIgnoreCase("stats")) {
@@ -90,7 +93,7 @@ public class BattleCommandManager implements CommandExecutor{
 				return true;
 			}
 			if(cmd.getName().equalsIgnoreCase(cmd2) && !BattlePermissions.isAdmin(sender)) {
-				p.sendMessage("§a[Battle]§4You do not have access to this command");
+				Texts.send(p, "common.no-permission");
 				return true;
 			}
 			if(cmd.getName().equalsIgnoreCase(cmd2) && BattleStaffCommands.battle(p, args)) {
@@ -101,7 +104,7 @@ public class BattleCommandManager implements CommandExecutor{
 			}
 			if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("create") && args.length == 2) {
 				if (Members.session(p).filter(Members::isCurrent).isEmpty()) {
-					p.sendMessage("§cChoose a character before creating a warband.");
+					Texts.send(p, "warband.no-character");
 					return true;
 				}
 				boolean reserved = net.tfminecraft.simplefactions.managers.WarManager.getActive().stream()
@@ -109,33 +112,34 @@ public class BattleCommandManager implements CommandExecutor{
 						.anyMatch(raid -> args[1].equalsIgnoreCase(CampaignRaidWarbandService.attackerWarbandId(raid))
 								|| args[1].equalsIgnoreCase(CampaignRaidWarbandService.defenderWarbandId(raid)));
 				if (reserved) {
-					p.sendMessage("§cThis warband id is reserved for an active raid.");
+					Texts.send(p, "warband.id-reserved");
 					return true;
 				}
 				if(WarbandManager.getByMemberId(p.getUniqueId()) != null) {
-					p.sendMessage("§cYou already have a warband!");
+					Texts.send(p, "warband.already-have-one");
 					return true;
 				}
 				if (WarbandManager.getByString(args[1]) != null
 						|| net.tfminecraft.simplefactions.war.battle.persistence.WarbandCharacters.isHeld(
 								new java.io.File("plugins/SimpleFactions/Warbands", "warband_" + args[1] + ".json"))) {
-					p.sendMessage("§cA warband with this id already exists");
+					Texts.send(p, "warband.id-taken");
 					return true;
 				}
 				Warband w = new Warband(args[1], p);
 				WarDevMode.seedDummyMembersIfEnabled(w);
 				WarbandManager.addWarband(w);
 				BattlePersistenceService.persistWarband(w);
-				p.sendMessage("§aWarband "+w.getId()+" §acreated!");
+				Texts.send(p, "warband.created", "warband", w.getId());
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("delete")
 					&& StaffConfirm.strip(args).length == 2) {
 				Warband w = WarbandManager.getByString(args[1]);
 				if(w == null) {
-					p.sendMessage("§a[Battle]§c Error! Warband does not exist!");
+					Texts.send(p, "warband.unknown");
 					return true;
 				}
-				if (BattlePermissions.isAdmin(sender) && (w.isFaction() || !w.isLeader(p))
+				boolean asStaff = BattlePermissions.isAdmin(sender) && (w.isFaction() || !w.isLeader(p));
+				if (asStaff
 						&& StaffConfirm.gate(p, cmd1, args, "deletes " + w.getId() + " and drops all "
 								+ w.getMemberCount() + " of its members" + (w.isFaction()
 										? ", even though it is a campaign warband." : ".")) == null) {
@@ -143,42 +147,43 @@ public class BattleCommandManager implements CommandExecutor{
 				}
 				if(!BattlePermissions.isAdmin(sender)) {
 					if (w.isFaction()) {
-						p.sendMessage("§cCampaign warbands cannot be deleted");
+						Texts.send(p, "warband.delete-campaign");
 						return true;
 					}
 					if (!w.hasMember(p)) {
-						p.sendMessage("§cCannot delete a warband you are not part of!");
+						Texts.send(p, "warband.delete-not-member");
 						return true;
 					}
 					if (!w.isLeader(p)) {
-						p.sendMessage("§cOnly the warband leader can delete the warband!");
+						Texts.send(p, "warband.delete-not-leader");
 						return true;
 					}
 				}
 				BattlePersistenceService.deleteWarband(w);
-				p.sendMessage("§aWarband "+w.getId()+" §adeleted!");
+				Texts.send(p, asStaff ? "warband.admin.deleted" : "warband.deleted", "warband", w.getId());
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("forcejoin") && args.length >= 3) {
 				if(!BattlePermissions.isAdmin(sender)) {
-					p.sendMessage("§a[Battle]§4You do not have access to this command");
+					Texts.send(p, "common.no-permission");
 					return true;
 				}
 				Warband w = WarbandManager.getByString(args[1]);
-				p.sendMessage(w == null ? "§cWarband not found"
+				Reply reply = w == null ? Reply.of("warband.admin.unknown")
 						: net.tfminecraft.simplefactions.managers.StaffJoins.warband(w,
-								String.join(" ", java.util.Arrays.copyOfRange(args, 2, args.length))));
+								String.join(" ", java.util.Arrays.copyOfRange(args, 2, args.length)));
+				reply.send(p);
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("toggleopen") && args.length == 1) {
 				Warband w = WarbandManager.getByLeader(p);
 				if(w == null) {
-					p.sendMessage("§cYou need to lead a warband to open/close it");
+					Texts.send(p, "warband.open-not-leader");
 					return true;
 				}
 				w.setLocked(!w.isLocked());
 				if(w.isLocked()) {
-					p.sendMessage("§cWarband is now invite only");
+					Texts.send(p, "warband.closed");
 				} else {
-					p.sendMessage("§aWarband is now open");
+					Texts.send(p, "warband.opened");
 				}
 				BattlePersistenceService.persistWarband(w);
 				return true;
@@ -189,131 +194,128 @@ public class BattleCommandManager implements CommandExecutor{
 			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("kick") && args.length == 2) {
 				Warband w = WarbandManager.getByPlayer(p);
 				if(w == null) {
-					p.sendMessage("§cYou need to have a warband to kick someone");
+					Texts.send(p, "warband.kick-no-warband");
 					return true;
 				}
 				if (!w.isLeader(p)) {
-					p.sendMessage("§cOnly the leader can dismiss members!");
+					Texts.send(p, "warband.kick-not-leader");
 					return true;
 				}
 				Player kickTarget = onlineTarget(args[1]);
 				if (kickTarget != null && kickTarget.getUniqueId().equals(w.getLeaderId())) {
-					p.sendMessage("§cYou cannot dismiss the leader!");
+					Texts.send(p, "warband.kick-leader");
 					return true;
 				}
 				if (kickTarget == null || !w.hasMember(kickTarget)) {
-					p.sendMessage("§cPlayer is not a member");
+					Texts.send(p, "warband.kick-not-member");
 					return true;
 				}
 				w.removePlayer(kickTarget);;
 				BattlePersistenceService.persistWarband(w);
-				p.sendMessage("§aKicked "+Members.name(kickTarget));
-				kickTarget.sendMessage("§a"+Members.name(p)+ " kicked you from "+w.getId());
+				Texts.send(p, "warband.kicked", "player", Members.name(kickTarget));
+				Texts.send(kickTarget, "warband.you-were-kicked", "leader", Members.name(p), "warband", w.getId());
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("setleader") && args.length == 2) {
 				Warband w = WarbandManager.getByPlayer(p);
 				if(w == null) {
-					p.sendMessage("§cYou need to have a warband to change leader");
+					Texts.send(p, "warband.leader-no-warband");
 					return true;
 				}
 				if (!w.isLeader(p)) {
-					p.sendMessage("§cOnly the leader can set a new leader!");
+					Texts.send(p, "warband.leader-not-leader");
 					return true;
 				}
 				Player newLeader = onlineTarget(args[1]);
 				if (newLeader == null || !w.hasMember(newLeader)) {
-					p.sendMessage("§cPlayer is not in the warband");
+					Texts.send(p, "warband.leader-not-member");
 					return true;
 				}
 				if (newLeader.getUniqueId().equals(w.getLeaderId())) {
-					p.sendMessage("§cPlayer is already the leader");
+					Texts.send(p, "warband.leader-already");
 					return true;
 				}
 				w.setLeader(newLeader);
 				BattlePersistenceService.persistWarband(w);
+				Message news = Texts.get("warband.new-leader", "player", Members.name(newLeader));
 				for(Player pl : Bukkit.getOnlinePlayers()) {
 					if (w.hasMember(pl)) {
-						pl.sendMessage("§a"+Members.name(newLeader)+ " is the new warband leader!");
+						news.send(pl);
 					}
 				}
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("invite") && args.length == 2) {
 				Warband w = WarbandManager.getByPlayer(p);
 				if(w == null) {
-					p.sendMessage("§cYou need to have a warband to invite someone");
+					Texts.send(p, "warband.invite-no-warband");
 					return true;
 				}
 				if (!w.isLeader(p)) {
-					p.sendMessage("§cOnly the leader can invite new members!");
+					Texts.send(p, "warband.invite-not-leader");
 					return true;
 				}
 				Player invitee = onlineTarget(args[1]);
 				if (invitee == null) {
-					p.sendMessage("§cPlayer must be online to receive an invitation");
+					Texts.send(p, "warband.invite-offline");
 					return true;
 				}
 				if (w.hasMember(invitee)) {
-					p.sendMessage("§cPlayer is already a member");
+					Texts.send(p, "warband.invite-member");
 					return true;
 				}
 				w.invite(invitee);
 				BattlePersistenceService.persistWarband(w);
-				p.sendMessage("§aInvited "+Members.name(invitee));
-				invitee.sendMessage("§a"+Members.name(p)+ " invited you to "+w.getId());
-				invitee.sendMessage("§aType /warband join "+w.getId() +"§a to join");
+				Texts.send(p, "warband.invited", "player", Members.name(invitee));
+				Texts.send(invitee, "warband.you-are-invited", "leader", Members.name(p), "warband", w.getId());
+				Texts.send(invitee, "warband.how-to-join", "warband", w.getId());
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("join") && args.length == 2) {
 				if(WarbandManager.getByMemberId(p.getUniqueId()) != null) {
-					p.sendMessage("§cAlready in a warband, leave your current warband first!");
+					Texts.send(p, "warband.join.already-in-one");
 					return true;
 				}
 				Warband w = WarbandManager.getByString(args[1]);
 				if (w == null) {
-					p.sendMessage("§cWarband not found");
+					Texts.send(p, "warband.unknown");
 					return true;
 				}
 				if (w.isLocked() && !w.isFaction()) {
 					if (!w.isInvited(p)) {
-						p.sendMessage("§cYou need to be invited to this warband by the leader first!");
+						Texts.send(p, "warband.join.not-invited");
 						return true;
 					}
 				}
 				Faction playerFaction = FactionManager.getByMember(Members.key(p));
 				if (w.isFaction()) {
 					if (playerFaction == null) {
-						p.sendMessage("§cThis is a faction warband, you need a faction to join");
+						Texts.send(p, "warband.join.no-faction");
 						return true;
 					}
 				}
-				String signupError = CampaignWarbandSignupService.signup(p, w, playerFaction);
+				Reply signupError = CampaignWarbandSignupService.signup(p, w, playerFaction);
 				if (signupError != null) {
-					p.sendMessage("§c" + signupError);
+					signupError.send(p);
 					return true;
 				}
-				p.sendMessage("§aJoined "+w.getId());
+				Texts.send(p, "warband.joined", "warband", w.getId());
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("leave") && args.length == 1) {
 				Warband w = WarbandManager.getByPlayer(p);
 				if(w == null) {
-					p.sendMessage("§cYou are not in a warband");
+					Texts.send(p, "warband.not-in-one");
 					return true;
 				}
 				if(WarbandManager.getByLeader(p) != null && !w.isFaction()) {
-					p.sendMessage("§cA leader cannot abandon their warband.");
-					p.sendMessage("§cUse /warband delete first");
+					Texts.send(p, "warband.leader-cannot-leave");
 					return true;
 				}
 				CampaignWarbandBattleService.processLeave(p, w, true);
-				p.sendMessage("§aLeft "+w.getId());
+				Texts.send(p, "warband.left", "warband", w.getId());
 				return true;
 			} else if (cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("retreat") && args.length == 1) {
 				Instant now = Instant.now();
 				RetreatResult rejection = BattleWarbandRetreatService.retreatRejection(p, now);
 				if (rejection != null) {
-					String message = Messages.messageForResult(rejection, p, now);
-					if (message != null) {
-						p.sendMessage(message);
-					}
+					Messages.messageForResult(rejection, p, now).send(p);
 					return true;
 				}
 				Warband warband = WarbandManager.getByLeader(p);
@@ -327,33 +329,33 @@ public class BattleCommandManager implements CommandExecutor{
 			}
 			if(cmd.getName().equalsIgnoreCase(cmd2) && args[0].equalsIgnoreCase("create") && args.length == 3) {
 				if (BattleManager.hasManualBattle()) {
-					p.sendMessage("§cOnly one manual battle allowed. Delete the existing one first.");
+					Texts.send(p, "battle.admin.one-manual");
 					return true;
 				}
 				if(BattleManager.getByString(args[2]) != null) {
-					p.sendMessage("§cThere already exists a battle with this id");
+					Texts.send(p, "battle.admin.id-taken");
 					return true;
 				}
 				BattleType type = BattleType.fromJson(args[1]);
 				if (type == null) {
-					p.sendMessage("§cInvalid battle type. Use field, siege, or raid.");
+					Texts.send(p, "battle.admin.bad-type");
 					return true;
 				}
 				try {
 					Battle b = BattleFactory.createBlank(type, args[2]);
 					BattleManager.addBattle(b);
 					BattlePersistenceService.persistBattle(b);
-					p.sendMessage("§aBattle "+b.getId()+" §acreated!");
+					Texts.send(p, "battle.admin.created", "battle", b.getId());
 					BattleManager.currentBattle.put(p, b);
 					BattleInventoryManager inv = new BattleInventoryManager();
 					inv.battleView(p, b);
 				} catch (IllegalArgumentException e) {
-					p.sendMessage("§c" + e.getMessage());
+					Texts.send(p, "battle.admin.failed", "reason", e.getMessage());
 				}
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd2) && args[0].equalsIgnoreCase("edit") && args.length == 2) {
 				if(BattleManager.getByString(args[1]) == null) {
-					p.sendMessage("§cThere is no battle with this id");
+					Texts.send(p, "battle.admin.unknown", "id", args[1]);
 					return true;
 				}
 				Battle b = BattleManager.getByString(args[1]);
@@ -364,182 +366,179 @@ public class BattleCommandManager implements CommandExecutor{
 			} else if(cmd.getName().equalsIgnoreCase(cmd2) && args[0].equalsIgnoreCase("delete") && args.length == 2) {
 				Battle b = BattleManager.getByString(args[1]);
 				if (b == null) {
-					p.sendMessage("§cNo battle with id §e" + args[1]);
+					Texts.send(p, "battle.admin.unknown", "id", args[1]);
 					return true;
 				}
 				if (b.getWarId() != null) {
-					p.sendMessage("§cCampaign battles cannot be deleted with §e/battle delete§c.");
-					p.sendMessage("§7Reset setup with §e/war admin schedule " + b.getWarId() + " battledelete§7.");
+					Texts.send(p, "battle.admin.delete-campaign", "war", b.getWarId());
 					return true;
 				}
 				if (b.hasStarted()) {
-					p.sendMessage("§cCannot delete a battle while it is running.");
-					p.sendMessage("§7Stop it first via §e/battle edit §7-> End Battle.");
+					Texts.send(p, "battle.admin.delete-running");
 					return true;
 				}
 				BattlePersistenceService.deleteManualBattle(b);
 				BattleManager.clearEditorSessions(b);
 				BattleManager.currentBattle.remove(p);
 				BattleManager.currentSideEdit.remove(p);
-				p.sendMessage("§aManual battle §e" + b.getId() + " §adeleted.");
+				Texts.send(p, "battle.admin.deleted", "battle", b.getId());
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd2) && args[0].equalsIgnoreCase("addside") && args.length == 3) {
 				if(BattleManager.getByString(args[1]) == null) {
-					p.sendMessage("§cThere is no battle with this id");
+					Texts.send(p, "battle.admin.unknown", "id", args[1]);
 					return true;
 				}
 				Battle b = BattleManager.getByString(args[1]);
 				if(b.getSideById(args[2]) != null) {
-					p.sendMessage("§cAlready a side with this id");
+					Texts.send(p, "battle.admin.side-taken");
 					return true;
 				}
 				BattleSide s = new BattleSide(args[2], b.getLifeType(), b.getLives());
 				b.addSide(s);
 				BattlePersistenceService.persistBattle(b);
-				p.sendMessage("§aSide §e"+s.getId()+" §acreated!");
+				Texts.send(p, "battle.admin.side-created", "side", s.getId());
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd2) && args[0].equalsIgnoreCase("addpoint") && args.length == 3) {
 				if(BattleManager.getByString(args[1]) == null) {
-					p.sendMessage("§cThere is no battle with this id");
+					Texts.send(p, "battle.admin.unknown", "id", args[1]);
 					return true;
 				}
 				Battle b = BattleManager.getByString(args[1]);
 				if(b.getSideById(args[2]) == null) {
-					p.sendMessage("§cNo side with this id");
+					Texts.send(p, "battle.admin.side-unknown");
 					return true;
 				}
 				if (!b.isCapturePointsEnabled()) {
-					p.sendMessage("§cCapture points are not enabled for this battle");
+					Texts.send(p, "battle.admin.points-off");
 					return true;
 				}
 				CapturePoint point = BattleSideSetupService.addCapturePoint(
 						b, b.getSideById(args[2]), p.getLocation());
 				BattlePersistenceService.persistBattle(b);
-				p.sendMessage("§aPoint §e"+point.getId()+" §acreated!");
+				Texts.send(p, "battle.admin.point-created", "point", point.getId());
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd2) && args[0].equalsIgnoreCase("addpoint") && args.length == 4) {
-				p.sendMessage("§cCustom point ids are no longer supported. Use: /battle addpoint <battleId> <side>");
+				Texts.send(p, "battle.admin.point-ids-gone");
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd2) && args[0].equalsIgnoreCase("setlives") && args.length == 3) {
 				if(BattleManager.getByString(args[1]) == null) {
-					p.sendMessage("§cThere is no battle with this id");
+					Texts.send(p, "battle.admin.unknown", "id", args[1]);
 					return true;
 				}
 				Battle b = BattleManager.getByString(args[1]);
 				if (b.getWarId() != null) {
-					p.sendMessage("§cCampaign battle lives come from each side's forces and roster.");
-					p.sendMessage("§7Set one side's starting lives with §e/battle lives " + b.getId() + " <side> set <lives>§7.");
+					Texts.send(p, "battle.admin.lives-campaign", "battle", b.getId());
 					return true;
 				}
 				Integer lives = parseInteger(p, args[2]);
 				if (lives == null) return true;
 				if (lives < 1) {
-					p.sendMessage("§cLives must be at least 1");
+					Texts.send(p, "battle.admin.lives-too-few");
 					return true;
 				}
 				b.setLives(lives);
 				BattlePersistenceService.persistBattle(b);
-				p.sendMessage("§aLives set to "+args[2]);
+				Texts.send(p, "battle.admin.lives-set", "lives", args[2]);
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd2) && args[0].equalsIgnoreCase("setspawn") && args.length == 3) {
 				if(BattleManager.getByString(args[1]) == null) {
-					p.sendMessage("§cThere is no battle with this id");
+					Texts.send(p, "battle.admin.unknown", "id", args[1]);
 					return true;
 				}
 				Battle b = BattleManager.getByString(args[1]);
 				if(b.getSideById(args[2]) == null) {
-					p.sendMessage("§cNo side with this id");
+					Texts.send(p, "battle.admin.side-unknown");
 					return true;
 				}
 				BattleSide s = b.getSideById(args[2]);
 				BattleSideSetupService.setSpawn(b, s, p.getLocation());
 				BattlePersistenceService.persistBattle(b);
-				p.sendMessage("§aSide §e"+s.getId()+" §aspawn set!");
+				Texts.send(p, "battle.admin.spawn-set", "side", s.getId());
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd2) && args[0].equalsIgnoreCase("setjail") && args.length == 3) {
 				if(BattleManager.getByString(args[1]) == null) {
-					p.sendMessage("§cThere is no battle with this id");
+					Texts.send(p, "battle.admin.unknown", "id", args[1]);
 					return true;
 				}
 				Battle b = BattleManager.getByString(args[1]);
 				if(b.getSideById(args[2]) == null) {
-					p.sendMessage("§cNo side with this id");
+					Texts.send(p, "battle.admin.side-unknown");
 					return true;
 				}
 				BattleSide s = b.getSideById(args[2]);
 				BattleSideSetupService.setJail(b, s, p.getLocation());
 				BattlePersistenceService.persistBattle(b);
-				p.sendMessage("§aSide §e"+s.getId()+" §ajail set!");
+				Texts.send(p, "battle.admin.jail-set", "side", s.getId());
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd2) && args[0].equalsIgnoreCase("setcontestmin") && args.length == 2) {
 				Battle b = BattleManager.getByString(args[1]);
 				if(b == null) {
-					p.sendMessage("§cThere is no battle with this id");
+					Texts.send(p, "battle.admin.unknown", "id", args[1]);
 					return true;
 				}
 				warnIfNotSiege(p, b);
 				BattleContestSetup.setContestMin(b, p.getLocation());
 				BattlePersistenceService.persistBattle(b);
-				p.sendMessage("§aContest area min set!");
+				Texts.send(p, "battle.admin.contest-min-set");
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd2) && args[0].equalsIgnoreCase("setcontestmax") && args.length == 2) {
 				Battle b = BattleManager.getByString(args[1]);
 				if(b == null) {
-					p.sendMessage("§cThere is no battle with this id");
+					Texts.send(p, "battle.admin.unknown", "id", args[1]);
 					return true;
 				}
 				warnIfNotSiege(p, b);
 				BattleContestSetup.setContestMax(b, p.getLocation());
 				BattlePersistenceService.persistBattle(b);
-				p.sendMessage("§aContest area max set!");
+				Texts.send(p, "battle.admin.contest-max-set");
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd2) && args[0].equalsIgnoreCase("setcontestduration") && args.length == 3) {
 				Battle b = BattleManager.getByString(args[1]);
 				if(b == null) {
-					p.sendMessage("§cThere is no battle with this id");
+					Texts.send(p, "battle.admin.unknown", "id", args[1]);
 					return true;
 				}
 				warnIfNotSiege(p, b);
 				Integer seconds = parseInteger(p, args[2]);
 				if (seconds == null) return true;
 				if (seconds < 1) {
-					p.sendMessage("§cDuration must be at least 1 second");
+					Texts.send(p, "battle.admin.contest-too-short");
 					return true;
 				}
 				b.setContestDurationSeconds(seconds);
 				BattlePersistenceService.persistBattle(b);
-				p.sendMessage("§aContest duration set to "+seconds+"s");
+				Texts.send(p, "battle.admin.contest-duration-set", "seconds", seconds);
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd2) && args[0].equalsIgnoreCase("setraidtarget") && args.length == 2) {
 				Battle b = BattleManager.getByString(args[1]);
 				if(b == null) {
-					p.sendMessage("§cThere is no battle with this id");
+					Texts.send(p, "battle.admin.unknown", "id", args[1]);
 					return true;
 				}
 				warnIfNotRaid(p, b);
 				BattleRaidSetup.setRaidTarget(b, p.getLocation());
 				BattlePersistenceService.persistBattle(b);
-				p.sendMessage("§aRaid target set!");
+				Texts.send(p, "battle.admin.raid-target-set");
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd2) && args[0].equalsIgnoreCase("setdefenderlives") && args.length == 3) {
 				Battle b = BattleManager.getByString(args[1]);
 				if(b == null) {
-					p.sendMessage("§cThere is no battle with this id");
+					Texts.send(p, "battle.admin.unknown", "id", args[1]);
 					return true;
 				}
 				warnIfNotRaid(p, b);
 				Integer lives = parseInteger(p, args[2]);
 				if (lives == null) return true;
 				if (lives < 1) {
-					p.sendMessage("§cDefender lives must be at least 1");
+					Texts.send(p, "battle.admin.defender-lives-too-few");
 					return true;
 				}
 				b.setDefenderLives(lives);
 				BattlePersistenceService.persistBattle(b);
-				p.sendMessage("§aDefender lives set to "+lives);
+				Texts.send(p, "battle.admin.defender-lives-set", "lives", lives);
 				return true;
 			}
-			p.sendMessage("§a[Battle]§c Error with command format, use the gameplay guide for a list of commands");
+			Texts.send(p, "battle.bad-command");
 		}
 		return false;
 	}
@@ -548,7 +547,7 @@ public class BattleCommandManager implements CommandExecutor{
 		try {
 			return Integer.valueOf(value);
 		} catch (NumberFormatException invalid) {
-			player.sendMessage("§cEnter a whole number between 1 and 2147483647");
+			Texts.send(player, "battle.admin.bad-number");
 			return null;
 		}
 	}
@@ -560,13 +559,13 @@ public class BattleCommandManager implements CommandExecutor{
 
 	private void warnIfNotSiege(Player p, Battle b) {
 		if (b.getBattleType() != BattleType.SIEGE) {
-			p.sendMessage("§eWarning: battle type is not siege");
+			Texts.send(p, "battle.admin.not-a-siege");
 		}
 	}
 
 	private void warnIfNotRaid(Player p, Battle b) {
 		if (b.getBattleType() != BattleType.RAID) {
-			p.sendMessage("§eWarning: battle type is not raid");
+			Texts.send(p, "battle.admin.not-a-raid");
 		}
 	}
 }

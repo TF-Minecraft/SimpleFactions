@@ -21,8 +21,8 @@ import net.tfminecraft.tlibs.feedback.PluginMessages;
  * The plugin's wording, from {@code messages.yml}, which also says what type each message is. Until {@link #load} it
  * is the copy in the jar.
  *
- * <p>Placeholders are passed as name and value in turn. A {@link Component} or {@link Message} value keeps its
- * colours, anything else is inserted as plain text.
+ * <p>Placeholders are passed as name and value in turn. A {@link Component}, {@link Message} or {@link Reply} value
+ * keeps its colours, anything else is inserted as plain text.
  */
 public final class Texts {
 	private static final LegacyComponentSerializer LEGACY = LegacyComponentSerializer.legacySection();
@@ -63,7 +63,7 @@ public final class Texts {
 	}
 
 	public static Message get(String key, Object... values) {
-		return messages.get(key, MessageType.INFO, args(values));
+		return get(messages, key, values);
 	}
 
 	public static void send(CommandSender to, String key, Object... values) {
@@ -82,7 +82,7 @@ public final class Texts {
 
 	/** The jar's wording without colours, whatever the server's file says; for logs. */
 	public static String shipped(String key, Object... values) {
-		return SHIPPED.get(key, MessageType.INFO, args(values)).plain();
+		return get(SHIPPED, key, values).plain();
 	}
 
 	/** Whether a message would show nothing. */
@@ -96,6 +96,12 @@ public final class Texts {
 		player.showTitle(Title.title(title, subtitle, Title.Times.times(ticks(in), ticks(stay), ticks(out))));
 	}
 
+	/** Shows only the small line under a title for this many ticks, without a fade. */
+	public static void subtitle(Player player, Component subtitle, int stay) {
+		if (subtitle.equals(Component.empty())) return;
+		title(player, Component.space(), subtitle, 0, stay, 0);
+	}
+
 	private static Duration ticks(int ticks) {
 		return Duration.ofMillis(ticks * 50L);
 	}
@@ -105,7 +111,11 @@ public final class Texts {
 		return coloured == null ? Component.empty() : LEGACY.deserialize(coloured.replaceAll("§{2,}", "§"));
 	}
 
-	private static Arg[] args(Object... values) {
+	private static Message get(PluginMessages from, String key, Object... values) {
+		return from.get(key, MessageType.INFO, args(from, values));
+	}
+
+	private static Arg[] args(PluginMessages from, Object... values) {
 		if (values.length % 2 != 0) {
 			throw new IllegalArgumentException("A placeholder has no value: " + Arrays.toString(values));
 		}
@@ -115,6 +125,7 @@ public final class Texts {
 			Object value = values[2 * i + 1];
 			args[i] = value instanceof Component part ? Arg.component(name, part)
 					: value instanceof Message part ? Arg.component(name, part.component())
+					: value instanceof Reply part ? Arg.component(name, get(from, part.key(), part.values().toArray()).component())
 					: Arg.text(name, value);
 		}
 		return args;

@@ -30,6 +30,7 @@ import net.tfminecraft.simplefactions.army.Regiment;
 import net.tfminecraft.simplefactions.Cache;
 import net.tfminecraft.simplefactions.managers.WarManager;
 import net.tfminecraft.simplefactions.objects.Faction;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.war.battle.engine.core.Battle;
 import net.tfminecraft.simplefactions.war.battle.engine.core.BattleFactory;
 import net.tfminecraft.simplefactions.war.battle.engine.core.BattleManager;
@@ -88,7 +89,7 @@ class CampaignBattleSignupReminderServiceTest {
 
 				CampaignBattleSignupReminderService.processReminders(war, now);
 
-				verify(player).sendMessage(org.mockito.ArgumentMatchers.contains("Battle of Test"));
+				Said.part(player, "Battle of Test");
 				assertEquals(1, war.getSignupRemindersSent().size());
 				assertTrue(war.getSignupRemindersSent().contains(30));
 			}
@@ -111,7 +112,7 @@ class CampaignBattleSignupReminderServiceTest {
 
 				CampaignBattleSignupReminderService.processReminders(war, now);
 
-				verify(player).sendMessage(org.mockito.ArgumentMatchers.contains("Battle of Test"));
+				Said.part(player, "Battle of Test");
 				assertTrue(war.getSignupRemindersSent().contains(300));
 				warManager.verify(() -> WarManager.persist(war));
 			}
@@ -131,7 +132,7 @@ class CampaignBattleSignupReminderServiceTest {
 			try (MockedStatic<WarManager> warManager = mockStatic(WarManager.class)) {
 				CampaignBattleSignupReminderService.processReminders(war, now);
 
-				verify(player, never()).sendMessage(anyString());
+				Said.nothing(player);
 				warManager.verify(() -> WarManager.persist(any()), never());
 			}
 		});
@@ -158,7 +159,7 @@ class CampaignBattleSignupReminderServiceTest {
 
 				CampaignBattleSignupReminderService.processReminders(war, now);
 
-				verify(player, never()).sendMessage(anyString());
+				Said.nothing(player);
 				assertEquals(1, war.getSignupRemindersSent().size());
 				warManager.verify(() -> WarManager.persist(war));
 			}

@@ -31,6 +31,7 @@ import org.junit.jupiter.api.*;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
+import net.tfminecraft.simplefactions.testsupport.Said;
 
 class BattleRosterBoundaryCoverageTest {
   private Fixture rig;
@@ -346,7 +347,7 @@ class BattleRosterBoundaryCoverageTest {
     assertEquals(8, side.getMaxLives());
     org.bukkit.boss.BossBar bar = rig.bars.getLast();
     assertEquals(1.0, bar.getProgress());
-    assertEquals("§frestored: §e8", bar.getTitle());
+    assertEquals("restored: 8", Said.plain(bar.getTitle()));
     side.restoreLives(-5, 0);
     assertEquals(0, side.getLives());
     assertEquals(1, side.getMaxLives());

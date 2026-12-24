@@ -2,11 +2,14 @@ package net.tfminecraft.simplefactions.war.battle.engine.core;
 
 import java.time.Instant;
 import java.util.Locale;
+import java.util.function.Function;
 
 import org.bukkit.entity.Player;
 
 import net.tfminecraft.simplefactions.managers.LogManager;
 import net.tfminecraft.simplefactions.managers.WarManager;
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.war.campaign.runtime.CampaignClock;
 import net.tfminecraft.simplefactions.war.core.War;
 import net.tfminecraft.simplefactions.war.enums.BattleSchedulePhase;
@@ -22,6 +25,7 @@ import net.tfminecraft.simplefactions.war.battle.military.BattleLivesService;
 import net.tfminecraft.simplefactions.war.battle.persistence.BattlePersistenceService;
 import net.tfminecraft.simplefactions.war.battle.ui.BattleStaffNotices;
 import net.tfminecraft.simplefactions.war.battle.ui.BattleWatchService;
+import net.kyori.adventure.text.Component;
 
 /**
  * Staff controls for a running battle: restart it from its start, stop it without a result,
@@ -30,12 +34,12 @@ import net.tfminecraft.simplefactions.war.battle.ui.BattleWatchService;
  * the battle's stats.
  */
 public final class BattleStaffService {
-	public record Result(boolean ok, String message) {
-		static Result ok(String message) {
+	public record Result(boolean ok, Reply message) {
+		static Result ok(Reply message) {
 			return new Result(true, message);
 		}
 
-		static Result error(String message) {
+		static Result error(Reply message) {
 			return new Result(false, message);
 		}
 	}
@@ -44,7 +48,7 @@ public final class BattleStaffService {
 
 	/** Puts the running battle back to its start: lives, casualties, points, timers and spawns. */
 	public static Result restart(Battle battle, String by) {
-		Result refusal = requireRunningFieldOrSiege(battle, "restarted");
+		Result refusal = requireRunningFieldOrSiege(battle, Reply.of("battle.admin.raid-no-restart"));
 		if (refusal != null) {
 			return refusal;
 		}
@@ -60,20 +64,20 @@ public final class BattleStaffService {
 			if (side.getSpawn() != null) {
 				player.teleport(side.getSpawn());
 			}
-			player.sendTitle("§eBATTLE RESTARTED", "§7Staff restarted the battle", 5, 50, 5);
+			Texts.title(player, Texts.part("battle.live.restarted"), Texts.part("battle.live.restarted-subtitle"), 5, 50, 5);
 		}
 		for (BattleSide side : battle.getSides()) {
 			side.updateBossBar(battle.getAllParticipants());
 		}
 		BattlePersistenceService.persistBattle(battle);
-		return done(battle, by, "RESTART", "restarted " + battle.getDisplayName()
-				+ ". Lives: " + livesSummary(battle) + "." + (recorded ? "" : " It started before start states were"
-						+ " recorded, so lives went to each side's max and capture points stayed as they were."));
+		return done(battle, by, "RESTART", name -> Reply.of(
+				recorded ? "battle.admin.deed-restarted" : "battle.admin.deed-restarted-old",
+				"battle", name, "lives", livesSummary(battle)));
 	}
 
 	/** Stops the battle with no winner and no casualties, and holds it until staff start it again. */
 	public static Result abort(Battle battle, String by) {
-		Result refusal = requireRunningFieldOrSiege(battle, "stopped");
+		Result refusal = requireRunningFieldOrSiege(battle, Reply.of("battle.admin.raid-no-stop"));
 		if (refusal != null) {
 			return refusal;
 		}
@@ -81,7 +85,7 @@ public final class BattleStaffService {
 		RaidAttackerEliminationService.clearBattleState(battle);
 		for (Player player : battle.getAllParticipants()) {
 			BattleRespawnRouting.clear(player.getUniqueId());
-			player.sendTitle("§eBATTLE STOPPED", "§7Staff stopped the battle. No result was recorded.", 5, 50, 5);
+			Texts.title(player, Texts.part("battle.live.stopped"), Texts.part("battle.live.stopped-subtitle"), 5, 50, 5);
 		}
 		battle.end();
 		// No result: a later end of this held battle must not archive empty stats.
@@ -95,19 +99,18 @@ public final class BattleStaffService {
 		}
 		BattleWatchService.clearBattle(battle.getId());
 		BattlePersistenceService.persistBattle(battle);
-		return done(battle, by, "ABORT", "stopped " + battle.getDisplayName()
-				+ " with no result. It stays on hold until staff start it again"
-				+ (battle.getWarId() == null ? " (/battle edit)." : " (/war admin schedule " + battle.getWarId()
-						+ " battlestart) or set a new battle day (setday)."));
+		return done(battle, by, "ABORT", name -> battle.getWarId() == null
+				? Reply.of("battle.admin.deed-stopped", "battle", name)
+				: Reply.of("battle.admin.deed-stopped-campaign", "battle", name, "war", battle.getWarId()));
 	}
 
 	/** Ends the running battle now; {@code winnerSideId} null means no winner. */
 	public static Result end(Battle battle, String winnerSideId, String by) {
 		if (battle == null || !battle.hasStarted()) {
-			return Result.error("That battle is not running.");
+			return Result.error(Reply.of("battle.admin.not-running"));
 		}
 		if (winnerSideId != null && battle.getSideById(winnerSideId) == null) {
-			return Result.error("No side " + winnerSideId + " in this battle.");
+			return Result.error(Reply.of("battle.admin.no-such-side", "side", winnerSideId));
 		}
 		String winner = winnerSideId == null ? null : battle.getSideById(winnerSideId).getId();
 		BattleEndSupport.endBattle(battle, winner, winner == null ? BattleEndReason.TIMER : BattleEndReason.SIDE_WIN);
@@ -115,34 +118,32 @@ public final class BattleStaffService {
 			BattlePersistenceService.persistBattle(battle);
 		}
 		// The battle's own end notice tells the other staff, so no second line from here.
-		return done(battle, by, "END", "ended " + battle.getDisplayName()
-				+ (winner == null ? " with no winner." : " with " + winner + " as the winner."), false);
+		return done(battle, by, "END", name -> winner == null
+				? Reply.of("battle.admin.deed-ended", "battle", name)
+				: Reply.of("battle.admin.deed-ended-winner", "battle", name, "side", winner), false);
 	}
 
 	/** Holds a prepared battle so the scheduler does not start it, or releases the hold. */
 	public static Result hold(Battle battle, boolean on, String by) {
 		if (battle == null) {
-			return Result.error("No such battle.");
+			return Result.error(Reply.of("battle.admin.no-such-battle"));
 		}
 		if (battle.hasStarted()) {
-			return Result.error("That battle is already running. Stop it with abort instead.");
+			return Result.error(Reply.of("battle.admin.already-running"));
 		}
 		boolean overdue = startsOnRelease(battle);
 		battle.setStaffHold(on);
 		BattlePersistenceService.persistBattle(battle);
 		War war = battle.getWarId() == null ? null : WarManager.getById(battle.getWarId());
-		String name = battle.getDisplayName();
-		String text;
+		String key;
 		if (war == null) {
-			text = on ? "put " + name + " on hold." : "released the hold on " + name + ".";
+			key = on ? "battle.admin.deed-held" : "battle.admin.deed-released";
 		} else if (on) {
-			text = "put " + name + " on hold. It will not start on schedule.";
+			key = "battle.admin.deed-held-campaign";
 		} else {
-			text = "released the hold on " + name + (overdue
-					? ". Its start time has passed, so it starts within a minute."
-					: ". It starts when its battle is scheduled and due.");
+			key = overdue ? "battle.admin.deed-released-due" : "battle.admin.deed-released-campaign";
 		}
-		return done(battle, by, on ? "HOLD" : "RELEASE", text);
+		return done(battle, by, on ? "HOLD" : "RELEASE", name -> Reply.of(key, "battle", name));
 	}
 
 	/** True when the battle waits only for its hold: its war is scheduled and the start time has passed. */
@@ -161,14 +162,14 @@ public final class BattleStaffService {
 	 */
 	public static Result adjustLives(Battle battle, String sideId, String operation, int amount, String by) {
 		if (battle == null) {
-			return Result.error("No such battle.");
+			return Result.error(Reply.of("battle.admin.no-such-battle"));
 		}
 		BattleSide side = battle.getSideById(sideId);
 		if (side == null) {
-			return Result.error("No side " + sideId + " in this battle.");
+			return Result.error(Reply.of("battle.admin.no-such-side", "side", sideId));
 		}
 		if (amount < 0) {
-			return Result.error("The amount must be 0 or more.");
+			return Result.error(Reply.of("battle.admin.amount-negative"));
 		}
 		String op = operation.toLowerCase(Locale.ROOT);
 		if (!battle.hasStarted()) {
@@ -177,7 +178,7 @@ public final class BattleStaffService {
 		int before = side.getLives();
 		long after = newLives(op, before, amount);
 		if (after == Long.MIN_VALUE) {
-			return Result.error("Use add, remove or set.");
+			return Result.error(Reply.of("battle.admin.lives-operation"));
 		}
 		int lives = (int) Math.max(0, Math.min(Integer.MAX_VALUE, after));
 		side.restoreLives(lives, side.getMaxLives());
@@ -186,14 +187,14 @@ public final class BattleStaffService {
 			side.updateBossBar(battle.getAllParticipants());
 		}
 		BattlePersistenceService.persistBattle(battle);
-		return done(battle, by, "LIVES", "changed " + side.getId() + " lives in " + battle.getDisplayName()
-				+ " from " + before + " to " + lives + ".");
+		return done(battle, by, "LIVES", name -> Reply.of("battle.admin.deed-lives", "side", side.getId(),
+				"battle", name, "before", before, "after", lives));
 	}
 
 	private static Result adjustStartLives(Battle battle, BattleSide side, String op, int amount, String by) {
 		War war = battle.getWarId() == null ? null : WarManager.getById(battle.getWarId());
 		if (war == null) {
-			return Result.error("That battle is not running. Set its lives before it starts with /battle setlives.");
+			return Result.error(Reply.of("battle.admin.lives-manual"));
 		}
 		// The current starting lives: a staff value already set, or what the forces give.
 		int before = BattleLivesService.previewCampaignSideLives(war, battle, side.getId()).sideLives();
@@ -201,18 +202,18 @@ public final class BattleStaffService {
 			side.setLivesOverride(null);
 			BattlePersistenceService.persistBattle(battle);
 			int lives = BattleLivesService.previewCampaignSideLives(war, battle, side.getId()).sideLives();
-			return done(battle, by, "START_LIVES", "put " + side.getId() + " back on the lives its forces give in "
-					+ battle.getDisplayName() + " (" + lives + " now).");
+			return done(battle, by, "START_LIVES", name -> Reply.of("battle.admin.deed-start-lives-auto",
+					"side", side.getId(), "battle", name, "lives", lives));
 		}
 		long after = newLives(op, before, amount);
 		if (after == Long.MIN_VALUE) {
-			return Result.error("Use add, remove, set or auto.");
+			return Result.error(Reply.of("battle.admin.start-lives-operation"));
 		}
 		int lives = (int) Math.max(0, Math.min(Integer.MAX_VALUE, after));
 		side.setLivesOverride(lives);
 		BattlePersistenceService.persistBattle(battle);
-		return done(battle, by, "START_LIVES", "set " + side.getId() + " to start " + battle.getDisplayName()
-				+ " with " + lives + " lives (was " + before + "). Use auto to go back to what its forces give.");
+		return done(battle, by, "START_LIVES", name -> Reply.of("battle.admin.deed-start-lives", "side", side.getId(),
+				"battle", name, "after", lives, "before", before));
 	}
 
 	private static long newLives(String op, int before, int amount) {
@@ -227,13 +228,12 @@ public final class BattleStaffService {
 	/** Emergency switch for a campaign battle: every vehicle can be used by either side. */
 	public static Result setAllVehiclesUsable(Battle battle, boolean on, String by) {
 		if (battle == null || battle.getWarId() == null) {
-			return Result.error("Only campaign battles limit vehicles, so there is nothing to switch.");
+			return Result.error(Reply.of("battle.admin.vehicles-campaign-only"));
 		}
 		battle.setAllVehiclesUsable(on);
 		BattlePersistenceService.persistBattle(battle);
-		return done(battle, by, on ? "VEHICLES_ALL" : "VEHICLES_NORMAL", on
-				? "let either side use every vehicle in " + battle.getDisplayName() + ", ignoring installation commitments."
-				: "restored the normal vehicle rules in " + battle.getDisplayName() + ".");
+		return done(battle, by, on ? "VEHICLES_ALL" : "VEHICLES_NORMAL", name -> Reply.of(
+				on ? "battle.admin.deed-vehicles-all" : "battle.admin.deed-vehicles-normal", "battle", name));
 	}
 
 	private static void resetToStart(Battle battle) {
@@ -256,12 +256,12 @@ public final class BattleStaffService {
 		CampaignWarbandLeaveBlock.clearBattle(battle.getId());
 	}
 
-	private static Result requireRunningFieldOrSiege(Battle battle, String verb) {
+	private static Result requireRunningFieldOrSiege(Battle battle, Reply raidRefusal) {
 		if (battle == null || !battle.hasStarted()) {
-			return Result.error("That battle is not running.");
+			return Result.error(Reply.of("battle.admin.not-running"));
 		}
 		if (battle.getBattleType() == BattleType.RAID) {
-			return Result.error("Raids cannot be " + verb + ". End the raid instead.");
+			return Result.error(raidRefusal);
 		}
 		return null;
 	}
@@ -277,15 +277,19 @@ public final class BattleStaffService {
 		return summary.toString();
 	}
 
-	private static Result done(Battle battle, String by, String action, String text) {
-		return done(battle, by, action, text, true);
+	/** What was done, for the log, the rest of the staff and the one who did it; given how to write the battle's name. */
+	private static Result done(Battle battle, String by, String action, Function<Component, Reply> deed) {
+		return done(battle, by, action, deed, true);
 	}
 
-	private static Result done(Battle battle, String by, String action, String text, boolean notify) {
-		LogManager.war("STAFF_BATTLE_%s battle=%s war=%s by=%s: %s", action, battle.getId(), battle.getWarId(), by, text);
+	private static Result done(Battle battle, String by, String action, Function<Component, Reply> deed, boolean notify) {
+		// The log keeps the name as it is stored, colour codes and all.
+		LogManager.war("STAFF_BATTLE_%s battle=%s war=%s by=%s: %s", action, battle.getId(), battle.getWarId(), by,
+				deed.apply(Component.text(battle.getDisplayName())).shipped());
+		Reply shown = deed.apply(Texts.name(battle.getDisplayName()));
 		if (notify) {
-			BattleStaffNotices.toStaff("§6[Battle] §e" + by + " §6" + text, by);
+			BattleStaffNotices.toStaff(Reply.of("battle.admin.other", "staff", by, "deed", shown), by);
 		}
-		return Result.ok("§a" + Character.toUpperCase(text.charAt(0)) + text.substring(1));
+		return Result.ok(Reply.of("battle.admin.you", "deed", shown));
 	}
 }

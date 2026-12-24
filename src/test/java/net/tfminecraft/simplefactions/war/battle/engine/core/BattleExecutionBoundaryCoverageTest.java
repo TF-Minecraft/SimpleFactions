@@ -282,24 +282,18 @@ class BattleExecutionBoundaryCoverageTest {
     Warband band = new Warband("charlie_band", leader);
     WarbandManager.addWarband(band);
     BattleManager.addBattle(battle);
-    assertEquals(
-        "Only players can join battles",
-        BattleJoinService.join((org.bukkit.entity.Player) null, battle, "attacker"));
-    assertEquals("Battle not found", BattleJoinService.join(band, null, "attacker"));
-    assertEquals(
-        "Side is required (attacker or defender)", BattleJoinService.join(band, battle, " "));
-    assertEquals(
-        "You need to lead a warband to join a battle",
-        BattleJoinService.join((Warband) null, battle, "attacker"));
-    assertEquals("Battle is locked", BattleJoinService.join(leader, battle, "attacker"));
+    Said.refusal("Only players can join battles", BattleJoinService.join((org.bukkit.entity.Player) null, battle, "attacker"));
+    Said.refusal("Battle not found", BattleJoinService.join(band, null, "attacker"));
+    Said.refusal("Side is required (attacker or defender)", BattleJoinService.join(band, battle, " "));
+    Said.refusal("You need to lead a warband to join a battle", BattleJoinService.join((Warband) null, battle, "attacker"));
+    Said.refusal("Battle is locked", BattleJoinService.join(leader, battle, "attacker"));
     battle.setLocked(false);
-    assertEquals("No side with id observers", BattleJoinService.join(band, battle, "observers"));
+    Said.refusal("No side with id observers", BattleJoinService.join(band, battle, "observers"));
     assertTrue(battle.getSides().stream().allMatch(s -> s.getBands().isEmpty()));
     assertNull(BattleJoinService.join(leader, battle, "attacker"));
     assertSame(band, battle.getSideById("attacker").getBands().getFirst());
     assertTrue(battle.getSideById("defender").getBands().isEmpty());
-    assertEquals(
-        "Already signed up for a battle", BattleJoinService.join(band, battle, "defender"));
+    Said.refusal("Already signed up for a battle", BattleJoinService.join(band, battle, "defender"));
     assertEquals(1, battle.getSideById("attacker").getBands().size());
   }
 
@@ -311,19 +305,16 @@ class BattleExecutionBoundaryCoverageTest {
         Warband.createCampaignSideShell(
             "pending_shell", rig.war, rig.war.getAttackers(), "attacker");
     assertNull(BattleJoinService.join(pending, manual, "attacker"));
-    assertEquals(
-        "Already signed up for this battle", BattleJoinService.join(pending, manual, "attacker"));
+    Said.refusal("Already signed up for this battle", BattleJoinService.join(pending, manual, "attacker"));
     assertEquals(1, manual.getSideById("attacker").getBands().size());
     Battle campaign = BattleFactory.createBlank(BattleType.FIELD, "orphan_join");
     campaign.setLocked(false);
     campaign.setWarId(991923);
-    assertEquals("War not found", BattleJoinService.join(pending, campaign, "attacker"));
+    Said.refusal("War not found", BattleJoinService.join(pending, campaign, "attacker"));
     campaign.setWarId(rig.war.getId());
-    assertEquals(
-        "Warband is not on this battle side",
-        BattleJoinService.join(pending, campaign, "defender"));
+    Said.refusal("Warband is not on this battle side", BattleJoinService.join(pending, campaign, "defender"));
     rig.war.end(net.tfminecraft.simplefactions.war.enums.WarEndReason.ADMIN_END);
-    assertEquals("War not found", BattleJoinService.join(pending, campaign, "attacker"));
+    Said.refusal("War not found", BattleJoinService.join(pending, campaign, "attacker"));
     assertTrue(campaign.getSides().stream().allMatch(s -> s.getBands().isEmpty()));
   }
 
@@ -336,7 +327,7 @@ class BattleExecutionBoundaryCoverageTest {
     var denied = new org.bukkit.event.block.BlockBreakEvent(block, rig.alice);
     listener.onBlockBreak(denied);
     assertTrue(denied.isCancelled());
-    verify(rig.alice).sendMessage(BattleProvinceBlockProtectionService.BLOCKED);
+    Said.refused(rig.alice, "You cannot build or dig in this province while the battle is under way");
     for (String permission : java.util.List.of("simplefactions.admin", "warbands.admin")) {
       when(rig.alice.hasPermission(anyString()))
           .thenAnswer(call -> permission.equals(call.getArgument(0)));
@@ -462,8 +453,8 @@ class BattleExecutionBoundaryCoverageTest {
             "Defender spawn is not set.",
             "Defender jail is not set.",
             "Siege contest area is not configured (setcontestmin / setcontestmax)."),
-        BattlePlacementValidator.validate(battle));
-    assertEquals("Attacker spawn is not set.", battle.start());
+        Said.texts(BattlePlacementValidator.validate(battle)));
+    assertEquals("Attacker spawn is not set.", Said.text(battle.start()));
     assertFalse(battle.hasStarted());
     for (BattleSide side : battle.getSides()) {
       BattleSideSetupService.setSpawn(battle, side, new Location(rig.domain.ui.world, 0, 64, 0));
@@ -515,7 +506,7 @@ class BattleExecutionBoundaryCoverageTest {
             "Side jail is not set.",
             "Defender spawn is not set.",
             "Defender jail is not set."),
-        BattlePlacementValidator.validate(restored));
+        Said.texts(BattlePlacementValidator.validate(restored)));
     assertFalse(restored.hasStarted());
   }
 

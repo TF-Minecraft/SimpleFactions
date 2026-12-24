@@ -21,6 +21,8 @@ import org.bukkit.scheduler.BukkitRunnable;
 import net.tfminecraft.simplefactions.managers.FactionManager;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.SimpleFactions;
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.war.battle.campaign.warband.CampaignWarbandSignupService;
 import net.tfminecraft.simplefactions.war.battle.engine.core.Battle;
 import net.tfminecraft.simplefactions.war.battle.engine.core.BattleManager;
@@ -152,53 +154,53 @@ public class WarbandManager implements Listener {
 			Warband w = getWarbandByItem(warbandItem);
 			if (w == null) return;
 			if (w.hasMember(p)) {
-				p.sendMessage("§cAlready in this warband, use §e/warband leave §cto leave it");
+				Texts.send(p, "warband.join.already-in-this");
 				p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
 			} else if (WarbandManager.getByMemberId(p.getUniqueId()) != null) {
-				p.sendMessage("§cAlready in a warband, leave your current warband first!");
+				Texts.send(p, "warband.join.already-in-one");
 				p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
 				refreshOpenWarbandLists();
 				return;
 			} else if (w.isFaction()) {
 				Faction f = FactionManager.getByMember(Members.key(p));
 				if (f == null) {
-					p.sendMessage("§cThis is a faction warband, you need a faction to join");
+					Texts.send(p, "warband.join.no-faction");
 					refreshOpenWarbandLists();
 					return;
 				}
-				String signupError = CampaignWarbandSignupService.signup(p, w, f);
+				Reply signupError = CampaignWarbandSignupService.signup(p, w, f);
 				if (signupError != null) {
-					p.sendMessage("§c" + signupError);
+					signupError.send(p);
 					p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
 					refreshOpenWarbandLists();
 					return;
 				}
-				p.sendMessage("§aJoined §e" + w.getId());
+				Texts.send(p, "warband.joined", "warband", w.getId());
 				p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BIT, 1f, 1f);
 			} else if (w.isLocked()) {
 				if (w.isInvited(p)) {
-					String vehicleError = WarbandVehicleRules.joinBlockedReason(p);
+					Reply vehicleError = WarbandVehicleRules.joinBlockedReason(p);
 					if (vehicleError != null) {
-						p.sendMessage("§c" + vehicleError);
+						vehicleError.send(p);
 						p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
 						return;
 					}
 					w.addPlayer(p);
-					p.sendMessage("§aJoined §e" + w.getId());
+					Texts.send(p, "warband.joined", "warband", w.getId());
 					p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BIT, 1f, 1f);
 				} else {
-					p.sendMessage("§cWarband is invite only");
+					Texts.send(p, "warband.join.invite-only");
 					p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
 				}
 			} else {
-				String vehicleError = WarbandVehicleRules.joinBlockedReason(p);
+				Reply vehicleError = WarbandVehicleRules.joinBlockedReason(p);
 				if (vehicleError != null) {
-					p.sendMessage("§c" + vehicleError);
+					vehicleError.send(p);
 					p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
 					return;
 				}
 				w.addPlayer(p);
-				p.sendMessage("§aJoined §e" + w.getId());
+				Texts.send(p, "warband.joined", "warband", w.getId());
 				p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BIT, 1f, 1f);
 			}
 			BattlePersistenceService.persistWarband(w);

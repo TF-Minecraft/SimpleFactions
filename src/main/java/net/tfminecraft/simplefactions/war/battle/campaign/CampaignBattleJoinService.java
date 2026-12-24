@@ -12,6 +12,7 @@ import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.war.core.Side;
 import net.tfminecraft.simplefactions.war.core.War;
 import net.tfminecraft.simplefactions.mercenary.contract.MercenaryEngagements;
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.war.battle.engine.core.Battle;
 import net.tfminecraft.simplefactions.war.battle.engine.core.BattleManager;
 import net.tfminecraft.simplefactions.war.battle.engine.core.BattleSide;
@@ -55,29 +56,29 @@ public final class CampaignBattleJoinService {
 		return CampaignBattleSides.warSideFor(war, battle, battleSideId);
 	}
 
-	public static String validateJoin(War war, Battle battle, Warband warband, String sideId) {
+	public static Reply validateJoin(War war, Battle battle, Warband warband, String sideId) {
 		if (war == null || battle == null || warband == null) {
-			return "Invalid campaign battle join";
+			return Reply.of("battle.join.invalid");
 		}
 		if (!warbandSideMatches(war, battle, warband, sideId)) {
-			return "Warband is not on this battle side";
+			return Reply.of("warband.join.warband-not-on-side");
 		}
 		return validateRosterHasRoom(war, battle, sideId, warband, warband.getMemberCount());
 	}
 
-	public static String validateWarbandMemberJoin(
+	public static Reply validateWarbandMemberJoin(
 			War war,
 			Battle battle,
 			String sideId,
 			Warband warband,
 			Player joiningPlayer) {
 		if (joiningPlayer == null) {
-			return "Invalid campaign warband join";
+			return Reply.of("warband.join.campaign-invalid");
 		}
 		return validateWarbandMemberJoin(war, battle, sideId, warband, Members.key(joiningPlayer), joiningPlayer.getUniqueId());
 	}
 
-	public static String validateWarbandMemberJoin(
+	public static Reply validateWarbandMemberJoin(
 			War war,
 			Battle battle,
 			String sideId,
@@ -86,7 +87,7 @@ public final class CampaignBattleJoinService {
 		return validateWarbandMemberJoin(war, battle, sideId, warband, memberKey, null);
 	}
 
-	public static String validateWarbandMemberJoin(
+	public static Reply validateWarbandMemberJoin(
 			War war,
 			Battle battle,
 			String sideId,
@@ -97,7 +98,7 @@ public final class CampaignBattleJoinService {
 	}
 
 	/** {@code staff} skips the roster cap and the rejoin block, for staff forcejoin. */
-	public static String validateWarbandMemberJoin(
+	public static Reply validateWarbandMemberJoin(
 			War war,
 			Battle battle,
 			String sideId,
@@ -106,27 +107,27 @@ public final class CampaignBattleJoinService {
 			java.util.UUID playerId,
 			boolean staff) {
 		if (war == null || battle == null || warband == null || memberKey == null) {
-			return "Invalid campaign warband join";
+			return Reply.of("warband.join.campaign-invalid");
 		}
 		Faction faction = FactionManager.getByMember(memberKey);
 		if (faction == null) {
-			return "You must be in a faction to join this campaign battle";
+			return Reply.of("warband.join.campaign-no-faction");
 		}
 		Side battleSide = resolveWarSide(war, battle, sideId);
 		if (battleSide == null) {
-			return "Your faction is not on this battle side";
+			return Reply.of("warband.join.faction-not-on-side");
 		}
-		String mercenaryError = validateMercenaryRoster(
+		Reply mercenaryError = validateMercenaryRoster(
 				war, battle, sideId, battleSide, memberKey, playerId);
 		if (mercenaryError != null) {
 			return mercenaryError;
 		}
 		Side playerSide = rosterSideFor(war, memberKey, faction);
 		if (playerSide == null || playerSide != battleSide) {
-			return "Your faction is not on this battle side";
+			return Reply.of("warband.join.faction-not-on-side");
 		}
 		if (!warbandSideMatches(war, battle, warband, sideId)) {
-			return "Warband is not on this battle side";
+			return Reply.of("warband.join.warband-not-on-side");
 		}
 		if (battle.hasStarted()) {
 			return CampaignWarbandBattleService.validateMidBattleJoin(
@@ -146,7 +147,7 @@ public final class CampaignBattleJoinService {
 		return faction == null ? null : war.getSide(faction);
 	}
 
-	public static String validateMercenaryRoster(
+	public static Reply validateMercenaryRoster(
 			War war,
 			Battle battle,
 			String sideId,
@@ -160,18 +161,18 @@ public final class CampaignBattleJoinService {
 		}
 		Side contracted = engagement.hirer() == null ? null : war.getSide(engagement.hirer());
 		if (contracted == null || contracted != battleSide) {
-			return "You are under contract to the other host";
+			return Reply.of("warband.join.contract-other-side");
 		}
 		Side opposing = war.getOppositeSide(engagement.hirer());
 		if (!net.tfminecraft.simplefactions.mercenary.contract.MercenaryLoyalty.canDeployAgainst(
 				memberKey, opposing)) {
-			return "You cannot march on your own realm";
+			return Reply.of("warband.join.contract-own-realm");
 		}
 		BattleSide roster = battle.getSideById(sideId);
 		boolean alreadyOn = playerId != null && roster != null && isOnRoster(roster, playerId);
 		int covering = MercenaryEngagements.coveringMembers(engagement, roster);
 		if (!alreadyOn && covering >= engagement.promisedSlots()) {
-			return "Every hired slot is already covered";
+			return Reply.of("warband.join.contract-covered");
 		}
 		return null;
 	}
@@ -204,7 +205,7 @@ public final class CampaignBattleJoinService {
 		return warbandSideMatches(warband, sideId);
 	}
 
-	public static String validateRosterHasRoom(
+	public static Reply validateRosterHasRoom(
 			War war,
 			Battle battle,
 			String sideId,
@@ -219,7 +220,7 @@ public final class CampaignBattleJoinService {
 		int cap = previewSidePoolLives(war, battle, sideId);
 		int rosterAfter = countSideRoster(battle, sideId) + additionalMembers;
 		if (rosterAfter > cap) {
-			return "Cannot join: side roster is full (max " + cap + " players for this battle)";
+			return Reply.of("warband.join.roster-full", "max", cap);
 		}
 		return null;
 	}

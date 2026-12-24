@@ -1,6 +1,7 @@
 package net.tfminecraft.simplefactions.war.battle.campaign.warband;
 
 import net.tfminecraft.simplefactions.identity.Members;
+import net.tfminecraft.simplefactions.messages.Reply;
 
 
 import net.tfminecraft.simplefactions.war.battle.campaign.CampaignBattleJoinService;
@@ -22,7 +23,7 @@ public final class CampaignWarbandBattleService {
 	private CampaignWarbandBattleService() {
 	}
 
-	public static String validateMidBattleJoin(
+	public static Reply validateMidBattleJoin(
 			net.tfminecraft.simplefactions.war.core.War war,
 			Battle battle,
 			String sideId,
@@ -33,7 +34,7 @@ public final class CampaignWarbandBattleService {
 	}
 
 	/** {@code staff} lets staff put back someone who left this battle. */
-	public static String validateMidBattleJoin(
+	public static Reply validateMidBattleJoin(
 			net.tfminecraft.simplefactions.war.core.War war,
 			Battle battle,
 			String sideId,
@@ -42,7 +43,7 @@ public final class CampaignWarbandBattleService {
 			UUID playerId,
 			boolean staff) {
 		if (war == null || battle == null || warband == null || memberKey == null) {
-			return "Invalid campaign warband join";
+			return Reply.of("warband.join.campaign-invalid");
 		}
 		if (!battle.hasStarted()) {
 			return null;
@@ -50,14 +51,14 @@ public final class CampaignWarbandBattleService {
 		net.tfminecraft.simplefactions.objects.Faction faction =
 				net.tfminecraft.simplefactions.managers.FactionManager.getByMember(memberKey);
 		if (faction == null) {
-			return "You must be in a faction to join this campaign battle";
+			return Reply.of("warband.join.campaign-no-faction");
 		}
 		net.tfminecraft.simplefactions.war.core.Side battleSide =
 				CampaignBattleJoinService.resolveWarSide(war, battle, sideId);
 		if (battleSide == null) {
-			return "Your faction is not on this battle side";
+			return Reply.of("warband.join.faction-not-on-side");
 		}
-		String mercenaryError = CampaignBattleJoinService.validateMercenaryRoster(
+		Reply mercenaryError = CampaignBattleJoinService.validateMercenaryRoster(
 				war, battle, sideId, battleSide, memberKey, playerId);
 		if (mercenaryError != null) {
 			return mercenaryError;
@@ -65,15 +66,15 @@ public final class CampaignWarbandBattleService {
 		net.tfminecraft.simplefactions.war.core.Side playerSide =
 				CampaignBattleJoinService.rosterSideFor(war, memberKey, faction);
 		if (playerSide == null || playerSide != battleSide) {
-			return "Your faction is not on this battle side";
+			return Reply.of("warband.join.faction-not-on-side");
 		}
 		if (!staff && playerId != null
 				&& CampaignWarbandLeaveBlock.isBlocked(battle.getId(), warband.getId(), playerId)) {
-			return "You cannot rejoin this warband for this battle";
+			return Reply.of("warband.join.cannot-rejoin");
 		}
 		BattleSide battleSideEntity = battle.getSideById(sideId);
 		if (battleSideEntity == null || battleSideEntity.getLives() <= 0) {
-			return "Cannot join: this side has no lives remaining in the battle";
+			return Reply.of("warband.join.no-lives");
 		}
 		return null;
 	}

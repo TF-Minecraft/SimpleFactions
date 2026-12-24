@@ -29,6 +29,7 @@ import net.tfminecraft.simplefactions.map.provinces.Province;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.testsupport.FactionDomainFixture;
 import net.tfminecraft.simplefactions.testsupport.PersistenceFilesFixture;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.war.battle.campaign.CampaignBattleLaunchService;
 import net.tfminecraft.simplefactions.war.battle.campaign.CampaignBattleRosterService;
 import net.tfminecraft.simplefactions.war.battle.engine.capture.CapturePoint;
@@ -87,7 +88,7 @@ class LegacyPreparedSiegeMigrationTest {
   void directStartRejectsTheOldPlacementWithAnExplicitResetInstruction(String mismatch)
       throws Exception {
     try (Context context = new Context(mismatch, false)) {
-      String error = CampaignBattleLaunchService.startPreparedBattle(context.war, context.battle);
+      String error = Said.text(CampaignBattleLaunchService.startPreparedBattle(context.war, context.battle));
       assertNotNull(error);
       assertTrue(mentionsReset(error), error);
       context.assertPreserved(false);
@@ -111,9 +112,7 @@ class LegacyPreparedSiegeMigrationTest {
       throws Exception {
     try (Context context = new Context("province", true)) {
       assertSame(context.battle, CampaignBattleLaunchService.prepareScheduledBattle(context.war));
-      assertEquals(
-          "Battle already started.",
-          CampaignBattleLaunchService.startPreparedBattle(context.war, context.battle));
+      assertEquals("Battle already started.", Said.text(CampaignBattleLaunchService.startPreparedBattle(context.war, context.battle)));
       context.assertPreserved(true);
       assertEquals(DUE.minusSeconds(90), context.battle.getStartedAt());
     }

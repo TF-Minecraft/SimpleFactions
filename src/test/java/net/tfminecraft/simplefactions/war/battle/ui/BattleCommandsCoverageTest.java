@@ -52,6 +52,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.MockedConstruction;
 import org.mockito.MockedStatic;
 import net.tfminecraft.simplefactions.managers.StaffJoins;
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.testsupport.Said;
 
 class BattleCommandsCoverageTest {
   private GuiTestFixture ui;
@@ -162,7 +164,7 @@ class BattleCommandsCoverageTest {
   @ValueSource(strings = {"warband", "battle"})
   void emptyCommandsGiveUsageWithoutReadingAMissingArgument(String name) {
     assertTrue(assertDoesNotThrow(() -> run(name)));
-    verify(alice).sendMessage(contains("Error with command format"));
+    Said.part(alice, "Error with command format");
     persistence.verifyNoInteractions();
   }
 
@@ -176,7 +178,7 @@ class BattleCommandsCoverageTest {
     assertEquals(0, battle.getContestDurationSeconds());
     assertNull(battle.getDefenderLives());
     persistence.verifyNoInteractions();
-    verify(alice, atLeastOnce()).sendMessage(startsWith("§c"));
+    Said.refused(alice, "Enter a whole number between 1 and 2147483647");
   }
 
   @ParameterizedTest
@@ -195,7 +197,7 @@ class BattleCommandsCoverageTest {
     assertTrue(assertDoesNotThrow(() -> run("warband", "invite", "Offline")));
     assertEquals(1, band.getMemberCount());
     persistence.verifyNoInteractions();
-    verify(alice).sendMessage(contains("online"));
+    Said.part(alice, "online");
   }
 
   @ParameterizedTest
@@ -219,14 +221,15 @@ class BattleCommandsCoverageTest {
   void staffForceACharacterIntoAWarband() {
     try (MockedStatic<StaffJoins> joins = mockStatic(StaffJoins.class)) {
       Warband band = band("scouts", player("Bob"));
-      joins.when(() -> StaffJoins.warband(band, "Big Carl")).thenReturn("added");
+      joins.when(() -> StaffJoins.warband(band, "Big Carl")).thenReturn(
+          Reply.of("warband.admin.added", "player", "Big Carl", "warband", "scouts"));
       assertTrue(run("warband", "forcejoin", "scouts", "Big", "Carl"));
-      verify(alice).sendMessage("§a[Battle]§4You do not have access to this command");
+      Said.refused(alice, "You do not have access to this command");
       admin();
       assertTrue(run("warband", "forcejoin", "missing", "Carl"));
-      verify(alice).sendMessage("§cWarband not found");
+      Said.refused(alice, "Warband not found");
       assertTrue(run("warband", "forcejoin", "scouts", "Big", "Carl"));
-      verify(alice).sendMessage("added");
+      Said.told(alice, "Added Big Carl to scouts");
     }
   }
 
@@ -251,7 +254,7 @@ class BattleCommandsCoverageTest {
     boolean handled = operation.equals("delete")
         ? run("warband", operation, "scouts") : run("warband", operation);
     assertTrue(handled);
-    verify(alice, never()).sendMessage(contains("Error with command format"));
+    Said.parts(0, alice, "Error with command format");
     if (operation.equals("delete")) assertNull(WarbandManager.getByString("scouts"));
     else assertFalse(band.isLocked());
   }
@@ -263,7 +266,7 @@ class BattleCommandsCoverageTest {
     assertTrue(run("warband", "create", "SCOUTS"));
     assertEquals(List.of(original), WarbandManager.get());
     persistence.verifyNoInteractions();
-    verify(alice).sendMessage(startsWith("§c"));
+    Said.part(alice, "");
   }
 
   @Test
@@ -272,11 +275,11 @@ class BattleCommandsCoverageTest {
     Warband band = band("scouts", bob);
     band.invite(alice);
     try (MockedStatic<CampaignWarbandSignupService> signups = mockStatic(CampaignWarbandSignupService.class)) {
-      signups.when(() -> CampaignWarbandSignupService.signup(alice, band, null)).thenReturn("Leave your vehicle first");
+      signups.when(() -> CampaignWarbandSignupService.signup(alice, band, null)).thenReturn(Reply.of("warband.join.on-vehicle"));
       assertTrue(run("warband", "join", "scouts"));
       assertTrue(band.isInvited(alice));
       assertFalse(band.hasMember(alice));
-      verify(alice).sendMessage("§cLeave your vehicle first");
+      Said.refused(alice, "You cannot join a warband while mounted on a vehicle.");
     }
   }
 
@@ -286,10 +289,10 @@ class BattleCommandsCoverageTest {
     assertFalse(commands.onCommand(console, command("battle"), "battle", new String[] {"edit", "front"}));
     verifyNoInteractions(console);
     assertTrue(run("battle", "edit", "front"));
-    verify(alice).sendMessage("§a[Battle]§4You do not have access to this command");
+    Said.refused(alice, "You do not have access to this command");
     persistence.verifyNoInteractions();
     assertFalse(run("unknown", "anything"));
-    verify(alice).sendMessage(contains("Error with command format"));
+    Said.part(alice, "Error with command format");
   }
 
   @Test
@@ -303,7 +306,7 @@ class BattleCommandsCoverageTest {
     devmode.verify(() -> WarDevMode.seedDummyMembersIfEnabled(band));
     assertTrue(run("warband", "create", "second"));
     assertNull(WarbandManager.getByString("second"));
-    verify(alice).sendMessage("§cYou already have a warband!");
+    Said.refused(alice, "You already have a warband!");
   }
 
   @Test
@@ -312,7 +315,7 @@ class BattleCommandsCoverageTest {
       members.when(() -> net.tfminecraft.simplefactions.identity.Members.session(alice))
           .thenReturn(java.util.Optional.empty());
       assertTrue(run("warband", "create", "scouts"));
-      verify(alice).sendMessage("§cChoose a character before creating a warband.");
+      Said.refused(alice, "Choose a character before creating a warband.");
       assertTrue(WarbandManager.get().isEmpty());
       persistence.verifyNoInteractions();
     }
@@ -320,7 +323,7 @@ class BattleCommandsCoverageTest {
       identities.when(() -> net.tfminecraft.simplefactions.war.battle.persistence.WarbandCharacters.isHeld(any()))
           .thenReturn(true);
       assertTrue(run("warband", "create", "scouts"));
-      verify(alice).sendMessage("§cA warband with this id already exists");
+      Said.refused(alice, "A warband with this id already exists");
       assertTrue(WarbandManager.get().isEmpty());
       persistence.verifyNoInteractions();
     }
@@ -341,17 +344,17 @@ class BattleCommandsCoverageTest {
   @Test
   void warbandDeletionEnforcesMembershipLeadershipAndCampaignProtection() {
     assertTrue(run("warband", "delete", "missing"));
-    verify(alice).sendMessage("§a[Battle]§c Error! Warband does not exist!");
+    Said.refused(alice, "Warband not found");
     Player bob = player("Bob");
     Warband band = band("scouts", bob);
     assertTrue(run("warband", "delete", "scouts"));
-    verify(alice).sendMessage("§cCannot delete a warband you are not part of!");
+    Said.refused(alice, "Cannot delete a warband you are not part of!");
     band.addPlayer(alice);
     assertTrue(run("warband", "delete", "scouts"));
-    verify(alice).sendMessage("§cOnly the warband leader can delete the warband!");
+    Said.refused(alice, "Only the warband leader can delete the warband!");
     Warband campaign = campaignBand(alice);
     assertTrue(run("warband", "delete", "campaign"));
-    verify(alice).sendMessage("§cCampaign warbands cannot be deleted");
+    Said.refused(alice, "Campaign warbands cannot be deleted");
     assertEquals(2, WarbandManager.get().size());
     admin();
     assertTrue(run("warband", "delete", "campaign"));
@@ -374,9 +377,9 @@ class BattleCommandsCoverageTest {
     assertTrue(run("battle", "list"));
     verify(menus.constructed().getLast()).battleList(alice);
     assertTrue(run("battle", "info", "nope"));
-    verify(alice).sendMessage("§cThere is no battle with the id nope");
+    Said.refused(alice, "There is no battle with the id nope");
     assertTrue(run("warband", "toggleopen", "nope"));
-    verify(alice).sendMessage("§cWarband not found");
+    Said.refused(alice, "Warband not found");
     assertTrue(complete(alice, "battle", "").containsAll(List.of("watch", "info", "restart", "abort", "end", "hold", "lives", "vehicles")));
     assertTrue(complete(alice, "warband", "").contains("forcekick"));
     assertTrue(complete(alice, "warband", "").contains("forcevehicle"));
@@ -386,14 +389,14 @@ class BattleCommandsCoverageTest {
   @Test
   void leaderCanToggleBothOpenAndClosedAndListWarbands() {
     assertTrue(run("warband", "toggleopen"));
-    verify(alice).sendMessage("§cYou need to lead a warband to open/close it");
+    Said.refused(alice, "You need to lead a warband to open/close it");
     Warband band = band("scouts", alice);
     assertTrue(run("warband", "toggleopen"));
     assertFalse(band.isLocked());
-    verify(alice).sendMessage("§aWarband is now open");
+    Said.told(alice, "Warband is now open");
     assertTrue(run("warband", "toggleopen"));
     assertTrue(band.isLocked());
-    verify(alice).sendMessage("§cWarband is now invite only");
+    Said.told(alice, "Warband is now invite only");
     persistence.verify(() -> BattlePersistenceService.persistWarband(band), times(2));
     assertTrue(run("warband", "list"));
     verify(menus.constructed().getLast()).warbandList(alice);
@@ -403,11 +406,11 @@ class BattleCommandsCoverageTest {
   @CsvSource({"kick,You need to have a warband to kick someone,Only the leader can dismiss members!", "setleader,You need to have a warband to change leader,Only the leader can set a new leader!", "invite,You need to have a warband to invite someone,Only the leader can invite new members!"})
   void membershipChangesRequireAnExistingWarbandLedByTheSender(String operation, String noBand, String noLeader) {
     assertTrue(run("warband", operation, "Carol"));
-    verify(alice).sendMessage("§c" + noBand);
+    Said.refused(alice, "" + noBand);
     Warband band = band("scouts", player("Bob"));
     band.addPlayer(alice);
     assertTrue(run("warband", operation, "Carol"));
-    verify(alice).sendMessage("§c" + noLeader);
+    Said.refused(alice, "" + noLeader);
     persistence.verifyNoInteractions();
   }
 
@@ -417,16 +420,16 @@ class BattleCommandsCoverageTest {
     Player bob = player("Bob");
     player("Carol");
     assertTrue(run("warband", "kick", "Alice"));
-    verify(alice).sendMessage("§cYou cannot dismiss the leader!");
+    Said.refused(alice, "You cannot dismiss the leader!");
     assertTrue(run("warband", "kick", "Offline"));
     assertTrue(run("warband", "kick", "Bob"));
-    verify(alice, times(2)).sendMessage("§cPlayer is not a member");
+    Said.times(2, alice, "Player is not a member");
     band.addPlayer(bob);
     assertTrue(run("warband", "kick", "Bob"));
     assertFalse(band.hasMember(bob));
     assertTrue(band.hasMember(alice));
     persistence.verify(() -> BattlePersistenceService.persistWarband(band));
-    verify(bob).sendMessage("§aAlice kicked you from scouts");
+    Said.told(bob, "Alice kicked you from scouts");
   }
 
   @Test
@@ -436,15 +439,15 @@ class BattleCommandsCoverageTest {
     Player outsider = player("Carol");
     assertTrue(run("warband", "setleader", "Offline"));
     assertTrue(run("warband", "setleader", "Bob"));
-    verify(alice, times(2)).sendMessage("§cPlayer is not in the warband");
+    Said.times(2, alice, "Player is not in the warband");
     assertTrue(run("warband", "setleader", "Alice"));
-    verify(alice).sendMessage("§cPlayer is already the leader");
+    Said.refused(alice, "Player is already the leader");
     band.addPlayer(bob);
     assertTrue(run("warband", "setleader", "Bob"));
     assertEquals(bob.getUniqueId(), band.getLeaderId());
-    verify(alice).sendMessage("§aBob is the new warband leader!");
-    verify(bob).sendMessage("§aBob is the new warband leader!");
-    verify(outsider, never()).sendMessage(anyString());
+    Said.told(alice, "Bob is the new warband leader!");
+    Said.told(bob, "Bob is the new warband leader!");
+    Said.nothing(outsider);
     persistence.verify(() -> BattlePersistenceService.persistWarband(band));
   }
 
@@ -454,12 +457,12 @@ class BattleCommandsCoverageTest {
     Player bob = player("Bob");
     player("Carol");
     assertTrue(run("warband", "invite", "Alice"));
-    verify(alice).sendMessage("§cPlayer is already a member");
+    Said.refused(alice, "Player is already a member");
     assertTrue(run("warband", "invite", "Bob"));
     assertTrue(band.isInvited(bob));
     assertFalse(band.hasMember(bob));
-    verify(bob).sendMessage("§aAlice invited you to scouts");
-    verify(bob).sendMessage("§aType /warband join scouts§a to join");
+    Said.told(bob, "Alice invited you to scouts");
+    Said.told(bob, "Type /warband join scouts to join");
     persistence.verify(() -> BattlePersistenceService.persistWarband(band));
   }
 
@@ -467,13 +470,13 @@ class BattleCommandsCoverageTest {
   void joiningChecksExistingMembershipInvitationsAndUsesSignupServiceResult() {
     Warband own = band("own", alice);
     assertTrue(run("warband", "join", "scouts"));
-    verify(alice).sendMessage("§cAlready in a warband, leave your current warband first!");
+    Said.refused(alice, "Already in a warband, leave your current warband first!");
     WarbandManager.deleteWarband(own);
     assertTrue(run("warband", "join", "missing"));
-    verify(alice).sendMessage("§cWarband not found");
+    Said.refused(alice, "Warband not found");
     Warband band = band("scouts", player("Bob"));
     assertTrue(run("warband", "join", "scouts"));
-    verify(alice).sendMessage("§cYou need to be invited to this warband by the leader first!");
+    Said.refused(alice, "You need to be invited to this warband by the leader first!");
     band.invite(alice);
     try (MockedStatic<CampaignWarbandSignupService> signups = mockStatic(CampaignWarbandSignupService.class)) {
       signups.when(() -> CampaignWarbandSignupService.signup(alice, band, null))
@@ -481,7 +484,7 @@ class BattleCommandsCoverageTest {
       assertTrue(run("warband", "join", "scouts"));
       assertTrue(band.hasMember(alice));
       assertFalse(band.isInvited(alice));
-      verify(alice).sendMessage("§aJoined scouts");
+      Said.told(alice, "Joined scouts");
     }
   }
 
@@ -489,53 +492,52 @@ class BattleCommandsCoverageTest {
   void campaignSignupRequiresAFactionButDoesNotRequireAManualInvitation() {
     Warband band = campaignBand(player("Bob"));
     assertTrue(run("warband", "join", "campaign"));
-    verify(alice).sendMessage("§cThis is a faction warband, you need a faction to join");
+    Said.refused(alice, "This is a faction warband, you need a faction to join");
     Faction faction = mock(Faction.class);
     factions.when(() -> FactionManager.getByMember("Alice")).thenReturn(faction);
     try (MockedStatic<CampaignWarbandSignupService> signups = mockStatic(CampaignWarbandSignupService.class)) {
       assertTrue(run("warband", "join", "campaign"));
       signups.verify(() -> CampaignWarbandSignupService.signup(alice, band, faction));
-      verify(alice).sendMessage("§aJoined campaign");
+      Said.told(alice, "Joined campaign");
     }
   }
 
   @Test
   void leavingRefusesManualLeadersAndRoutesMembersThroughBattleCleanup() {
     assertTrue(run("warband", "leave"));
-    verify(alice).sendMessage("§cYou are not in a warband");
+    Said.refused(alice, "You are not in a warband");
     Warband band = band("scouts", alice);
     assertTrue(run("warband", "leave"));
-    verify(alice).sendMessage("§cA leader cannot abandon their warband.");
-    verify(alice).sendMessage("§cUse /warband delete first");
+    Said.refused(alice, "A leader cannot abandon their warband. Use /warband delete first");
     band.setLeader(player("Bob"));
     try (MockedStatic<CampaignWarbandBattleService> cleanup = mockStatic(CampaignWarbandBattleService.class)) {
       assertTrue(run("warband", "leave"));
       cleanup.verify(() -> CampaignWarbandBattleService.processLeave(alice, band, true));
-      verify(alice).sendMessage("§aLeft scouts");
+      Said.told(alice, "Left scouts");
     }
   }
 
   @Test
   void listingBattlesRequiresAWarbandLeaderButJoiningReportsServiceErrors() {
     assertTrue(run("battle", "list"));
-    verify(alice).sendMessage("§cYou need to lead a warband to view battles");
+    Said.refused(alice, "You need to lead a warband to view battles");
     Warband band = band("scouts", player("Bob"));
     band.addPlayer(alice);
     assertTrue(run("battle", "list"));
-    verify(alice).sendMessage("§cOnly the leader can view battles!");
+    Said.refused(alice, "Only the leader can view battles!");
     band.setLeader(alice);
     assertTrue(run("battle", "list"));
     verify(menus.constructed().getLast()).battleList(alice);
     assertTrue(run("battle", "join", "missing", "attacker"));
-    verify(alice).sendMessage("§cThere is no battle with this id");
+    Said.refused(alice, "There is no battle with this id");
     Battle battle = battle("front", BattleType.FIELD);
     try (MockedStatic<BattleJoinService> joins = mockStatic(BattleJoinService.class)) {
-      joins.when(() -> BattleJoinService.join(alice, battle, "attacker")).thenReturn("Locked");
+      joins.when(() -> BattleJoinService.join(alice, battle, "attacker")).thenReturn(Reply.of("battle.join.locked"));
       assertTrue(run("battle", "join", "front", "attacker"));
-      verify(alice).sendMessage("§cLocked");
+      Said.refused(alice, "Battle is locked");
       joins.when(() -> BattleJoinService.join(alice, battle, "attacker")).thenReturn(null);
       assertTrue(run("battle", "join", "front", "attacker"));
-      verify(alice).sendMessage("§aJoined attacker in the battle front");
+      Said.told(alice, "Joined attacker in the battle front");
     }
   }
 
@@ -581,7 +583,7 @@ class BattleCommandsCoverageTest {
       clock.when(net.tfminecraft.simplefactions.war.campaign.runtime.CampaignClock::now).thenReturn(now);
       campaigns.when(() -> CampaignBattleJoinService.findCampaignBattleForWarband(shell)).thenReturn(context);
       assertEquals(List.of("campaign"), complete(alice, "warband", "join", "c"));
-      campaigns.when(() -> CampaignBattleJoinService.validateWarbandMemberJoin(war, battle, "attacker", shell, "Alice", alice.getUniqueId(), false)).thenReturn("Roster full");
+      campaigns.when(() -> CampaignBattleJoinService.validateWarbandMemberJoin(war, battle, "attacker", shell, "Alice", alice.getUniqueId(), false)).thenReturn(Reply.of("warband.join.roster-full", "max", 3));
       assertTrue(complete(alice, "warband", "join", "").isEmpty());
       campaigns.when(() -> CampaignBattleJoinService.validateWarbandMemberJoin(war, battle, "attacker", shell, "Alice", alice.getUniqueId(), false)).thenReturn(null);
       when(war.getBattleDay()).thenReturn(day.plusDays(1));
@@ -674,7 +676,7 @@ class BattleCommandsCoverageTest {
       retreat.when(() -> BattleWarbandRetreatService.retreatRejection(eq(alice), any(Instant.class)))
           .thenReturn(RetreatResult.REJECTED_NOT_IN_WARBAND);
       assertTrue(run("warband", "retreat"));
-      verify(alice).sendMessage(Messages.messageForResult(RetreatResult.REJECTED_NOT_IN_WARBAND));
+      Said.refused(alice, "You need to lead a warband to retreat.");
       assertTrue(FactionManager.inv.confirming.isEmpty());
       Warband band = band("scouts", alice);
       Battle battle = battle("campaign", BattleType.FIELD);
@@ -695,13 +697,13 @@ class BattleCommandsCoverageTest {
   void battleCreationValidatesTypeIdentityAndTheSingleManualBattleLimitBeforePersisting() {
     admin();
     assertTrue(run("battle", "create", "unknown", "front"));
-    verify(alice).sendMessage("§cInvalid battle type. Use field, siege, or raid.");
+    Said.refused(alice, "Invalid battle type. Use field, siege, or raid.");
     assertTrue(run("battle", "create", "field", " "));
-    verify(alice).sendMessage("§cBattle id is required");
+    Said.refused(alice, "Battle id is required");
     Battle campaign = battle("existing", BattleType.FIELD);
     campaign.setWarId(10);
     assertTrue(run("battle", "create", "field", "existing"));
-    verify(alice).sendMessage("§cThere already exists a battle with this id");
+    Said.refused(alice, "There already exists a battle with this id");
     assertTrue(run("battle", "create", "siege", "front"));
     Battle created = BattleManager.getByString("front");
     assertNotNull(created);
@@ -712,29 +714,28 @@ class BattleCommandsCoverageTest {
     verify(menus.constructed().getLast()).battleView(alice, created);
     assertTrue(run("battle", "create", "raid", "second"));
     assertNull(BattleManager.getByString("second"));
-    verify(alice).sendMessage("§cOnly one manual battle allowed. Delete the existing one first.");
+    Said.refused(alice, "Only one manual battle allowed. Delete the existing one first.");
   }
 
   @Test
   void editingOpensTheRequestedBattleAndDeletionClearsEveryEditorOnlyAfterSafetyChecks() {
     admin();
     assertTrue(run("battle", "edit", "missing"));
-    verify(alice).sendMessage("§cThere is no battle with this id");
     assertTrue(run("battle", "delete", "missing"));
-    verify(alice).sendMessage("§cNo battle with id §emissing");
+    Said.times(2, alice, "There is no battle with the id missing");
     Battle battle = battle("front", BattleType.FIELD);
     assertTrue(run("battle", "edit", "front"));
     assertSame(battle, BattleManager.currentBattle.get(alice));
     verify(menus.constructed().getLast()).battleView(alice, battle);
     battle.setWarId(17);
     assertTrue(run("battle", "delete", "front"));
-    verify(alice).sendMessage(contains("Campaign battles cannot be deleted"));
-    verify(alice).sendMessage(contains("/war admin schedule 17 battledelete"));
+    Said.part(alice, "Campaign battles cannot be deleted");
+    Said.part(alice, "/war admin schedule 17 battledelete");
     battle.setWarId(null);
     battle.setStarted(true);
     assertTrue(run("battle", "delete", "front"));
-    verify(alice).sendMessage("§cCannot delete a battle while it is running.");
-    verify(alice).sendMessage(contains("Stop it first"));
+    Said.refused(alice,
+        "Cannot delete a battle while it is running. Stop it first via /battle edit -> End Battle.");
     persistence.verifyNoInteractions();
     Player bob = player("Bob");
     Battle other = battle("other", BattleType.FIELD);
@@ -750,7 +751,7 @@ class BattleCommandsCoverageTest {
     assertEquals(Map.of(carol, other), BattleManager.currentBattle);
     assertEquals(Map.of(carol, "attacker"), BattleManager.currentSideEdit);
     persistence.verify(() -> BattlePersistenceService.deleteManualBattle(battle));
-    verify(alice).sendMessage("§aManual battle §efront §adeleted.");
+    Said.told(alice, "Manual battle front deleted.");
   }
 
   @ParameterizedTest
@@ -758,7 +759,7 @@ class BattleCommandsCoverageTest {
   void threeArgumentSetupCommandsRejectMissingBattles(String operation) {
     admin();
     assertTrue(run("battle", operation, "missing", "5"));
-    verify(alice).sendMessage("§cThere is no battle with this id");
+    Said.refused(alice, "There is no battle with the id missing");
     persistence.verifyNoInteractions();
   }
 
@@ -767,7 +768,7 @@ class BattleCommandsCoverageTest {
   void twoArgumentSetupCommandsRejectMissingBattles(String operation) {
     admin();
     assertTrue(run("battle", operation, "missing"));
-    verify(alice).sendMessage("§cThere is no battle with this id");
+    Said.refused(alice, "There is no battle with the id missing");
     persistence.verifyNoInteractions();
   }
 
@@ -776,7 +777,7 @@ class BattleCommandsCoverageTest {
     admin();
     Battle battle = battle("front", BattleType.FIELD);
     assertTrue(run("battle", "addside", "front", "attacker"));
-    verify(alice).sendMessage("§cAlready a side with this id");
+    Said.refused(alice, "Already a side with this id");
     assertTrue(run("battle", "addside", "front", "reinforcements"));
     BattleSide side = battle.getSideById("reinforcements");
     assertNotNull(side);
@@ -784,7 +785,7 @@ class BattleCommandsCoverageTest {
     assertEquals(battle.getLifeType(), side.getLt());
     assertEquals(3, battle.getSides().size());
     persistence.verify(() -> BattlePersistenceService.persistBattle(battle));
-    verify(alice).sendMessage("§aSide §ereinforcements §acreated!");
+    Said.told(alice, "Side reinforcements created!");
   }
 
   @ParameterizedTest
@@ -793,7 +794,7 @@ class BattleCommandsCoverageTest {
     admin();
     Battle battle = battle("front", BattleType.FIELD);
     assertTrue(run("battle", operation, "front", "missing"));
-    verify(alice).sendMessage("§cNo side with this id");
+    Said.refused(alice, "No side with this id");
     assertNull(battle.getSides().getFirst().getSpawn());
     assertNull(battle.getSides().getFirst().getJail());
     assertTrue(battle.getPoints().isEmpty());
@@ -815,12 +816,12 @@ class BattleCommandsCoverageTest {
     assertEquals(location, point.getLoc());
     assertSame(battle.getSideById("attacker"), point.getController());
     persistence.verify(() -> BattlePersistenceService.persistBattle(battle), times(3));
-    verify(alice).sendMessage("§aPoint §e" + point.getId() + " §acreated!");
+    Said.told(alice, "Point " + point.getId() + " created!");
     assertTrue(run("battle", "addpoint", "front", "attacker", "custom"));
-    verify(alice).sendMessage(contains("Custom point ids are no longer supported"));
+    Said.part(alice, "Custom point ids are no longer supported");
     battle.setCapturePointsEnabled(false);
     assertTrue(run("battle", "addpoint", "front", "attacker"));
-    verify(alice).sendMessage("§cCapture points are not enabled for this battle");
+    Said.refused(alice, "Capture points are not enabled for this battle");
     assertEquals(1, battle.getPoints().size());
   }
 
@@ -831,12 +832,12 @@ class BattleCommandsCoverageTest {
     assertTrue(run("battle", "setlives", "front", "37"));
     assertEquals(37, battle.getLives());
     persistence.verify(() -> BattlePersistenceService.persistBattle(battle));
-    verify(alice).sendMessage("§aLives set to 37");
+    Said.told(alice, "Lives set to 37");
     battle.setWarId(12);
     assertTrue(run("battle", "setlives", "front", "50"));
     assertEquals(37, battle.getLives());
-    verify(alice).sendMessage(contains("come from each side's forces"));
-    verify(alice).sendMessage(contains("/battle lives front <side> set <lives>"));
+    Said.part(alice, "come from each side's forces");
+    Said.part(alice, "/battle lives front <side> set <lives>");
   }
 
   @ParameterizedTest
@@ -848,8 +849,8 @@ class BattleCommandsCoverageTest {
     assertTrue(run("battle", operation, "front"));
     var corner = operation.endsWith("min") ? battle.getContestArea().getMin() : battle.getContestArea().getMax();
     assertEquals(position, corner.toBukkitLocation());
-    verify(alice).sendMessage("§aContest area " + (operation.endsWith("min") ? "min" : "max") + " set!");
-    verify(alice).sendMessage("§eWarning: battle type is not siege");
+    Said.told(alice, "Contest area " + (operation.endsWith("min") ? "min" : "max") + " set!");
+    Said.told(alice, "Warning: battle type is not siege");
     persistence.verify(() -> BattlePersistenceService.persistBattle(battle));
   }
 
@@ -861,7 +862,7 @@ class BattleCommandsCoverageTest {
     assertTrue(run("battle", operation, "front", value));
     assertEquals(0, battle.getContestDurationSeconds());
     assertNull(battle.getDefenderLives());
-    verify(alice).sendMessage(contains("must be at least 1"));
+    Said.part(alice, "must be at least 1");
     persistence.verifyNoInteractions();
   }
 
@@ -871,21 +872,21 @@ class BattleCommandsCoverageTest {
     Battle siege = battle("siege", BattleType.SIEGE);
     assertTrue(run("battle", "setcontestduration", "siege", "175"));
     assertEquals(175, siege.getContestDurationSeconds());
-    verify(alice).sendMessage("§aContest duration set to 175s");
+    Said.told(alice, "Contest duration set to 175s");
     Battle raid = battle("raid", BattleType.RAID);
     assertTrue(run("battle", "setdefenderlives", "raid", "12"));
     assertEquals(12, raid.getDefenderLives());
-    verify(alice).sendMessage("§aDefender lives set to 12");
+    Said.told(alice, "Defender lives set to 12");
     assertTrue(run("battle", "setraidtarget", "raid"));
     assertEquals(alice.getLocation(), raid.getRaidTarget().getLocation().toBukkitLocation());
-    verify(alice).sendMessage("§aRaid target set!");
+    Said.told(alice, "Raid target set!");
     persistence.verify(() -> BattlePersistenceService.persistBattle(siege));
     persistence.verify(() -> BattlePersistenceService.persistBattle(raid), times(2));
-    verify(alice, never()).sendMessage(startsWith("§eWarning:"));
+    Said.parts(0, alice, "Warning:");
     assertTrue(run("battle", "setraidtarget", "siege"));
-    verify(alice).sendMessage("§eWarning: battle type is not raid");
+    Said.told(alice, "Warning: battle type is not raid");
     assertFalse(run("battle", "edit"));
-    verify(alice).sendMessage(contains("Error with command format"));
+    Said.part(alice, "Error with command format");
   }
 
 }

@@ -101,10 +101,6 @@ public final class CampaignUiCopy {
 		return "§c" + NAVY_BLOCKADE;
 	}
 
-	public static String navalAutoLossLeaderPing() {
-		return "§cBerth a naval vehicle at a committed port before the naval battle or you will auto-lose.";
-	}
-
 	public static String navalAutoLossBroadcast() {
 		return "§eThe side on the offensive had no berthed navy at a committed port. §7The other side wins the naval slot.";
 	}

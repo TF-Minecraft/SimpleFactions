@@ -4,6 +4,7 @@ import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
 import net.tfminecraft.simplefactions.SimpleFactions;
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.war.battle.campaign.CampaignBattleJoinService;
 import net.tfminecraft.simplefactions.war.battle.campaign.CampaignBattleJoinService.CampaignBattleContext;
 import net.tfminecraft.simplefactions.war.battle.engine.core.Battle;
@@ -17,8 +18,7 @@ import net.tfminecraft.simplefactions.war.core.War;
 import net.tfminecraft.vehicleframework.VehicleFramework;
 
 public final class WarbandVehicleRules {
-	public static final String JOIN_BLOCKED_MOUNTED =
-			"You cannot join a warband while mounted on a vehicle.";
+	public static final Reply JOIN_BLOCKED_MOUNTED = Reply.of("warband.join.on-vehicle");
 	public static final String VEHICLE_BLOCKED_PRE_BATTLE =
 			"You cannot use vehicles while signed up for a battle that has not started yet.";
 
@@ -41,7 +41,7 @@ public final class WarbandVehicleRules {
 		return player.isInsideVehicle();
 	}
 
-	public static String joinBlockedReason(Player player) {
+	public static Reply joinBlockedReason(Player player) {
 		if (isMountedOnVehicle(player)) {
 			return JOIN_BLOCKED_MOUNTED;
 		}

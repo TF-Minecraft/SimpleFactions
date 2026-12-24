@@ -7,12 +7,14 @@ import org.bukkit.Sound;
 import org.bukkit.entity.Player;
 
 import net.tfminecraft.simplefactions.Cache;
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.war.battle.engine.capture.CapturePoint;
 import net.tfminecraft.simplefactions.war.battle.engine.core.Battle;
 import net.tfminecraft.simplefactions.war.battle.engine.core.BattleEndSupport;
 import net.tfminecraft.simplefactions.war.battle.engine.core.BattleSide;
 import net.tfminecraft.simplefactions.war.battle.enums.BattleEndReason;
 import net.tfminecraft.simplefactions.war.battle.enums.BattleType;
+import net.tfminecraft.tlibs.feedback.Message;
 
 /**
  * Field battles with capture points can be won by control. The side holding more points
@@ -146,8 +148,8 @@ public final class FieldControlService {
 	}
 
 	/** Sidebar lines for one player, top line first; empty when control is not in play. */
-	public static List<String> scoreboardLines(Battle battle, BattleSide viewer) {
-		List<String> lines = new ArrayList<>();
+	public static List<Reply> scoreboardLines(Battle battle, BattleSide viewer) {
+		List<Reply> lines = new ArrayList<>();
 		if (!isActive(battle)) {
 			return lines;
 		}
@@ -163,32 +165,35 @@ public final class FieldControlService {
 			if (side == null) {
 				continue;
 			}
-			String label;
+			int control = (int) Math.floor(battle.getControl(side.getId()));
+			Object gaining = lead != null && isSameSide(side, lead.side()) ? Reply.of("battle.sidebar.gaining") : "";
 			if (viewer == null) {
-				label = "§e" + side.getId() + " control";
+				lines.add(Reply.of("battle.sidebar.control-side", "side", side.getId(),
+						"control", control, "target", target, "gaining", gaining));
 			} else if (isSameSide(side, viewer)) {
-				label = "§aFriendly control";
+				lines.add(Reply.of("battle.sidebar.control-friendly",
+						"control", control, "target", target, "gaining", gaining));
+			} else if (enemies > 1) {
+				lines.add(Reply.of("battle.sidebar.control-enemy-side", "side", side.getId(),
+						"control", control, "target", target, "gaining", gaining));
 			} else {
-				label = enemies > 1 ? "§cEnemy control (" + side.getId() + ")" : "§cEnemy control";
+				lines.add(Reply.of("battle.sidebar.control-enemy",
+						"control", control, "target", target, "gaining", gaining));
 			}
-			String gaining = lead != null && isSameSide(side, lead.side()) ? " §e▲" : "";
-			lines.add(label + "§f: " + (int) Math.floor(battle.getControl(side.getId())) + "/" + target + gaining);
 		}
 		return lines;
 	}
 
-	static String milestoneMessage(boolean friendly, double milestone) {
+	static Reply milestoneMessage(boolean friendly, double milestone) {
 		int percent = (int) Math.round(milestone * 100);
-		return friendly
-				? "§aYour side has §e" + percent + "%§a of the control needed to win the battle."
-				: "§cThe enemy has §e" + percent + "%§c of the control needed to win the battle. Retake the points!";
+		return Reply.of(friendly ? "battle.control.friendly" : "battle.control.enemy", "percent", percent);
 	}
 
-	// Keep the legacy text representation used by the other battle messages.
-	@SuppressWarnings("deprecation")
 	private static void announce(Battle battle, BattleSide side, double milestone) {
+		Message friendly = milestoneMessage(true, milestone).message();
+		Message enemy = milestoneMessage(false, milestone).message();
 		for (Player player : battle.getAllParticipants()) {
-			player.sendMessage(milestoneMessage(side.hasPlayer(player), milestone));
+			(side.hasPlayer(player) ? friendly : enemy).send(player);
 			player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_BELL, 1f, 1f);
 		}
 	}

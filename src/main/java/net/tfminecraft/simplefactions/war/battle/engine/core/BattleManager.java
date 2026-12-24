@@ -27,6 +27,8 @@ import org.bukkit.scheduler.BukkitRunnable;
 import net.tfminecraft.vehicleframework.events.VFExplosionEvent;
 import net.tfminecraft.simplefactions.SimpleFactions;
 import net.tfminecraft.simplefactions.managers.WarManager;
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.war.core.War;
 import net.tfminecraft.simplefactions.war.battle.enums.BattleEndReason;
 import net.tfminecraft.simplefactions.war.battle.enums.BattleType;
@@ -230,7 +232,7 @@ public class BattleManager implements Listener{
 					this.cancel();
 					return;
 				}
-				p.sendTitle(" ", "§eTeleporting... §a"+i+"s", 0, 30, 0);
+				Texts.subtitle(p, Texts.part("battle.live.teleporting", "seconds", i), 30);
 				i--;
 			}
 		}.runTaskTimer(SimpleFactions.plugin, 0L, 20L);
@@ -413,7 +415,7 @@ public class BattleManager implements Listener{
 		if (editor && !net.tfminecraft.simplefactions.war.battle.ui.BattlePermissions.isAdmin(p)) {
 			currentBattle.remove(p);
 			currentSideEdit.remove(p);
-			p.sendMessage("§cYou no longer have permission to edit battles.");
+			Texts.send(p, "battle.admin.editor-no-access");
 			return;
 		}
 		if(e.getView().getTitle().equalsIgnoreCase("§7Battle View")) {
@@ -423,10 +425,10 @@ public class BattleManager implements Listener{
 			e.setCancelled(true);
 			if(e.getSlot() == BattleInventoryManager.ALL_VEHICLES_SLOT && b.getWarId() != null) {
 				if(e.getClick() != org.bukkit.event.inventory.ClickType.RIGHT) {
-					p.sendMessage("§eRight-click the button to confirm. §7Hover it to see what it does.");
+					Texts.send(p, "battle.admin.right-click");
 					return;
 				}
-				p.sendMessage(BattleStaffService.setAllVehiclesUsable(b, !b.isAllVehiclesUsable(), p.getName()).message());
+				BattleStaffService.setAllVehiclesUsable(b, !b.isAllVehiclesUsable(), p.getName()).message().send(p);
 				p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BIT, 1f, 1f);
 				inv.updateView(p, b, e.getClickedInventory());
 				return;
@@ -437,19 +439,19 @@ public class BattleManager implements Listener{
 			}
 			if(b.hasStarted() && e.getSlot() >= 18 && e.getSlot() <= 20
 					&& e.getClick() != org.bukkit.event.inventory.ClickType.RIGHT) {
-				p.sendMessage("§eRight-click the button to confirm. §7Hover it to see what it does.");
+				Texts.send(p, "battle.admin.right-click");
 				return;
 			}
 			if(b.hasStarted() && (e.getSlot() == 19 || e.getSlot() == 20)) {
 				BattleStaffService.Result result = e.getSlot() == 19
 						? BattleStaffService.restart(b, p.getName())
 						: BattleStaffService.abort(b, p.getName());
-				p.sendMessage(result.ok() ? result.message() : "§c" + result.message());
+				result.message().send(p);
 				inv.updateView(p, b, e.getClickedInventory());
 				return;
 			}
 			if(b.hasStarted() && e.getSlot() != 18) {
-				p.sendMessage("§cCannot edit a battle while it has started");
+				Texts.send(p, "battle.admin.editor-running");
 				p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
 				return;
 			}
@@ -545,15 +547,15 @@ public class BattleManager implements Listener{
 					if (b.getWarId() != null) {
 						currentBattle.remove(p);
 						p.closeInventory();
-						p.sendMessage("§aBattle ended.");
+						Texts.send(p, "battle.admin.ended");
 					} else {
 						BattlePersistenceService.persistBattle(b);
 						inv.updateView(p, b, e.getClickedInventory());
 					}
 				} else {
-					String startError = b.start();
+					Reply startError = b.start();
 					if (startError != null) {
-						p.sendMessage("§c" + startError);
+						Texts.send(p, "battle.admin.not-started", "reason", startError.plain());
 						p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
 						return;
 					}
@@ -569,8 +571,7 @@ public class BattleManager implements Listener{
 				}
 			} else if(e.getSlot() == 22) {
 				if (b.getWarId() != null) {
-					p.sendMessage("§cCampaign battles cannot be deleted from the battle editor.");
-					p.sendMessage("§7Reset setup with §e/war admin schedule " + b.getWarId() + " battledelete§7.");
+					Texts.send(p, "battle.admin.delete-campaign", "war", b.getWarId());
 					p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
 					return;
 				}
@@ -579,7 +580,7 @@ public class BattleManager implements Listener{
 				currentBattle.remove(p);
 				currentSideEdit.remove(p);
 				p.closeInventory();
-				p.sendMessage("§aManual battle deleted.");
+				Texts.send(p, "battle.admin.deleted", "battle", b.getId());
 				p.playSound(p.getLocation(), Sound.ENTITY_ITEM_BREAK, 1f, 1f);
 			} else if(e.getSlot() == 23) {
 				if (b.isCapturePointsEnabled()) {
@@ -608,7 +609,7 @@ public class BattleManager implements Listener{
 				return;
 			}
 			if(b.hasStarted()) {
-				p.sendMessage("§cCannot edit a battle while it has started");
+				Texts.send(p, "battle.admin.editor-running");
 				p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
 				return;
 			}
@@ -635,26 +636,26 @@ public class BattleManager implements Listener{
 				return;
 			}
 			if(b.hasStarted()) {
-				p.sendMessage("§cCannot edit a battle while it has started");
+				Texts.send(p, "battle.admin.editor-running");
 				p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
 				return;
 			}
 			if(e.getSlot() == 10) {
 				BattleSideSetupService.setSpawn(b, side, p.getLocation());
 				BattlePersistenceService.persistBattle(b);
-				p.sendMessage("§aSide §e" + side.getId() + " §aspawn set!");
+				Texts.send(p, "battle.admin.spawn-set", "side", side.getId());
 				p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BIT, 1f, 1f);
 				inv.updateSideEditView(p, b, side, e.getClickedInventory());
 			} else if(e.getSlot() == 12) {
 				BattleSideSetupService.setJail(b, side, p.getLocation());
 				BattlePersistenceService.persistBattle(b);
-				p.sendMessage("§aSide §e" + side.getId() + " §ajail set!");
+				Texts.send(p, "battle.admin.jail-set", "side", side.getId());
 				p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BIT, 1f, 1f);
 				inv.updateSideEditView(p, b, side, e.getClickedInventory());
 			} else if(e.getSlot() == 14 && b.isCapturePointsEnabled()) {
 				CapturePoint point = BattleSideSetupService.addCapturePoint(b, side, p.getLocation());
 				BattlePersistenceService.persistBattle(b);
-				p.sendMessage("§aPoint §e" + point.getId() + " §acreated!");
+				Texts.send(p, "battle.admin.point-created", "point", point.getId());
 				p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BIT, 1f, 1f);
 				inv.updateSideEditView(p, b, side, e.getClickedInventory());
 			} else if (e.getSlot() == BattleInventoryManager.SIDE_EDIT_LIVES_SLOT) {
@@ -663,11 +664,11 @@ public class BattleManager implements Listener{
 					int next = BattleInventoryManager.cycleDefenderLives(current);
 					BattleSideSetupService.setSideLives(b, side, next);
 					BattlePersistenceService.persistBattle(b);
-					p.sendMessage("§aSide lives set to §e" + next);
+					Texts.send(p, "battle.admin.side-lives-set", "lives", next);
 					p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BIT, 1f, 1f);
 					inv.updateSideEditView(p, b, side, e.getClickedInventory());
 				} catch (IllegalArgumentException | IllegalStateException ex) {
-					p.sendMessage("§c" + ex.getMessage());
+					Texts.send(p, "battle.admin.failed", "reason", ex.getMessage());
 					p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
 				}
 			}
@@ -681,7 +682,7 @@ public class BattleManager implements Listener{
 				return;
 			}
 			if (b.hasStarted()) {
-				p.sendMessage("§cCannot edit capture points while the battle has started");
+				Texts.send(p, "battle.admin.editor-points-running");
 				p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
 				return;
 			}
@@ -695,7 +696,7 @@ public class BattleManager implements Listener{
 			}
 			if (BattleCapturePoints.removePoint(b, point)) {
 				BattlePersistenceService.persistBattle(b);
-				p.sendMessage("§aDeleted capture point §e" + pointId);
+				Texts.send(p, "battle.admin.point-deleted", "point", pointId);
 				p.playSound(p.getLocation(), Sound.ENTITY_ITEM_BREAK, 1f, 1f);
 				inv.pointView(p, b);
 			}
@@ -714,13 +715,13 @@ public class BattleManager implements Listener{
 			if(e.getSlot() == 0) {
 				BattleContestSetup.setContestMin(b, p.getLocation());
 				BattlePersistenceService.persistBattle(b);
-				p.sendMessage("§aContest area min set!");
+				Texts.send(p, "battle.admin.contest-min-set");
 				p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BIT, 1f, 1f);
 				inv.contestView(p, b);
 			} else if(e.getSlot() == 1) {
 				BattleContestSetup.setContestMax(b, p.getLocation());
 				BattlePersistenceService.persistBattle(b);
-				p.sendMessage("§aContest area max set!");
+				Texts.send(p, "battle.admin.contest-max-set");
 				p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BIT, 1f, 1f);
 				inv.contestView(p, b);
 			} else if(e.getSlot() == 2) {
@@ -749,7 +750,7 @@ public class BattleManager implements Listener{
 				return;
 			}
 			if(b.hasStarted()) {
-				p.sendMessage("§cCannot edit a battle while it has started");
+				Texts.send(p, "battle.admin.editor-running");
 				p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
 				return;
 			}
@@ -759,16 +760,16 @@ public class BattleManager implements Listener{
 			try {
 				if (BattleInventoryManager.TEMPLATE_NONE_ID.equals(templateId)) {
 					BattleFactory.resetToBase(b);
-					p.sendMessage("§aReset to base");
+					Texts.send(p, "battle.admin.template-reset");
 				} else {
 					BattleFactory.applyTemplate(b, templateId);
-					p.sendMessage("§aTemplate set to §e" + templateId);
+					Texts.send(p, "battle.admin.template-set", "template", templateId);
 				}
 				p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BIT, 1f, 1f);
 				inv.battleView(p, b);
 				BattlePersistenceService.persistBattle(b);
 			} catch (IllegalArgumentException | IllegalStateException ex) {
-				p.sendMessage("§c" + ex.getMessage());
+				Texts.send(p, "battle.admin.failed", "reason", ex.getMessage());
 				p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
 			}
 		} else if(e.getView().getTitle().equalsIgnoreCase("§7Battle List")) {
@@ -791,7 +792,7 @@ public class BattleManager implements Listener{
 				spawnTeleport(p, point);
 				p.closeInventory();
 			} else {
-				p.sendMessage("§cPoint not controlled");
+				Texts.send(p, "battle.point-not-controlled");
 				p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
 				return;
 			}
@@ -805,12 +806,12 @@ public class BattleManager implements Listener{
 				if(!currentBattle.containsKey(p)) return;
 				Battle b = currentBattle.get(p);
 				if(b.hasStarted()) {
-					p.sendMessage("§cBattle has started");
+					Texts.send(p, "battle.join.started");
 					p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
 					return;
 				}
 				if(b.isLocked()) {
-					p.sendMessage("§cBattle is locked");
+					Texts.send(p, "battle.join.locked");
 					p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
 					return;
 				}
@@ -820,17 +821,17 @@ public class BattleManager implements Listener{
 				if(s == null) return;
 				if(s.hasPlayer(p)) {
 					s.removeBand(WarbandManager.getByLeader(p));
-					p.sendMessage("§cLeft "+s.getId()+" in the battle "+b.getId());
+					Texts.send(p, "battle.left", "side", s.getId(), "battle", b.getId());
 					p.closeInventory();
 					return;
 				}
-				String joinError = BattleJoinService.join(p, b, s.getId());
+				Reply joinError = BattleJoinService.join(p, b, s.getId());
 				if (joinError != null) {
-					p.sendMessage("§c" + joinError);
+					joinError.send(p);
 					p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
 					return;
 				}
-				p.sendMessage("§aJoined "+s.getId()+" in the battle "+b.getId());
+				Texts.send(p, "battle.joined", "side", s.getId(), "battle", b.getId());
 				p.closeInventory();
 			}
 		}

@@ -5,6 +5,7 @@ import java.time.LocalDate;
 import java.util.Optional;
 
 import net.tfminecraft.simplefactions.Cache;
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.war.battle.engine.core.Battle;
 import net.tfminecraft.simplefactions.war.battle.engine.core.BattleManager;
 import net.tfminecraft.simplefactions.war.battle.engine.core.BattlePlacementValidator;
@@ -33,9 +34,9 @@ public final class CampaignScheduleCountdown {
 			if (scheduledAt != null) {
 				if (!now.isBefore(scheduledAt) && (battle == null || !battle.hasStarted())) {
 					if (battle != null) {
-						String startError = BattlePlacementValidator.validateForStart(battle);
+						Reply startError = BattlePlacementValidator.validateForStart(battle);
 						if (startError != null) {
-							return Optional.of("Cannot start: " + startError);
+							return Optional.of("Cannot start: " + startError.plain());
 						}
 					}
 				}

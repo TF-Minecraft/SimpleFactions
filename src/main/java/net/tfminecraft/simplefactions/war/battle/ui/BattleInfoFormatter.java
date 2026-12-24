@@ -8,6 +8,8 @@ import java.util.Locale;
 import java.util.Map;
 
 import net.tfminecraft.simplefactions.Cache;
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.war.battle.engine.capture.CapturePoint;
 import net.tfminecraft.simplefactions.war.battle.engine.core.Battle;
 import net.tfminecraft.simplefactions.war.battle.engine.core.BattleSide;
@@ -19,19 +21,25 @@ import net.tfminecraft.simplefactions.war.battle.warband.Warband;
 public final class BattleInfoFormatter {
 	private BattleInfoFormatter() {}
 
-	public static List<String> lines(Battle battle, Instant now) {
-		List<String> lines = new ArrayList<>();
+	public static List<Reply> lines(Battle battle, Instant now) {
+		List<Reply> lines = new ArrayList<>();
 		String type = battle.getBattleType() == null ? "battle" : battle.getBattleType().name().toLowerCase(Locale.ROOT);
-		lines.add("§6Battle §e" + battle.getDisplayName() + " §7(" + battle.getId() + ", " + type
-				+ (battle.getWarId() == null ? "" : ", war " + battle.getWarId())
-				+ (battle.getProvinceId() == null ? "" : ", province " + battle.getProvinceId()) + ")");
-		lines.add("§7State: " + state(battle, now));
+		List<String> details = new ArrayList<>(List.of(battle.getId(), type));
+		if (battle.getWarId() != null) {
+			details.add(Texts.word("battle.admin.info.war", "id", battle.getWarId()));
+		}
+		if (battle.getProvinceId() != null) {
+			details.add(Texts.word("battle.admin.info.province", "id", battle.getProvinceId()));
+		}
+		lines.add(Reply.of("battle.admin.info.heading", "battle", Texts.name(battle.getDisplayName()),
+				"details", String.join(", ", details)));
+		lines.add(state(battle, now));
 		String timeLeft = timeLeft(battle, now);
 		if (timeLeft != null) {
-			lines.add("§7Time cap in: §e" + timeLeft);
+			lines.add(Reply.of("battle.admin.info.time-cap", "time", timeLeft));
 		}
 		if (battle.hasStarted() && battle.getBattleType() == BattleType.SIEGE) {
-			lines.add("§7Siege hold timer: §e" + battle.getContestHoldRemainingSeconds() + "s");
+			lines.add(Reply.of("battle.admin.info.siege", "seconds", battle.getContestHoldRemainingSeconds()));
 		}
 		Map<String, Integer> casualties = BattleCasualtyLedger.getSideCasualties(battle);
 		for (BattleSide side : battle.getSides()) {
@@ -39,26 +47,27 @@ public final class BattleInfoFormatter {
 			for (Warband band : side.getBands()) {
 				online += band.getPlayers().size();
 			}
-			String max = side.getMaxLives() > 0 ? "§7/§e" + side.getMaxLives() : "";
-			lines.add("§f" + side.getId() + "§7: §e" + side.getLives() + max + " §7lives, §e"
-					+ online + "§7/§e" + side.getAllParticipants() + " §7online, §e"
-					+ casualties.getOrDefault(side.getId().toLowerCase(Locale.ROOT), 0) + " §7casualties");
+			String max = side.getMaxLives() > 0 ? "/" + side.getMaxLives() : "";
+			lines.add(Reply.of("battle.admin.info.side", "side", side.getId(), "lives", side.getLives() + max,
+					"online", online, "members", side.getAllParticipants(),
+					"casualties", casualties.getOrDefault(side.getId().toLowerCase(Locale.ROOT), 0)));
 		}
 		for (CapturePoint point : battle.getPoints()) {
 			BattleSide controller = point.getController();
-			lines.add("§7Point §f" + point.getId() + "§7: " + (controller == null ? "§8nobody"
-					: "§e" + controller.getId() + " §7" + point.getCaptureProgress() + "%"));
+			lines.add(controller == null ? Reply.of("battle.admin.info.point-free", "point", point.getId())
+					: Reply.of("battle.admin.info.point", "point", point.getId(), "side", controller.getId(),
+							"progress", point.getCaptureProgress()));
 		}
 		return lines;
 	}
 
-	private static String state(Battle battle, Instant now) {
+	private static Reply state(Battle battle, Instant now) {
 		if (battle.hasStarted()) {
 			Instant started = battle.getStartedAt();
-			return started == null ? "§arunning"
-					: "§arunning for " + minutes(Duration.between(started, now));
+			return started == null ? Reply.of("battle.admin.info.running")
+					: Reply.of("battle.admin.info.running-for", "time", minutes(Duration.between(started, now)));
 		}
-		return battle.isStaffHold() ? "§con hold by staff" : "§enot started";
+		return Reply.of(battle.isStaffHold() ? "battle.admin.info.on-hold" : "battle.admin.info.not-started");
 	}
 
 	private static String timeLeft(Battle battle, Instant now) {

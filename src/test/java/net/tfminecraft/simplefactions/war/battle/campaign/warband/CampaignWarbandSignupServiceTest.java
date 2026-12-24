@@ -30,6 +30,7 @@ import net.tfminecraft.simplefactions.Cache;
 import net.tfminecraft.simplefactions.managers.FactionManager;
 import net.tfminecraft.simplefactions.managers.WarManager;
 import net.tfminecraft.simplefactions.objects.Faction;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.war.core.WarDevMode;
 import net.tfminecraft.simplefactions.war.battle.campaign.CampaignBattleJoinService;
 import net.tfminecraft.simplefactions.war.battle.engine.core.Battle;
@@ -129,8 +130,7 @@ class CampaignWarbandSignupServiceTest {
 			pool.when(() -> BattleForces.build(eq(war), org.mockito.ArgumentMatchers.any(), eq(war.getAttackers()), org.mockito.ArgumentMatchers.any(), org.mockito.ArgumentMatchers.any()))
 					.thenReturn(TestForces.regiments(5));
 
-			assertEquals("§cCampaign warband signup opens after the raid window, at 20:00.",
-					CampaignWarbandSignupService.signupMember(
+			Said.refusal("Campaign warband signup opens after the raid window, at 20:00.", CampaignWarbandSignupService.signupMember(
 							aliceId, "Alice", shell, attacker, null, raidCall));
 			assertFalse(shell.hasMember(aliceId));
 		}
@@ -142,14 +142,13 @@ class CampaignWarbandSignupServiceTest {
 		Instant dayBefore = BattleWindowService.atScheduleHour(BATTLE_DAY.minusDays(1), 21);
 		Instant dayAfter = BattleWindowService.atScheduleHour(BATTLE_DAY.plusDays(1), 12);
 		Instant raidHour = BattleWindowService.atScheduleHour(BATTLE_DAY, 19);
-		assertEquals("§cCampaign warband signup opens on the battle day, 2026-08-21, at 20:00.",
-				CampaignWarbandSignupService.signupClosedReason(war, dayBefore));
+		Said.refusal("Campaign warband signup opens on the battle day, 2026-08-21, at 20:00.", CampaignWarbandSignupService.signupClosedReason(war, dayBefore));
 		assertEquals("§cSignup opens 2026-08-21 at 20:00", CampaignWarbandSignupService.signupClosedLore(war, dayBefore));
-		assertTrue(CampaignWarbandSignupService.signupClosedReason(war, dayAfter).contains("(2026-08-21) has passed"));
+		assertTrue(Said.text(CampaignWarbandSignupService.signupClosedReason(war, dayAfter)).contains("(2026-08-21) has passed"));
 		assertEquals("§cSignup closed: the battle day has passed", CampaignWarbandSignupService.signupClosedLore(war, dayAfter));
 		assertEquals("§cSignup opens at 20:00", CampaignWarbandSignupService.signupClosedLore(war, raidHour));
 		war.setBattleDay(null);
-		assertTrue(CampaignWarbandSignupService.signupClosedReason(war, dayBefore).contains("battle vote is still open"));
+		assertTrue(Said.text(CampaignWarbandSignupService.signupClosedReason(war, dayBefore)).contains("battle vote is still open"));
 		assertEquals("§cSignup closed: no battle day yet", CampaignWarbandSignupService.signupClosedLore(war, dayBefore));
 	}
 
@@ -174,7 +173,7 @@ class CampaignWarbandSignupServiceTest {
 
 			battle.setStarted(true);
 			CampaignWarbandLeaveBlock.block(battle.getId(), shell.getId(), aliceId);
-			assertEquals("You cannot rejoin this warband for this battle", CampaignBattleJoinService
+			Said.refusal("You cannot rejoin this warband for this battle", CampaignBattleJoinService
 					.validateWarbandMemberJoin(war, battle, BattleTemplate.ATTACKER_SIDE, shell, "Alice", aliceId));
 			assertNull(CampaignBattleJoinService.validateWarbandMemberJoin(
 					war, battle, BattleTemplate.ATTACKER_SIDE, shell, "Alice", aliceId, true));
@@ -201,7 +200,7 @@ class CampaignWarbandSignupServiceTest {
 			factions.when(() -> FactionManager.getByMember("Alice")).thenReturn(attacker);
 			wars.when(() -> WarManager.getById(1)).thenReturn(war);
 			Cache.warBattleMinSideLives = 0;
-			assertTrue(CampaignWarbandSignupService.signupMember(aliceId, "Alice", shell, attacker, null, signupHour)
+			assertTrue(Said.text(CampaignWarbandSignupService.signupMember(aliceId, "Alice", shell, attacker, null, signupHour))
 					.startsWith("Cannot join: side roster is full"));
 			assertNull(CampaignWarbandSignupService.staffSignupMember(aliceId, "Alice", shell, attacker, null));
 		}
@@ -224,8 +223,7 @@ class CampaignWarbandSignupServiceTest {
 			wars.when(() -> WarManager.getById(1)).thenReturn(war);
 			battle.setStarted(true);
 			CampaignWarbandLeaveBlock.block(battle.getId(), shell.getId(), bobId);
-			assertEquals("You cannot rejoin this warband for this battle",
-					CampaignWarbandSignupService.signupMember(bobId, "Bob", shell, attacker, null, signupHour));
+			Said.refusal("You cannot rejoin this warband for this battle", CampaignWarbandSignupService.signupMember(bobId, "Bob", shell, attacker, null, signupHour));
 			assertNull(CampaignWarbandSignupService.staffSignupMember(bobId, "Bob", shell, attacker, null));
 			assertTrue(shell.hasMember(bobId));
 		} finally {
@@ -242,8 +240,7 @@ class CampaignWarbandSignupServiceTest {
 				MockedStatic<WarManager> wars = mockStatic(WarManager.class)) {
 			wars.when(() -> WarManager.getById(1)).thenReturn(war);
 			assertNull(WarbandManager.getByMemberId(outsider));
-			assertEquals("You must be in a faction to join this campaign battle",
-					CampaignWarbandSignupService.signupMember(outsider, "Outsider", shell, null, null,
+			Said.refusal("You must be in a faction to join this campaign battle", CampaignWarbandSignupService.signupMember(outsider, "Outsider", shell, null, null,
 							BattleWindowService.atScheduleHour(BATTLE_DAY, 20)));
 			assertEquals(0, shell.getMemberCount());
 			assertTrue(shell.isPendingLeader());

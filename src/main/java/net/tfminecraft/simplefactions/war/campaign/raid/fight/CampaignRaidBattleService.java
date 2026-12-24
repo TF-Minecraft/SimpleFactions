@@ -34,6 +34,7 @@ import net.tfminecraft.simplefactions.war.core.War;
 import net.tfminecraft.simplefactions.installation.Installation;
 import net.tfminecraft.simplefactions.war.campaign.raid.CampaignRaidEligibilityService;
 import net.tfminecraft.simplefactions.installation.InstallationSpawnService;
+import net.tfminecraft.simplefactions.messages.Reply;
 
 public final class CampaignRaidBattleService {
 	private CampaignRaidBattleService() {}
@@ -209,7 +210,7 @@ public final class CampaignRaidBattleService {
 	}
 
 	private static void joinWarband(Warband warband, Battle battle, String sideId) {
-		String error = BattleJoinService.join(warband, battle, sideId);
+		Reply error = BattleJoinService.join(warband, battle, sideId);
 		if (error != null) {
 			BattleSide side = battle.getSideById(sideId);
 			if (side != null && !side.getBands().contains(warband)) {

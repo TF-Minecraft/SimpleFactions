@@ -239,11 +239,8 @@ class RaidRuntimeBoundaryCoverageTest {
     Set<UUID> before = Set.copyOf(band.getMemberIds());
     assertFalse(CampaignWarbandSignupService.isSignupOpen(null, rig.now()));
     assertFalse(CampaignWarbandSignupService.isSignupOpen(rig.war, null));
-    assertEquals(
-        "Invalid warband signup", CampaignWarbandSignupService.signup(null, band, rig.attacker));
-    assertEquals(
-        "Invalid warband signup",
-        CampaignWarbandSignupService.signupMember(null, "Alice", band, rig.attacker));
+    Said.refusal("Invalid warband signup", CampaignWarbandSignupService.signup(null, band, rig.attacker));
+    Said.refusal("Invalid warband signup", CampaignWarbandSignupService.signupMember(null, "Alice", band, rig.attacker));
     when(rig.alice.isInsideVehicle()).thenReturn(true);
     assertEquals(
         WarbandVehicleRules.JOIN_BLOCKED_MOUNTED,
@@ -273,11 +270,12 @@ class RaidRuntimeBoundaryCoverageTest {
     if (missing.equals("offline_leader")) when(rig.alice.isOnline()).thenReturn(false);
     Instant now = missing.equals("other_day") ? rig.now().plus(Duration.ofDays(1)) : rig.now();
     clearInvocations(rig.alice, rig.bob);
+    Said.clear();
     CampaignNavalAutoLossReminderService.processReminders(
         missing.equals("missing_war") ? null : rig.war,
         missing.equals("missing_time") ? null : now);
-    verify(rig.alice, never()).sendMessage(CampaignUiCopy.navalAutoLossLeaderPing());
-    verify(rig.bob, never()).sendMessage(CampaignUiCopy.navalAutoLossLeaderPing());
+    Said.nothing(rig.alice);
+    Said.nothing(rig.bob);
   }
 
   private CampaignRaid muster() {

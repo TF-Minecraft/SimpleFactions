@@ -12,11 +12,11 @@ import java.util.function.ToDoubleFunction;
 
 import org.bukkit.entity.Player;
 
-import net.kyori.adventure.text.event.ClickEvent;
-import net.kyori.adventure.text.event.HoverEvent;
-import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.tfminecraft.simplefactions.identity.Members;
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.war.battle.ui.BattlePermissions;
+import net.tfminecraft.tlibs.feedback.Message;
 
 /**
  * The {@code /battle stats} command, the one-line notice when a battle ends, the staff
@@ -33,7 +33,7 @@ public final class BattleStatsView {
 	public static void command(Player player, String[] args) {
 		boolean staff = BattlePermissions.isAdmin(player);
 		if (Members.key(player) == null && !staff) {
-			player.sendMessage("§cChoose a character to see your battle stats.");
+			Texts.send(player, "battle.stats.no-character");
 			return;
 		}
 		if (args.length >= 2 && args[1].equalsIgnoreCase("war")) {
@@ -47,7 +47,7 @@ public final class BattleStatsView {
 		if (args.length >= 2 && !args[1].matches("[0-9]{1,6}")) {
 			BattleRecord record = BattleStatsArchive.get(args[1].toLowerCase(Locale.ROOT));
 			if (record == null || (!staff && record.fighter(Members.key(player)) == null)) {
-				player.sendMessage("§cNo battle stats with that ID that you fought in.");
+				Texts.send(player, "battle.stats.unknown");
 			} else if (staff && args.length >= 3 && args[2].equalsIgnoreCase("table")) {
 				fighterTable(player, record);
 			} else {
@@ -60,14 +60,11 @@ public final class BattleStatsView {
 
 	/** One clickable line to every online fighter of a just-finished battle. */
 	static void announce(BattleRecord record) {
+		Message over = Texts.get("battle.stats.over", "battle", Texts.name(record.name), "id", record.id);
 		for (FighterStats fighter : record.fighters) {
 			Player player = Members.player(fighter.key);
 			if (player != null && player.isOnline()) {
-				player.sendMessage(LegacyComponentSerializer.legacySection()
-						.deserialize("§6⚔ §e" + record.name + " §6is over. §7Click here or use §e/battle stats §7to see how you did.")
-						.clickEvent(ClickEvent.runCommand("/battle stats " + record.id))
-						.hoverEvent(HoverEvent.showText(LegacyComponentSerializer.legacySection()
-								.deserialize("§7Open your stats for this battle"))));
+				over.send(player);
 			}
 		}
 	}
@@ -76,26 +73,36 @@ public final class BattleStatsView {
 	static void fighterTable(Player player, BattleRecord record) {
 		List<FighterStats> ranked = new ArrayList<>(record.fighters);
 		ranked.sort(Comparator.comparingInt((FighterStats f) -> f.kills).thenComparingDouble(f -> f.damage).reversed());
-		player.sendMessage("§6" + record.name + " §7— kills/assists/deaths/team kills, damage, healing, CC s, friendly dmg/CC, taken, blocked, logouts:");
+		Texts.send(player, "battle.admin.stats.heading", "battle", Texts.name(record.name));
 		for (FighterStats f : ranked) {
-			player.sendMessage(" §f" + f.name + " §7" + f.side + classSuffix(f) + " §e" + f.kills + "/" + f.assists + "/" + f.deaths
-					+ "/" + f.teamKills + " §f" + round(f.damage) + " §a" + round(f.healing) + " §b" + round(f.cc)
-					+ " §7ff " + round(f.friendlyDamage) + "/" + round(f.friendlyCc) + " taken " + round(f.damageTaken)
-					+ (f.blockedHits > 0 ? " §cblocked " + f.blockedHits : "") + (f.logouts > 0 ? " §7logouts " + f.logouts : ""));
+			Texts.send(player, "battle.admin.stats.fighter", "fighter", f.name, "side", f.side, "class", classSuffix(f),
+					"kills", f.kills, "assists", f.assists, "deaths", f.deaths, "team-kills", f.teamKills,
+					"damage", round(f.damage), "healing", round(f.healing), "cc", round(f.cc),
+					"friendly-damage", round(f.friendlyDamage), "friendly-cc", round(f.friendlyCc),
+					"taken", round(f.damageTaken),
+					"blocked", f.blockedHits > 0 ? Reply.of("battle.admin.stats.blocked", "count", f.blockedHits) : "",
+					"logouts", f.logouts > 0 ? Reply.of("battle.admin.stats.logouts", "count", f.logouts) : "");
 		}
-		for (String line : classShares(record)) {
-			player.sendMessage(line);
+		Texts.send(player, "battle.admin.stats.classes");
+		for (ClassShare share : shares(record)) {
+			Texts.send(player, "battle.admin.stats.class",
+					"class", share.name() == null ? Reply.of("battle.admin.stats.no-class") : share.name(),
+					"fighters", share.fighters(), "damage", share.damage(), "healing", share.healing(),
+					"kills", share.kills(), "all-kills", share.allKills());
 		}
 	}
 
-	/** Per class: fighters, share of damage, share of healing, kills. */
-	static List<String> classShares(BattleRecord record) {
+	/** What one class did in a battle; the name is null for fighters without a class. */
+	private record ClassShare(String name, int fighters, String damage, String healing, int kills, int allKills) {
+	}
+
+	private static List<ClassShare> shares(BattleRecord record) {
 		double damage = 0;
 		double healing = 0;
 		int kills = 0;
 		Map<String, double[]> byClass = new LinkedHashMap<>();
 		for (FighterStats f : record.fighters) {
-			double[] sums = byClass.computeIfAbsent(f.className == null ? "No class" : f.className, c -> new double[4]);
+			double[] sums = byClass.computeIfAbsent(f.className, c -> new double[4]);
 			sums[0]++;
 			sums[1] += f.damage;
 			sums[2] += f.healing;
@@ -104,12 +111,22 @@ public final class BattleStatsView {
 			healing += f.healing;
 			kills += f.kills;
 		}
-		List<String> lines = new ArrayList<>();
-		lines.add("§6Classes §7(fighters, damage share, healing share, kills):");
+		List<ClassShare> shares = new ArrayList<>();
 		for (Map.Entry<String, double[]> entry : byClass.entrySet()) {
 			double[] sums = entry.getValue();
-			lines.add(" §f" + entry.getKey() + " §7" + (int) sums[0] + " §e" + percent(sums[1], damage) + " §a"
-					+ percent(sums[2], healing) + " §7" + (int) sums[3] + "/" + kills);
+			shares.add(new ClassShare(entry.getKey(), (int) sums[0], percent(sums[1], damage), percent(sums[2], healing),
+					(int) sums[3], kills));
+		}
+		return shares;
+	}
+
+	/** For the menu, per class: fighters, share of damage, share of healing, kills. */
+	static List<String> classShares(BattleRecord record) {
+		List<String> lines = new ArrayList<>();
+		lines.add("§6Classes §7(fighters, damage share, healing share, kills):");
+		for (ClassShare share : shares(record)) {
+			lines.add(" §f" + (share.name() == null ? "No class" : share.name()) + " §7" + share.fighters()
+					+ " §e" + share.damage() + " §a" + share.healing() + " §7" + share.kills() + "/" + share.allKills());
 		}
 		return lines;
 	}

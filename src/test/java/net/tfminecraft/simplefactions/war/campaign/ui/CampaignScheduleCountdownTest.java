@@ -23,6 +23,7 @@ import org.mockito.MockedStatic;
 
 import net.tfminecraft.simplefactions.Cache;
 import net.tfminecraft.simplefactions.objects.Faction;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.war.battle.engine.core.Battle;
 import net.tfminecraft.simplefactions.war.battle.engine.core.BattleFactory;
 import net.tfminecraft.simplefactions.war.battle.engine.core.BattleManager;
@@ -110,7 +111,7 @@ class CampaignScheduleCountdownTest {
 			assertTrue(text.get().startsWith("Cannot start: "));
 			assertTrue(text.get().contains("spawn"));
 			assertTrue(BattlePlacementValidator.validate(battle).stream()
-					.anyMatch(error -> error.contains("contest area")));
+					.anyMatch(error -> Said.text(error).contains("contest area")));
 		});
 	}
 

@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.Locale;
 import net.tfminecraft.simplefactions.database.WarData;
 import net.tfminecraft.simplefactions.managers.WarManager;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.war.battle.engine.core.Battle;
 import net.tfminecraft.simplefactions.war.battle.engine.core.BattleEndSupport;
 import net.tfminecraft.simplefactions.war.battle.engine.core.BattleManager;
@@ -104,7 +105,7 @@ class RaidReviewRegressionTest {
     assertNull(WarbandManager.getByPlayer(outsider));
     assertEquals(writes, rig.writes.size());
     assertSame(raid, CampaignRaidService.getActive(restored));
-    verify(outsider, atLeastOnce()).sendMessage(contains("reserved"));
+    Said.refused(outsider, "This warband id is reserved for an active raid.");
   }
 
   @Test

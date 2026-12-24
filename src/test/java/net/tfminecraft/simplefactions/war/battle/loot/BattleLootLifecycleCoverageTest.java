@@ -10,6 +10,7 @@ import java.util.logging.Logger;
 import net.tfminecraft.simplefactions.Cache;
 import net.tfminecraft.simplefactions.SimpleFactions;
 import net.tfminecraft.simplefactions.testsupport.FactionDomainFixture;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.war.battle.engine.core.*;
 import net.tfminecraft.simplefactions.war.battle.enums.*;
 import net.tfminecraft.simplefactions.war.battle.events.*;
@@ -300,7 +301,7 @@ class BattleLootLifecycleCoverageTest {
       assertEquals(18, diamonds(p));
       assertEquals(15, count(p, Material.GOLD_INGOT));
       assertEquals(3, count(p, Material.GOLD_NUGGET));
-      verify(p).sendMessage("§6Battle spoils: §f18 Diamond§7, §f78 denars");
+      Said.told(p, "Battle spoils: 18 Diamond, 78 denars");
     }
   }
 
@@ -311,7 +312,7 @@ class BattleLootLifecycleCoverageTest {
     assertEquals(360, diamonds(alice));
     service.onBattleEnded(timed("unknown", null, bob.getUniqueId()));
     assertEquals(30, diamonds(bob));
-    verify(bob).sendMessage("§6Battle spoils: §f30 Diamond");
+    Said.told(bob, "Battle spoils: 30 Diamond");
   }
 
   @Test
@@ -323,7 +324,7 @@ class BattleLootLifecycleCoverageTest {
     Cache.battleLootTable = null;
     service.onBattleEnded(timed("missing", 600L, alice.getUniqueId()));
     verify(logger, times(1)).warning(contains("tables.? has no entries"));
-    verify(alice, never()).sendMessage(anyString());
+    Said.nothing(alice);
   }
 
   @Test
@@ -338,7 +339,7 @@ class BattleLootLifecycleCoverageTest {
     when(creator.getItemFromPath("coin.gold")).thenReturn(null);
     service.onBattleEnded(timed("broken", 600L, alice.getUniqueId()));
     verify(logger, times(1)).warning(contains("did not resolve"));
-    verify(alice, never()).sendMessage(anyString());
+    Said.nothing(alice);
     assertTrue(Arrays.stream(alice.getInventory().getContents()).allMatch(Objects::isNull));
   }
 
@@ -349,7 +350,7 @@ class BattleLootLifecycleCoverageTest {
     service.onBattleEnded(timed("half", 600L, alice.getUniqueId()));
     assertEquals(0, count(alice, Material.GOLD_INGOT));
     assertEquals(3, count(alice, Material.GOLD_NUGGET));
-    verify(alice).sendMessage("§6Battle spoils: §f3 denars");
+    Said.told(alice, "Battle spoils: 3 denars");
   }
 
   @Test

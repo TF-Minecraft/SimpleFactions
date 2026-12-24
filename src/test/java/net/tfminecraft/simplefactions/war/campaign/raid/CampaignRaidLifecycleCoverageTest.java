@@ -36,6 +36,7 @@ import net.tfminecraft.simplefactions.map.ProvinceGrid;
 import net.tfminecraft.simplefactions.map.presence.ProvincePresenceService;
 import net.tfminecraft.simplefactions.map.presence.RegionPresenceService;
 import net.tfminecraft.simplefactions.map.presence.TitlePresenceService;
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.testsupport.FactionDomainFixture;
 import net.tfminecraft.simplefactions.war.battle.campaign.BattleNamingService;
@@ -1556,7 +1557,7 @@ public class CampaignRaidLifecycleCoverageTest {
     int lives = battle.getSideById("defender").getLives();
     when(late.isOnline()).thenReturn(true);
 
-    String result = CampaignWarbandSignupService.signup(late, defenders, rig.attacker);
+    Reply result = CampaignWarbandSignupService.signup(late, defenders, rig.attacker);
 
     assertAll(
         () -> assertNull(result, "A defender must be allowed onto its role-relative battle side"),

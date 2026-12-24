@@ -11,6 +11,7 @@ import org.bukkit.entity.Player;
 import net.tfminecraft.simplefactions.Cache;
 import net.tfminecraft.simplefactions.managers.FactionManager;
 import net.tfminecraft.simplefactions.managers.WarManager;
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.war.battle.campaign.CampaignBattleSides;
 import net.tfminecraft.simplefactions.war.battle.engine.core.Battle;
 import net.tfminecraft.simplefactions.war.battle.engine.core.BattleEndSupport;
@@ -141,26 +142,26 @@ public final class BattleWarbandRetreatService {
 	}
 
 	public static final class Messages {
-		public static final String NOT_IN_WARBAND = "§cYou need to lead a warband to retreat.";
-		public static final String NOT_LEADER = "§cOnly the warband leader can retreat.";
-		public static final String PENDING_LEADER = "§cYour warband has no leader yet.";
-		public static final String NOT_IN_BATTLE = "§cYou are not in an active campaign battle.";
-		public static final String BATTLE_NOT_STARTED = "§cThe battle has not started yet.";
-		public static final String NOT_CAMPAIGN = "§cYou can only retreat from campaign battles.";
-		public static final String RAID = "§cYou cannot retreat from a raid.";
-		public static final String WRONG_BATTLE_TYPE = "§cYou cannot retreat from this battle type.";
-		public static final String WAR_INACTIVE = "§cWar not found.";
-		public static final String NO_OPPONENT = "§cCould not resolve the opposing battle side.";
-		public static final String SUCCESS = "§aYour warband has retreated. The battle is lost.";
+		public static final Reply NOT_IN_WARBAND = Reply.of("battle.retreat.no-warband");
+		public static final Reply NOT_LEADER = Reply.of("battle.retreat.not-leader");
+		public static final Reply PENDING_LEADER = Reply.of("battle.retreat.no-leader");
+		public static final Reply NOT_IN_BATTLE = Reply.of("battle.retreat.no-battle");
+		public static final Reply BATTLE_NOT_STARTED = Reply.of("battle.retreat.not-started");
+		public static final Reply NOT_CAMPAIGN = Reply.of("battle.retreat.not-campaign");
+		public static final Reply RAID = Reply.of("battle.retreat.raid");
+		public static final Reply WRONG_BATTLE_TYPE = Reply.of("battle.retreat.wrong-type");
+		public static final Reply WAR_INACTIVE = Reply.of("battle.retreat.no-war");
+		public static final Reply NO_OPPONENT = Reply.of("battle.retreat.no-opponent");
+		public static final Reply SUCCESS = Reply.of("battle.retreat.done");
 
 		private Messages() {
 		}
 
-		public static String messageForResult(RetreatResult result) {
+		public static Reply messageForResult(RetreatResult result) {
 			return messageForResult(result, null, null);
 		}
 
-		public static String messageForResult(RetreatResult result, Player player, Instant now) {
+		public static Reply messageForResult(RetreatResult result, Player player, Instant now) {
 			if (result == null) {
 				return null;
 			}
@@ -180,26 +181,26 @@ public final class BattleWarbandRetreatService {
 			};
 		}
 
-		private static String buildTooEarlyMessage(Player player, Instant now) {
+		private static Reply buildTooEarlyMessage(Player player, Instant now) {
 			if (player == null || now == null) {
-				return "§cYou cannot retreat yet.";
+				return Reply.of("battle.retreat.too-early");
 			}
 			Warband warband = WarbandManager.getByLeader(player);
 			if (warband == null) {
-				return "§cYou cannot retreat yet.";
+				return Reply.of("battle.retreat.too-early");
 			}
 			CampaignBattleJoinService.CampaignBattleContext ctx =
 					CampaignBattleJoinService.findCampaignBattleForWarband(warband);
 			if (ctx == null) {
-				return "§cYou cannot retreat yet.";
+				return Reply.of("battle.retreat.too-early");
 			}
 			Battle battle = ctx.battle();
 			long remainingSeconds = BattleWarbandRetreatService.remainingSecondsUntilRetreat(battle, now);
 			long remainingMinutes = (remainingSeconds + 59L) / 60L;
 			if (remainingMinutes <= 1L) {
-				return "§cYou cannot retreat for another minute.";
+				return Reply.of("battle.retreat.another-minute");
 			}
-			return "§cYou cannot retreat for another " + remainingMinutes + " minutes.";
+			return Reply.of("battle.retreat.another-minutes", "minutes", remainingMinutes);
 		}
 	}
 
@@ -220,10 +221,7 @@ public final class BattleWarbandRetreatService {
 			}
 			Instant now = Instant.now();
 			RetreatResult result = BattleWarbandRetreatService.retreat(player, now);
-			String message = Messages.messageForResult(result, player, now);
-			if (message != null) {
-				player.sendMessage(message);
-			}
+			Messages.messageForResult(result, player, now).send(player);
 			if (result == RetreatResult.SUCCESS) {
 				player.playSound(player, Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
 			}

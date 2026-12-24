@@ -36,6 +36,7 @@ import net.tfminecraft.simplefactions.war.battle.template.BattleTemplate;
 import net.tfminecraft.simplefactions.war.battle.warband.Warband;
 import net.tfminecraft.simplefactions.war.core.War;
 import net.tfminecraft.simplefactions.government.Government;
+import net.tfminecraft.simplefactions.testsupport.Said;
 
 class MercenaryRosterTest {
     private static final int PROVINCE_ID = 20;
@@ -117,8 +118,7 @@ class MercenaryRosterTest {
 
             assertNull(CampaignBattleJoinService.validateWarbandMemberJoin(
                     war, battle, BattleTemplate.ATTACKER_SIDE, attackers, "Sigrun", sigrunId));
-            assertEquals("You are under contract to the other host",
-                    CampaignBattleJoinService.validateWarbandMemberJoin(
+            Said.refusal("You are under contract to the other host", CampaignBattleJoinService.validateWarbandMemberJoin(
                             war, battle, BattleTemplate.DEFENDER_SIDE,
                             Warband.createCampaignSideShell(war, war.getDefenders(), BattleTemplate.DEFENDER_SIDE),
                             "Sigrun", sigrunId));
@@ -162,8 +162,7 @@ class MercenaryRosterTest {
         fixture.company.enlist("Chancellor");
         MercenaryEngagements.setUuidLookup(name -> "Sigrun".equalsIgnoreCase(name) ? sigrunId
                 : "Chancellor".equalsIgnoreCase(name) ? UUID.randomUUID() : null);
-            assertEquals("You cannot march on your own realm",
-                    CampaignBattleJoinService.validateWarbandMemberJoin(
+            Said.refusal("You cannot march on your own realm", CampaignBattleJoinService.validateWarbandMemberJoin(
                             war, battle, BattleTemplate.ATTACKER_SIDE, attackers, "Chancellor", UUID.randomUUID()));
             assertNull(CampaignBattleJoinService.validateWarbandMemberJoin(
                     war, battle, BattleTemplate.ATTACKER_SIDE, attackers, "Sigrun", sigrunId));
@@ -193,8 +192,7 @@ class MercenaryRosterTest {
             pool.when(() -> BattleForces.build(eq(war), any(), eq(war.getAttackers()), any(), any()))
                     .thenReturn(TestForces.regiments(5));
 
-            assertEquals("Every hired slot is already covered",
-                    CampaignBattleJoinService.validateWarbandMemberJoin(
+            Said.refusal("Every hired slot is already covered", CampaignBattleJoinService.validateWarbandMemberJoin(
                             war, battle, BattleTemplate.ATTACKER_SIDE, attackers, "Bjorn", extra));
         }
     }
@@ -209,8 +207,7 @@ class MercenaryRosterTest {
 
         try (MockedStatic<FactionManager> factions = mockStatic(FactionManager.class, org.mockito.Mockito.CALLS_REAL_METHODS)) {
             factions.when(() -> FactionManager.getByMember("Carol")).thenReturn(enemy);
-            assertEquals("Your faction is not on this battle side",
-                    CampaignBattleJoinService.validateWarbandMemberJoin(
+            Said.refusal("Your faction is not on this battle side", CampaignBattleJoinService.validateWarbandMemberJoin(
                             war, battle, BattleTemplate.ATTACKER_SIDE, attackers, "Carol", UUID.randomUUID()));
         }
     }

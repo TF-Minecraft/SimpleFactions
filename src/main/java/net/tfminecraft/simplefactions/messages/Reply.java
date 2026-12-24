@@ -11,7 +11,7 @@ import net.tfminecraft.tlibs.feedback.Message;
 /**
  * A text that is worked out in one place and shown in another, such as why something was refused. It is only a key
  * with its values, so it can be a constant, be compared, and be made on any thread; the wording is read when it is
- * shown. Compare replies, never the text.
+ * shown. Compare replies, never the text. A reply can be a value of another one.
  */
 public record Reply(String key, List<Object> values) {
 	/** A value may be null, such as one missing from a save: it is shown as nothing. */
@@ -30,6 +30,11 @@ public record Reply(String key, List<Object> values) {
 
 	public void send(CommandSender to) {
 		message().send(to);
+	}
+
+	/** Only the characters, for a text that takes the colour of the one it goes into. */
+	public String plain() {
+		return message().plain();
 	}
 
 	/** With section codes, for code that still passes texts on as strings. */

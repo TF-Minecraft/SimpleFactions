@@ -18,6 +18,7 @@ import net.tfminecraft.simplefactions.installation.InstallationKind;
 import net.tfminecraft.simplefactions.managers.FactionManager;
 import net.tfminecraft.simplefactions.managers.WarManager;
 import net.tfminecraft.simplefactions.objects.Faction;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.war.battle.campaign.warband.BattleWarbandRetreatService;
 import net.tfminecraft.simplefactions.war.battle.campaign.warband.BattleWarbandRetreatService.RetreatResult;
 import net.tfminecraft.simplefactions.war.battle.engine.core.*;
@@ -197,13 +198,9 @@ class BattleRosterLifecycleCoverageTest {
         RetreatResult.REJECTED_TOO_EARLY,
         BattleWarbandRetreatService.retreat(rig.alice, started.plusSeconds(1)));
     assertTrue(battle.hasStarted());
-    assertEquals(
-        "§cYou cannot retreat for another 2 minutes.",
-        BattleWarbandRetreatService.Messages.messageForResult(
+    Said.refusal("You cannot retreat for another 2 minutes.", BattleWarbandRetreatService.Messages.messageForResult(
             RetreatResult.REJECTED_TOO_EARLY, rig.alice, started.plusSeconds(1)));
-    assertEquals(
-        "§cYou cannot retreat for another minute.",
-        BattleWarbandRetreatService.Messages.messageForResult(
+    Said.refusal("You cannot retreat for another minute.", BattleWarbandRetreatService.Messages.messageForResult(
             RetreatResult.REJECTED_TOO_EARLY, rig.alice, started.plusSeconds(60)));
     assertTrue(BattleWarbandRetreatService.canRetreat(rig.alice, started.plusSeconds(120)));
     BattleWarbandRetreatService.ConfirmHandler.handleConfirm(rig.alice, false);
@@ -212,7 +209,7 @@ class BattleRosterLifecycleCoverageTest {
     battle.setStartedAt(Instant.now().minusSeconds(121));
     BattleWarbandRetreatService.ConfirmHandler.handleConfirm(rig.alice, true);
     assertFalse(battle.hasStarted());
-    verify(rig.alice).sendMessage(BattleWarbandRetreatService.Messages.SUCCESS);
+    Said.told(rig.alice, "Your warband has retreated. The battle is lost.");
     assertEquals(1, band.getRealMemberCount());
     ArgumentCaptor<BattleEndedEvent> ended = ArgumentCaptor.forClass(BattleEndedEvent.class);
     verify(Bukkit.getPluginManager()).callEvent(ended.capture());
@@ -572,8 +569,9 @@ class BattleRosterLifecycleCoverageTest {
       assertEquals(30, battle.getContestHoldRemainingSeconds());
       SiegeContestService.tick(battle);
       assertEquals(29, battle.getContestHoldRemainingSeconds());
-      verify(rig.alice, atLeastOnce())
-          .sendTitle(" ", "§6Siege: §f30s §7- §aATTACKERS HOLDING", 0, 10, 0);
+      verify(rig.alice, atLeastOnce()).showTitle(argThat((net.kyori.adventure.title.Title title) ->
+          Said.plain(title.subtitle()).equals("Siege: 30s - Attackers holding")
+              && title.times().stay().toMillis() == 500));
       when(vehicles.get(third)).thenReturn(mock(ActiveVehicle.class));
       for (int i = 0; i < 5; i++) SiegeContestService.tick(battle);
       assertEquals(29, battle.getContestHoldRemainingSeconds());
@@ -584,8 +582,9 @@ class BattleRosterLifecycleCoverageTest {
       }
       for (int i = 0; i < 5; i++) SiegeContestService.tick(battle);
       assertEquals(30, battle.getContestHoldRemainingSeconds());
-      verify(rig.bob, atLeastOnce())
-          .sendTitle(" ", "§6Siege: §f29s §7- §cDEFENDERS HOLDING", 0, 10, 0);
+      verify(rig.bob, atLeastOnce()).showTitle(argThat((net.kyori.adventure.title.Title title) ->
+          Said.plain(title.subtitle()).equals("Siege: 29s - Defenders holding")
+              && title.times().stay().toMillis() == 500));
       battle.getSideById("defender").getBands().getFirst().removePlayer(fourth);
       battle.getSideById("defender").getBands().getFirst().removePlayer(fifth);
       battle.setContestHoldRemainingSeconds(29);
@@ -625,24 +624,18 @@ class BattleRosterLifecycleCoverageTest {
     "REJECTED_NO_OPPONENT, Could not resolve the opposing battle side."
   })
   void rejectionMessagesExplainTheRequiredAction(RetreatResult result, String explanation) {
-    assertEquals("§c" + explanation, BattleWarbandRetreatService.Messages.messageForResult(result));
+    Said.refusal(explanation, BattleWarbandRetreatService.Messages.messageForResult(result));
   }
 
   @Test
   void staleOrAbsentConfirmationDoesNotEndAnUnrelatedBattle() {
     BattleWarbandRetreatService.ConfirmHandler.handleConfirm(null, true);
     assertNull(BattleWarbandRetreatService.Messages.messageForResult(null));
-    assertEquals(
-        "§cYou cannot retreat yet.",
-        BattleWarbandRetreatService.Messages.messageForResult(RetreatResult.REJECTED_TOO_EARLY));
-    assertEquals(
-        "§cYou cannot retreat yet.",
-        BattleWarbandRetreatService.Messages.messageForResult(
+    Said.refusal("You cannot retreat yet.", BattleWarbandRetreatService.Messages.messageForResult(RetreatResult.REJECTED_TOO_EARLY));
+    Said.refusal("You cannot retreat yet.", BattleWarbandRetreatService.Messages.messageForResult(
             RetreatResult.REJECTED_TOO_EARLY, rig.alice, Instant.now()));
     Warband band = openBand("confirm_stale", rig.alice);
-    assertEquals(
-        "§cYou cannot retreat yet.",
-        BattleWarbandRetreatService.Messages.messageForResult(
+    Said.refusal("You cannot retreat yet.", BattleWarbandRetreatService.Messages.messageForResult(
             RetreatResult.REJECTED_TOO_EARLY, rig.alice, Instant.now()));
     Battle battle = battle("confirm_stale_battle", band, true);
     assertNull(battle.start());
@@ -651,7 +644,7 @@ class BattleRosterLifecycleCoverageTest {
     BattleWarbandRetreatService.ConfirmHandler.handleConfirm(rig.alice, true);
     assertTrue(battle.hasStarted());
     assertFalse(rig.domain.inventory.confirming.containsKey(rig.alice));
-    verify(rig.alice).sendMessage(BattleWarbandRetreatService.Messages.NOT_LEADER);
+    Said.refused(rig.alice, "Only the warband leader can retreat.");
   }
 
   private Warband factionBand(String id) {

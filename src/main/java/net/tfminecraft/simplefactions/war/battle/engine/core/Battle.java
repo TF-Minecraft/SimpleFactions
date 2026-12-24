@@ -17,6 +17,8 @@ import org.bukkit.entity.Player;
 import org.bukkit.scheduler.BukkitRunnable;
 
 import net.tfminecraft.simplefactions.SimpleFactions;
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.war.battle.enums.BattleType;
 import net.tfminecraft.simplefactions.war.battle.enums.DefenderRespawnMode;
 import net.tfminecraft.simplefactions.war.battle.enums.LifeType;
@@ -40,6 +42,7 @@ import net.tfminecraft.simplefactions.war.battle.ui.BattleInventoryManager;
 import net.tfminecraft.simplefactions.war.campaign.progression.CampaignSideService.CampaignSideRole;
 import net.tfminecraft.simplefactions.war.campaign.raid.fight.CampaignRaidBossBarService;
 import net.tfminecraft.simplefactions.war.battle.warband.Warband;
+import net.kyori.adventure.text.Component;
 
 public class Battle {
 	private String id;
@@ -471,10 +474,11 @@ public class Battle {
 	public void setManaRefillOnRespawn(boolean b) {
 		this.manaRefillOnRespawn = b;
 	}
-	public String start() {
+	/** Null when it started, else why not. */
+	public Reply start() {
 		if(this.started) return null;
 		if (battleType != BattleType.RAID) {
-			String startError = BattlePlacementValidator.validateForStart(this);
+			Reply startError = BattlePlacementValidator.validateForStart(this);
 			if (startError != null) {
 				return startError;
 			}
@@ -490,7 +494,7 @@ public class Battle {
 		getAllParticipants().forEach(this::captureParticipant);
 		fireStartedEvent();
 		if (!this.started) {
-			return "Battle ended during its start event.";
+			return Reply.of("battle.start.ended-at-once");
 		}
 		if (battleType == BattleType.RAID) {
 			BattleRaidSetup.onStart(this);
@@ -601,19 +605,17 @@ public class Battle {
 		}
 		return list;
 	}
-	// Keep the existing legacy text representation, formatting, and exact-string comparisons.
-	@SuppressWarnings("deprecation")
 	public void endTitle() {
+		Component title = Texts.part("battle.live.over");
 		for(Player p : getAllParticipants()) {
-			p.sendTitle("§aBATTLE OVER", " ", 5, 40, 5);	
+			Texts.title(p, title, Component.empty(), 5, 40, 5);
 			p.playSound(p.getLocation(), Sound.ENTITY_ENDER_DRAGON_GROWL, 1f, 1f);
 		}
 	}
-	// Keep the existing legacy text representation, formatting, and exact-string comparisons.
-	@SuppressWarnings("deprecation")
 	public void startTitle() {
+		Component title = Texts.part("battle.live.started");
 		for(Player p : getAllParticipants()) {
-			p.sendTitle("§aBATTLE STARTED", " ", 5, 40, 5);
+			Texts.title(p, title, Component.empty(), 5, 40, 5);
 			new BukkitRunnable()
 			{
 				public void run()

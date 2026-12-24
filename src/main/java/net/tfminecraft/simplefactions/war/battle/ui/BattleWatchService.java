@@ -10,6 +10,8 @@ import net.tfminecraft.simplefactions.war.battle.engine.core.Battle;
 import net.tfminecraft.simplefactions.war.battle.engine.core.BattleManager;
 import net.tfminecraft.simplefactions.war.battle.engine.core.BattleSide;
 import net.tfminecraft.simplefactions.war.battle.enums.BattleType;
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.messages.Texts;
 
 /**
  * Staff who watch a battle see every side's lives bar without fighting in it. The bars keep
@@ -21,31 +23,30 @@ public final class BattleWatchService {
 	private BattleWatchService() {}
 
 	/** Starts watching {@code battle}, or stops when the player already watches it. */
-	public static String toggle(Player player, Battle battle) {
+	public static Reply toggle(Player player, Battle battle) {
 		String current = WATCHING.get(player.getUniqueId());
 		if (battle.getId().equalsIgnoreCase(current)) {
 			return stop(player);
 		}
 		if (!battle.hasStarted()) {
-			return "§c" + battle.getDisplayName() + " §cis not running.";
+			return Reply.of("battle.admin.watch-not-running", "battle", Texts.name(battle.getDisplayName()));
 		}
 		if (battle.getBattleType() == BattleType.RAID) {
-			return "§cRaids show their own bars to the raiders. Use §e/battle info " + battle.getId() + "§c.";
+			return Reply.of("battle.admin.watch-raid", "id", battle.getId());
 		}
 		stop(player);
 		for (BattleSide side : battle.getSides()) {
 			side.addBossBarPlayer(player);
 		}
 		WATCHING.put(player.getUniqueId(), battle.getId());
-		return "§aWatching " + battle.getDisplayName() + "§a: you now see every side's lives."
-				+ " §7Run the same command again to stop.";
+		return Reply.of("battle.admin.watching", "battle", Texts.name(battle.getDisplayName()));
 	}
 
 	/** Stops watching; quiet when the player watched nothing. */
-	public static String stop(Player player) {
+	public static Reply stop(Player player) {
 		String battleId = WATCHING.remove(player.getUniqueId());
 		if (battleId == null) {
-			return "§7You are not watching a battle.";
+			return Reply.of("battle.admin.watch-none");
 		}
 		Battle battle = BattleManager.getByString(battleId);
 		if (battle != null && battle.getSideByPlayer(player) == null) {
@@ -53,7 +54,8 @@ public final class BattleWatchService {
 				side.removeBossBarPlayer(player);
 			}
 		}
-		return "§7Stopped watching " + (battle == null ? battleId : battle.getDisplayName()) + ".";
+		return Reply.of("battle.admin.watch-stopped",
+				"battle", Texts.name(battle == null ? battleId : battle.getDisplayName()));
 	}
 
 	public static String watching(UUID playerId) {

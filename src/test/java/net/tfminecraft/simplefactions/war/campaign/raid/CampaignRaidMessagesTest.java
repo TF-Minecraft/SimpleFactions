@@ -17,14 +17,25 @@ import net.tfminecraft.simplefactions.war.campaign.raid.CampaignRaidResults.Laun
 import net.tfminecraft.simplefactions.war.campaign.raid.CampaignRaidResults.ValidateLaunchResult;
 import net.tfminecraft.simplefactions.installation.Installation;
 import net.tfminecraft.simplefactions.installation.InstallationKind;
+import net.tfminecraft.simplefactions.Cache;
 
 class CampaignRaidMessagesTest {
 
 	@Test
 	void messageForLaunchResult_mapsWindowQuotaAndMutex() {
-		assertEquals(
-				CampaignRaidMessages.OUTSIDE_WINDOW,
-				CampaignRaidMessages.messageForLaunchResult(LaunchResult.REJECTED_OUTSIDE_WINDOW));
+		int start = Cache.warRaidWindowStartHour;
+		int end = Cache.warRaidWindowEndHour;
+		Cache.warRaidWindowStartHour = 9;
+		Cache.warRaidWindowEndHour = 20;
+		try {
+			// The configured end is the last hour raids can be called in, so the time shown is an hour later.
+			Said.refusal("Campaign raids can only be called between 09:00 and 21:00, after the buildup and while no"
+					+ " battle is being fought.",
+					CampaignRaidMessages.messageForLaunchResult(LaunchResult.REJECTED_OUTSIDE_WINDOW));
+		} finally {
+			Cache.warRaidWindowStartHour = start;
+			Cache.warRaidWindowEndHour = end;
+		}
 		assertEquals(
 				CampaignRaidMessages.SIDE_QUOTA_SPENT,
 				CampaignRaidMessages.messageForLaunchResult(LaunchResult.REJECTED_QUOTA_SPENT));

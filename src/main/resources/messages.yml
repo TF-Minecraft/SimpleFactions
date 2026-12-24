@@ -5,7 +5,7 @@
 # type: denied is shown above the hotbar. A menu covers that, so refusals given while one is open are type: error.
 # sound: none means there is no sound, or the plugin plays its own.
 #
-# Sections: common (any part), war, raid.
+# Sections: common (any part), war, raid, battle, warband.
 
 common:
   no-permission: { type: error, sound: none, text: "You do not have access to this command" }
@@ -408,9 +408,6 @@ war:
       usage-battlehold: { type: usage, text: "Usage: <accent>/war admin schedule <id> battlehold on|off" }
       unknown-subcommand: { type: staff, text: "<error>Unknown subcommand. Use: availability, lockday, unlockday, sethour, skipday, castvote, setscheduled, battlecreate, battledelete, battlestart, battlerestart, battleabort, battleend, battlehold, winbattle, choice" }
       no-day-yet: { type: staff, text: "<error>War {id} has no battle day yet. Lock one with <accent>/war admin schedule {id} lockday <yyyy-MM-dd></accent> first." }
-      # What a battle itself answers, for as long as those texts are not in this file.
-      battle-done: { type: staff, text: "{result}" }
-      battle-refused: { type: staff, text: "<error>{reason}" }
       bad-hour: { type: staff, text: "<error>Hour must be a number." }
       bad-start-hour: { type: staff, text: "<error>Hour must be a start hour in the battle window: {hours}." }
       bad-vote-hour: { type: staff, text: "<error>Hour must be within the battle window: {hours}." }
@@ -497,7 +494,7 @@ raid:
   joined: { type: success, text: "Joined the campaign raid muster." }
   already-joined: { type: denied, text: "<text>You are <denied>already</denied> in this campaign raid muster" }
   not-leader: { type: error, sound: none, text: "Only your faction leader can launch a campaign raid." }
-  outside-window: { type: error, sound: none, text: "Campaign raids can only be called between 19:00 and 20:00 on battle day." }
+  outside-window: { type: error, sound: none, text: "Campaign raids can only be called between {from} and {to}, after the buildup and while no battle is being fought." }
   side-quota: { type: error, sound: none, text: "Your side has already launched its raid for this battle day." }
   in-progress: { type: error, sound: none, text: "Another campaign raid is already in progress." }
   invalid-source: { type: error, sound: none, text: "That installation cannot be used as a raid source." }
@@ -531,3 +528,336 @@ raid:
   # The two bars during a raid. Their colours and progress are fixed.
   bar-time: "<val>{raid}</val> - <val>{time}"
   bar-raiders: "Raiders remaining: <val>{count}"
+
+battle:
+  bad-command: { type: error, sound: none, text: "Error with command format, use the gameplay guide for a list of commands" }
+  unknown: { type: error, sound: none, text: "There is no battle with this id" }
+  list-no-warband: { type: error, sound: none, text: "You need to lead a warband to view battles" }
+  list-not-leader: { type: error, sound: none, text: "Only the leader can view battles!" }
+  joined: { type: success, text: "Joined <val>{side}</val> in the battle <val>{battle}" }
+  left: { type: info, text: "Left <val>{side}</val> in the battle <val>{battle}" }
+  point-not-controlled: { type: error, sound: none, text: "Point not controlled" }
+  # Shown at every block someone tries to change, above the hotbar.
+  province-protected: { type: denied, text: "<text>You <denied>cannot build or dig</denied> in this province while the battle is under way" }
+
+  # Why a warband cannot join a battle.
+  join:
+    players-only: { type: error, sound: none, text: "Only players can join battles" }
+    campaign: { type: error, sound: none, text: "Sign up with <accent>/warband list</accent> - your faction warband is already on this battle" }
+    not-found: { type: error, sound: none, text: "Battle not found" }
+    no-side: { type: error, sound: none, text: "Side is required (attacker or defender)" }
+    unknown-side: { type: error, sound: none, text: "No side with id <val>{side}" }
+    no-warband: { type: error, sound: none, text: "You need to lead a warband to join a battle" }
+    started: { type: error, sound: none, text: "Battle has started" }
+    locked: { type: error, sound: none, text: "Battle is locked" }
+    in-a-battle: { type: error, sound: none, text: "Already signed up for a battle" }
+    in-this-battle: { type: error, sound: none, text: "Already signed up for this battle" }
+    no-war: { type: error, sound: none, text: "War not found" }
+    invalid: { type: error, sound: none, text: "Invalid campaign battle join" }
+
+  # Why a battle cannot start. Parts of campaign.could-not-start and admin.not-started.
+  start:
+    no-battle: "No campaign battle for this war."
+    already-started: "Battle already started."
+    siege-moved: "The prepared siege no longer matches its scheduled province or type. Reset and re-place this war's battle before starting it."
+    ended-at-once: "Battle ended during its start event."
+    no-spawn: "{side} spawn is not set."
+    no-jail: "{side} jail is not set."
+    no-contest-area: "Siege contest area is not configured (setcontestmin / setcontestmax)."
+    side: "Side"
+
+  # Titles and bars of a running battle. Their timing, progress and bar colours are fixed.
+  # Green is your own side and red the enemy; in a siege green is the attackers and red the defenders.
+  live:
+    started: "<success>Battle started"
+    over: "<success>Battle over"
+    restarted: "<warning>Battle restarted"
+    restarted-subtitle: "Staff restarted the battle"
+    stopped: "<warning>Battle stopped"
+    stopped-subtitle: "Staff stopped the battle. No result was recorded."
+    teleporting: "<waiting>Teleporting...</waiting> <val>{seconds}s"
+    lives: "{side}: <val>{lives}"
+    point-friendly: "<success>{point} - Friendly</success>: <val>{progress}%"
+    point-enemy: "<error>{point} - Enemy</error>: <val>{progress}%"
+    siege: "<accent>Siege:</accent> <val>{seconds}s</val> - {state}"
+    siege-attackers: "<success>Attackers holding"
+    siege-defenders: "<error>Defenders holding"
+    siege-contested: "<warning>Contested"
+
+  # The list at the side of the screen in a battle with capture points.
+  sidebar:
+    title: "<header>Capture Points"
+    divider: "<sep>=-=-=-=-=-=-=-=-=-=-="
+    point-friendly: "<success>{point} - Friendly</success>: <val>{progress}%"
+    point-enemy: "<error>{point} - Enemy</error>: <val>{progress}%"
+    control-friendly: "<success>Friendly control</success>: <val>{control}/{target}</val>{gaining}"
+    control-enemy: "<error>Enemy control</error>: <val>{control}/{target}</val>{gaining}"
+    control-enemy-side: "<error>Enemy control ({side})</error>: <val>{control}/{target}</val>{gaining}"
+    # For someone who is on neither side.
+    control-side: "<accent>{side} control</accent>: <val>{control}/{target}</val>{gaining}"
+    gaining: " <accent>▲"
+
+  control:
+    friendly: { type: success, text: "Your side has <val>{percent}%</val> of the control needed to win the battle." }
+    enemy: { type: warning, text: "<error>The enemy has <val>{percent}%</val> of the control needed to win the battle. Retake the points!" }
+
+  # What the sides of a war are told about its battles.
+  campaign:
+    signup-open: { type: broadcast, text: "<val>{battle}</val> ready. <text>Sign up with <accent>/warband list</accent> and join your faction warband." }
+    starting: { type: broadcast, text: "<val>{battle}</val> starts in <val>{time}</val>. <text>Join your faction warband: <accent>/warband list" }
+    berth-a-ship: { type: warning, text: "<error>Berth a naval vehicle at a committed port before the naval battle or you will auto-lose." }
+    could-not-start: { type: error, sound: none, text: "<val>{battle}</val> could not start: {reason}" }
+    unnamed: "The scheduled battle"
+    ended: { type: broadcast, text: "Campaign battle ended. Winner: <val>{side}</val>. <text>Mark when you can fight next: <accent>/war vote {id}" }
+    ended-no-winner: { type: broadcast, text: "Campaign battle ended with no winner. <text>Mark when you can fight next: <accent>/war vote {id}" }
+    ended-war: { type: broadcast, text: "Campaign battle ended. War resolved automatically." }
+    wounds: { type: info, text: "Campaign battle wounds: attacker <val>{attacker}</val>, defender <val>{defender}</val> regiments. Wounded regiments cannot fight and are lost when the war ends." }
+    choose-push: { type: broadcast, text: "<text>Choose <accent>push</accent> or <accent>hold</accent> on the campaign map." }
+    choose-attack: { type: broadcast, text: "<text>Choose <accent>attack</accent> or <accent>accept white peace</accent> on the campaign map." }
+
+  retreat:
+    done: { type: info, text: "Your warband has retreated. <error>The battle is lost." }
+    no-warband: { type: error, sound: none, text: "You need to lead a warband to retreat." }
+    not-leader: { type: error, sound: none, text: "Only the warband leader can retreat." }
+    no-leader: { type: error, sound: none, text: "Your warband has no leader yet." }
+    no-battle: { type: error, sound: none, text: "You are not in an active campaign battle." }
+    not-started: { type: error, sound: none, text: "The battle has not started yet." }
+    not-campaign: { type: error, sound: none, text: "You can only retreat from campaign battles." }
+    raid: { type: error, sound: none, text: "You cannot retreat from a raid." }
+    wrong-type: { type: error, sound: none, text: "You cannot retreat from this battle type." }
+    no-war: { type: error, sound: none, text: "War not found." }
+    no-opponent: { type: error, sound: none, text: "Could not resolve the opposing battle side." }
+    too-early: { type: error, sound: none, text: "You cannot retreat yet." }
+    another-minute: { type: error, sound: none, text: "You cannot retreat for another minute." }
+    another-minutes: { type: error, sound: none, text: "You cannot retreat for another <val>{minutes}</val> minutes." }
+
+  spoils:
+    received: { type: reward, text: "Battle spoils: <accent>{spoils}" }
+    item: "{count} {item}"
+    denars: "{count} denars"
+
+  stats:
+    no-character: { type: error, sound: none, text: "Choose a character to see your battle stats." }
+    unknown: { type: error, sound: none, text: "No battle stats with that ID that you fought in." }
+    # The whole line can be clicked.
+    over: { type: broadcast, text: "<click:run_command:'/battle stats {id}'><hover:show_text:'<text>Open your stats for this battle'><accent>⚔</accent> <val>{battle}</val> is over. <text>Click here or use <accent>/battle stats</accent> to see how you did.</hover></click>" }
+
+  # Staff: /battle and the battle editor.
+  admin:
+    unknown: { type: staff, text: "<error>There is no battle with the id {id}" }
+    failed: { type: staff, text: "<error>{reason}" }
+    not-started: { type: staff, text: "<error>{reason}" }
+    bad-number: { type: staff, text: "<error>Enter a whole number between 1 and 2147483647" }
+    created: { type: staff, text: "Battle <val>{battle}</val> created!" }
+    one-manual: { type: staff, text: "<error>Only one manual battle allowed. Delete the existing one first." }
+    id-taken: { type: staff, text: "<error>There already exists a battle with this id" }
+    bad-type: { type: staff, text: "<error>Invalid battle type. Use field, siege, or raid." }
+    deleted: { type: staff, text: "Manual battle <val>{battle}</val> deleted." }
+    delete-campaign: { type: staff, text: "<error>Campaign battles cannot be deleted here.</error> <text>Reset setup with <accent>/war admin schedule {war} battledelete</accent>." }
+    delete-running: { type: staff, text: "<error>Cannot delete a battle while it is running.</error> <text>Stop it first via <accent>/battle edit</accent> -> End Battle." }
+    side-taken: { type: staff, text: "<error>Already a side with this id" }
+    side-created: { type: staff, text: "Side <val>{side}</val> created!" }
+    side-unknown: { type: staff, text: "<error>No side with this id" }
+    points-off: { type: staff, text: "<error>Capture points are not enabled for this battle" }
+    point-created: { type: staff, text: "Point <val>{point}</val> created!" }
+    point-ids-gone: { type: staff, text: "<error>Custom point ids are no longer supported. Use: <accent>/battle addpoint <battleId> <side>" }
+    point-deleted: { type: staff, text: "Deleted capture point <val>{point}" }
+    lives-campaign: { type: staff, text: "<error>Campaign battle lives come from each side's forces and roster.</error> <text>Set one side's starting lives with <accent>/battle lives {battle} <side> set <lives></accent>." }
+    lives-too-few: { type: staff, text: "<error>Lives must be at least 1" }
+    lives-set: { type: staff, text: "Lives set to <val>{lives}" }
+    side-lives-set: { type: staff, text: "Side lives set to <val>{lives}" }
+    defender-lives-too-few: { type: staff, text: "<error>Defender lives must be at least 1" }
+    defender-lives-set: { type: staff, text: "Defender lives set to <val>{lives}" }
+    spawn-set: { type: staff, text: "Side <val>{side}</val> spawn set!" }
+    jail-set: { type: staff, text: "Side <val>{side}</val> jail set!" }
+    contest-min-set: { type: staff, text: "Contest area min set!" }
+    contest-max-set: { type: staff, text: "Contest area max set!" }
+    contest-too-short: { type: staff, text: "<error>Duration must be at least 1 second" }
+    contest-duration-set: { type: staff, text: "Contest duration set to <val>{seconds}s" }
+    raid-target-set: { type: staff, text: "Raid target set!" }
+    not-a-siege: { type: staff, text: "<warning>Warning: battle type is not siege" }
+    not-a-raid: { type: staff, text: "<warning>Warning: battle type is not raid" }
+    template-reset: { type: staff, text: "Reset to base" }
+    template-set: { type: staff, text: "Template set to <val>{template}" }
+    editor-no-access: { type: error, sound: none, text: "You no longer have permission to edit battles." }
+    editor-running: { type: staff, text: "<error>Cannot edit a battle while it has started" }
+    editor-points-running: { type: staff, text: "<error>Cannot edit capture points while the battle has started" }
+    right-click: { type: staff, text: "<warning>Right-click the button to confirm.</warning> <text>Hover it to see what it does." }
+    ended: { type: staff, text: "Battle ended." }
+
+    usage: { type: usage, text: "Usage: <accent>/battle {subcommand} <battleId>" }
+    usage-end: { type: usage, text: "Usage: <accent>/battle end <battleId> [nowinner|<sideId>]" }
+    usage-hold: { type: usage, text: "Usage: <accent>/battle hold <battleId> on|off" }
+    usage-vehicles: { type: usage, text: "Usage: <accent>/battle vehicles <battleId> on|off" }
+    usage-lives: { type: usage, text: "Usage: <accent>/battle lives <battleId> <sideId> add|remove|set <amount></accent>, or <accent>auto</accent> before a campaign battle starts" }
+    usage-watch: { type: usage, text: "Usage: <accent>/battle watch <battleId>|off" }
+
+    # What staff did to a battle: "you" goes to the one who did it, "other" to the rest of the staff.
+    you: { type: staff, text: "<success>You</success> {deed}" }
+    other: { type: staff, text: "<accent>{staff}</accent> {deed}" }
+    deed-restarted: "restarted <val>{battle}</val>. Lives: <val>{lives}</val>."
+    deed-restarted-old: "restarted <val>{battle}</val>. Lives: <val>{lives}</val>. It started before start states were recorded, so lives went to each side's max and capture points stayed as they were."
+    deed-stopped: "stopped <val>{battle}</val> with no result. It stays on hold until staff start it again (/battle edit)."
+    deed-stopped-campaign: "stopped <val>{battle}</val> with no result. It stays on hold until staff start it again (/war admin schedule {war} battlestart) or set a new battle day (setday)."
+    deed-ended: "ended <val>{battle}</val> with no winner."
+    deed-ended-winner: "ended <val>{battle}</val> with <val>{side}</val> as the winner."
+    deed-held: "put <val>{battle}</val> on hold."
+    deed-held-campaign: "put <val>{battle}</val> on hold. It will not start on schedule."
+    deed-released: "released the hold on <val>{battle}</val>."
+    deed-released-campaign: "released the hold on <val>{battle}</val>. It starts when its battle is scheduled and due."
+    deed-released-due: "released the hold on <val>{battle}</val>. Its start time has passed, so it starts within a minute."
+    deed-lives: "changed <val>{side}</val> lives in <val>{battle}</val> from <val>{before}</val> to <val>{after}</val>."
+    deed-start-lives: "set <val>{side}</val> to start <val>{battle}</val> with <val>{after}</val> lives (was {before}). Use auto to go back to what its forces give."
+    deed-start-lives-auto: "put <val>{side}</val> back on the lives its forces give in <val>{battle}</val> ({lives} now)."
+    deed-vehicles-all: "let either side use every vehicle in <val>{battle}</val>, ignoring installation commitments."
+    deed-vehicles-normal: "restored the normal vehicle rules in <val>{battle}</val>."
+    # Why it was refused.
+    not-running: { type: staff, text: "<error>That battle is not running." }
+    already-running: { type: staff, text: "<error>That battle is already running. Stop it with abort instead." }
+    raid-no-restart: { type: staff, text: "<error>Raids cannot be restarted. End the raid instead." }
+    raid-no-stop: { type: staff, text: "<error>Raids cannot be stopped. End the raid instead." }
+    no-such-battle: { type: staff, text: "<error>No such battle." }
+    no-such-side: { type: staff, text: "<error>No side {side} in this battle." }
+    amount-negative: { type: staff, text: "<error>The amount must be 0 or more." }
+    amount-not-a-number: { type: staff, text: "<error>The amount must be a whole number." }
+    lives-operation: { type: staff, text: "<error>Use add, remove or set." }
+    start-lives-operation: { type: staff, text: "<error>Use add, remove, set or auto." }
+    lives-manual: { type: staff, text: "<error>That battle is not running. Set its lives before it starts with /battle setlives." }
+    vehicles-campaign-only: { type: staff, text: "<error>Only campaign battles limit vehicles, so there is nothing to switch." }
+    # The lives editor.
+    lives-restarted: { type: staff, text: "<error>The battle was restarted, so nothing was changed. Stage the lives again." }
+    lives-not-running: { type: staff, text: "<error>The battle is not running, so nothing was changed." }
+    lives-same: { type: staff, text: "No lives changed." }
+
+    # What all online staff are told.
+    notice-started: { type: staff, text: "<val>{battle}</val> started ({type}). <text>Watch: <accent>/battle watch {id}</accent>, details: <accent>/battle info {id}" }
+    notice-won: { type: staff, text: "<val>{battle}</val> is over: <val>{side}</val> won{casualties}." }
+    notice-no-winner: { type: staff, text: "<val>{battle}</val> is over: ended with no winner{casualties}." }
+    notice-casualties: "<text>, casualties <val>{casualties}"
+    notice-scheduled: { type: staff, text: "Scheduled battle <val>{battle}</val> ({type}) province <val>{province}</val> at <val>{time}</val>. Still missing: <text>{missing}" }
+    nothing-missing: "none"
+    unscheduled: "unscheduled"
+    notice-due-on-hold: { type: staff, text: "<warning><val>{battle}</val> is due but on hold by staff. Start it with <accent>/war admin schedule {id} battlestart</accent> or release it with <accent>battlehold off</accent>." }
+    notice-could-not-start: { type: staff, text: "<error>{battle} could not start:</error> {reason}" }
+
+    # /battle watch
+    watching: { type: staff, text: "Watching <val>{battle}</val>: you now see every side's lives. <text>Run the same command again to stop." }
+    watch-stopped: { type: staff, text: "Stopped watching <val>{battle}</val>." }
+    watch-none: { type: staff, text: "You are not watching a battle." }
+    watch-not-running: { type: staff, text: "<error>{battle} is not running." }
+    watch-raid: { type: staff, text: "<error>Raids show their own bars to the raiders. Use <accent>/battle info {id}</accent>." }
+
+    # /battle info
+    info:
+      heading: { type: list, text: "<header>Battle {battle}</header> ({details})" }
+      war: "war {id}"
+      province: "province {id}"
+      running: { type: list, text: "State: <success>running" }
+      running-for: { type: list, text: "State: <success>running for {time}" }
+      on-hold: { type: list, text: "State: <error>on hold by staff" }
+      not-started: { type: list, text: "State: <warning>not started" }
+      time-cap: { type: list, text: "Time cap in: <val>{time}" }
+      siege: { type: list, text: "Siege hold timer: <val>{seconds}s" }
+      side: { type: list, text: "<bullet><accent>{side}</accent>: <val>{lives}</val> lives, <val>{online}/{members}</val> online, <val>{casualties}</val> casualties" }
+      point: { type: list, text: "<bullet>Point <accent>{point}</accent>: <val>{side}</val> {progress}%" }
+      point-free: { type: list, text: "<bullet>Point <accent>{point}</accent>: <muted>nobody" }
+
+    # /battle stats <id> table
+    stats:
+      heading: { type: list, text: "<header>{battle}</header> - kills/assists/deaths/team kills, damage, healing, CC s, friendly dmg/CC, taken, blocked, logouts:" }
+      fighter: { type: list, text: " <val>{fighter}</val> {side}{class} <accent>{kills}/{assists}/{deaths}/{team-kills}</accent> <val>{damage}</val> <success>{healing}</success> <working>{cc}</working> ff {friendly-damage}/{friendly-cc} taken {taken}{blocked}{logouts}" }
+      blocked: " <error>blocked {count}"
+      logouts: " logouts {count}"
+      classes: { type: list, text: "<header>Classes</header> (fighters, damage share, healing share, kills):" }
+      class: { type: list, text: " <val>{class}</val> {fighters} <accent>{damage}</accent> <success>{healing}</success> {kills}/{all-kills}" }
+      no-class: "No class"
+
+warband:
+  no-character: { type: error, sound: none, text: "Choose a character before creating a warband." }
+  id-reserved: { type: error, sound: none, text: "This warband id is reserved for an active raid." }
+  already-have-one: { type: error, sound: none, text: "You already have a warband!" }
+  id-taken: { type: error, sound: none, text: "A warband with this id already exists" }
+  created: { type: success, text: "Warband <val>{warband}</val> created!" }
+  unknown: { type: error, sound: none, text: "Warband not found" }
+  delete-campaign: { type: error, sound: none, text: "Campaign warbands cannot be deleted" }
+  delete-not-member: { type: error, sound: none, text: "Cannot delete a warband you are not part of!" }
+  delete-not-leader: { type: error, sound: none, text: "Only the warband leader can delete the warband!" }
+  deleted: { type: success, text: "Warband <val>{warband}</val> deleted!" }
+  open-not-leader: { type: error, sound: none, text: "You need to lead a warband to open/close it" }
+  closed: { type: info, text: "Warband is now <error>invite only" }
+  opened: { type: info, text: "Warband is now <success>open" }
+  kick-no-warband: { type: error, sound: none, text: "You need to have a warband to kick someone" }
+  kick-not-leader: { type: error, sound: none, text: "Only the leader can dismiss members!" }
+  kick-leader: { type: error, sound: none, text: "You cannot dismiss the leader!" }
+  kick-not-member: { type: error, sound: none, text: "Player is not a member" }
+  kicked: { type: success, text: "Kicked <val>{player}" }
+  you-were-kicked: { type: info, text: "<val>{leader}</val> <error>kicked you</error> from <val>{warband}" }
+  leader-no-warband: { type: error, sound: none, text: "You need to have a warband to change leader" }
+  leader-not-leader: { type: error, sound: none, text: "Only the leader can set a new leader!" }
+  leader-not-member: { type: error, sound: none, text: "Player is not in the warband" }
+  leader-already: { type: error, sound: none, text: "Player is already the leader" }
+  new-leader: { type: success, text: "<val>{player}</val> is the new warband leader!" }
+  invite-no-warband: { type: error, sound: none, text: "You need to have a warband to invite someone" }
+  invite-not-leader: { type: error, sound: none, text: "Only the leader can invite new members!" }
+  invite-offline: { type: error, sound: none, text: "Player must be online to receive an invitation" }
+  invite-member: { type: error, sound: none, text: "Player is already a member" }
+  invited: { type: success, text: "Invited <val>{player}" }
+  you-are-invited: { type: info, text: "<val>{leader}</val> invited you to <val>{warband}" }
+  how-to-join: { type: info, text: "Type <accent>/warband join {warband}</accent> to join" }
+  not-in-one: { type: error, sound: none, text: "You are not in a warband" }
+  leader-cannot-leave: { type: error, sound: none, text: "A leader cannot abandon their warband. Use <accent>/warband delete</accent> first" }
+  left: { type: success, text: "Left <val>{warband}" }
+  joined: { type: success, text: "Joined <val>{warband}" }
+
+  # Why someone cannot join a warband.
+  join:
+    already-in-this: { type: error, sound: none, text: "Already in this warband, use <accent>/warband leave</accent> to leave it" }
+    already-in-one: { type: error, sound: none, text: "Already in a warband, leave your current warband first!" }
+    already-in-another: { type: error, sound: none, text: "Already in another warband, leave your current warband first" }
+    not-invited: { type: error, sound: none, text: "You need to be invited to this warband by the leader first!" }
+    invite-only: { type: error, sound: none, text: "Warband is invite only" }
+    no-faction: { type: error, sound: none, text: "This is a faction warband, you need a faction to join" }
+    on-vehicle: { type: error, sound: none, text: "You cannot join a warband while mounted on a vehicle." }
+    invalid: { type: error, sound: none, text: "Invalid warband signup" }
+    slot-held: { type: error, sound: none, text: "Another character holds this warband slot" }
+    held-for-review: { type: error, sound: none, text: "Warband identity is held for staff review" }
+    character-not-ready: { type: error, sound: none, text: "Character identity is not ready for warband signup" }
+    other-side: { type: error, sound: none, text: "You already fight for the other side of this war. You can change sides when the war ends." }
+    campaign-invalid: { type: error, sound: none, text: "Invalid campaign warband join" }
+    campaign-no-faction: { type: error, sound: none, text: "You must be in a faction to join this campaign battle" }
+    faction-not-on-side: { type: error, sound: none, text: "Your faction is not on this battle side" }
+    warband-not-on-side: { type: error, sound: none, text: "Warband is not on this battle side" }
+    contract-other-side: { type: error, sound: none, text: "You are under contract to the other host" }
+    contract-own-realm: { type: error, sound: none, text: "You cannot march on your own realm" }
+    contract-covered: { type: error, sound: none, text: "Every hired slot is already covered" }
+    cannot-rejoin: { type: error, sound: none, text: "You cannot rejoin this warband for this battle" }
+    no-lives: { type: error, sound: none, text: "Cannot join: this side has no lives remaining in the battle" }
+    roster-full: { type: error, sound: none, text: "Cannot join: side roster is full (max <val>{max}</val> players for this battle)" }
+    signup-no-day: { type: error, sound: none, text: "Campaign warband signup is closed: the battle day is not set yet (the battle vote is still open)." }
+    signup-day-passed: { type: error, sound: none, text: "Campaign warband signup is closed: the battle day (<val>{day}</val>) has passed. It opens again once a new battle day is set." }
+    signup-on-day: { type: error, sound: none, text: "Campaign warband signup opens on the battle day, <val>{day}</val>, at <val>{time}</val>." }
+    signup-after-raids: { type: error, sound: none, text: "Campaign warband signup opens after the raid window, at <val>{time}</val>." }
+
+  # What staff tools tell the player they were used on.
+  staff-added: { type: success, text: "Staff added you to the warband <val>{warband}" }
+  staff-removed: { type: info, text: "<error>Staff removed you</error> from the warband <val>{warband}" }
+
+  # Staff: /warband forcejoin, forcekick, toggleopen, forcevehicle and delete.
+  admin:
+    unknown: { type: staff, text: "<error>Warband not found" }
+    deleted: { type: staff, text: "Warband <val>{warband}</val> deleted!" }
+    no-match: { type: staff, text: "<error>No living character matches {name}; use an online character's name or a character ID" }
+    already-in: { type: staff, text: "<error>{player} is already in {warband}" }
+    needs-faction: { type: staff, text: "<error>This is a faction warband, {player} needs a faction to join" }
+    cannot-add: { type: staff, text: "<error>Cannot add {player}: {reason}" }
+    added: { type: staff, text: "Added <val>{player}</val> to <val>{warband}" }
+    removed: { type: staff, text: "Removed <val>{player}</val> from <val>{warband}" }
+    not-in: { type: staff, text: "<error>{player} is not in {warband}" }
+    slot-held: { type: staff, text: "<error>{player} is not in {warband}. Their account's slot is held by {holder}: kick that character with <accent>/warband forcekick {warband} {key}" }
+    leads: { type: staff, text: "<error>{player} leads {warband}. Use <accent>/warband delete</accent> to remove the whole warband." }
+    closed: { type: staff, text: "Warband <val>{warband}</val> is now <error>invite only" }
+    opened: { type: staff, text: "Warband <val>{warband}</val> is now <success>open" }
+    usage-forcevehicle: { type: usage, text: "Usage: <accent>/warband forcevehicle <warband>|disable" }
+    forcevehicle-off: { type: staff, text: "Force-vehicle mode off." }
+    forcevehicle-not-on: { type: staff, text: "Force-vehicle mode was not on." }
+    forcevehicle-no-battle: { type: staff, text: "<error>Warband {warband} is not on a side of a campaign battle, so there is no battle to assign vehicles to." }

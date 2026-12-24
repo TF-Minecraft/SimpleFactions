@@ -32,9 +32,6 @@ class CampaignUiCopyTest {
 	@Test
 	void navalAutoLossCopy_usesLockedStrings() {
 		assertEquals(
-				"§cBerth a naval vehicle at a committed port before the naval battle or you will auto-lose.",
-				CampaignUiCopy.navalAutoLossLeaderPing());
-		assertEquals(
 				"§eThe side on the offensive had no berthed navy at a committed port. §7The other side wins the naval slot.",
 				CampaignUiCopy.navalAutoLossBroadcast());
 	}

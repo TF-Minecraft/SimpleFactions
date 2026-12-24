@@ -30,6 +30,7 @@ import org.mockito.Mockito;
 
 import net.tfminecraft.simplefactions.map.ProvinceGrid;
 import net.tfminecraft.simplefactions.SimpleFactions;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.war.battle.engine.capture.CapturePoint;
 import net.tfminecraft.simplefactions.war.battle.enums.BattleType;
 import net.tfminecraft.simplefactions.war.battle.template.BattleTemplate;
@@ -101,7 +102,7 @@ class BattlePlacementValidatorTest {
 		try (MockedStatic<org.bukkit.Bukkit> bukkit = mockBossBar()) {
 			Battle battle = BattleFactory.createBlank(BattleType.SIEGE, "siege_test");
 
-			String error = BattlePlacementValidator.validateForStart(battle);
+			String error = Said.text(BattlePlacementValidator.validateForStart(battle));
 
 			assertNotNull(error);
 			assertTrue(error.contains("contest area"));
@@ -115,7 +116,7 @@ class BattlePlacementValidatorTest {
 			battle.setWarId(1);
 			battle.getSideById(BattleTemplate.ATTACKER_SIDE).setSpawn(location(1, 64, 1));
 
-			java.util.List<String> errors = BattlePlacementValidator.validate(battle);
+			java.util.List<String> errors = Said.texts(BattlePlacementValidator.validate(battle));
 
 			assertTrue(errors.stream().anyMatch(error -> error.contains("Attacker jail")));
 			assertTrue(errors.stream().anyMatch(error -> error.contains("Defender spawn")));
@@ -133,7 +134,7 @@ class BattlePlacementValidatorTest {
 			battle.getSideById(BattleTemplate.DEFENDER_SIDE).setSpawn(location(2, 64, 2));
 			battle.getSideById(BattleTemplate.ATTACKER_SIDE).setJail(location(1, 64, 3));
 
-			String error = battle.start();
+			String error = Said.text(battle.start());
 
 			assertNotNull(error);
 			assertTrue(error.contains("jail"));

@@ -1,6 +1,7 @@
 package net.tfminecraft.simplefactions.war.battle.campaign;
 
 import net.tfminecraft.simplefactions.identity.Members;
+import net.tfminecraft.simplefactions.messages.Texts;
 import java.time.Instant;
 
 import org.bukkit.Bukkit;
@@ -14,7 +15,6 @@ import net.tfminecraft.simplefactions.war.campaign.progression.CampaignCapabilit
 import net.tfminecraft.simplefactions.war.campaign.progression.CampaignSideService;
 import net.tfminecraft.simplefactions.war.campaign.progression.CampaignSideService.CampaignSideRole;
 import net.tfminecraft.simplefactions.war.campaign.runtime.BattleScheduleService;
-import net.tfminecraft.simplefactions.war.campaign.ui.CampaignUiCopy;
 import net.tfminecraft.simplefactions.war.core.Side;
 import net.tfminecraft.simplefactions.war.core.War;
 import net.tfminecraft.simplefactions.war.enums.BattleSchedulePhase;
@@ -51,6 +51,6 @@ public final class CampaignNavalAutoLossReminderService {
 		if (player == null || !player.isOnline()) {
 			return;
 		}
-		player.sendMessage(CampaignUiCopy.navalAutoLossLeaderPing());
+		Texts.send(player, "battle.campaign.berth-a-ship");
 	}
 }
