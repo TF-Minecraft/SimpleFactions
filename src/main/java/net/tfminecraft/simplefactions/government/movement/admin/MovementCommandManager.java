@@ -7,6 +7,7 @@ import org.bukkit.entity.Player;
 
 import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.utils.Permissions;
+import net.tfminecraft.simplefactions.messages.Texts;
 
 public class MovementCommandManager implements CommandExecutor {
 	public static final String CMD = "movement";
@@ -17,7 +18,7 @@ public class MovementCommandManager implements CommandExecutor {
 			return true;
 		}
 		if (!Permissions.isAdmin(player)) {
-			player.sendMessage("§a[SimpleFactions]§c You do not have access to this command");
+			Texts.send(player, "common.no-permission");
 			return true;
 		}
 		if (args.length < 1 || !args[0].equalsIgnoreCase("admin")) {

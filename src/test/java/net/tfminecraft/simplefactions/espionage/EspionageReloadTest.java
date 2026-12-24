@@ -2,18 +2,21 @@ package net.tfminecraft.simplefactions.espionage;
 
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
+import net.tfminecraft.simplefactions.testsupport.Said;
+import org.junit.jupiter.api.extension.ExtendWith;
 import java.util.Map;
 import java.util.Random;
 import org.bukkit.command.CommandSender;
 import org.junit.jupiter.api.Test;
 
+@ExtendWith(Said.class)
 class EspionageReloadTest {
     @Test void unauthorizedCommandCannotReloadConfigOrResetReports() {
         var sender = mock(CommandSender.class);
         try (var files = mockStatic(SpecialPositionsConfigFile.class); var service = mockStatic(EspionageService.class)) {
             assertTrue(EspionageCommands.reload(sender, new String[]{"reloadespionage"}));
             verify(sender).hasPermission(EspionageConfig.reloadPermission());
-            verify(sender).sendMessage(contains("permission"));
+            Said.part(sender, "You do not have access to this command");
             files.verifyNoInteractions();
             service.verifyNoInteractions();
         }
@@ -27,7 +30,7 @@ class EspionageReloadTest {
             assertTrue(EspionageCommands.reload(sender, new String[]{"reloadespionage"}));
             files.verify(() -> SpecialPositionsConfigFile.load(net.tfminecraft.simplefactions.SimpleFactions.plugin));
             service.verify(EspionageService::regenerateReports);
-            verify(sender).sendMessage(contains("12 intelligence reports regenerated"));
+            Said.part(sender, "12 intelligence reports regenerated");
         }
     }
 

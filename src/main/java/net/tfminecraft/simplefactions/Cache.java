@@ -15,6 +15,7 @@ import net.tfminecraft.simplefactions.enums.Terrain;
 import net.tfminecraft.simplefactions.laws.LawEffect;
 import net.tfminecraft.simplefactions.war.battle.enums.BattleLootMode;
 import net.tfminecraft.simplefactions.war.battle.enums.DefenderRespawnMode;
+import net.tfminecraft.simplefactions.messages.Texts;
 
 public class Cache {
     private Cache() {}
@@ -51,13 +52,12 @@ public class Cache {
 	public static boolean mapEnabled;
 	public static boolean provincesEnabled = true;
 	public static boolean chronicleEnabled = true;
-	public static final String PROVINCES_DISABLED_MESSAGE = "§cProvinces are disabled on this server";
 
 	public static boolean requireProvinces(org.bukkit.command.CommandSender sender) {
 		if (provincesEnabled) {
 			return true;
 		}
-		sender.sendMessage(PROVINCES_DISABLED_MESSAGE);
+		Texts.send(sender, "common.provinces-disabled");
 		return false;
 	}
 

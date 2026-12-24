@@ -1075,7 +1075,7 @@ public class FactionManager implements Listener{
 		if (!(RequestManager.getRequest(p) instanceof ElevateRequest req)) return;
 		Guild guild = FactionManager.getGuildByLeader(Members.key(p));
 		if(guild == null) {
-			Texts.send(p, "guild.elevate.not-a-leader");
+			Texts.send(p, "guild.not-a-leader");
 			return;
 		}
 		Faction sponsoringFaction = req.getSponsoringFaction();

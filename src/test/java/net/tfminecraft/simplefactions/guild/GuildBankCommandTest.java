@@ -6,6 +6,8 @@ import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import net.tfminecraft.simplefactions.testsupport.Said;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.bukkit.Chunk;
 import org.bukkit.Location;
 import org.bukkit.command.Command;
@@ -20,6 +22,7 @@ import net.tfminecraft.simplefactions.managers.CommandManager;
 import net.tfminecraft.simplefactions.managers.FactionManager;
 import net.tfminecraft.simplefactions.objects.Bank;
 
+@ExtendWith(Said.class)
 class GuildBankCommandTest {
 
 	private MockedStatic<FactionManager> factions;
@@ -63,7 +66,7 @@ class GuildBankCommandTest {
 		// A member of the main guild could otherwise empty the faction treasury.
 		assertTrue(run("withdraw", "5000"));
 
-		verify(player).sendMessage("§cYou need to be a guild leader to withdraw from the guild bank");
+		Said.refused(player, "You need to be a guild leader to withdraw from the guild bank");
 		treasury.verifyNoInteractions();
 	}
 

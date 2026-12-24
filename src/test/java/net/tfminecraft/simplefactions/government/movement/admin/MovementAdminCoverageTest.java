@@ -3,6 +3,7 @@ package net.tfminecraft.simplefactions.government.movement.admin;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import org.junit.jupiter.api.extension.ExtendWith;
 import com.google.gson.Gson;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -35,6 +36,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+@ExtendWith(Said.class)
 class MovementAdminCoverageTest {
   private FactionDomainFixture fixture;
   private PersistenceFilesFixture disk;
@@ -267,7 +269,7 @@ class MovementAdminCoverageTest {
     verifyNoInteractions(console);
     Player denied = fixture.player("Guest");
     execute(denied, "admin", "list");
-    verify(denied).sendMessage(contains("do not have access"));
+    Said.part(denied, "do not have access");
     Player staff = staff();
     for (String[] args : new String[][] {{}, {"other"}, {"admin"}, {"admin", "unknown"}}) {
       Said.clear();

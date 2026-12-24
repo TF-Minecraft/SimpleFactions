@@ -19,6 +19,8 @@ import net.tfminecraft.simplefactions.identity.Members;
 import net.tfminecraft.simplefactions.loaders.RelationLoader;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.utils.Permissions;
+import net.tfminecraft.simplefactions.messages.Texts;
+import net.tfminecraft.simplefactions.messages.Reply;
 
 /** {@code /coalition}: forming, joining and running coalitions, plus staff tools. */
 public final class CoalitionCommandManager implements CommandExecutor {
@@ -27,20 +29,31 @@ public final class CoalitionCommandManager implements CommandExecutor {
 			"menu", "list", "create", "invite", "join", "leave", "kick", "leader", "target",
 			"setbanner", "resetbanner", "setcolour", "offensive", "disband");
 	public static final List<String> ADMIN_SUBCOMMANDS = List.of("disband", "offensive", "add", "kick", "setleader", "cost");
-	static final String NOT_A_LEADER = "§cOnly a faction leader can do that.";
+	static final Reply NOT_A_LEADER = Reply.of("coalition.not-faction-leader");
+	private static final List<Reply> HELP = List.of(
+			Reply.of("coalition.help.menu"),
+			Reply.of("coalition.help.list"),
+			Reply.of("coalition.help.create"),
+			Reply.of("coalition.help.members"),
+			Reply.of("coalition.help.join"),
+			Reply.of("coalition.help.leave"),
+			Reply.of("coalition.help.target"),
+			Reply.of("coalition.help.banner"),
+			Reply.of("coalition.help.colour"),
+			Reply.of("coalition.help.offensive"));
 
 	@Override
 	public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
 		if (args.length > 0 && args[0].equalsIgnoreCase("admin")) {
 			if (!Permissions.isAdmin(sender)) {
-				sender.sendMessage("§cYou do not have access to this command.");
+				Texts.send(sender, "common.no-permission");
 				return true;
 			}
 			admin(sender, args);
 			return true;
 		}
 		if (!(sender instanceof Player p)) {
-			sender.sendMessage("§cThis command can only be used by players.");
+			Texts.send(sender, "common.players-only");
 			return true;
 		}
 		String sub = args.length == 0 ? "menu" : args[0].toLowerCase();
@@ -58,14 +71,14 @@ public final class CoalitionCommandManager implements CommandExecutor {
 			case "resetbanner" -> asLeader(p, CoalitionService::resetBanner);
 			case "setcolour", "setcolor" -> {
 				if (args.length != 2) {
-					p.sendMessage("§cUsage: /coalition setcolour <R,G,B|reset>");
+					Texts.send(p, "coalition.usage.setcolour");
 					return true;
 				}
 				asLeader(p, leader -> CoalitionService.setColour(leader, args[1]));
 			}
 			case "offensive" -> {
 				Faction leader = FactionManager.getByLeader(Members.key(p));
-				if (leader == null) p.sendMessage(NOT_A_LEADER);
+				if (leader == null) NOT_A_LEADER.send(p);
 				else CoalitionCodePrompt.begin(p, leader);
 			}
 			case "disband" -> asLeader(p, CoalitionService::disband);
@@ -77,7 +90,7 @@ public final class CoalitionCommandManager implements CommandExecutor {
 	private void menu(Player p) {
 		Coalition coalition = CoalitionService.of(FactionManager.getByMember(Members.key(p)));
 		if (coalition == null) {
-			p.sendMessage("§7Your faction is not in a coalition. See §e/coalition list§7.");
+			Texts.send(p, "coalition.faction-not-in-one");
 			return;
 		}
 		FactionManager.getInv().coalitionView.menu(p, coalition);
@@ -85,12 +98,12 @@ public final class CoalitionCommandManager implements CommandExecutor {
 
 	private void create(Player p, String[] args) {
 		if (args.length < 3) {
-			p.sendMessage("§cUsage: /coalition create <target faction> <name>");
+			Texts.send(p, "coalition.usage.create");
 			return;
 		}
 		Faction leader = FactionManager.getByLeader(Members.key(p));
 		if (leader == null) {
-			p.sendMessage(NOT_A_LEADER);
+			NOT_A_LEADER.send(p);
 			return;
 		}
 		Faction target = MercenaryCommandManager.resolveFaction(args[1]);
@@ -100,12 +113,12 @@ public final class CoalitionCommandManager implements CommandExecutor {
 
 	private void join(Player p, String[] args) {
 		if (args.length < 2) {
-			p.sendMessage("§cUsage: /coalition join <coalition>");
+			Texts.send(p, "coalition.usage.join");
 			return;
 		}
 		Faction joiner = FactionManager.getByLeader(Members.key(p));
 		if (joiner == null) {
-			p.sendMessage(NOT_A_LEADER);
+			NOT_A_LEADER.send(p);
 			return;
 		}
 		CoalitionService.join(joiner, CoalitionService.byName(rest(args, 1))).message().send(p);
@@ -122,7 +135,7 @@ public final class CoalitionCommandManager implements CommandExecutor {
 	private void asLeader(Player p, LeaderAction action) {
 		Faction leader = FactionManager.getByLeader(Members.key(p));
 		if (leader == null) {
-			p.sendMessage(NOT_A_LEADER);
+			NOT_A_LEADER.send(p);
 			return;
 		}
 		action.apply(leader).message().send(p);
@@ -130,23 +143,14 @@ public final class CoalitionCommandManager implements CommandExecutor {
 
 	private void withFaction(Player p, String[] args, String sub, FactionAction action) {
 		if (args.length < 2) {
-			p.sendMessage("§cUsage: /coalition " + sub + " <faction>");
+			Texts.send(p, "coalition.usage.faction", "command", sub);
 			return;
 		}
 		asLeader(p, leader -> action.apply(leader, MercenaryCommandManager.resolveFaction(rest(args, 1))));
 	}
 
 	private void usage(Player p) {
-		p.sendMessage("§e/coalition §7- open your coalition's menu");
-		p.sendMessage("§e/coalition list §7- every coalition");
-		p.sendMessage("§e/coalition create <target faction> <name> §7- form a coalition");
-		p.sendMessage("§e/coalition invite|kick|leader <faction> §7- manage members");
-		p.sendMessage("§e/coalition join <coalition> §7- accept an invite");
-		p.sendMessage("§e/coalition leave|disband §7- leave or end it");
-		p.sendMessage("§e/coalition target <faction> §7- choose a new target after losing one");
-		p.sendMessage("§e/coalition setbanner|resetbanner §7- the coalition banner");
-		p.sendMessage("§e/coalition setcolour <R,G,B|reset> §7- the coalition's colour on the website map");
-		p.sendMessage("§e/coalition offensive §7- enter a staff code to go offensive");
+		HELP.forEach(line -> line.send(p));
 	}
 
 	// ---- Staff ----
@@ -156,28 +160,29 @@ public final class CoalitionCommandManager implements CommandExecutor {
 		switch (sub) {
 			case "cost" -> cost(sender, Arrays.copyOfRange(args, 2, args.length));
 			case "disband" -> {
-				Coalition coalition = coalitionArg(sender, args, 2, "disband <coalition>");
+				Coalition coalition = coalitionArg(sender, args, 2, Reply.of("coalition.admin.usage-disband"));
 				if (coalition == null) return;
 				CoalitionService.adminDisband(coalition);
-				sender.sendMessage("§7Disbanded " + CoalitionService.displayName(coalition) + "§7.");
+				Texts.send(sender, "coalition.admin.disbanded", "coalition", Texts.name(CoalitionService.displayName(coalition)));
 			}
 			case "offensive" -> {
 				if (args.length < 4 || !(args[2].equalsIgnoreCase("on") || args[2].equalsIgnoreCase("off"))) {
-					sender.sendMessage("§cUsage: /coalition admin offensive <on|off> <coalition>");
+					Texts.send(sender, "coalition.admin.usage-offensive");
 					return;
 				}
-				Coalition coalition = coalitionArg(sender, args, 3, "offensive <on|off> <coalition>");
+				Coalition coalition = coalitionArg(sender, args, 3, Reply.of("coalition.admin.usage-offensive"));
 				if (coalition == null) return;
 				CoalitionService.setOffensive(coalition, args[2].equalsIgnoreCase("on"));
-				sender.sendMessage("§7" + CoalitionService.displayName(coalition) + " §7is now "
-						+ (coalition.isOffensive() ? "offensive" : "defensive") + ".");
+				Texts.send(sender, coalition.isOffensive() ? "coalition.admin.offensive" : "coalition.admin.defensive",
+						"coalition", Texts.name(CoalitionService.displayName(coalition)));
 			}
 			case "add", "kick", "setleader" -> {
+				Reply usage = Reply.of("coalition.admin.usage-faction", "command", sub);
 				if (args.length < 4) {
-					sender.sendMessage("§cUsage: /coalition admin " + sub + " <faction> <coalition>");
+					usage.send(sender);
 					return;
 				}
-				Coalition coalition = coalitionArg(sender, args, 3, sub + " <faction> <coalition>");
+				Coalition coalition = coalitionArg(sender, args, 3, usage);
 				if (coalition == null) return;
 				Faction faction = MercenaryCommandManager.resolveFaction(args[2]);
 				CoalitionService.Result result = switch (sub) {
@@ -187,13 +192,13 @@ public final class CoalitionCommandManager implements CommandExecutor {
 				};
 				result.message().send(sender);
 			}
-			default -> sender.sendMessage("§cUsage: /coalition admin <disband|offensive|add|kick|setleader|cost>");
+			default -> Texts.send(sender, "coalition.admin.usage");
 		}
 	}
 
-	private Coalition coalitionArg(CommandSender sender, String[] args, int from, String usage) {
+	private Coalition coalitionArg(CommandSender sender, String[] args, int from, Reply usage) {
 		if (args.length <= from) {
-			sender.sendMessage("§cUsage: /coalition admin " + usage);
+			usage.send(sender);
 			return null;
 		}
 		Coalition coalition = CoalitionService.byName(rest(args, from));
@@ -217,22 +222,22 @@ public final class CoalitionCommandManager implements CommandExecutor {
 		} else {
 			for (String id : ids) {
 				Faction faction = MercenaryCommandManager.resolveFaction(id);
-				if (faction == null) sender.sendMessage("§cNo faction " + id + ".");
+				if (faction == null) Texts.send(sender, "coalition.admin.unknown-faction", "faction", id);
 				else factions.add(faction);
 			}
 		}
 		factions.sort(Comparator.comparingDouble(CoalitionCost::realmPrestige).reversed());
 		Faction typical = closestTo(median);
 		RelationType ally = RelationLoader.getType("ally");
-		sender.sendMessage("§eMedian prestige of active factions: §f" + Math.round(median)
-				+ (typical == null ? "" : " §7(ally cost against " + typical.getName() + "§7)"));
+		if (typical == null) Texts.send(sender, "coalition.admin.cost-median", "median", Math.round(median));
+		else Texts.send(sender, "coalition.admin.cost-median-ally", "median", Math.round(median), "faction", Texts.name(typical.getName()));
 		for (Faction faction : factions) {
 			String allyCost = typical == null || ally == null || typical == faction ? "-"
 					: String.valueOf(Math.round(RelationManager.getDiplomaticCost(faction, typical, ally)));
-			sender.sendMessage("§f" + faction.getName() + "§7: prestige " + Math.round(CoalitionCost.realmPrestige(faction))
-					+ " realm, r=" + String.format(java.util.Locale.ROOT, "%.2f", CoalitionCost.ratio(faction))
-					+ ", seat §f" + Math.round(CoalitionCost.cost(faction, false))
-					+ "§7, ally §f" + allyCost);
+			Texts.send(sender, "coalition.admin.cost-line", "faction", Texts.name(faction.getName()),
+					"prestige", Math.round(CoalitionCost.realmPrestige(faction)),
+					"ratio", String.format(java.util.Locale.ROOT, "%.2f", CoalitionCost.ratio(faction)),
+					"seat", Math.round(CoalitionCost.cost(faction, false)), "ally", allyCost);
 		}
 	}
 

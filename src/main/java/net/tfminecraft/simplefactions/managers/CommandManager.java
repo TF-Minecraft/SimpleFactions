@@ -63,12 +63,13 @@ import net.tfminecraft.simplefactions.enums.Terrain;
 import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.tlibs.objects.api.subapi.StringFormatter;
 import net.tfminecraft.simplefactions.vehicles.VehicleFactionCommands.VehicleCommandRoute;
+import net.tfminecraft.simplefactions.mercenary.company.MercenaryCompany;
 import net.tfminecraft.denareconomy.DenarEconomy;
 
 public class CommandManager implements Listener, CommandExecutor{
 	private Formatter format = new Formatter();
 	/** Sent to a player acting without a ready character session. */
-	public static final String NO_CHARACTER = "§cYou need to be playing a character to do that.";
+	public static final Reply NO_CHARACTER = Reply.of("common.no-character");
 	public String cmd1 = "faction";
 	public String cmd2 = "guild";
 	
@@ -116,12 +117,12 @@ public class CommandManager implements Listener, CommandExecutor{
 				return net.tfminecraft.simplefactions.guild.GuildAssignments.handle(p, args);
 			}
 			if((cmd.getName().equalsIgnoreCase(cmd1) || cmd.getName().equalsIgnoreCase(cmd2)) && args.length < 1) {
-				p.sendMessage("§a[SimpleFactions]§c Error with command format, use the gameplay guide for a list of commands");
+				Texts.send(p, "command.unknown");
 				return true;
 			}
 			// Without a character the player is a stranger; only staff commands remain.
 			if(Members.key(p) == null && !Permissions.isAdmin(sender)) {
-				p.sendMessage(NO_CHARACTER);
+				NO_CHARACTER.send(p);
 				return true;
 			}
 			if(net.tfminecraft.simplefactions.vehicles.upkeep.UpkeepVehicleCommands.handles(cmd.getName(), args)) {
@@ -130,20 +131,20 @@ public class CommandManager implements Listener, CommandExecutor{
 			if(cmd.getName().equalsIgnoreCase(cmd2) && args[0].equalsIgnoreCase("create") && args.length == 2) {
 				Faction f = FactionManager.getByMember(Members.key(p));
 				if(f == null) {
-					p.sendMessage("§cYou need to be in a faction to make a guild");
+					Texts.send(p, "guild.create.no-faction");
 					return true;
 				}
 				if(f.isInGuild(Members.key(p))) {
-					p.sendMessage("§cYou are already in a guild");
+					Texts.send(p, "guild.already-in-one");
 					return true;
 				}
 				if(Members.is(p, f.getLeader())) {
-					p.sendMessage("§cYou are the leader of the faction");
+					Texts.send(p, "guild.create.faction-leader");
 					return true;
 				}
 				String id = Formatter.formatId(args[1]);
 				if(FactionManager.guildExists(id)) {
-					p.sendMessage("§cThis guild already exists");
+					Texts.send(p, "guild.create.exists");
 					return true;
 				}
 				if(DisplayNameGate.check(p, NameOperation.GUILD_CREATE, args[1])
@@ -152,49 +153,47 @@ public class CommandManager implements Listener, CommandExecutor{
 				}
 				Guild guild = new Guild(args[1], p, f, -1);
 				f.getGuildHandler().addGuild(guild);
-				p.sendMessage("§aGuild "+guild.getName()+" §acreated!");
+				Texts.send(p, "guild.create.done", "guild", Texts.name(guild.getName()));
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd2) && args[0].equalsIgnoreCase("delete") && (args.length == 2 || args.length == 3)) {
 				if(args.length == 3 && !args[2].equalsIgnoreCase("confirm")) {
-					p.sendMessage("§cUsage: §e/guild delete <guild id> [confirm]");
+					Texts.send(p, "guild.delete.usage");
 					return true;
 				}
 				boolean confirmed = args.length == 3;
 				String id = Formatter.formatId(args[1]);
 				Guild guild = FactionManager.getGuildByString(id);
 				if(guild == null) {
-					p.sendMessage("§cNo guild by the id "+args[1]);
+					Texts.send(p, "guild.unknown-id", "id", args[1]);
 					return true;
 				}
 				if(!Members.is(p, guild.getLeader()) && !Permissions.isAdmin(sender)) {
-					p.sendMessage("§cYou are not the leader of this guild");
+					Texts.send(p, "guild.delete.not-leader");
 					return true;
 				}
 				if(guild.isBase()) {
-					p.sendMessage("§cYou cannot delete the base guild of a faction");
+					Texts.send(p, "guild.delete.main-guild");
 					return true;
 				}
 				double leftover = guild.getBank() != null ? guild.getBank().getWealth() : 0.0;
 				// Administrators may remove an unsettled guild, but leaders must settle it first.
 				if(!Permissions.isAdmin(sender)) {
 					if(net.tfminecraft.simplefactions.vehicles.upkeep.UpkeepGuildChanges.holdsVehicles(guild)) {
-						p.sendMessage("§cCannot delete a guild that still keeps upkeep-only vehicles. Give them to members first"
-								+ " with §e/guild vehicle upkeep give <member>§c, ask your faction leader to move them to the war"
-								+ " pool or an installation (§e/faction vehicle transfer pool|<installation>§c), or ask staff.");
+						Texts.send(p, "guild.delete.holds-vehicles");
 						return true;
 					}
 					if(guild.isBankrupt()) {
-						p.sendMessage("§cCannot delete a guild that is in bankruptcy!");
+						Texts.send(p, "guild.delete.bankrupt");
 						return true;
 					}
 					if(!guild.getLoanHandler().getLoansTaken().isEmpty()) {
-						p.sendMessage("§cCannot delete a guild with active loans");
+						Texts.send(p, "guild.delete.active-loans");
 						return true;
 					}
 					if(leftover > 0 && !confirmed) {
-						p.sendMessage("§cWarning: §e" + guild.getName() + " §cstill has §e"
-								+ Formatter.formatMoney(leftover) + "d §cin its bank! Disbanding will permanently forfeit this balance.");
-						p.sendMessage("§cRun §e/guild delete " + guild.getId() + " confirm §cto disband anyway.");
+						Texts.send(p, "guild.delete.warning", "guild", Texts.name(guild.getName()),
+								"amount", Formatter.formatMoney(leftover));
+						Texts.send(p, "guild.delete.confirm", "id", guild.getId());
 						return true;
 					}
 				}
@@ -217,24 +216,24 @@ public class CommandManager implements Listener, CommandExecutor{
 				for(String member : guild.getMembers()) {
 					Player pl = Members.player(member);
 					if(pl != null && !member.equals(guild.getLeader())) {
-						pl.sendMessage("§cYour guild has been deleted!");
-						pl.sendMessage("§aJoined "+guild.getFaction().getName());
+						Texts.send(pl, "guild.delete.yours");
+						Texts.send(pl, "faction.joined-yours", "faction", Texts.name(guild.getFaction().getName()));
 					}
 					guild.getFaction().addMember(member);
 				}
-				p.sendMessage("§cGuild "+guild.getName()+" §cdeleted!");
+				Texts.send(p, "guild.delete.done", "guild", Texts.name(guild.getName()));
 				if(leftover > 0) {
-					p.sendMessage("§e" + Formatter.formatMoney(leftover) + "d §cwas forfeited from its bank.");
+					Texts.send(p, "guild.delete.forfeited", "amount", Formatter.formatMoney(leftover));
 				}
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd2) && args[0].equalsIgnoreCase("dummyLeader") && args.length == 1) {
 				Guild guild = FactionManager.getGuildByMember(Members.key(p));
 				if(!Permissions.isAdmin(sender)) {
-					p.sendMessage("§cYou do not have access to this command");
+					Texts.send(p, "common.no-permission");
 					return true;
 				}
 				if(guild == null) {
-					p.sendMessage("§cYou are not in a guild");
+					Texts.send(p, "guild.not-in-one");
 					return true;
 				}
 				guild.dummyLeader(p);
@@ -242,11 +241,11 @@ public class CommandManager implements Listener, CommandExecutor{
 			} else if(cmd.getName().equalsIgnoreCase(cmd2) && args[0].equalsIgnoreCase("dummify") && args.length == 1) {
 				Guild guild = FactionManager.getGuildByMember(Members.key(p));
 				if(!Permissions.isAdmin(sender)) {
-					p.sendMessage("§cYou do not have access to this command");
+					Texts.send(p, "common.no-permission");
 					return true;
 				}
 				if(guild == null) {
-					p.sendMessage("§cYou are not in a guild");
+					Texts.send(p, "guild.not-in-one");
 					return true;
 				}
 				guild.dummify(p);
@@ -254,7 +253,7 @@ public class CommandManager implements Listener, CommandExecutor{
 			} else if(cmd.getName().equalsIgnoreCase(cmd2) && args[0].equalsIgnoreCase("menu") && args.length == 1) {
 				Guild guild = FactionManager.getGuildByMember(Members.key(p));
 				if(guild == null) {
-					p.sendMessage("§cYou are not in a guild");
+					Texts.send(p, "guild.not-in-one");
 					return true;
 				}
 				InventoryManager inv = new InventoryManager();
@@ -267,106 +266,106 @@ public class CommandManager implements Listener, CommandExecutor{
 			} else if(cmd.getName().equalsIgnoreCase(cmd2) && args[0].equalsIgnoreCase("invite") && args.length >= 2) {
 				Guild guild = FactionManager.getGuildByLeader(Members.key(p));
 				if(guild == null) {
-					p.sendMessage("§cYou are not the leader of a guild");
+					Texts.send(p, "guild.not-a-leader");
 					return true;
 				}
 				if(!guild.isLeader(p)) {
-					p.sendMessage("§cOnly the guild leader can invite new members!");
+					Texts.send(p, "invite.guild.not-leader");
 					return true;
 				}
 				if(guild.isBase()) {
-					p.sendMessage("§cThis is the base guild, use /faction invite instead");
+					Texts.send(p, "invite.guild.main-guild");
 					return true;
 				}
 				String invitee = String.join(" ", java.util.Arrays.copyOfRange(args, 1, args.length));
 				Player invited = Members.resolveOnline(p, invitee);
 				if(invited == null) return true;
 				if(invited.getUniqueId().equals(p.getUniqueId())) {
-					p.sendMessage("§cCannot invite yourself");
+					Texts.send(p, "invite.self");
 					return true;
 				}
 				String name = Members.key(invited);
 				if(name == null) {
-					p.sendMessage("§cThat player has not chosen a character yet");
+					Texts.send(p, "invite.no-character");
 					return true;
 				}
 				if(guild.isInvited(name)) {
-					p.sendMessage("§cPlayer is already invited");
+					Texts.send(p, "invite.already-invited");
 					return true;
 				}
 				if(guild.isMember(name)) {
-					p.sendMessage("§cPlayer is already a member");
+					Texts.send(p, "invite.already-a-member");
 					return true;
 				}
 				Guild otherGuild = FactionManager.getGuildByMember(name);
 				if(otherGuild != null) {
 					if(!otherGuild.getFaction().equals(guild.getFaction())) {
-						p.sendMessage("§cPlayer is already in a guild ("+otherGuild.getName()+") in another faction");
+						Texts.send(p, "invite.guild.in-other-faction", "guild", Texts.name(otherGuild.getName()));
 						return true;
 					}
 					if(!otherGuild.isBase()) {
-						p.sendMessage("§cPlayer is already in a guild ("+otherGuild.getName()+") in the same faction");
+						Texts.send(p, "invite.guild.in-other-guild", "guild", Texts.name(otherGuild.getName()));
 						return true;
 					}
 					if(otherGuild.isLeader(name)) {
-						p.sendMessage("§cPlayer is the leader of the faction, cannot invite");
+						Texts.send(p, "invite.guild.leads-faction");
 						return true;
 					}
 				}
 				boolean inThisFaction = guild.getFaction().isMember(name)
 						|| (otherGuild != null && otherGuild.getFaction().equals(guild.getFaction()));
 				if(!inThisFaction && guild.getFaction().hasFactionRule(Rules.CLOSED_BORDERS) && !guild.getFaction().isLeader(Members.key(p))) {
-					p.sendMessage("§cThe faction has closed borders, cannot invite members from outside the faction");
+					Texts.send(p, "invite.guild.closed-borders");
 					return true;
 				} 
 				guild.invite(name);
-				p.sendMessage("§aInvited "+Members.display(name));
-				invited.sendMessage("§a"+Members.name(p)+" invited you to the guild "+guild.getName());
-				invited.sendMessage(InviteCommands.buttons(cmd2, guild.getId(), guild.getName()));
+				Texts.send(p, "invite.sent", "player", Members.display(name));
+				Texts.send(invited, "invite.guild.received", "player", Members.name(p), "guild", Texts.name(guild.getName()));
+				InviteCommands.buttons(cmd2, guild.getId()).send(invited);
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd2) && args[0].equalsIgnoreCase("leave") && args.length == 1) {
 				if(FactionManager.getGuildByMember(Members.key(p)) == null) {
-					p.sendMessage("§cYou are not in a guild");
+					Texts.send(p, "guild.not-in-one");
 					return true;
 				}
 				if(FactionManager.getGuildByLeader(Members.key(p)) != null) {
-					p.sendMessage("§cA leader cannot abandon their guild.");
-					p.sendMessage("§cUse /guild delete first");
+					Texts.send(p, "guild.leave.leader");
 					return true;
 				}
 				Guild g = FactionManager.getGuildByMember(Members.key(p));
 				if(g.isBase()) {
-					p.sendMessage("§cYou are in the main guild of your faction. Use /faction leave to leave the faction.");
+					Texts.send(p, "guild.leave.main-guild");
 					return true;
 				}
 				// Leaving a guild keeps you in the faction, back in its main guild.
 				MemberDepartures.leaveGuild(g, Members.key(p));
-				p.sendMessage("§aLeft "+g.getName()+" §aand returned to the main guild of "+g.getFaction().getName());
+				Texts.send(p, "guild.leave.done", "guild", Texts.name(g.getName()),
+						"faction", Texts.name(g.getFaction().getName()));
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd2) && args[0].equalsIgnoreCase("kick") && args.length >= 2) {
 				Guild guild = FactionManager.getGuildByLeader(Members.key(p));
 				if(guild == null) {
-					p.sendMessage("§cYou are not the leader of a guild");
+					Texts.send(p, "guild.not-a-leader");
 					return true;
 				}
 				if(guild.isBase()) {
-					p.sendMessage("§cThis is the base guild, use /faction kick instead");
+					Texts.send(p, "guild.kick.main-guild");
 					return true;
 				}
 				String kicked = Members.find(guild.getMembers(), rest(args, 1));
 				if(kicked == null) {
-					p.sendMessage("§cPlayer is not a member");
+					Texts.send(p, "member.not-a-member");
 					return true;
 				}
 				if(kicked.equals(guild.getLeader())) {
-					p.sendMessage("§cYou cannot dismiss the leader!");
+					Texts.send(p, "member.kick-leader");
 					return true;
 				}
 				// A guild leader can only remove someone from the guild; they stay in the faction's main guild.
 				MemberDepartures.leaveGuild(guild, kicked);
-				p.sendMessage("§aKicked "+Members.display(kicked));
-				Members.online(kicked).ifPresent(pl -> pl.sendMessage("§a"+Members.name(p)+ " kicked you from "+guild.getName()
-						+ "§a. You are back in the main guild of "+guild.getFaction().getName()));
+				Texts.send(p, "member.kicked", "player", Members.display(kicked));
+				Members.online(kicked).ifPresent(pl -> Texts.send(pl, "guild.kick.you", "leader", Members.name(p),
+						"guild", Texts.name(guild.getName()), "faction", Texts.name(guild.getFaction().getName())));
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd2) && args[0].equalsIgnoreCase("setbank") && args.length == 1) {
 				if(FactionManager.getGuildByLeader(Members.key(p)) != null) {
@@ -379,14 +378,14 @@ public class CommandManager implements Listener, CommandExecutor{
 					if(g.getBank() != null) {
 						Bank bank = g.getBank();
 						bank.setChunk(p.getLocation().getChunk());
-						p.sendMessage("§aBank moved");
+						Texts.send(p, "bank.moved");
 					} else {
 						g.setBank(new Bank(g, 0, p.getLocation().getChunk()));
-						p.sendMessage("§aBank established");
+						Texts.send(p, "bank.established");
 					}
 					p.playSound(p, Sound.BLOCK_RESPAWN_ANCHOR_CHARGE, 1f, 1f);
 				} else {
-					p.sendMessage("§cYou need to be a guild or faction leader to place the bank location");
+					Texts.send(p, "bank.guild.place-not-leader");
 				}
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd2) && args[0].equalsIgnoreCase("deposit") && args.length == 2) {
@@ -394,34 +393,34 @@ public class CommandManager implements Listener, CommandExecutor{
 					Guild g = FactionManager.getGuildByMember(Members.key(p));
 					Bank b = g.getBank();
 					if(b == null) {
-						p.sendMessage("§cYour guild has not established a bank");
+						Texts.send(p, "bank.guild.none");
 						return false;
 					}
 					if(!p.getLocation().getChunk().equals(g.getBank().getChunk())) {
-						p.sendMessage("§cYou must be at your guild bank to deposit money");
+						Texts.send(p, "bank.guild.deposit-too-far");
 						return false;
 					}
 					Double parsed = BankAmount.parse(args[1]);
 					if(parsed == null) {
-						p.sendMessage("§cEnter a positive amount in whole cents, such as 10 or 2.50");
+						Texts.send(p, "bank.bad-amount");
 						return false;
 					}
 					double amount = parsed;
 					double pouch = TreasuryActions.pouch(p);
 					if(pouch < amount) {
-						p.sendMessage("§cNot enough funds");
+						Texts.send(p, "bank.pouch-too-poor");
 						return false;
 					}
 					if (!TreasuryActions.bank(p, g, amount, true)) return false;
 					pouch = TreasuryActions.pouch(p);
-					p.sendMessage("§e============§6[Bank Report]§e==============");
-					p.sendMessage(StringFormatter.formatHex("#6ab05aDeposited: #b39122"+amount+"#dbaf1dd"));
-					p.sendMessage(StringFormatter.formatHex("#3ce8c9New Guild Balance: #b39122"+b.getWealth()+"#dbaf1dd"));
-					p.sendMessage(StringFormatter.formatHex("#3ce8c9New Pouch Balance: #b39122"+pouch+"#dbaf1dd"));
-					p.sendMessage("§e=====================================");
+					Texts.send(p, "bank.report.header");
+					Texts.send(p, "bank.report.deposited", "amount", amount);
+					Texts.send(p, "bank.report.guild-balance", "amount", b.getWealth());
+					Texts.send(p, "bank.report.pouch-balance", "amount", pouch);
+					Texts.send(p, "bank.report.end");
 					p.playSound(p, Sound.BLOCK_NOTE_BLOCK_CHIME, 1f, 1f);
 				} else {
-					p.sendMessage("§cYou need to be in a guild to deposit money into the guild bank");
+					Texts.send(p, "bank.guild.deposit-no-guild");
 				}
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd2) && args[0].equalsIgnoreCase("withdraw") && args.length == 2) {
@@ -431,34 +430,34 @@ public class CommandManager implements Listener, CommandExecutor{
 					Guild g = FactionManager.getGuildByLeader(Members.key(p));
 					Bank b = g.getBank();
 					if(b == null) {
-						p.sendMessage("§cYour guild has not established a bank");
+						Texts.send(p, "bank.guild.none");
 						return false;
 					}
 					if(!p.getLocation().getChunk().equals(b.getChunk())) {
-						p.sendMessage("§cYou must be at your guild bank to withdraw money");
+						Texts.send(p, "bank.guild.withdraw-too-far");
 						return false;
 					}
 					Double parsed = BankAmount.parse(args[1]);
 					if(parsed == null) {
-						p.sendMessage("§cEnter a positive amount in whole cents, such as 10 or 2.50");
+						Texts.send(p, "bank.bad-amount");
 						return false;
 					}
 					double amount = parsed;
 					double pouch = TreasuryActions.pouch(p);
 					if(b.getWealth() < amount) {
-						p.sendMessage("§cNot enough funds in the guild bank");
+						Texts.send(p, "bank.guild.too-poor");
 						return false;
 					}
 					if (!TreasuryActions.bank(p, g, amount, false)) return false;
 					pouch = TreasuryActions.pouch(p);
-					p.sendMessage("§e============§6[Bank Report]§e==============");
-					p.sendMessage(StringFormatter.formatHex("#6ab05aWithdrew: #b39122"+amount+"#dbaf1dd"));
-					p.sendMessage(StringFormatter.formatHex("#3ce8c9New Guild Balance: #b39122"+b.getWealth()+"#dbaf1dd"));
-					p.sendMessage(StringFormatter.formatHex("#3ce8c9New Pouch Balance: #b39122"+pouch+"#dbaf1dd"));
-					p.sendMessage("§e=====================================");
+					Texts.send(p, "bank.report.header");
+					Texts.send(p, "bank.report.withdrew", "amount", amount);
+					Texts.send(p, "bank.report.guild-balance", "amount", b.getWealth());
+					Texts.send(p, "bank.report.pouch-balance", "amount", pouch);
+					Texts.send(p, "bank.report.end");
 					p.playSound(p, Sound.BLOCK_NOTE_BLOCK_CHIME, 1f, 1f);
 				} else {
-					p.sendMessage("§cYou need to be a guild leader to withdraw from the guild bank");
+					Texts.send(p, "bank.guild.withdraw-not-leader");
 				}
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd2) && args[0].equalsIgnoreCase("setcapital") && (args.length == 1 || args.length == 2)) {
@@ -467,16 +466,16 @@ public class CommandManager implements Listener, CommandExecutor{
 				}
 				Guild g = FactionManager.getGuildByLeader(Members.key(p));
 				if(g == null) {
-					p.sendMessage("§cYou must be the leader of a guild to set the capital");
+					Texts.send(p, "settlement.capital.guild-not-leader");
 					return true;
 				}
 				int claim = RestServer.getProvince(p);
 				if(claim == -2) {
-					p.sendMessage("§a[SimpleFactions] §cError! could not resolve province");
+					Texts.send(p, "common.province-unresolved");
 					return true;
 				}
 				if(claim == 0) {
-					p.sendMessage("§cThis location has no province!");
+					Texts.send(p, "common.no-province");
 					return true;
 				}
 				String name = args.length == 2 ? args[1] : null;
@@ -510,74 +509,72 @@ public class CommandManager implements Listener, CommandExecutor{
 			} else if(cmd.getName().equalsIgnoreCase(cmd2) && args[0].equalsIgnoreCase("setbanner") && args.length == 1) {
 				Guild g = FactionManager.getGuildByLeader(Members.key(p));
 				if(g == null) {
-					p.sendMessage("§cYou must be the leader of a guild to change the banner!");
+					Texts.send(p, "guild.look.banner-not-leader");
 					return true;
 				}
 				if(g.isBase()) {
-					p.sendMessage("§cYou cannot change the banner of the base guild!");
-					p.sendMessage("§cUse §e/faction setbanner §cto change the faction banner");
+					Texts.send(p, "guild.look.banner-main-guild");
 					return true;
 				}
 				ItemStack i = new ItemStack(p.getInventory().getItemInMainHand());
 				if(i == null || !i.getType().toString().contains("BANNER")) {
-					p.sendMessage("§a[SimpleFactions]§c Error! You must be holding a banner in your main hand!");
+					Texts.send(p, "common.hold-banner");
 					return true;
 				}
 				i.setAmount(1);
 				g.setBanner(i);
-				p.sendMessage("§aGuild banner changed!");
+				Texts.send(p, "guild.look.banner-set");
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd2) && args[0].equalsIgnoreCase("setcolour") && args.length == 2) {
 				Guild g = FactionManager.getGuildByLeader(Members.key(p));
 				if(g == null) {
-					p.sendMessage("§cYou must be the leader of a guild to change the colour!");
+					Texts.send(p, "guild.look.colour-not-leader");
 					return true;
 				}
 				if(g.isBase()) {
-					p.sendMessage("§cYou cannot change the colour of the base guild!");
-					p.sendMessage("§cUse §e/faction setcolour §cto change the faction colour");
+					Texts.send(p, "guild.look.colour-main-guild");
 					return true;
 				}
 				String rgb = args[1];
 				int result = FactionManager.validateRGB(rgb);
 				if(result == 1) {
-					p.sendMessage("§cInvalid format. Use: R,G,B (e.g. 255,0,0)");
+					Texts.send(p, "common.colour-format");
 				} else if(result == 2) {
-					p.sendMessage("§cRGB values must be numbers (e.g. 128,128,128)");
+					Texts.send(p, "common.colour-not-a-number");
 				} else if(result == 3) {
-					p.sendMessage("§cEach RGB value must be between 0 and 255");
+					Texts.send(p, "common.colour-out-of-range");
 				} else if(result == 4) {
-					p.sendMessage("§c0,0,0 is reserved for unclaimed land; pick another colour");
+					Texts.send(p, "common.colour-reserved");
 				} else if(!RandomRGB.sameRGB(rgb, g.getRGB()) && !RandomRGB.isFree(rgb)) {
-					p.sendMessage("§cThat colour is already used");
+					Texts.send(p, "common.colour-taken");
 				} else {
 					g.setRGB(rgb);
-					p.sendMessage("§aGuild colour updated to §f" + rgb);
+					Texts.send(p, "guild.look.colour-set", "colour", rgb);
 				}
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd2) && args[0].equalsIgnoreCase("setleader") && args.length >= 2) {
 				Guild g = FactionManager.getGuildByMember(Members.key(p));
 				if(g == null) {
-					p.sendMessage("§cYou need to have a guild to change leader");
+					Texts.send(p, "guild.leader.no-guild");
 					return true;
 				}
 				if(!Members.is(p, g.getLeader())) {
-					p.sendMessage("§cOnly the leader can set a new leader!");
+					Texts.send(p, "member.set-leader-not-leader");
 					return true;
 				}
 				String heir = Members.find(g.getMembers(), rest(args, 1));
 				if(heir == null) {
-					p.sendMessage("§cPlayer is not in the guild");
+					Texts.send(p, "member.not-in-guild");
 					return true;
 				}
 				if(heir.equals(g.getLeader())) {
-					p.sendMessage("§cPlayer is already the leader");
+					Texts.send(p, "member.already-leader");
 					return true;
 				}
 				g.setLeader(heir);
 				for(Player pl : Bukkit.getOnlinePlayers()) {
 					if(g.isMember(Members.key(pl))) {
-						pl.sendMessage("§a"+Members.display(heir)+ " is the new guild leader!");
+						Texts.send(pl, "guild.leader.new", "player", Members.display(heir));
 					}
 				}
 				return true;
@@ -586,74 +583,74 @@ public class CommandManager implements Listener, CommandExecutor{
 					return true;
 				}
 				if(!Permissions.isAdmin(sender)) {
-					p.sendMessage("§a[SimpleFactions]§c You do not have access to this command");
+					Texts.send(p, "common.no-permission");
 					return true;
 				}
 				Guild g = FactionManager.getGuildByString(args[1]);
 				if(g == null) {
-					p.sendMessage("§cNo guild by the id "+args[1]);
+					Texts.send(p, "command.admin.unknown-guild", "id", args[1]);
 					return true;
 				}
 				AdminLandService.forceRemoveCapital(g).forEach(line -> line.send(p));
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd2) && args[0].equalsIgnoreCase("forcejoin") && args.length >= 3) {
 				if(!Permissions.isAdmin(sender)) {
-					p.sendMessage("§a[SimpleFactions]§c You do not have access to this command");
+					Texts.send(p, "common.no-permission");
 					return true;
 				}
 				Guild g = FactionManager.getGuildByString(args[1]);
-				if(g == null) p.sendMessage("§cNo guild by the id "+args[1]);
+				if(g == null) Texts.send(p, "command.admin.unknown-guild", "id", args[1]);
 				else StaffJoins.guild(g, rest(args, 2)).send(p);
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd2) && args[0].equalsIgnoreCase("forceleader") && args.length >= 3) {
 				if(!Permissions.isAdmin(sender)) {
-					p.sendMessage("§a[SimpleFactions]§c You do not have access to this command");
+					Texts.send(p, "common.no-permission");
 					return true;
 				}
 				Guild g = FactionManager.getGuildByString(args[1]);
 				if(g == null) {
-					p.sendMessage("§cNo guild by the id "+args[1]);
+					Texts.send(p, "command.admin.unknown-guild", "id", args[1]);
 					return true;
 				}
 				if(g.isBase()) {
-					p.sendMessage("§cThis is the base guild, use /faction forceleader instead");
+					Texts.send(p, "command.admin.leader-main-guild");
 					return true;
 				}
 				if(g.isLeaderless()) {
 					// Any living member of the realm may fill an empty seat, even of a guild with no members.
 					String member = Members.find(g.getFaction().getMembers(), rest(args, 2));
 					if(member == null || !Members.info(member).map(net.tfminecraft.tlibs.character.CharacterInfo::alive).orElse(false)) {
-						p.sendMessage("§cNo living member of "+g.getFaction().getName()+" §cby that name");
+						Texts.send(p, "command.admin.no-living-member", "faction", Texts.name(g.getFaction().getName()));
 					} else if(FactionManager.getGuildByLeader(member) != null) {
-						p.sendMessage("§c"+Members.display(member)+" already leads a guild");
+						Texts.send(p, "command.admin.leads-other", "player", Members.display(member));
 					} else {
 						Reply failure = net.tfminecraft.simplefactions.guild.LeaderlessGuilds.fill(g, member);
 						if(failure != null) failure.send(p);
-						else p.sendMessage("§a"+Members.display(member)+" now leads "+g.getName());
+						else Texts.send(p, "command.admin.now-leads", "player", Members.display(member), "guild", Texts.name(g.getName()));
 					}
 					return true;
 				}
 				String member = Members.find(g.getMembers(), rest(args, 2));
 				if(member == null) {
-					p.sendMessage("§cPlayer is not in the guild");
+					Texts.send(p, "command.admin.not-in-guild");
 					return true;
 				}
 				if(g.isLeader(member)) {
-					p.sendMessage("§cPlayer is already the leader");
+					Texts.send(p, "command.admin.already-leader");
 					return true;
 				}
 				g.setLeader(member);
-				p.sendMessage("§a"+Members.display(member)+" now leads "+g.getName());
+				Texts.send(p, "command.admin.now-leads", "player", Members.display(member), "guild", Texts.name(g.getName()));
 				for(Player pl : Bukkit.getOnlinePlayers()) {
 					if(!pl.equals(p) && g.isMember(Members.key(pl))) {
-						pl.sendMessage("§a"+Members.display(member)+ " is the new guild leader!");
+						Texts.send(pl, "guild.leader.new", "player", Members.display(member));
 					}
 				}
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd2) && args[0].equalsIgnoreCase("rename") && args.length == 2) {
 				Guild g = FactionManager.getGuildByLeader(Members.key(p));
 				if(g == null) {
-					p.sendMessage("§a[SimpleFactions]§c Error! You must be the leader of a guild to rename one!");
+					Texts.send(p, "guild.look.rename-not-leader");
 					return true;
 				}
 				if(DisplayNameGate.check(p, NameOperation.GUILD_RENAME, args[1])
@@ -662,12 +659,12 @@ public class CommandManager implements Listener, CommandExecutor{
 				}
 				Formatter format = new Formatter();
 				g.setName(StringFormatter.formatHex(format.formatName(args[1])));
-				p.sendMessage("§aGuild renamed to "+g.getName());
+				Texts.send(p, "guild.look.renamed", "guild", Texts.name(g.getName()));
 				return true;
 			} 
 			if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("create") && args.length == 2) {
 				if(FactionManager.getByMember(Members.key(p)) != null) {
-					p.sendMessage("§cYou already have a faction!");
+					Texts.send(p, "faction.create.already-have-one");
 					return true;
 				}
 				if(DisplayNameGate.check(p, NameOperation.FACTION_CREATE, args[1])
@@ -675,7 +672,7 @@ public class CommandManager implements Listener, CommandExecutor{
 					return true;
 				}
 				if(Members.key(p) == null) {
-					p.sendMessage(NO_CHARACTER);
+					NO_CHARACTER.send(p);
 					return true;
 				}
 				Faction f = new Faction(args[1], Members.key(p));
@@ -683,9 +680,9 @@ public class CommandManager implements Listener, CommandExecutor{
 				Bukkit.getPluginManager().callEvent(factionCreateEvent);
 				if(!factionCreateEvent.isCancelled()) {
 					FactionManager.addFaction(f);
-					p.sendMessage("§aFaction "+f.getName()+" §acreated!");
+					Texts.send(p, "faction.create.done", "faction", Texts.name(f.getName()));
 					if(Cache.provincesEnabled) {
-						p.sendMessage("§7Use §e/faction setcapital <name> §7to claim your first province and found your capital.");
+						Texts.send(p, "faction.create.next-step");
 					}
 				}
 				return true;
@@ -696,17 +693,17 @@ public class CommandManager implements Listener, CommandExecutor{
 				if(FactionManager.getByLeader(Members.key(p)) != null) {
 					Faction f = FactionManager.getByMember(Members.key(p));
 					if(f.getProvinces().isEmpty()) {
-						p.sendMessage("§cUse §e/faction setcapital <name> §cto claim your first province and found your capital city.");
+						Texts.send(p, "land.claim.needs-capital");
 						return true;
 					}
 					int claim = RestServer.getProvince(p);
 					if(claim == -2) {
-						p.sendMessage("§a[SimpleFactions] §cError! could not resolve province");
+						Texts.send(p, "common.province-unresolved");
 					} else {
 						FactionManager.getMap().claim(p, f, claim, false);
 					}
 				} else {
-					p.sendMessage("§cYou need to be a faction leader to claim land");
+					Texts.send(p, "land.claim.not-leader");
 				}
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("cede") && args.length == 1) {
@@ -715,12 +712,12 @@ public class CommandManager implements Listener, CommandExecutor{
 				}
 				Faction f = FactionManager.getByLeader(Members.key(p));
 				if(f == null) {
-					p.sendMessage("§cYou need to be a faction leader to cede land");
+					Texts.send(p, "land.cede.not-leader");
 					return true;
 				}
 				int province = RestServer.getProvince(p);
 				if(province == -2) {
-					p.sendMessage("§a[SimpleFactions] §cError! could not resolve province");
+					Texts.send(p, "common.province-unresolved");
 				} else {
 					net.tfminecraft.simplefactions.map.CedeService.request(p, f, province);
 				}
@@ -731,29 +728,29 @@ public class CommandManager implements Listener, CommandExecutor{
 				}
 				Faction f = FactionManager.getByLeader(Members.key(p));
 				if(f == null) {
-					p.sendMessage("§cYou need to be a faction leader to construct installations");
+					Texts.send(p, "installation.construct-not-leader");
 					return true;
 				}
 				if(args.length == 1) {
-					p.sendMessage("§cUsage: §e/faction construct <fort|port|airport|train_station> <name>");
+					Texts.send(p, "installation.usage-construct");
 					return true;
 				}
 				InstallationKind kind = InstallationKind.fromCommand(args[1]);
 				if(kind == null) {
-					p.sendMessage("§cUnknown installation type. Use: §efort§7, §eport§7, §eairport§7, or §etrain_station");
+					Texts.send(p, "installation.unknown-type-list");
 					return true;
 				}
 				if(args.length == 2) {
-					p.sendMessage("§cName required: §e/faction construct " + kind.getCommandName() + " <name>");
+					Texts.send(p, "installation.name-required", "kind", kind.getCommandName());
 					return true;
 				}
 				int province = RestServer.getProvince(p);
 				if(province == -2) {
-					p.sendMessage("§a[SimpleFactions] §cError! could not resolve province");
+					Texts.send(p, "common.province-unresolved");
 					return true;
 				}
 				if(province == 0) {
-					p.sendMessage("§cThis location has no province!");
+					Texts.send(p, "common.no-province");
 					return true;
 				}
 				String name = String.join(" ", Arrays.copyOfRange(args, 2, args.length));
@@ -774,7 +771,7 @@ public class CommandManager implements Listener, CommandExecutor{
 				}
 				Faction f = FactionManager.getByLeader(Members.key(p));
 				if(f == null) {
-					p.sendMessage("§cYou need to be a faction leader to deconstruct installations");
+					Texts.send(p, "installation.deconstruct-not-leader");
 					return true;
 				}
 				InventoryManager inv = FactionManager.getInv();
@@ -789,7 +786,7 @@ public class CommandManager implements Listener, CommandExecutor{
 						|| (handler.getPendingConstruction() != null
 								&& handler.getPendingConstruction().getId().equalsIgnoreCase(id));
 				if(!exists) {
-					p.sendMessage("§cNo installation with id §f" + id);
+					Texts.send(p, "installation.unknown-id", "id", id);
 					return true;
 				}
 				inv.confirming.put(p, f);
@@ -804,15 +801,15 @@ public class CommandManager implements Listener, CommandExecutor{
 				}
 				Faction f = FactionManager.getByLeader(Members.key(p));
 				if (f == null) {
-					p.sendMessage("§cYou need to be a faction leader to upgrade installations");
+					Texts.send(p, "installation.upgrade-not-leader");
 					return true;
 				}
 				if (args.length < 2) {
-					p.sendMessage("§cUsage: §e/faction upgrade <installation id>");
+					Texts.send(p, "installation.usage-upgrade");
 					return true;
 				}
 				if (f.getInstallationHandler().getById(args[1]) == null) {
-					p.sendMessage("§cNo installation with id §f" + args[1]);
+					Texts.send(p, "installation.unknown-id", "id", args[1]);
 					return true;
 				}
 				InventoryManager inv = FactionManager.getInv();
@@ -901,23 +898,23 @@ public class CommandManager implements Listener, CommandExecutor{
 					if(FactionManager.getByLeader(Members.key(p)) != null) {
 						f = FactionManager.getByMember(Members.key(p));
 					} else {
-						p.sendMessage("§cYou need to be a faction leader to unclaim land");
+						Texts.send(p, "land.unclaim.not-leader");
 						return true;
 					}
 				} else if(args.length == 2) {
 					if(!Permissions.isAdmin(sender)) {
-						p.sendMessage("§a[SimpleFactions]§c You do not have access to this command");
+						Texts.send(p, "common.no-permission");
 						return true;
 					}
 					f = FactionManager.getByString(args[1]);
 					if(f == null) {
-						p.sendMessage("§cNo faction by the id "+args[1]);
+						Texts.send(p, "command.admin.unknown-faction", "id", args[1]);
 						return true;
 					}
 				}
 				int claim = RestServer.getProvince(p);
 				if(claim == -2) {
-					p.sendMessage("§a[SimpleFactions] §cError! could not resolve province");
+					Texts.send(p, "common.province-unresolved");
 				} else {
 					FactionManager.getMap().unclaim(p, f, claim);
 				}
@@ -928,17 +925,17 @@ public class CommandManager implements Listener, CommandExecutor{
 					return true;
 				}
 				if(!Permissions.isAdmin(sender)) {
-					p.sendMessage("§a[SimpleFactions]§c You do not have access to this command");
+					Texts.send(p, "common.no-permission");
 					return true;
 				}
 				Faction f = FactionManager.getByString(args[1]);
 				if(f == null) {
-					p.sendMessage("§cNo faction by the id "+args[1]);
+					Texts.send(p, "command.admin.unknown-faction", "id", args[1]);
 					return true;
 				}
 				int claim = RestServer.getProvince(p);
 				if(claim == -2) {
-					p.sendMessage("§a[SimpleFactions] §cError! could not resolve province");
+					Texts.send(p, "common.province-unresolved");
 					return true;
 				}
 				AdminLandService.forceClaim(f, claim).forEach(line -> line.send(p));
@@ -946,7 +943,7 @@ public class CommandManager implements Listener, CommandExecutor{
 			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("accept") && args.length == 1) {
 				if(!RequestManager.hasRequest(p)) {
 					if(!net.tfminecraft.simplefactions.war.core.CallToArmsService.answerOnly(p, true)) {
-						p.sendMessage("§cYou have no requests to accept");
+						Texts.send(p, "request.none-to-accept");
 					}
 					return true;
 				}
@@ -955,7 +952,7 @@ public class CommandManager implements Listener, CommandExecutor{
 			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("decline") && args.length == 1) {
 				if(!RequestManager.hasRequest(p)) {
 					if(!net.tfminecraft.simplefactions.war.core.CallToArmsService.answerOnly(p, false)) {
-						p.sendMessage("§cYou have no requests to decline");
+						Texts.send(p, "request.none-to-decline");
 					}
 					return true;
 				}
@@ -969,35 +966,35 @@ public class CommandManager implements Listener, CommandExecutor{
 			        Faction f = FactionManager.getByLeader(Members.key(p));
 			        String old = f.getRGB();
 			        if(result == 0 && !RandomRGB.sameRGB(rgb, old) && !RandomRGB.isFree(rgb)) {
-			            p.sendMessage("§cThat colour is already used");
+			            Texts.send(p, "common.colour-taken");
 			        } else if(result == 0) {
 			            FactionManager.getMap().enqueue("nation", old);
 			            f.setRGB(rgb);
 			            FactionManager.getMap().enqueue("nation", f.getRGB());
-			            p.sendMessage("§aFaction colour updated to §f" + rgb);
+			            Texts.send(p, "faction.look.colour-set", "colour", rgb);
 			        } else if(result == 1) {
-			            p.sendMessage("§cInvalid format. Use: R,G,B (e.g. 255,0,0)");
+			            Texts.send(p, "common.colour-format");
 			        } else if(result == 2) {
-			            p.sendMessage("§cRGB values must be numbers (e.g. 128,128,128)");
+			            Texts.send(p, "common.colour-not-a-number");
 			        } else if(result == 3) {
-			            p.sendMessage("§cEach RGB value must be between 0 and 255");
+			            Texts.send(p, "common.colour-out-of-range");
 			        } else if(result == 4) {
-			            p.sendMessage("§c0,0,0 is reserved for unclaimed land; pick another colour");
+			            Texts.send(p, "common.colour-reserved");
 			        }
 
 			    } else {
-			        p.sendMessage("§cYou need to be a faction leader to change colour");
+			        Texts.send(p, "faction.look.colour-not-leader");
 			    }
 			    return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("delete") && (args.length == 2 || args.length == 3)) {
 				if(args.length == 3 && !args[2].equalsIgnoreCase("confirm")) {
-					p.sendMessage("§cUsage: §e/faction delete <faction id> [confirm]");
+					Texts.send(p, "faction.delete.usage");
 					return true;
 				}
 				boolean confirmed = args.length == 3;
 				Faction f = FactionManager.getByString(args[1]);
 				if(f == null) {
-					p.sendMessage("§a[SimpleFactions]§c Error! faction does not exist!");
+					Texts.send(p, "faction.delete.unknown");
 					return true;
 				}
 				java.util.Map<Guild, Double> leftoverByGuild = collectFactionLeftoverBanks(f);
@@ -1008,33 +1005,31 @@ public class CommandManager implements Listener, CommandExecutor{
 				totalLeftover = Formatter.formatDouble(totalLeftover);
 				if(!Permissions.isAdmin(sender)) {
 					if(!f.getMembers().contains(Members.key(p))) {
-						p.sendMessage("§cCannot delete a faction you are not part of!");
+						Texts.send(p, "faction.delete.not-yours");
 						return true;
 					}
 					if(f.getOrCreateMainGuild().isBankrupt()) {
-						p.sendMessage("§cCannot delete a faction in bankruptcy!");
+						Texts.send(p, "faction.delete.bankrupt");
 						return true;
 					}
 					if(f.getOrCreateMainGuild().getLoanHandler().getLoansTaken().size() > 0) {
-						p.sendMessage("§cCannot delete a faction with active loans");
+						Texts.send(p, "faction.delete.active-loans");
 						return true;
 					}
 					if(!Members.is(p, f.getLeader())) {
-						p.sendMessage("§cOnly the faction leader can delete the faction!");
+						Texts.send(p, "faction.delete.not-leader");
 						return true;
 					}
 					if(totalLeftover > 0 && !confirmed) {
-						p.sendMessage("§cWarning: §e" + f.getName() + " §cstill has §e"
-								+ Formatter.formatMoney(totalLeftover) + "d §cin its bank"
-								+ (leftoverByGuild.size() > 1 ? "s" : "")
-								+ "! Disbanding will permanently forfeit this balance.");
-						p.sendMessage("§cRun §e/faction delete " + f.getId() + " confirm §cto disband anyway.");
+						Texts.send(p, leftoverByGuild.size() > 1 ? "faction.delete.warning-banks" : "faction.delete.warning",
+								"faction", Texts.name(f.getName()), "amount", Formatter.formatMoney(totalLeftover));
+						Texts.send(p, "faction.delete.confirm", "id", f.getId());
 						return true;
 					}
 				}
 				if(totalLeftover > 0 && !Permissions.isAdmin(sender)
 						&& !net.tfminecraft.simplefactions.economy.EconomyRuntime.ready()) {
-					p.sendMessage("§cThe treasury is not ready. Please try again later.");
+					Texts.send(p, "treasury.not-ready");
 					return true;
 				}
 				FactionDeleteEvent factionDeleteEvent = new FactionDeleteEvent(p, f);
@@ -1055,9 +1050,9 @@ public class CommandManager implements Listener, CommandExecutor{
 					for(Faction fac : FactionManager.factions) {
 						if(fac.getRelations().containsKey(f.getId())) fac.getRelations().remove(f.getId());
 					}
-					p.sendMessage("§aFaction "+f.getName()+" §adeleted!");
+					Texts.send(p, "faction.delete.done", "faction", Texts.name(f.getName()));
 					if(totalLeftover > 0) {
-						p.sendMessage("§e" + Formatter.formatMoney(totalLeftover) + "d §awas forfeited from bank.");
+						Texts.send(p, "faction.delete.forfeited", "amount", Formatter.formatMoney(totalLeftover));
 					}
 				}
 				return true;
@@ -1068,7 +1063,7 @@ public class CommandManager implements Listener, CommandExecutor{
 			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("menu") && args.length == 1) {
 				Faction f = FactionManager.getByMember(Members.key(p));
 				if(f == null) {
-					p.sendMessage("§cYou are not in a faction");
+					Texts.send(p, "faction.not-in-one");
 					return true;
 				}
 				InventoryManager i = new InventoryManager();
@@ -1077,79 +1072,81 @@ public class CommandManager implements Listener, CommandExecutor{
 			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("kick") && args.length >= 2) {
 				Faction f = FactionManager.getByMember(Members.key(p));
 				if(f == null) {
-					p.sendMessage("§cYou need to have a faction to kick someone");
+					Texts.send(p, "faction.kick.no-faction");
 					return true;
 				}
 				if(!Members.is(p, f.getLeader())) {
-					p.sendMessage("§cOnly the leader can dismiss members!");
+					Texts.send(p, "member.kick-not-leader");
 					return true;
 				}
 				String kicked = Members.find(f.getMembers(), rest(args, 1));
 				if(kicked != null && kicked.equals(f.getLeader())) {
-					p.sendMessage("§cYou cannot dismiss the leader!");
+					Texts.send(p, "member.kick-leader");
 					return true;
 				}
 				if(kicked == null) {
-					p.sendMessage("§cPlayer is not a member");
+					Texts.send(p, "member.not-a-member");
 					return true;
 				}
 				Guild led = MemberDepartures.ledGuild(f, kicked);
 				if(led != null) {
-					p.sendMessage("§c" + Members.display(kicked) + " §cleads the guild " + led.getName()
-							+ "§c. To remove them, evict the whole guild from its guild menu.");
+					Texts.send(p, "faction.kick.leads-guild", "player", Members.display(kicked),
+							"guild", Texts.name(led.getName()));
 					return true;
 				}
 				Guild left = f.isInGuild(kicked) ? MemberDepartures.guildOf(f, kicked) : null;
 				MemberDepartures.leaveRealm(f, kicked, false);
-				p.sendMessage("§aKicked "+Members.display(kicked));
-				Members.online(kicked).ifPresent(pl -> pl.sendMessage("§a"+Members.name(p)+ " kicked you from "+f.getName()));
+				Texts.send(p, "member.kicked", "player", Members.display(kicked));
+				Members.online(kicked).ifPresent(pl -> Texts.send(pl, "faction.kick.you", "leader", Members.name(p),
+						"faction", Texts.name(f.getName())));
 				if(left != null) {
-					Members.online(left.getLeader()).ifPresent(gl -> gl.sendMessage("§e" + Members.name(p) + " §eremoved "
-							+ Members.display(kicked) + " §efrom " + f.getName() + " §eand from your guild " + left.getName() + "§e."));
+					Members.online(left.getLeader()).ifPresent(gl -> Texts.send(gl, "faction.kick.from-your-guild",
+							"leader", Members.name(p), "player", Members.display(kicked),
+							"faction", Texts.name(f.getName()), "guild", Texts.name(left.getName())));
 				}
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("setleader") && args.length >= 2) {
 				Faction f = FactionManager.getByMember(Members.key(p));
 				if(f == null) {
-					p.sendMessage("§cYou need to have a faction to change leader");
+					Texts.send(p, "faction.leader.no-faction");
 					return true;
 				}
 				if(!Members.is(p, f.getLeader())) {
-					p.sendMessage("§cOnly the leader can set a new leader!");
+					Texts.send(p, "member.set-leader-not-leader");
 					return true;
 				}
 				if(f.getGovernment().hasLeaderElections()) {
-					p.sendMessage("§cCannot set leader in a democracy!");
+					Texts.send(p, "faction.leader.democracy");
 					return true;
 				}
 				String heir = Members.find(f.getMembers(), rest(args, 1));
 				if(heir == null) {
-					p.sendMessage("§cPlayer is not in the faction");
+					Texts.send(p, "faction.leader.not-a-member");
 					return true;
 				}
 				if(heir.equals(f.getLeader())) {
-					p.sendMessage("§cPlayer is already the leader");
+					Texts.send(p, "member.already-leader");
 					return true;
 				}
 				if(!f.canBecomeLeader(heir)) {
-					p.sendMessage("§cPlayer is not eligible to be leader (perhaps they are a guild leader?)");
+					Texts.send(p, "faction.leader.not-eligible");
 					return true;
 				}
 				f.setLeader(heir);
 				for(Player pl : Bukkit.getOnlinePlayers()) {
 					if(f.getMembers().contains(Members.key(pl))) {
-						pl.sendMessage("§a"+Members.display(heir)+ " is the new faction leader!");
+						Texts.send(pl, "faction.leader.new", "player", Members.display(heir));
 					}
 				}
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("invite") && args.length >= 2) {
 				Faction f = FactionManager.getByMember(Members.key(p));
 				if(f == null) {
-					p.sendMessage("§cYou need to have a faction to invite someone");
+					Texts.send(p, "invite.faction.no-faction");
 					return true;
 				}
 				if(!Members.is(p, f.getLeader())) {
-					p.sendMessage("§cOnly the leader can invite new members!");
+					Texts.send(p, "invite.faction.not-leader");
 					return true;
 				}
 				Player invited = Members.resolveOnline(p,
@@ -1159,48 +1156,47 @@ public class CommandManager implements Listener, CommandExecutor{
 				}
 				String name = Members.key(invited);
 				if(name == null) {
-					p.sendMessage("§cThat player has not chosen a character yet");
+					Texts.send(p, "invite.no-character");
 					return true;
 				}
 				if(f.isMember(name)) {
-					p.sendMessage("§cPlayer is already a member");
+					Texts.send(p, "invite.already-a-member");
 					return true;
 				}
 				if(FactionManager.getByMember(name) != null) {
-					p.sendMessage("§cPlayer is a member of another faction");
+					Texts.send(p, "invite.faction.in-other-faction");
 					return true;
 				}
 				if(f.getOrCreateMainGuild().getMembers().size() == Cache.maxMembers) {
-					p.sendMessage("§cMain faction guild already has the maximum amount of members");
+					Texts.send(p, "invite.faction.full");
 					return true;
 				}
 				f.invite(name);
-				p.sendMessage("§aInvited "+Members.display(name));
-				invited.sendMessage("§a"+Members.name(p)+ " invited you to "+f.getName());
-				invited.sendMessage(InviteCommands.buttons(cmd1, f.getId(), f.getName()));
+				Texts.send(p, "invite.sent", "player", Members.display(name));
+				Texts.send(invited, "invite.faction.received", "player", Members.name(p), "faction", Texts.name(f.getName()));
+				InviteCommands.buttons(cmd1, f.getId()).send(invited);
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("leave") && args.length == 1) {
 				if(FactionManager.getByMember(Members.key(p)) == null) {
-					p.sendMessage("§cYou are not in a faction");
+					Texts.send(p, "faction.not-in-one");
 					return true;
 				}
 				if(FactionManager.getByLeader(Members.key(p)) != null) {
-					p.sendMessage("§cA leader cannot abandon their faction.");
-					p.sendMessage("§cUse /faction delete first");
+					Texts.send(p, "faction.leave.leader");
 					return true;
 				}
 				Faction f = FactionManager.getByMember(Members.key(p));
 				if(f.isInGuild(Members.key(p))) {
-					p.sendMessage("§cYou are in a guild. Use /guild leave first, then /faction leave");
+					Texts.send(p, "faction.leave.guild-first");
 					return true;
 				}
 				MemberDepartures.leaveRealm(f, Members.key(p), true);
-				p.sendMessage("§aLeft "+f.getName());
+				Texts.send(p, "faction.leave.done", "faction", Texts.name(f.getName()));
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("rename") && args.length == 2) {
 				Faction f = FactionManager.getByLeader(Members.key(p));
 				if(f == null) {
-					p.sendMessage("§a[SimpleFactions]§c Error! You must be the leader of a faction to rename one!");
+					Texts.send(p, "faction.look.rename-not-leader");
 					return true;
 				}
 				if(DisplayNameGate.check(p, NameOperation.FACTION_RENAME, args[1])
@@ -1210,17 +1206,17 @@ public class CommandManager implements Listener, CommandExecutor{
 				Formatter format = new Formatter();
 				f.setName(StringFormatter.formatHex(format.formatName(args[1])));
 				FactionManager.getMap().enqueue("nation", f.getRGB());
-				p.sendMessage("§aFaction renamed to "+f.getName());
+				Texts.send(p, "faction.look.renamed", "faction", Texts.name(f.getName()));
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("setrulertitle") && args.length == 2) {
 				Faction f = FactionManager.getByLeader(Members.key(p));
 				if(f == null) {
-					p.sendMessage("§cYou must be the leader of a faction to change ruler title");
+					Texts.send(p, "faction.look.ruler-title-not-leader");
 					return true;
 				}
 				String s = args[1].replace("_", " ");
 				f.setRulerTitle(s);
-				p.sendMessage("§aFaction ruler title changed to "+f.getRulerTitle());
+				Texts.send(p, "faction.look.ruler-title-set", "title", Texts.name(f.getRulerTitle()));
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("setcapital") && (args.length == 1 || args.length == 2)) {
 				if(!Cache.requireProvinces(p)) {
@@ -1228,20 +1224,20 @@ public class CommandManager implements Listener, CommandExecutor{
 				}
 				Faction f = FactionManager.getByLeader(Members.key(p));
 				if(f == null) {
-					p.sendMessage("§cYou must be the leader of a faction to set the capital");
+					Texts.send(p, "settlement.capital.faction-not-leader");
 					return true;
 				}
 				int claim = RestServer.getProvince(p);
 				if(claim == -2) {
-					p.sendMessage("§a[SimpleFactions] §cError! could not resolve province");
+					Texts.send(p, "common.province-unresolved");
 					return true;
 				}
 				if(claim == 0) {
-					p.sendMessage("§cThis location has no province!");
+					Texts.send(p, "common.no-province");
 					return true;
 				}
 				if(args.length < 2 && f.getSettlementHandler().requiresFoundingName(claim)) {
-					p.sendMessage("§cName required to found your capital city: §e/faction setcapital <name>");
+					Texts.send(p, "settlement.capital.name-required");
 					return true;
 				}
 				String name = args.length == 2 ? args[1] : null;
@@ -1262,7 +1258,7 @@ public class CommandManager implements Listener, CommandExecutor{
 				}
 				if(inCapital) {
 					if(name == null) {
-						p.sendMessage("§aCapital is already set here. §7Use §e/faction setcapital <name> §7to rename it.");
+						Texts.send(p, "settlement.capital.already-set-rename");
 						return true;
 					}
 					CapitalResult rename = f.getSettlementHandler().rename(claim, name, true);
@@ -1282,55 +1278,55 @@ public class CommandManager implements Listener, CommandExecutor{
 			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("setrulingsystem") && args.length == 2) {
 				Faction f = FactionManager.getByLeader(Members.key(p));
 				if(f == null) {
-					p.sendMessage("§cYou must be the leader of a faction to change ruling system!");
+					Texts.send(p, "faction.look.ruling-system-not-leader");
 					return true;
 				}
 				String s = args[1].replace("_", " ");
 				f.setGovernment(s);
-				p.sendMessage("§aFaction ruling system changed to "+f.getGovernmentString());
+				Texts.send(p, "faction.look.ruling-system-set", "system", Texts.name(f.getGovernmentString()));
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("setculture") && args.length == 2) {
 				Faction f = FactionManager.getByLeader(Members.key(p));
 				if(f == null) {
-					p.sendMessage("§cYou must be the leader of a faction to change culture!");
+					Texts.send(p, "faction.look.culture-not-leader");
 					return true;
 				}
 				String s = args[1].replace("_", " ");
 				if(s.equalsIgnoreCase("<culture>")) {
-					p.sendMessage("§cEnter a culture name instead of <culture>.");
+					Texts.send(p, "faction.look.culture-placeholder");
 					return true;
 				}
 				f.setCulture(s);
-				p.sendMessage("§aFaction culture changed to "+f.getCulture());
+				Texts.send(p, "faction.look.culture-set", "culture", Texts.name(f.getCulture()));
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("setreligion") && args.length == 2) {
 				Faction f = FactionManager.getByLeader(Members.key(p));
 				if(f == null) {
-					p.sendMessage("§cYou must be the leader of a faction to change religion!");
+					Texts.send(p, "faction.look.religion-not-leader");
 					return true;
 				}
 				String s = args[1].replace("_", " ");
 				if(s.equalsIgnoreCase("<religion>")) {
-					p.sendMessage("§cEnter a religion name instead of <religion>.");
+					Texts.send(p, "faction.look.religion-placeholder");
 					return true;
 				}
 				f.setReligion(s);
-				p.sendMessage("§aFaction religion changed to "+f.getReligion());
+				Texts.send(p, "faction.look.religion-set", "religion", Texts.name(f.getReligion()));
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("setbanner") && args.length == 1) {
 				Faction f = FactionManager.getByLeader(Members.key(p));
 				if(f == null) {
-					p.sendMessage("§cYou must be the leader of a faction to change the banner!");
+					Texts.send(p, "faction.look.banner-not-leader");
 					return true;
 				}
 				ItemStack i = new ItemStack(p.getInventory().getItemInMainHand());
 				if(i == null || !i.getType().toString().contains("BANNER")) {
-					p.sendMessage("§a[SimpleFactions]§c Error! You must be holding a banner in your main hand!");
+					Texts.send(p, "common.hold-banner");
 					return true;
 				}
 				i.setAmount(1);
 				f.setBanner(i);
-				p.sendMessage("§aFaction banner changed!");
+				Texts.send(p, "faction.look.banner-set");
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("setbank") && args.length == 1) {
 				if(FactionManager.getByLeader(Members.key(p)) != null) {
@@ -1343,14 +1339,14 @@ public class CommandManager implements Listener, CommandExecutor{
 					if(f.getBank() != null) {
 						Bank bank = f.getBank();
 						bank.setChunk(p.getLocation().getChunk());
-						p.sendMessage("§aBank moved");
+						Texts.send(p, "bank.moved");
 					} else {
 						f.setBank(new Bank(f.getOrCreateMainGuild(), 0, p.getLocation().getChunk()));
-						p.sendMessage("§aBank established");
+						Texts.send(p, "bank.established");
 					}
 					p.playSound(p, Sound.BLOCK_RESPAWN_ANCHOR_CHARGE, 1f, 1f);
 				} else {
-					p.sendMessage("§cYou need to be a faction leader to place the bank location");
+					Texts.send(p, "bank.faction.place-not-leader");
 				}
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("deposit") && args.length == 2) {
@@ -1358,34 +1354,34 @@ public class CommandManager implements Listener, CommandExecutor{
 					Faction f = FactionManager.getByMember(Members.key(p));
 					Bank b = f.getBank();
 					if(b == null) {
-						p.sendMessage("§cYour faction has not established a bank");
+						Texts.send(p, "bank.faction.none");
 						return false;
 					}
 					if(!p.getLocation().getChunk().equals(f.getBank().getChunk())) {
-						p.sendMessage("§cYou must be at your faction bank to deposit money");
+						Texts.send(p, "bank.faction.deposit-too-far");
 						return false;
 					}
 					Double parsed = BankAmount.parse(args[1]);
 					if(parsed == null) {
-						p.sendMessage("§cEnter a positive amount in whole cents, such as 10 or 2.50");
+						Texts.send(p, "bank.bad-amount");
 						return false;
 					}
 					double amount = parsed;
 					double pouch = TreasuryActions.pouch(p);
 					if(pouch < amount) {
-						p.sendMessage("§cNot enough funds");
+						Texts.send(p, "bank.pouch-too-poor");
 						return false;
 					}
 					if (!TreasuryActions.bank(p, f.getOrCreateMainGuild(), amount, true)) return false;
 					pouch = TreasuryActions.pouch(p);
-					p.sendMessage("§e============§6[Bank Report]§e==============");
-					p.sendMessage(StringFormatter.formatHex("#6ab05aDeposited: #b39122"+amount+"#dbaf1dd"));
-					p.sendMessage(StringFormatter.formatHex("#3ce8c9New Faction Balance: #b39122"+b.getWealth()+"#dbaf1dd"));
-					p.sendMessage(StringFormatter.formatHex("#3ce8c9New Pouch Balance: #b39122"+pouch+"#dbaf1dd"));
-					p.sendMessage("§e=====================================");
+					Texts.send(p, "bank.report.header");
+					Texts.send(p, "bank.report.deposited", "amount", amount);
+					Texts.send(p, "bank.report.faction-balance", "amount", b.getWealth());
+					Texts.send(p, "bank.report.pouch-balance", "amount", pouch);
+					Texts.send(p, "bank.report.end");
 					p.playSound(p, Sound.BLOCK_NOTE_BLOCK_CHIME, 1f, 1f);
 				} else {
-					p.sendMessage("§cYou need to be in a faction to deposit money into the faction bank");
+					Texts.send(p, "bank.faction.deposit-no-faction");
 				}
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("withdraw") && args.length == 2) {
@@ -1393,34 +1389,34 @@ public class CommandManager implements Listener, CommandExecutor{
 					Faction f = FactionManager.getByMember(Members.key(p));
 					Bank b = f.getBank();
 					if(b == null) {
-						p.sendMessage("§cYour faction has not established a bank");
+						Texts.send(p, "bank.faction.none");
 						return false;
 					}
 					if(!p.getLocation().getChunk().equals(b.getChunk())) {
-						p.sendMessage("§cYou must be at your faction bank to withdraw money");
+						Texts.send(p, "bank.faction.withdraw-too-far");
 						return false;
 					}
 					Double parsed = BankAmount.parse(args[1]);
 					if(parsed == null) {
-						p.sendMessage("§cEnter a positive amount in whole cents, such as 10 or 2.50");
+						Texts.send(p, "bank.bad-amount");
 						return false;
 					}
 					double amount = parsed;
 					double pouch = TreasuryActions.pouch(p);
 					if(b.getWealth() < amount) {
-						p.sendMessage("§cNot enough funds in the faction bank");
+						Texts.send(p, "bank.faction.too-poor");
 						return false;
 					}
 					if (!TreasuryActions.bank(p, f.getOrCreateMainGuild(), amount, false)) return false;
 					pouch = TreasuryActions.pouch(p);
-					p.sendMessage("§e============§6[Bank Report]§e==============");
-					p.sendMessage(StringFormatter.formatHex("#6ab05aWithdrew: #b39122"+amount+"#dbaf1dd"));
-					p.sendMessage(StringFormatter.formatHex("#3ce8c9New Faction Balance: #b39122"+b.getWealth()+"#dbaf1dd"));
-					p.sendMessage(StringFormatter.formatHex("#3ce8c9New Pouch Balance: #b39122"+pouch+"#dbaf1dd"));
-					p.sendMessage("§e=====================================");
+					Texts.send(p, "bank.report.header");
+					Texts.send(p, "bank.report.withdrew", "amount", amount);
+					Texts.send(p, "bank.report.faction-balance", "amount", b.getWealth());
+					Texts.send(p, "bank.report.pouch-balance", "amount", pouch);
+					Texts.send(p, "bank.report.end");
 					p.playSound(p, Sound.BLOCK_NOTE_BLOCK_CHIME, 1f, 1f);
 				} else {
-					p.sendMessage("§cYou need to be a faction leader to withdraw from the faction bank");
+					Texts.send(p, "bank.faction.withdraw-not-leader");
 				}
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("donate")) {
@@ -1428,12 +1424,12 @@ public class CommandManager implements Listener, CommandExecutor{
 			}
 			if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("addprestigemodifier") && args.length == 4) {
 				if(!Permissions.isAdmin(sender)) {
-					p.sendMessage("§a[SimpleFactions]§c You do not have access to this command");
+					Texts.send(p, "common.no-permission");
 					return true;
 				}
 				Faction f = FactionManager.getByString(args[1]);
 				if(f == null) {
-					p.sendMessage("§a[SimpleFactions]§c Error! Faction not found!");
+					Texts.send(p, "command.admin.unknown-faction", "id", args[1]);
 					return true;
 				}
 				String type = args[2];
@@ -1441,17 +1437,17 @@ public class CommandManager implements Listener, CommandExecutor{
 				try {
 					amount = Double.parseDouble(args[3]);
 				} catch (NumberFormatException exception) {
-					p.sendMessage("§cAmount must be a finite number");
+					Texts.send(p, "command.admin.amount-not-finite");
 					return false;
 				}
 				if (!Double.isFinite(amount)) {
-					p.sendMessage("§cAmount must be a finite number");
+					Texts.send(p, "command.admin.amount-not-finite");
 					return false;
 				}
 				Modifier m = new Modifier(type, amount, true);
 				f.addPersistentPrestigeModifier(m);
 				f.updatePrestige();
-				p.sendMessage("§aFaction prestige changed!");
+				Texts.send(p, "command.admin.prestige-changed");
 				return true;
 			} /*else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("addwealthmodifier") && args.length == 4) {
 				if(!Permissions.isAdmin(sender)) {
@@ -1484,12 +1480,12 @@ public class CommandManager implements Listener, CommandExecutor{
 			*/
 			else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("forcedelete") && args.length == 2) {
 				if(!Permissions.isAdmin(sender)) {
-					p.sendMessage("§a[SimpleFactions]§c You do not have access to this command");
+					Texts.send(p, "common.no-permission");
 					return true;
 				}
 				Faction f = FactionManager.getByString(args[1]);
 				if(f == null) {
-					p.sendMessage("§a[SimpleFactions]§c Error! faction does not exist!");
+					Texts.send(p, "command.admin.unknown-faction", "id", args[1]);
 					return true;
 				}
 				java.util.Map<Guild, Double> leftoverByGuild = collectFactionLeftoverBanks(f);
@@ -1513,25 +1509,25 @@ public class CommandManager implements Listener, CommandExecutor{
 					}
 					FactionManager.deleteFaction(f);
 					removeFactionBanks(f);
-					p.sendMessage("§aFaction "+f.getName()+" §adeleted!");
+					Texts.send(p, "command.admin.faction-deleted", "faction", Texts.name(f.getName()));
 				}
 				return true;
 			} else if (cmd.getName().equalsIgnoreCase(cmd1)
 					&& args[0].equalsIgnoreCase("forceupgrade")) {
 				if (!Permissions.isAdmin(sender)) {
-					p.sendMessage("§a[SimpleFactions]§c You do not have access to this command");
+					Texts.send(p, "common.no-permission");
 					return true;
 				}
 				if (!Cache.requireProvinces(p)) {
 					return true;
 				}
 				if (args.length < 3) {
-					p.sendMessage("§cUsage: §e/faction forceupgrade <faction> <installation id>");
+					Texts.send(p, "command.admin.usage-force-upgrade");
 					return true;
 				}
 				Faction f = FactionManager.getByString(args[1]);
 				if (f == null) {
-					p.sendMessage("§cError! faction does not exist!");
+					Texts.send(p, "command.admin.unknown-faction", "id", args[1]);
 					return true;
 				}
 				ConstructResult result = f.getInstallationHandler().upgradeInstant(args[2]);
@@ -1539,41 +1535,41 @@ public class CommandManager implements Listener, CommandExecutor{
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("forceconstruct")) {
 				if(!Permissions.isAdmin(sender)) {
-					p.sendMessage("§a[SimpleFactions]§c You do not have access to this command");
+					Texts.send(p, "common.no-permission");
 					return true;
 				}
 				if(!Cache.requireProvinces(p)) {
 					return true;
 				}
 				if(args.length < 2) {
-					p.sendMessage("§cUsage: §e/faction forceconstruct <faction> <fort|port|airport|train_station> <name>");
+					Texts.send(p, "command.admin.usage-force-construct");
 					return true;
 				}
 				Faction f = FactionManager.getByString(args[1]);
 				if(f == null) {
-					p.sendMessage("§a[SimpleFactions]§c Error! faction does not exist!");
+					Texts.send(p, "command.admin.unknown-faction", "id", args[1]);
 					return true;
 				}
 				if(args.length < 3) {
-					p.sendMessage("§cUsage: §e/faction forceconstruct <faction> <fort|port|airport|train_station> <name>");
+					Texts.send(p, "command.admin.usage-force-construct");
 					return true;
 				}
 				InstallationKind kind = InstallationKind.fromCommand(args[2]);
 				if(kind == null) {
-					p.sendMessage("§cUnknown installation type. Use: §efort§7, §eport§7, §eairport§7, or §etrain_station");
+					Texts.send(p, "installation.unknown-type-list");
 					return true;
 				}
 				if(args.length < 4) {
-					p.sendMessage("§cName required: §e/faction forceconstruct " + args[1] + " " + kind.getCommandName() + " <name>");
+					Texts.send(p, "command.admin.force-construct-name", "faction", args[1], "kind", kind.getCommandName());
 					return true;
 				}
 				int province = RestServer.getProvince(p);
 				if(province == -2) {
-					p.sendMessage("§a[SimpleFactions] §cError! could not resolve province");
+					Texts.send(p, "common.province-unresolved");
 					return true;
 				}
 				if(province == 0) {
-					p.sendMessage("§cThis location has no province!");
+					Texts.send(p, "common.no-province");
 					return true;
 				}
 				String name = String.join(" ", Arrays.copyOfRange(args, 3, args.length));
@@ -1590,16 +1586,16 @@ public class CommandManager implements Listener, CommandExecutor{
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("forceregiment")) {
 				if(!Permissions.isAdmin(sender)) {
-					p.sendMessage("§a[SimpleFactions]§c You do not have access to this command");
+					Texts.send(p, "common.no-permission");
 					return true;
 				}
 				if(args.length < 4) {
-					p.sendMessage("§cUsage: §e/faction forceregiment <faction> give|take <regiment> [amount]");
+					Texts.send(p, "command.admin.usage-force-regiment");
 					return true;
 				}
 				Faction f = FactionManager.getByString(args[1]);
 				if(f == null) {
-					p.sendMessage("§a[SimpleFactions]§c Error! faction does not exist!");
+					Texts.send(p, "command.admin.unknown-faction", "id", args[1]);
 					return true;
 				}
 				boolean give;
@@ -1608,7 +1604,7 @@ public class CommandManager implements Listener, CommandExecutor{
 				} else if(args[2].equalsIgnoreCase("take")) {
 					give = false;
 				} else {
-					p.sendMessage("§cUsage: §e/faction forceregiment <faction> give|take <regiment> [amount]");
+					Texts.send(p, "command.admin.usage-force-regiment");
 					return true;
 				}
 				String regimentId = args[3];
@@ -1617,37 +1613,33 @@ public class CommandManager implements Listener, CommandExecutor{
 					try {
 						amount = Integer.parseInt(args[4]);
 					} catch (NumberFormatException e) {
-						p.sendMessage("§cAmount must be a positive whole number.");
+						Texts.send(p, "command.admin.amount-not-whole");
 						return true;
 					}
 					if(amount <= 0) {
-						p.sendMessage("§cAmount must be a positive whole number.");
+						Texts.send(p, "command.admin.amount-not-whole");
 						return true;
 					}
 				}
 				int delta = give ? amount : -amount;
 				ExpandResult result = f.getMilitary().adminAdjustSlots(regimentId, delta);
 				if(!result.allowed()) {
-					p.sendMessage("§c" + result.reason());
+					Texts.send(p, "command.admin.regiment-refused", "reason", result.reason());
 					return true;
 				}
 				Regiment regiment = f.getMilitary().getRegiment(regimentId);
 				String regimentName = regiment != null ? regiment.getName() : regimentId;
-				String slotWord = amount == 1 ? "slot" : "slots";
-				if(give) {
-					p.sendMessage("§aAdded " + amount + " " + slotWord + " to " + regimentName);
-				} else {
-					p.sendMessage("§aRemoved " + amount + " " + slotWord + " from " + regimentName);
-				}
+				Texts.send(p, give ? "command.admin.regiment-added" : "command.admin.regiment-removed",
+						"slots", MercenaryCompany.slots(amount), "regiment", Texts.name(regimentName));
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("forceleader") && args.length >= 3) {
 				if(!Permissions.isAdmin(sender)) {
-					p.sendMessage("§a[SimpleFactions]§c You do not have access to this command");
+					Texts.send(p, "common.no-permission");
 					return true;
 				}
 				Faction f = FactionManager.getByString(args[1]);
 				if(f == null) {
-					p.sendMessage("§a[SimpleFactions]§c Error! faction does not exist!");
+					Texts.send(p, "command.admin.unknown-faction", "id", args[1]);
 					return true;
 				}
 				if(net.tfminecraft.simplefactions.guild.HeldRealms.isClosing(f)) {
@@ -1656,32 +1648,32 @@ public class CommandManager implements Listener, CommandExecutor{
 				}
 				String heir = Members.find(f.getMembers(), rest(args, 2));
 				if(heir == null) {
-					p.sendMessage("§cPlayer is not in the faction");
+					Texts.send(p, "command.admin.not-in-faction");
 					return true;
 				}
 				if(heir.equals(f.getLeader())) {
-					p.sendMessage("§cPlayer is already the leader");
+					Texts.send(p, "command.admin.already-leader");
 					return true;
 				}
 				if(!f.canBecomeLeader(heir)) {
-					p.sendMessage("§cPlayer is not eligible to be leader (perhaps they are a guild leader?)");
+					Texts.send(p, "command.admin.not-eligible");
 					return true;
 				}
 				f.setLeader(heir);
 				for(Player pl : Bukkit.getOnlinePlayers()) {
 					if(f.getMembers().contains(Members.key(pl))) {
-						pl.sendMessage("§a"+Members.display(heir)+ " is the new faction leader!");
+						Texts.send(pl, "faction.leader.new", "player", Members.display(heir));
 					}
 				}
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("forcejoin") && args.length == 3) {
 				if(!Permissions.isAdmin(sender)) {
-					p.sendMessage("§a[SimpleFactions]§c You do not have access to this command");
+					Texts.send(p, "common.no-permission");
 					return true;
 				}
 				Faction f = FactionManager.getByString(args[1]);
 				if(f == null) {
-					p.sendMessage("§a[SimpleFactions]§c Error! faction does not exist!");
+					Texts.send(p, "command.admin.unknown-faction", "id", args[1]);
 					return true;
 				}
 				if(net.tfminecraft.simplefactions.guild.HeldRealms.isClosing(f)) {
@@ -1690,63 +1682,63 @@ public class CommandManager implements Listener, CommandExecutor{
 				}
 				String joiner = Members.findOnline(args[2]);
 				if(joiner == null) {
-					p.sendMessage("§cNo online character or character ID matches "+args[2]);
+					StaffJoins.noMatch(args[2]).send(p);
 					return true;
 				}
 				if(f.getMembers().contains(joiner)) {
-					p.sendMessage("§cPlayer is already in the faction");
+					Texts.send(p, "command.admin.already-in-it");
 					return true;
 				}
 				if(FactionManager.getByMember(joiner) != null) {
-					p.sendMessage("§cPlayer is already in a faction");
+					Texts.send(p, "command.admin.already-in-one");
 					return true;
 				}
 				f.addMember(joiner);
 				for(Player pl : Bukkit.getOnlinePlayers()) {
 					if(f.getMembers().contains(Members.key(pl))) {
-						pl.sendMessage("§a"+Members.display(joiner)+ " joined the faction!");
+						Texts.send(pl, "faction.joined", "player", Members.display(joiner));
 					}
 				}
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("forcewithdraw") && args.length == 3) {
 				if(!Permissions.isAdmin(sender)) {
-					p.sendMessage("§a[SimpleFactions]§c You do not have access to this command");
+					Texts.send(p, "common.no-permission");
 					return true;
 				}
 				Faction f = FactionManager.getByString(args[1]);
 				if(f == null) {
-					p.sendMessage("§a[SimpleFactions]§c Error! faction does not exist!");
+					Texts.send(p, "command.admin.unknown-faction", "id", args[1]);
 					return true;
 				}
 				Double parsed = BankAmount.parse(args[2]);
 				if(parsed == null) {
-					p.sendMessage("§cEnter a positive amount in whole cents, such as 10 or 2.50");
+					Texts.send(p, "command.admin.amount-not-money");
 					return false;
 				}
 				double amount = parsed;
 				Bank bank = f.getBank();
 				if(bank == null) {
-					p.sendMessage("§cThis faction has not established a bank");
+					Texts.send(p, "command.admin.withdraw-no-bank");
 					return true;
 				}
 
 				if(bank.getWealth() < amount) {
-					p.sendMessage("§cBank does not have enough wealth");
+					Texts.send(p, "command.admin.withdraw-too-poor");
 					return true;
 				}
                 List<ItemStack> items = DenarEconomy.getMoneyManager().amountToItems(amount);
                 if (!net.tfminecraft.simplefactions.economy.TreasuryPhysical.withdraw(p, f.getOrCreateMainGuild(), amount, items)) return false;
-				p.sendMessage("§6"+amount+" §cwas withdrawn from the bank of "+f.getName());
+				Texts.send(p, "command.admin.withdrawn", "amount", amount, "faction", Texts.name(f.getName()));
 				for(String s : f.getMembers()) {
 					Player member = Members.player(s);
 					if(member != null && member.isOnline()) {
-						member.sendMessage("§6"+amount+" §cwas withdrawn from the faction by admins, §cmake a ticket if you believe this was a mistake");
+						Texts.send(member, "bank.withdrawn-by-staff", "amount", amount);
 					}
 				}
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("refresh") && args.length == 1) {
 				if(!Permissions.isAdmin(sender)) {
-					p.sendMessage("§a[SimpleFactions]§c You do not have access to this command");
+					Texts.send(p, "common.no-permission");
 					return true;
 				}
 				for(Faction f : FactionManager.factions) {
@@ -1757,115 +1749,115 @@ public class CommandManager implements Listener, CommandExecutor{
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("delbank") && args.length == 2) {
 				if(!Permissions.isAdmin(sender)) {
-					p.sendMessage("§a[SimpleFactions]§c You do not have access to this command");
+					Texts.send(p, "common.no-permission");
 					return true;
 				}
 				Faction f = FactionManager.getByString(args[1]);
 				if(f == null) {
-					p.sendMessage("§cFaction does not exist!");
+					Texts.send(p, "command.admin.unknown-faction", "id", args[1]);
 					return true;
 				}
 				BankManager.banks.remove(f.getBank());
 				f.setBank(null);
-				p.sendMessage("§eBank removed");
+				Texts.send(p, "command.admin.bank-removed");
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("startelection") && args.length == 2) {
 				if(!Permissions.isAdmin(sender)) {
-					p.sendMessage("§a[SimpleFactions]§c You do not have access to this command");
+					Texts.send(p, "common.no-permission");
 					return true;
 				}
 				Faction f = FactionManager.getByString(args[1]);
 				if(f == null) {
-					p.sendMessage("§cFaction does not exist!");
+					Texts.send(p, "command.admin.unknown-faction", "id", args[1]);
 					return true;
 				}
 				if(!f.getGovernment().hasElections()) {
-					p.sendMessage("§cThis faction does not have elections enabled!");
+					Texts.send(p, "command.admin.election-none");
 					return true;
 				}
 				if(f.getGovernment().getElection().isActive()) {
-					p.sendMessage("§cElection is already active!");
+					Texts.send(p, "command.admin.election-active");
 					return true;
 				}
 				f.getGovernment().getElection().start();
-				p.sendMessage("§aElection started for " + f.getName() + "!");
+				Texts.send(p, "command.admin.election-started", "faction", Texts.name(f.getName()));
 				for(Player pl : Bukkit.getOnlinePlayers()) {
 					if(f.getMembers().contains(Members.key(pl))) {
-						pl.sendMessage("§a§lElection Started! §7Vote at voting booths!");
+						Texts.send(pl, "election.started");
 						pl.playSound(pl.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
 					}
 				}
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("endelection") && args.length == 2) {
 				if(!Permissions.isAdmin(sender)) {
-					p.sendMessage("§a[SimpleFactions]§c You do not have access to this command");
+					Texts.send(p, "common.no-permission");
 					return true;
 				}
 				Faction f = FactionManager.getByString(args[1]);
 				if(f == null) {
-					p.sendMessage("§cFaction does not exist!");
+					Texts.send(p, "command.admin.unknown-faction", "id", args[1]);
 					return true;
 				}
 				if(!f.getGovernment().getElection().isActive()) {
-					p.sendMessage("§cNo active election for this faction!");
+					Texts.send(p, "command.admin.election-not-active");
 					return true;
 				}
 				f.getGovernment().getElection().end();
-				p.sendMessage("§aElection ended for " + f.getName() + "!");
+				Texts.send(p, "command.admin.election-ended", "faction", Texts.name(f.getName()));
 				for(Player pl : Bukkit.getOnlinePlayers()) {
 					if(f.getMembers().contains(Members.key(pl))) {
-						pl.sendMessage("§e§lElection Ended! §7Results have been applied!");
+						Texts.send(pl, "election.ended");
 						pl.playSound(pl.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 1f, 1.5f);
 					}
 				}
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("getglobalwealth") && args.length == 1) {
 				if(!Permissions.isAdmin(sender)) {
-					p.sendMessage("§a[SimpleFactions]§c You do not have access to this command");
+					Texts.send(p, "common.no-permission");
 					return true;
 				}
 				double globalWealth = format.formatDouble(FactionManager.getGlobalWealth()+FactionManager.getPouchWealth()+FactionManager.getBankWealth());
-				p.sendMessage("§f======================================");
-				p.sendMessage("§eGlobal Wealth: §6"+globalWealth+"d");
-				p.sendMessage("§aTaken up by Nodes: §6"+FactionManager.getGlobalNodeWealth()+"d");
-				p.sendMessage("§aLiquid Faction Capital: §6"+FactionManager.getGlobalLiquidWealth()+"d");
-				p.sendMessage("§aLiquid Guild Capital: §6"+FactionManager.getGuildLiquidWealth()+"d");
-				p.sendMessage("§aGuild Expansions: §6"+FactionManager.getGlobalGuildExpansions()+"d");
-				p.sendMessage("§aPersonal Pouches: §6"+FactionManager.getPouchWealth()+"d");
-				p.sendMessage("§aPersonal Banks: §6"+FactionManager.getBankWealth()+"d");
-				p.sendMessage("§aNode Percentage: §f"+Math.round((FactionManager.getGlobalNodeWealth()/globalWealth)*100)+"% §aof global wealth");
-				p.sendMessage("§bDaily Total Guild Income: §6"+FactionManager.getTotalGuildIncome()+"d§7/day");
-				p.sendMessage("§f======================================");
+				Texts.send(p, "command.admin.wealth.rule");
+				Texts.send(p, "command.admin.wealth.total", "amount", globalWealth);
+				Texts.send(p, "command.admin.wealth.nodes", "amount", FactionManager.getGlobalNodeWealth());
+				Texts.send(p, "command.admin.wealth.factions", "amount", FactionManager.getGlobalLiquidWealth());
+				Texts.send(p, "command.admin.wealth.guilds", "amount", FactionManager.getGuildLiquidWealth());
+				Texts.send(p, "command.admin.wealth.expansions", "amount", FactionManager.getGlobalGuildExpansions());
+				Texts.send(p, "command.admin.wealth.pouches", "amount", FactionManager.getPouchWealth());
+				Texts.send(p, "command.admin.wealth.banks", "amount", FactionManager.getBankWealth());
+				Texts.send(p, "command.admin.wealth.node-share", "percent", Math.round((FactionManager.getGlobalNodeWealth()/globalWealth)*100));
+				Texts.send(p, "command.admin.wealth.income", "amount", FactionManager.getTotalGuildIncome());
+				Texts.send(p, "command.admin.wealth.rule");
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("queueallnations") && args.length == 1) {
 				if(!Permissions.isAdmin(sender)) {
-					p.sendMessage("§a[SimpleFactions]§c You do not have access to this command");
+					Texts.send(p, "common.no-permission");
 					return true;
 				}
 				if(!Cache.requireProvinces(p)) {
 					return true;
 				}
 				FactionManager.getMap().queueAllNations();
-				p.sendMessage("§eQueued all nations and asked for regen");
+				Texts.send(p, "command.admin.nations-queued");
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("fullregen") && args.length == 2) {
 				if(!Permissions.isAdmin(sender)) {
-					p.sendMessage("§a[SimpleFactions]§c You do not have access to this command");
+					Texts.send(p, "common.no-permission");
 					return true;
 				}
 				if(!Cache.requireProvinces(p)) {
 					return true;
 				}
 				if(!args[1].equalsIgnoreCase("i_love_tfmc")) {
-					p.sendMessage("§a[SimpleFactions]§c Authentication Failed, incorrect passcode");
+					Texts.send(p, "command.admin.regen-refused");
 					return true;
 				}
 				FactionManager.getMap().fullRegen();
-				p.sendMessage("§eFull regen started, this might take some time...");
+				Texts.send(p, "command.admin.regen-started");
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("reloadtitles") && args.length == 1) {
 				if(!Permissions.isAdmin(sender)) {
-					p.sendMessage("§a[SimpleFactions]§c You do not have access to this command");
+					Texts.send(p, "common.no-permission");
 					return true;
 				}
 				if(!Cache.requireProvinces(p)) {
@@ -1873,31 +1865,31 @@ public class CommandManager implements Listener, CommandExecutor{
 				}
 				try {
 					SimpleFactions.reloadTitles();
-					p.sendMessage("§eReloaded titles!");
+					Texts.send(p, "command.admin.titles-reloaded");
 				} catch (RuntimeException error) {
-					p.sendMessage("§cCould not reload titles: " + error.getMessage());
+					Texts.send(p, "command.admin.titles-not-reloaded", "error", error.getMessage());
 					Bukkit.getLogger().log(java.util.logging.Level.WARNING, "SimpleFactions title reload failed", error);
 				}
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("reloadconfigs") && args.length == 1) {
 				if(!Permissions.isAdmin(sender)) {
-					p.sendMessage("§a[SimpleFactions]§c You do not have access to this command");
+					Texts.send(p, "common.no-permission");
 					return true;
 				}
 				try {
 					SimpleFactions.reloadConfigs();
-					p.sendMessage("§eReloaded configs!");
+					Texts.send(p, "command.admin.configs-reloaded");
 					if (Texts.hasProblems()) {
 						Texts.send(p, "common.admin.texts-problem");
 					}
 				} catch (RuntimeException error) {
-					p.sendMessage("§cCould not reload configs: " + error.getMessage());
+					Texts.send(p, "command.admin.configs-not-reloaded", "error", error.getMessage());
 					Bukkit.getLogger().log(java.util.logging.Level.WARNING, "SimpleFactions configuration reload failed", error);
 				}
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("destroytitle") && args.length == 2) {
 				if(!Permissions.isAdmin(sender)) {
-					p.sendMessage("§a[SimpleFactions]§c You do not have access to this command");
+					Texts.send(p, "common.no-permission");
 					return true;
 				}
 				if(!Cache.requireProvinces(p)) {
@@ -1905,20 +1897,20 @@ public class CommandManager implements Listener, CommandExecutor{
 				}
 				Title title = TitleLoader.getById(args[1]);
 				if(title == null){
-					p.sendMessage("§cNo title by that id");
+					Texts.send(p, "command.admin.unknown-title");
 					return false;
 				}
 				Faction owner = TitleManager.getOwner(title);
 				if(owner == null){
-					p.sendMessage("§cNo faction owns that title");
+					Texts.send(p, "command.admin.title-unowned");
 					return false;
 				}
 				owner.removeTitle(title);
-				p.sendMessage("§aDestroyed title "+title.getName()+" §7("+title.getId()+")");
+				Texts.send(p, "command.admin.title-destroyed", "title", Texts.name(title.getName()), "id", title.getId());
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("granttitle") && args.length == 3) {
 				if(!Permissions.isAdmin(sender)) {
-					p.sendMessage("§a[SimpleFactions]§c You do not have access to this command");
+					Texts.send(p, "common.no-permission");
 					return true;
 				}
 				if(!Cache.requireProvinces(p)) {
@@ -1926,169 +1918,173 @@ public class CommandManager implements Listener, CommandExecutor{
 				}
 				Faction reciever = FactionManager.getByString(args[1]);
 				if(reciever == null) {
-					p.sendMessage("§cNo faction by that id");
+					Texts.send(p, "command.admin.unknown-faction", "id", args[1]);
 					return false;
 				}
 				Title title = TitleLoader.getById(args[2]);
 				if(title == null){
-					p.sendMessage("§cNo title by that id");
+					Texts.send(p, "command.admin.unknown-title");
 					return false;
 				}
 				if(TitleManager.getOwner(title) != null){
-					p.sendMessage("§cA faction already owns that title, use usurp instead!");
+					Texts.send(p, "command.admin.title-owned");
 					return false;
 				}
 				reciever.addTitle(title);
-				p.sendMessage("§aGave "+reciever.getName()+" §athe title "+title.getName()+" §7("+title.getId()+")");
+				Texts.send(p, "command.admin.title-granted", "faction", Texts.name(reciever.getName()),
+						"title", Texts.name(title.getName()), "id", title.getId());
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("transfersubject") && args.length == 3) {
 				if(!Permissions.isAdmin(sender)) {
-					p.sendMessage("§a[SimpleFactions]§c You do not have access to this command");
+					Texts.send(p, "common.no-permission");
 					return true;
 				}
 				Faction subject = FactionManager.getByString(args[1]);
 				if(subject == null) {
-					p.sendMessage("§cNo faction by the id "+args[1]);
+					Texts.send(p, "command.admin.unknown-faction", "id", args[1]);
 					return false;
 				}
 				Faction recieving = FactionManager.getByString(args[2]);
 				if(recieving == null) {
-					p.sendMessage("§cNo faction by the id "+args[2]);
+					Texts.send(p, "command.admin.unknown-faction", "id", args[2]);
 					return false;
 				}
 				String overlord = RelationManager.getOverlord(subject);
 				if(overlord == null){
-					p.sendMessage(subject.getName()+" §cis not a subject");
+					Texts.send(p, "command.admin.not-a-subject", "faction", Texts.name(subject.getName()));
 					return false;
 				}
 				if(recieving.getId().equalsIgnoreCase(overlord)){
-					p.sendMessage(subject.getName()+" §cis already a subject of "+recieving.getName());
+					Texts.send(p, "command.admin.already-subject", "faction", Texts.name(subject.getName()),
+							"overlord", Texts.name(recieving.getName()));
 					return false;
 				}
 				if(RelationManager.isOnOverlordPath(recieving, subject)) {
-					p.sendMessage("§cThis transfer would cause a loop");
+					Texts.send(p, "command.admin.subject-loop");
 					return false;
 				}
 				if(!recieving.canHaveVassals()) {
-					p.sendMessage("§cYour faction cannot have vassals!");
+					Texts.send(p, "command.admin.subject-no-vassals", "faction", Texts.name(recieving.getName()));
 					return false;
 				}
 				RelationManager.transferSubject(subject, recieving);
-				p.sendMessage("§aTransfered subject");
+				Texts.send(p, "command.admin.subject-transferred");
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("setrelation") && args.length == 4) {
 				if(!Permissions.isAdmin(sender)) {
-					p.sendMessage("§a[SimpleFactions]§c You do not have access to this command");
+					Texts.send(p, "common.no-permission");
 					return true;
 				}
 				Faction sending = FactionManager.getByString(args[1]);
 				if(sending == null) {
-					p.sendMessage("§cNo faction by the id "+args[1]);
+					Texts.send(p, "command.admin.unknown-faction", "id", args[1]);
 					return false;
 				}
 				Faction recieving = FactionManager.getByString(args[2]);
 				if(recieving == null) {
-					p.sendMessage("§cNo faction by the id "+args[2]);
+					Texts.send(p, "command.admin.unknown-faction", "id", args[2]);
 					return false;
 				}
 				RelationType type = RelationLoader.getType(args[3]);
 				if(type == null) {
-					p.sendMessage("§cNo relation with the id "+args[3]);
+					Texts.send(p, "command.admin.unknown-relation", "id", args[3]);
 					return false;
 				}
 				if(type.isTradeAgreement() || type.isTreaty()) {
-					p.sendMessage("§cThat is a treaty. Use /faction settreaty");
+					Texts.send(p, "command.admin.is-a-treaty");
 					return false;
 				}
 				RelationManager.setRelation(p, type, recieving, sending, false);
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("settreaty") && args.length == 4) {
 				if(!Permissions.isAdmin(sender)) {
-					p.sendMessage("§a[SimpleFactions]§c You do not have access to this command");
+					Texts.send(p, "common.no-permission");
 					return true;
 				}
 				Faction sending = FactionManager.getByString(args[1]);
 				if(sending == null) {
-					p.sendMessage("§cNo faction by the id "+args[1]);
+					Texts.send(p, "command.admin.unknown-faction", "id", args[1]);
 					return false;
 				}
 				Faction recieving = FactionManager.getByString(args[2]);
 				if(recieving == null) {
-					p.sendMessage("§cNo faction by the id "+args[2]);
+					Texts.send(p, "command.admin.unknown-faction", "id", args[2]);
 					return false;
 				}
 				RelationType type = RelationLoader.getType(args[3]);
 				if(type == null) {
-					p.sendMessage("§cNo treaty with the id "+args[3]+". Use /faction setrelation for diplomatic relations");
+					Texts.send(p, "command.admin.unknown-treaty", "id", args[3]);
 					return false;
 				}
 				if(type.isTreaty()) {
 					RelationManager.setTreatyRelationForced(type, recieving, sending);
-					p.sendMessage(StringFormatter.formatHex("#a89977Set treaty to "+type.getName()));
+					Texts.send(p, "relation.treaty.set", "relation", Texts.name(type.getName()));
 					return true;
 				}
 				if(!type.isTradeAgreement()) {
-					p.sendMessage("§cNo treaty with the id "+args[3]+". Use /faction setrelation for diplomatic relations");
+					Texts.send(p, "command.admin.unknown-treaty", "id", args[3]);
 					return false;
 				}
 				RelationManager.setTradeRelationForced(type, recieving, sending);
-				p.sendMessage(StringFormatter.formatHex("#a89977Set treaty to "+type.getName()));
+				Texts.send(p, "relation.treaty.set", "relation", Texts.name(type.getName()));
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("setpower") && args.length == 3) {
 				if(!Permissions.isAdmin(sender)) {
-					p.sendMessage("§a[SimpleFactions]§c You do not have access to this command");
+					Texts.send(p, "common.no-permission");
 					return true;
 				}
 				Faction faction = FactionManager.getByString(args[1]);
 				if(faction == null) {
-					p.sendMessage("§cNo faction by the id "+args[1]);
+					Texts.send(p, "command.admin.unknown-faction", "id", args[1]);
 					return false;
 				}
 				double amount;
 				try {
 					amount = Double.parseDouble(args[2]);
 				} catch (NumberFormatException exception) {
-					p.sendMessage("§cAmount must be a number");
+					Texts.send(p, "command.admin.amount-not-finite");
 					return false;
 				}
 				if (!Double.isFinite(amount)) {
-					p.sendMessage("§cAmount must be a finite number");
+					Texts.send(p, "command.admin.amount-not-finite");
 					return false;
 				}
 				faction.getGovernment().setPower(amount);
-				p.sendMessage("§aSet admin power of "+faction.getName()+" §ato "+faction.getGovernment().getPower());
+				Texts.send(p, "command.admin.power-set", "faction", Texts.name(faction.getName()),
+						"power", faction.getGovernment().getPower());
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("setlaw") && args.length == 4) {
 				if(!Permissions.isAdmin(sender)) {
-					p.sendMessage("§a[SimpleFactions]§c You do not have access to this command");
+					Texts.send(p, "common.no-permission");
 					return true;
 				}
 				Faction faction = FactionManager.getByString(args[1]);
 				if(faction == null) {
-					p.sendMessage("§cNo faction by the id "+args[1]);
+					Texts.send(p, "command.admin.unknown-faction", "id", args[1]);
 					return false;
 				}
 				LawGroup template = LawLoader.getByString(args[2]);
 				if(template == null) {
-					p.sendMessage("§cNo law group with the id "+args[2]);
+					Texts.send(p, "command.admin.unknown-law-group", "group", args[2]);
 					return false;
 				}
 				Law law = template.getLaw(args[3]);
 				if(law == null) {
-					p.sendMessage("§cNo law "+args[3]+" in group "+args[2]);
+					Texts.send(p, "command.admin.unknown-law", "law", args[3], "group", args[2]);
 					return false;
 				}
 				LawGroup factionGroup = faction.getLawHandler().getGroup(template.getId());
 				if(factionGroup == null) {
-					p.sendMessage("§cThat faction has no group "+args[2]);
+					Texts.send(p, "command.admin.faction-lacks-law-group", "group", args[2]);
 					return false;
 				}
 				faction.applyLaw(law, factionGroup);
-				p.sendMessage("§aSet "+faction.getName()+" §alaw "+template.getId()+" to "+law.getId());
+				Texts.send(p, "command.admin.law-set", "faction", Texts.name(faction.getName()),
+						"group", template.getId(), "law", law.getId());
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("setstance") && args.length == 3) {
 				if(!Permissions.isAdmin(sender)) {
-					p.sendMessage("§a[SimpleFactions]§c You do not have access to this command");
+					Texts.send(p, "common.no-permission");
 					return true;
 				}
 				Guild guild = FactionManager.getGuildByString(args[1]);
@@ -2099,23 +2095,23 @@ public class CommandManager implements Listener, CommandExecutor{
 					}
 				}
 				if(guild == null) {
-					p.sendMessage("§cNo guild or faction by the id "+args[1]);
+					Texts.send(p, "command.admin.unknown-guild-or-faction", "id", args[1]);
 					return false;
 				}
 				Stance stance;
 				try {
 					stance = Stance.valueOf(args[2].toUpperCase());
 				} catch(IllegalArgumentException e) {
-					p.sendMessage("§cStance must be oppose, neutral, or support");
+					Texts.send(p, "command.admin.bad-stance");
 					return false;
 				}
 				guild.setStance(stance);
 				new Database().saveFaction(guild.getFaction());
-				p.sendMessage("§aSet stance of "+guild.getId()+" to "+stance.name().toLowerCase());
+				Texts.send(p, "command.admin.stance-set", "guild", guild.getId(), "stance", stance.name().toLowerCase());
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("usurp") && args.length == 3) {
 				if(!Permissions.isAdmin(sender)) {
-					p.sendMessage("§a[SimpleFactions]§c You do not have access to this command");
+					Texts.send(p, "common.no-permission");
 					return true;
 				}
 				if(!Cache.requireProvinces(p)) {
@@ -2123,20 +2119,21 @@ public class CommandManager implements Listener, CommandExecutor{
 				}
 				Faction usurping = FactionManager.getByString(args[1]);
 				if(usurping == null) {
-					p.sendMessage("§cNo faction by the id "+args[1]);
+					Texts.send(p, "command.admin.unknown-faction", "id", args[1]);
 					return false;
 				}
 				Faction losing = FactionManager.getByString(args[2]);
 				if(losing == null) {
-					p.sendMessage("§cNo faction by the id "+args[2]);
+					Texts.send(p, "command.admin.unknown-faction", "id", args[2]);
 					return false;
 				}
 				Title t = FactionManager.usurp(p, usurping, losing);
-				if(t != null) p.sendMessage(usurping.getName()+" §ausurped "+t.getName());;
+				if(t != null) Texts.send(p, "command.admin.title-usurped", "faction", Texts.name(usurping.getName()),
+						"title", Texts.name(t.getName()));
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("provincecap") && args.length == 1) {
 				if(!Permissions.isAdmin(sender)) {
-					p.sendMessage("§a[SimpleFactions]§c You do not have access to this command");
+					Texts.send(p, "common.no-permission");
 					return true;
 				}
 				if(!Cache.requireProvinces(p)) {
@@ -2147,73 +2144,70 @@ public class CommandManager implements Listener, CommandExecutor{
 				}
 				return true;
 			}
-			p.sendMessage("§a[SimpleFactions]§c Error with command format, use the gameplay guide for a list of commands");
+			Texts.send(p, "command.unknown");
 		}
 		return false;
 	}
 
 	private boolean donateToGuild(Player p, String[] args) {
 		if(args.length != 3) {
-			p.sendMessage("§cUsage: §e/faction donate <guild id> <amount>");
+			Texts.send(p, "bank.donate.usage");
 			return true;
 		}
 		Faction f = FactionManager.getByLeader(Members.key(p));
 		if(f == null) {
-			p.sendMessage("§cYou need to be a faction leader to donate to a guild");
+			Texts.send(p, "bank.donate.not-leader");
 			return true;
 		}
 		String guildId = Formatter.formatId(args[1]);
 		final Guild target = FactionManager.getGuildByString(guildId);
 		if(target == null) {
-			p.sendMessage("§cNo guild by the id " + args[1]);
+			Texts.send(p, "guild.unknown-id", "id", args[1]);
 			return true;
 		}
 		if(target.getFaction() != f) {
-			p.sendMessage("§c" + target.getName() + " §cis not a guild in your faction");
+			Texts.send(p, "guild.assign.not-yours", "guild", Texts.name(target.getName()));
 			return true;
 		}
 		if(target.isBase()) {
-			p.sendMessage("§cCannot donate to the faction's own base guild");
+			Texts.send(p, "bank.donate.main-guild");
 			return true;
 		}
 		Bank factionBank = f.getBank();
 		if(factionBank == null) {
-			p.sendMessage("§cYour faction has not established a bank");
+			Texts.send(p, "bank.faction.none");
 			return true;
 		}
 		Bank guildBank = target.getBank();
 		if(guildBank == null) {
-			p.sendMessage("§c" + target.getName() + " §chas not established a bank");
+			Texts.send(p, "bank.donate.no-guild-bank", "guild", Texts.name(target.getName()));
 			return true;
 		}
 		Double parsed = BankAmount.parse(args[2]);
 		if(parsed == null) {
-			p.sendMessage("§cEnter a positive amount in whole cents, such as 10 or 2.50");
+			Texts.send(p, "bank.bad-amount");
 			return true;
 		}
 		double amount = parsed;
 		if(factionBank.getWealth() < amount) {
-			p.sendMessage("§cNot enough funds in the faction bank");
+			Texts.send(p, "bank.faction.too-poor");
 			return true;
 		}
 		if(!net.tfminecraft.simplefactions.guild.income.FactionGuildDonation.donate(
 				p, f.getOrCreateMainGuild(), target, amount)) {
 			return true;
 		}
-		p.sendMessage("§e============§6[Bank Report]§e==============");
-		p.sendMessage(StringFormatter.formatHex("#6ab05aDonated to " + target.getName() + ": #b39122"
-				+ Formatter.formatMoney(amount) + "#dbaf1dd"));
-		p.sendMessage(StringFormatter.formatHex("#3ce8c9New Faction Balance: #b39122"
-				+ Formatter.formatMoney(factionBank.getWealth()) + "#dbaf1dd"));
-		p.sendMessage(StringFormatter.formatHex("#3ce8c9New Guild Balance: #b39122"
-				+ Formatter.formatMoney(guildBank.getWealth()) + "#dbaf1dd"));
-		p.sendMessage("§e=====================================");
+		Texts.send(p, "bank.report.header");
+		Texts.send(p, "bank.report.donated", "guild", Texts.name(target.getName()), "amount", Formatter.formatMoney(amount));
+		Texts.send(p, "bank.report.faction-balance", "amount", Formatter.formatMoney(factionBank.getWealth()));
+		Texts.send(p, "bank.report.guild-balance", "amount", Formatter.formatMoney(guildBank.getWealth()));
+		Texts.send(p, "bank.report.end");
 		p.playSound(p, Sound.BLOCK_NOTE_BLOCK_CHIME, 1f, 1f);
 		String targetLeader = target.getLeader();
 		if(targetLeader != null && !targetLeader.isBlank() && !Members.is(p, targetLeader)) {
-			Members.online(targetLeader).ifPresent(online -> online.sendMessage(
-					"§a" + f.getName() + " §adonated §e" + Formatter.formatMoney(amount)
-							+ "d §ato " + target.getName() + "§a's bank."));
+			Members.online(targetLeader).ifPresent(online -> Texts.send(online, "bank.donate.received",
+					"faction", Texts.name(f.getName()), "amount", Formatter.formatMoney(amount),
+					"guild", Texts.name(target.getName())));
 		}
 		return true;
 	}
@@ -2267,44 +2261,44 @@ public class CommandManager implements Listener, CommandExecutor{
 
 	private boolean addGuildBank(CommandSender sender, String[] args) {
 		if(!Permissions.isAdmin(sender)) {
-			sender.sendMessage("§a[SimpleFactions]§c You do not have access to this command");
+			Texts.send(sender, "common.no-permission");
 			return true;
 		}
 		if(args.length != 3) {
-			sender.sendMessage("§cUsage: §e/faction addguildbank <guild id> <amount>");
+			Texts.send(sender, "command.admin.usage-add-guild-bank");
 			return true;
 		}
 		Guild guild = FactionManager.getGuildByString(args[1]);
 		if(guild == null) {
-			sender.sendMessage("§a[SimpleFactions]§c Error! guild does not exist!");
+			Texts.send(sender, "command.admin.unknown-guild", "id", args[1]);
 			return true;
 		}
 		Double amount = BankAmount.parse(args[2]);
 		if(amount == null) {
-			sender.sendMessage("§cUsage: §e/faction addguildbank <guild id> <amount>");
+			Texts.send(sender, "command.admin.usage-add-guild-bank");
 			return true;
 		}
 		if(guild.getBank() == null) {
-			sender.sendMessage("§a[SimpleFactions]§c This guild does not have a bank");
+			Texts.send(sender, "command.admin.guild-has-no-bank");
 			return true;
 		}
 		if(!GuildBankGrant.grant(guild, amount)) {
-			sender.sendMessage("§a[SimpleFactions]§c This guild does not have a bank");
+			Texts.send(sender, "command.admin.guild-has-no-bank");
 			return true;
 		}
-		sender.sendMessage("§a[SimpleFactions]§a Added " + Formatter.formatMoney(amount)
-				+ " to " + guild.getName() + "'s bank. New balance: " + Formatter.formatMoney(guild.getBank().getWealth()));
+		Texts.send(sender, "command.admin.guild-bank-added", "amount", Formatter.formatMoney(amount),
+				"guild", Texts.name(guild.getName()), "balance", Formatter.formatMoney(guild.getBank().getWealth()));
 		return true;
 	}
 
 	private boolean tryClaimForCapital(Player p, Faction f, int claim) {
 		Faction owner = resolveProvinceOwner(claim);
 		if(owner != null && !owner.getId().equalsIgnoreCase(f.getId())) {
-			p.sendMessage("§cThis province is already owned by another faction!");
+			Texts.send(p, "land.claim.owned-by-other");
 			return false;
 		}
 		if(!f.getProvinces().isEmpty() && !f.ownsProvince(claim)) {
-			p.sendMessage("§cYour faction doesn't own this province!");
+			Texts.send(p, "settlement.not-yours");
 			return false;
 		}
 		if(f.getProvinces().isEmpty() && !f.ownsProvince(claim)) {

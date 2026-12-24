@@ -5,12 +5,11 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.contains;
-import static org.mockito.ArgumentMatchers.startsWith;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import org.junit.jupiter.api.extension.ExtendWith;
 import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.testsupport.Said;
 import java.util.ArrayList;
@@ -34,6 +33,7 @@ import net.tfminecraft.simplefactions.managers.CoalitionTabCompletion;
 import net.tfminecraft.simplefactions.managers.inventory.CoalitionView;
 import net.tfminecraft.simplefactions.war.declare.WarDeclareCodeService;
 
+@ExtendWith(Said.class)
 class CoalitionCommandTest extends CoalitionTestBase {
 	private final CoalitionCommandManager commands = new CoalitionCommandManager();
 	private final Command command = mock(Command.class);
@@ -70,19 +70,19 @@ class CoalitionCommandTest extends CoalitionTestBase {
 	@Test
 	void leadersFormInviteAndRunACoalitionFromChat() {
 		run(tom, "create");
-		verify(tom).sendMessage("§cUsage: /coalition create <target faction> <name>");
+		Said.told(tom, "Usage: /coalition create <target faction> <name>");
 		Player nobody = fixture.player("Nobody");
 		run(nobody, "create", "holy", "League");
-		verify(nobody).sendMessage("§cOnly a faction leader can do that.");
+		Said.refused(nobody, "Only a faction leader can do that.");
 		run(tom, "create", "holy", "Grand", "League");
 		Coalition league = CoalitionService.of(thalendor);
 		assertEquals("Grand League", league.getName());
 
 		run(tom, "invite");
-		verify(tom).sendMessage("§cUsage: /coalition invite <faction>");
+		Said.told(tom, "Usage: /coalition invite <faction>");
 		run(tom, "invite", "bog");
 		run(bea, "join");
-		verify(bea).sendMessage("§cUsage: /coalition join <coalition>");
+		Said.told(bea, "Usage: /coalition join <coalition>");
 		run(nobody, "join", "Grand League");
 		run(bea, "join", "Grand", "League");
 		assertTrue(league.isMember("bog"));
@@ -105,7 +105,7 @@ class CoalitionCommandTest extends CoalitionTestBase {
 		run(finn, "resetbanner");
 		assertNull(league.getBannerPatterns());
 		run(finn, "setcolour");
-		verify(finn).sendMessage("§cUsage: /coalition setcolour <R,G,B|reset>");
+		Said.told(finn, "Usage: /coalition setcolour <R,G,B|reset>");
 		run(finn, "setcolor", "40,50,60");
 		assertEquals("40,50,60", league.getRgb());
 
@@ -117,24 +117,24 @@ class CoalitionCommandTest extends CoalitionTestBase {
 	@Test
 	void menusListsAndHelpOpenForAnyone() {
 		run(tom);
-		verify(tom).sendMessage("§7Your faction is not in a coalition. See §e/coalition list§7.");
+		Said.told(tom, "Your faction is not in a coalition. See /coalition list.");
 		league();
 		run(tom, "menu");
 		verify(view).menu(tom, CoalitionService.of(thalendor));
 		run(hana, "list");
 		verify(view).list(hana, 0);
 		run(hana, "help");
-		verify(hana).sendMessage("§e/coalition list §7- every coalition");
+		Said.told(hana, "■ /coalition list - every coalition");
 		CommandSender console = mock(CommandSender.class);
 		run(console, "list");
-		verify(console).sendMessage("§cThis command can only be used by players.");
+		Said.refused(console, "This command can only be used by players.");
 	}
 
 	@Test
 	void theOffensiveCodeIsTakenFromChatAndSpentOffThread() {
 		Player nobody = fixture.player("Nobody");
 		run(nobody, "offensive");
-		verify(nobody).sendMessage("§cOnly a faction leader can do that.");
+		Said.refused(nobody, "Only a faction leader can do that.");
 		run(bea, "offensive");
 		Said.told(bea, CoalitionService.NOT_LEADER);
 		Coalition league = league();
@@ -218,14 +218,14 @@ class CoalitionCommandTest extends CoalitionTestBase {
 	@Test
 	void staffToolsNeedThePermission() {
 		run(tom, "admin", "cost");
-		verify(tom).sendMessage("§cYou do not have access to this command.");
+		Said.refused(tom, "You do not have access to this command");
 		Player staff = admin();
 		Coalition league = league();
 
 		run(staff, "admin");
-		verify(staff).sendMessage("§cUsage: /coalition admin <disband|offensive|add|kick|setleader|cost>");
+		Said.told(staff, "Usage: /coalition admin <disband|offensive|add|kick|setleader|cost>");
 		run(staff, "admin", "offensive", "maybe", "Grand League");
-		verify(staff).sendMessage("§cUsage: /coalition admin offensive <on|off> <coalition>");
+		Said.told(staff, "Usage: /coalition admin offensive <on|off> <coalition>");
 		run(staff, "admin", "offensive", "on");
 		run(staff, "admin", "offensive", "on", "Unknown");
 		Said.told(staff, CoalitionService.NO_COALITION);
@@ -235,7 +235,7 @@ class CoalitionCommandTest extends CoalitionTestBase {
 		assertFalse(league.isOffensive());
 
 		run(staff, "admin", "kick", "bog");
-		verify(staff).sendMessage("§cUsage: /coalition admin kick <faction> <coalition>");
+		Said.told(staff, "Usage: /coalition admin kick <faction> <coalition>");
 		run(staff, "admin", "kick", "bog", "Grand League");
 		assertFalse(league.isMember("bog"));
 		run(staff, "admin", "setleader", "fig", "Grand League");
@@ -245,7 +245,7 @@ class CoalitionCommandTest extends CoalitionTestBase {
 		Said.told(staff, "Added bog to the Grand League coalition.");
 
 		run(staff, "admin", "disband");
-		verify(staff).sendMessage("§cUsage: /coalition admin disband <coalition>");
+		Said.told(staff, "Usage: /coalition admin disband <coalition>");
 		run(staff, "admin", "disband", "Grand League");
 		assertNull(CoalitionRegistry.get(league.getId()));
 	}
@@ -255,20 +255,20 @@ class CoalitionCommandTest extends CoalitionTestBase {
 		CoalitionSettings.costBase = 5;
 		Player staff = admin();
 		run(staff, "admin", "cost");
-		verify(staff).sendMessage(startsWith("§eMedian prestige of active factions: §f428"));
-		verify(staff).sendMessage(contains("§fthalendor§7: prestige 1044 realm, r=2.44, seat §f"));
-		verify(staff).sendMessage(contains("§ffig§7: prestige 428 realm, r=1.00, seat §f5§7, ally §f-"));
-		verify(staff, never()).sendMessage(startsWith("§fsanctuary"));
+		Said.part(staff, "Median prestige of active factions: 428 (ally cost against ");
+		Said.part(staff, "thalendor: prestige 1044 realm, r=2.44, seat ");
+		Said.part(staff, "fig: prestige 428 realm, r=1.00, seat 5, ally -");
+		Said.parts(0, staff, "sanctuary: prestige");
 
 		run(staff, "admin", "cost", "bog", "nobody");
-		verify(staff).sendMessage("§cNo faction nobody.");
-		verify(staff, org.mockito.Mockito.times(2)).sendMessage(contains("§fbog§7: prestige 124 realm, r=0.29, seat §f5§7, ally §f"));
+		Said.refused(staff, "No faction nobody.");
+		Said.parts(2, staff, "bog: prestige 124 realm, r=0.29, seat 5, ally ");
 
 		CommandSender console = mock(CommandSender.class);
 		when(console.hasPermission("simplefactions.admin")).thenReturn(true);
 		for (var faction : List.copyOf(net.tfminecraft.simplefactions.managers.FactionManager.factions)) faction.setPrestige(0.0);
 		run(console, "admin", "cost");
-		verify(console).sendMessage("§eMedian prestige of active factions: §f0");
+		Said.told(console, "Median prestige of active factions: 0");
 	}
 
 	@Test

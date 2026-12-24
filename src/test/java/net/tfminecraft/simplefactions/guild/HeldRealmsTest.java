@@ -9,9 +9,9 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.mockConstruction;
 import static org.mockito.Mockito.mockStatic;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import org.junit.jupiter.api.extension.ExtendWith;
 import net.tfminecraft.simplefactions.testsupport.Said;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -38,6 +38,7 @@ import net.tfminecraft.simplefactions.war.declare.WarGoalValidator;
 import net.tfminecraft.simplefactions.war.enums.WarGoalType;
 import net.tfminecraft.tlibs.character.CharacterRevivedEvent;
 
+@ExtendWith(Said.class)
 class HeldRealmsTest {
     private static final long AT = 1_000_000L;
     private static final long WEEK = HeldRealms.HOLD.toMillis();
@@ -251,7 +252,7 @@ class HeldRealmsTest {
         Player kiraPlayer = fixture.player("kira");
         characters.play(kiraPlayer, kira);
         InviteCommands.handle(kiraPlayer, "faction", new String[] {"join", "realm"});
-        verify(kiraPlayer).sendMessage("§c" + realm.getName() + " §chas no living members, so nobody can join it.");
+        Said.refused(kiraPlayer, realm.getName() + " has no living members, so nobody can join it.");
         assertFalse(realm.isMember(kira));
     }
 

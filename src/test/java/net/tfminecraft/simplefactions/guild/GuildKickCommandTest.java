@@ -8,6 +8,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import net.tfminecraft.simplefactions.testsupport.Said;
+import org.junit.jupiter.api.extension.ExtendWith;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -22,6 +24,7 @@ import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.managers.FactionManager;
 import net.tfminecraft.simplefactions.utils.TabCompletion;
 
+@ExtendWith(Said.class)
 class GuildKickCommandTest {
 
 	@Test
@@ -44,8 +47,8 @@ class GuildKickCommandTest {
 			// The typed name finds the member by character name; the stored key is what leaves.
 			verify(guild).kick("Steve");
 			verify(realm).addMember("Steve");
-			verify(leader).sendMessage("§aKicked Steve");
-			verify(member).sendMessage("§aLeader kicked you from Smiths§a. You are back in the main guild of Avalon");
+			Said.worked(leader, "Kicked Steve");
+			Said.told(member, "Leader kicked you from Smiths. You are back in the main guild of Avalon.");
 		}
 	}
 
@@ -60,7 +63,7 @@ class GuildKickCommandTest {
 
 			assertTrue(new CommandManager().onCommand(player, command, "guild", new String[] {"kick", "Alex"}));
 
-			verify(player).sendMessage("§cYou are not the leader of a guild");
+			Said.refused(player, "You are not the leader of a guild");
 			bukkit.verifyNoInteractions();
 		}
 	}
@@ -77,7 +80,7 @@ class GuildKickCommandTest {
 
 			assertTrue(new CommandManager().onCommand(leader, command, "guild", new String[] {"kick", "Steve"}));
 
-			verify(leader).sendMessage("§cThis is the base guild, use /faction kick instead");
+			Said.refused(leader, "This is the base guild, use /faction kick instead");
 			verify(guild, never()).kick(org.mockito.ArgumentMatchers.anyString());
 			bukkit.verifyNoInteractions();
 		}
@@ -95,7 +98,7 @@ class GuildKickCommandTest {
 
 			assertTrue(new CommandManager().onCommand(leader, command, "guild", new String[] {"kick", "leader"}));
 
-			verify(leader).sendMessage("§cYou cannot dismiss the leader!");
+			Said.refused(leader, "You cannot dismiss the leader!");
 			verify(guild, never()).kick(org.mockito.ArgumentMatchers.anyString());
 		}
 	}
@@ -112,7 +115,7 @@ class GuildKickCommandTest {
 
 			assertTrue(new CommandManager().onCommand(leader, command, "guild", new String[] {"kick", "Alex"}));
 
-			verify(leader).sendMessage("§cPlayer is not a member");
+			Said.refused(leader, "Player is not a member");
 			verify(guild, never()).kick(org.mockito.ArgumentMatchers.anyString());
 		}
 	}

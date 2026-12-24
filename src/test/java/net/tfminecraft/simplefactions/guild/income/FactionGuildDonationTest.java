@@ -3,11 +3,11 @@ package net.tfminecraft.simplefactions.guild.income;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import net.tfminecraft.simplefactions.testsupport.Said;
+import org.junit.jupiter.api.extension.ExtendWith;
 import java.util.UUID;
 
 import org.bukkit.command.Command;
@@ -23,6 +23,7 @@ import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.testsupport.FactionDomainFixture;
 import net.tfminecraft.simplefactions.testsupport.TestTreasuries;
 
+@ExtendWith(Said.class)
 class FactionGuildDonationTest {
     private FactionDomainFixture fixture;
     private TestCharacters characters;
@@ -72,28 +73,31 @@ class FactionGuildDonationTest {
         assertEquals(374.50, realm.getBank().getWealth(), 1e-9);
         assertEquals(175.50, smiths.getBank().getWealth(), 1e-9);
         assertEquals(125.50, smiths.getLedger().getHistory().getDepositsToday().get(realm.getName()), 1e-9);
-        verify(guildLeaderPlayer).sendMessage(contains("125.50d"));
+        Said.worked(guildLeaderPlayer, Said.plain(realm.getName()) + " donated 125.50d to " + Said.plain(smiths.getName()) + "'s bank.");
+        assertEquals(java.util.List.of("============[Bank Report]==============",
+                "Donated to " + Said.plain(smiths.getName()) + ": 125.50d", "New Faction Balance: 374.50d",
+                "New Guild Balance: 175.50d", "====================================="), Said.all(rulerPlayer));
     }
 
     @Test
     void rejectsInsufficientFundsInvalidAmountsNonLeaderBaseGuildAndForeignGuild() {
         assertTrue(run(rulerPlayer, "donate", "smiths", "600"));
-        verify(rulerPlayer).sendMessage(contains("Not enough funds"));
+        Said.part(rulerPlayer, "Not enough funds");
 
         assertTrue(run(rulerPlayer, "donate", "smiths", "0"));
         assertTrue(run(rulerPlayer, "donate", "smiths", "-5"));
         assertTrue(run(rulerPlayer, "donate", "smiths", "1.005"));
 
         assertTrue(run(rulerPlayer, "donate", "realm", "10"));
-        verify(rulerPlayer).sendMessage(contains("own base guild"));
+        Said.part(rulerPlayer, "own base guild");
 
         assertTrue(run(memberPlayer, "donate", "smiths", "10"));
-        verify(memberPlayer).sendMessage(contains("faction leader"));
+        Said.part(memberPlayer, "faction leader");
 
         Faction other = fixture.saved("other", characters.character(UUID.randomUUID(), "Other King"));
         Guild foreign = fixture.guild(other, "masons", characters.character(UUID.randomUUID(), "Mason Lead"));
         assertTrue(run(rulerPlayer, "donate", "masons", "10"));
-        verify(rulerPlayer).sendMessage(contains("not a guild in your faction"));
+        Said.part(rulerPlayer, "not a guild in your faction");
 
         assertFalse(FactionGuildDonation.donate(rulerPlayer, realm.getOrCreateMainGuild(), foreign, 10));
         assertFalse(FactionGuildDonation.donate(null, realm.getOrCreateMainGuild(), smiths, 10));
@@ -104,21 +108,21 @@ class FactionGuildDonationTest {
 
         // Command edge cases: usage, unknown guild, missing banks.
         assertTrue(run(rulerPlayer, "donate", "smiths"));
-        verify(rulerPlayer).sendMessage(contains("Usage:"));
+        Said.part(rulerPlayer, "Usage:");
         assertTrue(run(rulerPlayer, "donate", "missing", "10"));
-        verify(rulerPlayer).sendMessage(contains("No guild by the id missing"));
+        Said.part(rulerPlayer, "No guild by the id missing");
 
         var savedGuildBank = smiths.getBank();
         smiths.setBank(null);
         assertTrue(run(rulerPlayer, "donate", "smiths", "10"));
-        verify(rulerPlayer).sendMessage(contains("has not established a bank"));
+        Said.part(rulerPlayer, "has not established a bank");
         assertFalse(FactionGuildDonation.donate(rulerPlayer, realm.getOrCreateMainGuild(), smiths, 10));
         smiths.setBank(savedGuildBank);
 
         var savedFactionBank = realm.getOrCreateMainGuild().getBank();
         realm.getOrCreateMainGuild().setBank(null);
         assertTrue(run(rulerPlayer, "donate", "smiths", "10"));
-        verify(rulerPlayer).sendMessage(contains("Your faction has not established a bank"));
+        Said.part(rulerPlayer, "Your faction has not established a bank");
         realm.getOrCreateMainGuild().setBank(savedFactionBank);
 
         // TreasuryActions guards when economy is not ready or invalid args.

@@ -3,6 +3,8 @@ package net.tfminecraft.simplefactions.managers.inventory;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import net.tfminecraft.simplefactions.testsupport.Said;
+import org.junit.jupiter.api.extension.ExtendWith;
 import net.tfminecraft.simplefactions.SimpleFactions;
 import net.tfminecraft.simplefactions.managers.*;
 import net.tfminecraft.simplefactions.managers.holder.SFInventoryHolder;
@@ -20,6 +22,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 
 @SuppressWarnings("deprecation")
+@ExtendWith(Said.class)
 class PlayerLedgerBoundaryCoverageTest {
   private GuiTestFixture gui;
   private MockedStatic<SimpleFactions> pluginApi;
@@ -81,7 +84,7 @@ class PlayerLedgerBoundaryCoverageTest {
     when(ledger.getName()).thenReturn("ledger");
     CommandSender console = mock(CommandSender.class);
     assertTrue(command.onCommand(console, ledger, "ledger", new String[0]));
-    verify(console).sendMessage("§cThis command can only be used by players.");
+    Said.refused(console, "This command can only be used by players.");
     verify(player, never()).openInventory(any(Inventory.class));
   }
 

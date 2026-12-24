@@ -2,12 +2,11 @@ package net.tfminecraft.simplefactions.guild.network;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import net.tfminecraft.simplefactions.testsupport.Said;
+import org.junit.jupiter.api.extension.ExtendWith;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -17,7 +16,6 @@ import org.bukkit.command.CommandSender;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 
 import net.tfminecraft.simplefactions.Cache;
 import net.tfminecraft.simplefactions.enums.Terrain;
@@ -27,6 +25,7 @@ import net.tfminecraft.simplefactions.installation.Installation;
 import net.tfminecraft.simplefactions.installation.InstallationKind;
 import net.tfminecraft.simplefactions.utils.Permissions;
 
+@ExtendWith(Said.class)
 class TradeGraphCommandTest {
     private boolean provincesWereEnabled;
 
@@ -49,8 +48,8 @@ class TradeGraphCommandTest {
 
         assertTrue(TradeGraphCommand.handle(sender, new String[] {"tradegraph"}));
 
-        verify(sender).sendMessage("§a[SimpleFactions]§c You do not have access to this command");
-        verify(sender, times(1)).sendMessage(anyString());
+        Said.refused(sender, "You do not have access to this command");
+        Said.total(1, sender);
     }
 
     @Test
@@ -60,14 +59,12 @@ class TradeGraphCommandTest {
 
         assertTrue(TradeGraphCommand.handle(sender, new String[] {"tradegraph"}));
 
-        ArgumentCaptor<String> messages = ArgumentCaptor.forClass(String.class);
-        verify(sender, times(5)).sendMessage(messages.capture());
         assertEquals(List.of(
-                "§6Trade graph. §e2§7 installations, §e1§7 connection.",
-                "§ea §7alpha, port",
-                "§7  b, sea, 500 blocks, 2 provinces",
-                "§eb §7beta, port",
-                "§7  a, sea, 500 blocks, 2 provinces"), messages.getAllValues());
+                "Trade graph. 2 installations, 1 connection.",
+                "■ a alpha, port",
+                "  b, sea, 500 blocks, 2 provinces",
+                "■ b beta, port",
+                "  a, sea, 500 blocks, 2 provinces"), Said.all(sender));
     }
 
     @Test
@@ -75,10 +72,10 @@ class TradeGraphCommandTest {
         CommandSender sender = admin();
 
         assertTrue(TradeGraphCommand.handle(sender, new String[] {"tradegraph", "more"}));
-        verify(sender).sendMessage("§cUsage: §e/faction tradegraph");
+        Said.told(sender, "Usage: /faction tradegraph");
 
         assertTrue(TradeGraphCommand.handle(sender, new String[] {"tradegraph"}));
-        verify(sender).sendMessage("§6Trade graph. §e0§7 installations, §e0§7 connections.");
+        Said.told(sender, "Trade graph. 0 installations, 0 connections.");
     }
 
     @Test
@@ -89,8 +86,8 @@ class TradeGraphCommandTest {
 
         assertTrue(TradeGraphCommand.handle(sender, new String[] {"tradegraph"}));
 
-        verify(sender).sendMessage(Cache.PROVINCES_DISABLED_MESSAGE);
-        verify(sender, times(1)).sendMessage(anyString());
+        Said.refused(sender, "Provinces are disabled on this server");
+        Said.total(1, sender);
     }
 
     private static CommandSender admin() {
@@ -125,11 +122,9 @@ class TradeGraphCommandTest {
             provinces, (from, to) -> Optional.empty(), point -> 0));
         CommandSender sender = admin();
         assertTrue(TradeGraphCommand.handle(sender, new String[] {"tradegraph"}));
-        ArgumentCaptor<String> messages = ArgumentCaptor.forClass(String.class);
-        verify(sender, org.mockito.Mockito.atLeastOnce()).sendMessage(messages.capture());
-        List<String> lines = messages.getAllValues();
-        int b = lines.indexOf("§7  b, sea, 500.8 blocks, 2 provinces");
-        int c = lines.indexOf("§7  c, sea, 400 blocks, 2 provinces");
+        List<String> lines = Said.all(sender);
+        int b = lines.indexOf("  b, sea, 500.8 blocks, 2 provinces");
+        int c = lines.indexOf("  c, sea, 400 blocks, 2 provinces");
         assertTrue(b >= 0, lines.toString());
         assertTrue(c > b, lines.toString());
     }
