@@ -62,6 +62,7 @@ import net.tfminecraft.simplefactions.war.battle.enums.BattleEndReason;
 import net.tfminecraft.simplefactions.war.battle.enums.BattleType;
 import net.tfminecraft.simplefactions.war.battle.events.BattleEndedEvent;
 import net.tfminecraft.simplefactions.war.battle.persistence.BattleMapper;
+import net.tfminecraft.simplefactions.war.battle.persistence.BattlePersistenceService;
 import net.tfminecraft.simplefactions.war.battle.template.BattleTemplate;
 import net.tfminecraft.simplefactions.war.battle.warband.Warband;
 import net.tfminecraft.simplefactions.war.core.War;
@@ -502,6 +503,20 @@ class BattleStatsCoverageTest {
 		assertTrue(link.contains("run_command") && link.contains("/battle stats " + record.id + '"'), link);
 		assertTrue(link.contains("Open your stats for this battle"), link);
 		assertTrue(Files.exists(dir.resolve(BattleStatsArchive.FOLDER).resolve(record.id + ".json")));
+	}
+
+	@Test
+	void aRaidersDeathOrLogoutIsSavedAtOnceInACampaignRaid() {
+		try (var saves = mockStatic(BattlePersistenceService.class)) {
+			die(alice, null);
+			quit(alice);
+			saves.verifyNoInteractions();
+			battle.setCampaignRaid(true);
+			die(alice, null);
+			saves.verify(() -> BattlePersistenceService.persistBattle(battle));
+			quit(alice);
+			saves.verify(() -> BattlePersistenceService.persistBattle(battle), times(2));
+		}
 	}
 
 	@Test

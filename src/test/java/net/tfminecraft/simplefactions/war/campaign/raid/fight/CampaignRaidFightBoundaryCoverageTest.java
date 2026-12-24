@@ -14,7 +14,6 @@ import net.tfminecraft.simplefactions.war.battle.engine.core.Battle;
 import net.tfminecraft.simplefactions.war.battle.engine.core.BattleFactory;
 import net.tfminecraft.simplefactions.war.battle.engine.core.BattleManager;
 import net.tfminecraft.simplefactions.war.battle.engine.raid.RaidAttackerEliminationService;
-import net.tfminecraft.simplefactions.war.battle.engine.raid.RaidRespawnService;
 import net.tfminecraft.simplefactions.war.battle.enums.BattleEndReason;
 import net.tfminecraft.simplefactions.war.battle.enums.BattleType;
 import net.tfminecraft.simplefactions.war.battle.events.BattleEndedEvent;
@@ -418,14 +417,5 @@ class CampaignRaidFightBoundaryCoverageTest {
     assertFalse(RaidAttackerEliminationService.isMarkedOut(battle, rig.alice.getUniqueId()));
     battle.getSides().clear();
     assertDoesNotThrow(() -> RaidAttackerEliminationService.resume(battle, rig.now()));
-  }
-
-  @Test
-  void aRaidersDeathIsSavedBeforeTheNextAutosave() {
-    Battle battle = fightBattle();
-    rig.writes.clear();
-    assertTrue(RaidRespawnService.applyRespawn(
-        battle, rig.alice, battle.getSideById(BattleTemplate.ATTACKER_SIDE)));
-    assertEquals(1, rig.writes.stream().filter(write -> write.value() instanceof BattleData).count());
   }
 }
