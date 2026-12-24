@@ -360,7 +360,7 @@ class BattleCommandsCoverageTest {
     admin();
     assertTrue(run("warband", "delete", "campaign"));
     assertTrue(WarbandManager.get().contains(campaign));
-    verify(alice).sendMessage(contains("even though it is a campaign warband."));
+    Said.part(alice, "of its members, even though it is a campaign warband.");
     assertTrue(run("warband", "delete", "campaign", "confirm"));
     assertFalse(WarbandManager.get().contains(campaign));
     assertTrue(run("warband", "delete", "scouts"));

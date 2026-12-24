@@ -19,6 +19,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import net.tfminecraft.simplefactions.SimpleFactions;
 import net.tfminecraft.simplefactions.identity.Members;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.testsupport.SharedIdentity;
 import net.tfminecraft.tlibs.character.CharacterRef;
 
@@ -100,13 +101,16 @@ class QuarantineCommandsTest {
         assertFalse(QuarantineCommands.matches(new String[] {"list", "quarantine"}));
         CommandSender player = mock(CommandSender.class);
         assertTrue(QuarantineCommands.handle(player, new String[] {"admin", "quarantine", "list"}));
-        verify(player).sendMessage("§a[SimpleFactions]§c You do not have access to this command");
+        Said.refused(player, "You do not have access to this command");
+        Said.total(1, player);
     }
 
     @Test
     void listsRecordsWithTheirState() throws IOException {
         QuarantineCommands.handle(staff, new String[] {"admin", "quarantine", "list"});
-        verify(staff).sendMessage("§aNothing is quarantined.");
+        Said.told(staff, "Nothing is quarantined.");
+        Said.total(1, staff);
+        Said.clear();
 
         record("q1", true);
         Quarantine.Record second = record("q2", false);
@@ -128,10 +132,10 @@ class QuarantineCommandsTest {
         quarantine.save();
 
         QuarantineCommands.handle(staff, new String[] {"admin", "quarantine", "list"});
-        verify(staff).sendMessage("§eQuarantined faction records:");
-        verify(staff).sendMessage(contains("q1 §7name §fGhost §7in Data/rome.json (1 place, holds a leader's seat) §cunresolved"));
-        verify(staff).sendMessage(contains("q2 §7name §fGhost §7in Data/rome.json (2 places) §6assigned to abc, applies at the next restart"));
-        verify(staff).sendMessage(contains("q3 §7name §fOld §7in Cache/logins.json (0 places) §agiven to def"));
+        assertEquals(List.of("Quarantined faction records:",
+                "■ q1 name Ghost in Data/rome.json (1 place, holds a leader's seat) unresolved",
+                "■ q2 name Ghost in Data/rome.json (2 places) assigned to abc, applies at the next restart",
+                "■ q3 name Old in Cache/logins.json (0 places) given to def"), Said.all(staff));
     }
 
     @Test
@@ -141,7 +145,8 @@ class QuarantineCommandsTest {
             CharacterRef ada = identity.character(identity.account("Steve"), "Ada");
             QuarantineCommands.handle(staff, new String[] {"admin", "quarantine", "assign", "q1",
                     ada.characterId().toString().toUpperCase()});
-            verify(staff).sendMessage("§aRecord q1 (Ghost) goes to Ada at the next restart, before factions load.");
+            Said.told(staff, "Record q1 (Ghost) goes to Ada at the next restart, before factions load.");
+            Said.refusals(0, staff);
             assertEquals(Members.key(ada),
                     Quarantine.load(root.resolve(CharacterMigration.QUARANTINE)).get("q1").assigned);
         }
@@ -152,20 +157,21 @@ class QuarantineCommandsTest {
         record("q1", false);
         try (var identity = new SharedIdentity()) {
             QuarantineCommands.handle(staff, new String[] {"admin", "quarantine", "assign", "nope", "x"});
-            verify(staff).sendMessage("§cNo quarantine record nope");
+            Said.refused(staff, "No quarantine record nope");
             QuarantineCommands.handle(staff, new String[] {"admin", "quarantine", "assign", "q1", "Steve"});
-            verify(staff).sendMessage("§cThat is not a character ID");
+            Said.refused(staff, "That is not a character ID");
             String unknown = UUID.randomUUID().toString();
             QuarantineCommands.handle(staff, new String[] {"admin", "quarantine", "assign", "q1", unknown});
-            verify(staff).sendMessage("§cNo character with ID " + unknown);
+            Said.refused(staff, "No character with ID " + unknown);
             Quarantine quarantine = Quarantine.load(root.resolve(CharacterMigration.QUARANTINE));
             quarantine.get("q1").assigned = "done";
             quarantine.get("q1").applied = true;
             quarantine.save();
             QuarantineCommands.handle(staff, new String[] {"admin", "quarantine", "assign", "q1", unknown});
-            verify(staff).sendMessage("§cRecord q1 was already given to done");
+            Said.refused(staff, "Record q1 was already given to done");
             QuarantineCommands.handle(staff, new String[] {"admin", "quarantine", "what"});
-            verify(staff).sendMessage("§cUsage: /faction admin quarantine list | assign <recordId> <characterId>");
+            Said.told(staff, "Usage: /faction admin quarantine list | assign <recordId> <characterId>");
+            Said.total(5, staff);
         }
     }
 
@@ -174,7 +180,8 @@ class QuarantineCommandsTest {
         Files.createDirectories(root.resolve("migrations"));
         Files.writeString(root.resolve(CharacterMigration.QUARANTINE), "{oops");
         QuarantineCommands.handle(staff, new String[] {"admin", "quarantine", "list"});
-        verify(staff).sendMessage(startsWith("§cCannot read the quarantine: "));
+        Said.part(staff, "Cannot read the quarantine: ");
+        Said.refusals(1, staff);
 
         Files.delete(root.resolve(CharacterMigration.QUARANTINE));
         record("q1", false);
@@ -188,7 +195,7 @@ class QuarantineCommandsTest {
             } finally {
                 migrations.toFile().setWritable(true);
             }
-            verify(staff).sendMessage("§cCannot save the quarantine; nothing changed");
+            Said.refused(staff, "Cannot save the quarantine; nothing changed");
             assertNull(Quarantine.load(root.resolve(CharacterMigration.QUARANTINE)).get("q1").assigned);
         }
     }

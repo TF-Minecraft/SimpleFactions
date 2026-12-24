@@ -35,11 +35,14 @@ import net.tfminecraft.simplefactions.SimpleFactions;
 import net.tfminecraft.simplefactions.guild.Guild;
 import net.tfminecraft.simplefactions.identity.Members;
 import net.tfminecraft.simplefactions.managers.FactionManager;
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.migration.QuarantineCommands;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.rest.RestServer;
 import net.tfminecraft.simplefactions.settlement.Settlement;
 import net.tfminecraft.simplefactions.settlement.handler.SettlementHandler;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.utils.Permissions;
 
 @ExtendWith(Said.class)
@@ -64,7 +67,7 @@ class StaffAdminCommandTest {
 		provinces = Cache.provincesEnabled;
 		Cache.provincesEnabled = true;
 		service = mockStatic(StaffAdminService.class,
-				call -> call.getMethod().getReturnType() == List.class ? List.of("ok") : null);
+				call -> call.getMethod().getReturnType() == List.class ? List.of(Reply.finished("ok")) : null);
 		factions = mockStatic(FactionManager.class);
 		plugin = mockStatic(SimpleFactions.class);
 		rest = mockStatic(RestServer.class);
@@ -120,6 +123,14 @@ class StaffAdminCommandTest {
 		return StaffAdminCommand.handle(sender, command, args);
 	}
 
+	/** Exactly the help page, once. */
+	private static void help(CommandSender to, String heading, List<Reply> usage) {
+		List<String> page = new ArrayList<>(List.of(heading));
+		usage.forEach(line -> page.add("■ " + Said.text(line)));
+		assertEquals(page, Said.all(to));
+		Said.clear();
+	}
+
 	@Test
 	void matchesOnlyTheAdminSubcommandOfFactionAndGuild() {
 		assertTrue(StaffAdminCommand.matches("faction", new String[] {"ADMIN"}));
@@ -147,31 +158,55 @@ class StaffAdminCommandTest {
 	void nonStaffAreRefusedAndBareCommandsShowUsage() {
 		CommandSender player = mock(CommandSender.class);
 		assertTrue(run(player, "faction", "admin", "info", "sunsora"));
-		verify(player).sendMessage(StaffAdminCommand.DENIED);
+		Said.refused(player, "You do not have access to this command");
+		Said.total(1, player);
 		service.verifyNoInteractions();
 		run(console, "faction", "admin");
-		verify(console).sendMessage(StaffAdminCommand.FACTION_USAGE);
+		help(console, "Staff commands for factions:", StaffAdminCommand.FACTION_USAGE);
 		run(console, "guild", "admin");
-		verify(console).sendMessage(StaffAdminCommand.GUILD_USAGE);
+		help(console, "Staff commands for guilds:", StaffAdminCommand.GUILD_USAGE);
 		run(console, "faction", "admin", "nonsense");
-		verify(console, org.mockito.Mockito.times(2)).sendMessage(StaffAdminCommand.FACTION_USAGE);
+		help(console, "Staff commands for factions:", StaffAdminCommand.FACTION_USAGE);
 		run(console, "guild", "admin", "nonsense");
-		verify(console, org.mockito.Mockito.times(2)).sendMessage(StaffAdminCommand.GUILD_USAGE);
+		help(console, "Staff commands for guilds:", StaffAdminCommand.GUILD_USAGE);
 	}
 
 	@Test
 	void wrongArgumentsShowThatSubcommandsUsage() {
 		run(console, "faction", "admin", "rename", "sunsora");
-		verify(console).sendMessage(StaffAdminCommand.FACTION_USAGE[2]);
+		Said.told(console, "Usage: /faction admin rename <faction> <name...> - change the faction's name");
 		run(console, "faction", "admin", "info", "sunsora", "extra");
-		verify(console).sendMessage(StaffAdminCommand.FACTION_USAGE[0]);
+		Said.told(console, "Usage: /faction admin info <faction> - leader, capital, settlements, guilds and bank");
 		run(console, "guild", "admin", "kick", "smiths");
-		verify(console).sendMessage(StaffAdminCommand.GUILD_USAGE[4]);
+		Said.told(console, "Usage: /guild admin kick <guild> <character> - send a member back to the faction's main guild");
 		run(console, "faction", "admin", "info", "missing");
-		verify(console).sendMessage("§cNo faction by the id missing");
+		Said.refused(console, "No faction by the id missing");
 		run(console, "guild", "admin", "info", "missing");
-		verify(console).sendMessage("§cNo guild by the id missing");
+		Said.refused(console, "No guild by the id missing");
+		Said.total(5, console);
 		service.verifyNoInteractions();
+	}
+
+	@Test
+	void everySubcommandHasItsOwnLineOfHelp() {
+		assertUsage("/faction admin ", StaffAdminCommand.FACTION_SUBCOMMANDS, StaffAdminCommand.FACTION_USAGE);
+		assertUsage("/guild admin ", StaffAdminCommand.GUILD_SUBCOMMANDS, StaffAdminCommand.GUILD_USAGE);
+	}
+
+	private static void assertUsage(String command, List<String> subs, List<Reply> usage) {
+		assertEquals(subs.size(), usage.size());
+		for (int i = 0; i < subs.size(); i++) {
+			String line = Said.text(usage.get(i));
+			assertTrue((line + " ").startsWith(command + subs.get(i) + " "), line);
+		}
+	}
+
+	@Test
+	void theLogKeepsTheJarsWordingWithoutColours() {
+		service.when(() -> StaffAdminService.setBanner(faction, held)).thenReturn(List.of(
+				Reply.of("staff.admin.faction.banner-changed", "faction", Texts.name("§cSunsora")), Reply.finished("§eTwo")));
+		run(staff, "faction", "admin", "setbanner", "sunsora");
+		verify(logger).info("[StaffAdmin] Fran ran /faction admin setbanner sunsora: Banner of Sunsora changed | Two");
 	}
 
 	@Test
@@ -200,7 +235,7 @@ class StaffAdminCommandTest {
 		run(console, "faction", "admin", "removeinstallation", "sunsora", "Sunray_Railway");
 		service.verify(() -> StaffAdminService.removeInstallation(faction, "Sunray_Railway"));
 		verify(logger).info("[StaffAdmin] CONSOLE ran /faction admin removeinstallation sunsora Sunray_Railway: ok");
-		verify(console, org.mockito.Mockito.times(8)).sendMessage("ok");
+		Said.times(8, console, "ok");
 		verify(logger).info("[StaffAdmin] CONSOLE ran /faction admin kick sunsora Bob Smith: ok");
 		verify(logger, never()).info("[StaffAdmin] CONSOLE ran /faction admin info sunsora: ok");
 	}
@@ -211,7 +246,8 @@ class StaffAdminCommandTest {
 		run(console, "guild", "admin", "setbanner", "smiths");
 		run(console, "faction", "admin", "movecapital", "sunsora");
 		run(console, "faction", "admin", "confirm");
-		verify(console, org.mockito.Mockito.times(4)).sendMessage(StaffAdminCommand.IN_GAME);
+		Said.times(4, console, "Only a player in game can do that");
+		Said.refusals(4, console);
 		run(staff, "faction", "admin", "setbanner", "sunsora");
 		service.verify(() -> StaffAdminService.setBanner(faction, held));
 		run(staff, "guild", "admin", "setbanner", "smiths");
@@ -234,17 +270,17 @@ class StaffAdminCommandTest {
 		rest.when(() -> RestServer.getProvince(staff)).thenReturn(5);
 		service.when(() -> StaffAdminService.previewCapital(eq(staff), eq(faction), eq(5), eq("Sunsora Castle"), any()))
 				.thenAnswer(call -> {
-					call.<List<String>>getArgument(4).add("preview");
+					call.<List<Reply>>getArgument(4).add(Reply.finished("preview"));
 					return move;
 				});
 		run(staff, "faction", "admin", "movecapital", "sunsora", "Sunsora", "Castle");
-		verify(staff).sendMessage("preview");
-		service.when(() -> StaffAdminService.moveCapital(staff, move, 5)).thenReturn(List.of("§aMoved"));
+		Said.told(staff, "preview");
+		service.when(() -> StaffAdminService.moveCapital(staff, move, 5)).thenReturn(List.of(Reply.finished("§aMoved")));
 		run(staff, "faction", "admin", "confirm");
-		verify(staff).sendMessage("§aMoved");
+		Said.told(staff, "Moved");
 		verify(logger).info("[StaffAdmin] Fran ran /faction admin confirm: Moved");
 		run(staff, "faction", "admin", "confirm");
-		verify(staff).sendMessage("§cNothing to confirm. Run §e/faction admin movecapital §cagain.");
+		Said.refused(staff, "Nothing to confirm. Run /faction admin movecapital again.");
 		service.verify(() -> StaffAdminService.moveCapital(staff, move, 5));
 	}
 
@@ -263,7 +299,7 @@ class StaffAdminCommandTest {
 		run(staff, "faction", "admin", "movecapital", "sunsora");
 		now += StaffAdminCommand.CONFIRM_MILLIS + 1;
 		run(staff, "faction", "admin", "confirm");
-		verify(staff, org.mockito.Mockito.times(2)).sendMessage("§cNothing to confirm. Run §e/faction admin movecapital §cagain.");
+		Said.times(2, staff, "Nothing to confirm. Run /faction admin movecapital again.");
 		// Provinces turned off between preview and confirm.
 		now = 1_000;
 		run(staff, "faction", "admin", "movecapital", "sunsora");

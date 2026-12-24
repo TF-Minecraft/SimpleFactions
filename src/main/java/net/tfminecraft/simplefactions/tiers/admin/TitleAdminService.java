@@ -6,7 +6,10 @@ import java.util.List;
 import java.util.Set;
 import java.util.function.IntPredicate;
 
+import net.kyori.adventure.text.Component;
 import net.tfminecraft.simplefactions.loaders.TitleLoader;
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.tiers.Title;
 
 /**
@@ -14,7 +17,6 @@ import net.tfminecraft.simplefactions.tiers.Title;
  * faction saves, wars and the web map all reference them.
  */
 public final class TitleAdminService {
-	public static final String PREFIX = "§a[SimpleFactions]§c ";
 	public static final int MAX_NAME_LENGTH = 48;
 
 	private TitleAdminService() {
@@ -24,14 +26,14 @@ public final class TitleAdminService {
 	public record MapKey(String tier, String rgb) {
 	}
 
-	public record Result(boolean ok, List<String> lines, Set<Title> changed, Set<MapKey> regenerate) {
-		static Result error(String message) {
-			return new Result(false, List.of(PREFIX + message), Set.of(), Set.of());
+	public record Result(boolean ok, List<Reply> lines, Set<Title> changed, Set<MapKey> regenerate) {
+		static Result error(Reply reason) {
+			return new Result(false, List.of(reason), Set.of(), Set.of());
 		}
 	}
 
 	private static final class Change {
-		private final List<String> lines = new ArrayList<>();
+		private final List<Reply> lines = new ArrayList<>();
 		private final Set<Title> changed = new LinkedHashSet<>();
 		private final Set<MapKey> regenerate = new LinkedHashSet<>();
 
@@ -49,38 +51,50 @@ public final class TitleAdminService {
 		}
 	}
 
+	private static Result unknown(String id) {
+		return refuse("staff.admin.title.unknown", "id", id);
+	}
+
+	private static Result refuse(String key, Object... values) {
+		return Result.error(Reply.of(key, values));
+	}
+
+	private static Component name(Title title) {
+		return Texts.name(title.getName());
+	}
+
 	static MapKey key(Title title) {
 		return new MapKey(title.getTier().getId(), title.getRgb());
 	}
 
 	public static Result rename(String id, String rawName) {
 		Title title = TitleLoader.getById(id);
-		if (title == null) return Result.error("No title with the id " + id);
+		if (title == null) return unknown(id);
 		String name = rawName == null ? "" : rawName.trim().replaceAll("\\s+", " ");
-		if (name.isEmpty()) return Result.error("The name cannot be empty");
-		if (name.contains("§")) return Result.error("Names cannot contain § colour codes");
-		if (name.length() > MAX_NAME_LENGTH) return Result.error("Names can be at most " + MAX_NAME_LENGTH + " characters");
+		if (name.isEmpty()) return refuse("staff.admin.title.name-empty");
+		if (name.contains("§")) return refuse("staff.admin.title.name-codes");
+		if (name.length() > MAX_NAME_LENGTH) return refuse("staff.admin.title.name-too-long", "length", MAX_NAME_LENGTH);
 		String old = title.getName();
-		if (name.equals(old)) return Result.error(title.getId() + " is already called " + name);
+		if (name.equals(old)) return refuse("staff.admin.title.name-same", "id", title.getId(), "name", name);
 		title.setName(name);
 		Change change = new Change();
 		change.touch(title);
-		change.lines.add("§aRenamed §7" + title.getId() + " §afrom §f" + old + " §ato §f" + name);
+		change.lines.add(Reply.of("staff.admin.title.renamed", "id", title.getId(), "old", Texts.name(old), "title", name(title)));
 		return change.done();
 	}
 
 	public static Result setColour(String id, String rawRgb) {
 		Title title = TitleLoader.getById(id);
-		if (title == null) return Result.error("No title with the id " + id);
+		if (title == null) return unknown(id);
 		String rgb = parseRgb(rawRgb);
-		if (rgb == null) return Result.error("Colour must be R,G,B with each value 0-255, e.g. 200,168,80");
+		if (rgb == null) return refuse("staff.admin.title.colour-format");
 		// The web map reads land without an owner as 0,0,0.
-		if (rgb.equals("0,0,0")) return Result.error("0,0,0 is reserved for unclaimed land; pick another colour");
+		if (rgb.equals("0,0,0")) return refuse("common.colour-reserved");
 		String old = title.getRgb();
-		if (rgb.equals(old)) return Result.error(title.getId() + " already uses " + rgb);
+		if (rgb.equals(old)) return refuse("staff.admin.title.colour-same", "id", title.getId(), "colour", rgb);
 		for (Title other : TitleLoader.getByTier(title.getTier())) {
 			if (other != title && rgb.equals(other.getRgb())) {
-				return Result.error(other.getId() + " already uses " + rgb + "; colours must be unique within a tier");
+				return refuse("staff.admin.title.colour-taken", "id", other.getId(), "colour", rgb);
 			}
 		}
 		Change change = new Change();
@@ -88,30 +102,31 @@ public final class TitleAdminService {
 		if (old != null) change.regenerate.add(new MapKey(title.getTier().getId(), old));
 		title.setRgb(rgb);
 		change.touch(title);
-		change.lines.add("§aSet the colour of §f" + title.getName() + " §7(" + title.getId() + ") §afrom §7" + old + " §ato §f" + rgb);
+		change.lines.add(Reply.of("staff.admin.title.coloured", "title", name(title), "id", title.getId(),
+				"old", String.valueOf(old), "colour", rgb));
 		return change.done();
 	}
 
 	public static Result setComplete(String id, String rawValue) {
 		Title title = TitleLoader.getById(id);
-		if (title == null) return Result.error("No title with the id " + id);
+		if (title == null) return unknown(id);
 		if (!"true".equalsIgnoreCase(rawValue) && !"false".equalsIgnoreCase(rawValue)) {
-			return Result.error("Value must be true or false");
+			return refuse("staff.admin.title.true-or-false");
 		}
 		boolean value = Boolean.parseBoolean(rawValue.toLowerCase());
-		if (title.isTitleComplete() == value) return Result.error(title.getId() + " title-complete is already " + value);
+		if (title.isTitleComplete() == value) return refuse("staff.admin.title.complete-same", "id", title.getId(), "complete", value);
 		title.setTitleComplete(value);
 		Change change = new Change();
 		change.changed.add(title);
-		change.lines.add("§aSet title-complete of §f" + title.getName() + " §7(" + title.getId() + ") §ato §f" + value
-				+ (value ? " §7(forming needs every de jure part)" : " §7(forming uses the de jure percentage)"));
+		change.lines.add(Reply.of(value ? "staff.admin.title.complete" : "staff.admin.title.not-complete",
+				"title", name(title), "id", title.getId()));
 		return change.done();
 	}
 
 	public static Result addProvinces(String id, List<String> rawProvinces, IntPredicate provinceExists) {
 		Title title = TitleLoader.getById(id);
-		if (title == null) return Result.error("No title with the id " + id);
-		if (title.isComposite()) return Result.error(title.getId() + " is made of titles, not provinces. Use addtitle");
+		if (title == null) return unknown(id);
+		if (title.isComposite()) return refuse("staff.admin.title.made-of-titles", "id", title.getId());
 		List<Integer> provinces = parseProvinces(rawProvinces, provinceExists);
 		if (provinces == null) return Result.error(invalidProvinces(rawProvinces, provinceExists));
 
@@ -123,12 +138,14 @@ public final class TitleAdminService {
 			if (previous != null) {
 				long left = previous.getProvinces().stream().filter(p -> !provinces.contains(p)).count();
 				if (left == 0 && previous.getTitles().isEmpty()) {
-					return Result.error("Moving province " + province + " would leave " + previous.getId() + " with no provinces");
+					return refuse("staff.admin.title.leaves-no-provinces", "province", province, "id", previous.getId());
 				}
 			}
 			toAdd.add(province);
 		}
-		if (toAdd.isEmpty()) return Result.error(title.getId() + " already has " + (provinces.size() == 1 ? "that province" : "those provinces"));
+		if (toAdd.isEmpty()) {
+			return refuse(provinces.size() == 1 ? "staff.admin.title.has-province" : "staff.admin.title.has-provinces", "id", title.getId());
+		}
 
 		Change change = new Change();
 		for (int province : toAdd) {
@@ -136,52 +153,52 @@ public final class TitleAdminService {
 			if (previous != null) {
 				previous.getProvinces().remove(Integer.valueOf(province));
 				change.touch(previous);
-				change.lines.add("§eMoved province §f" + province + " §efrom §f" + previous.getName() + " §7(" + previous.getId() + ")");
+				change.lines.add(Reply.of("staff.admin.title.province-moved", "province", province,
+						"title", name(previous), "id", previous.getId()));
 			} else {
-				change.lines.add("§aAdded province §f" + province);
+				change.lines.add(Reply.of("staff.admin.title.province-added", "province", province));
 			}
 			title.getProvinces().add(province);
 		}
 		change.touch(title);
-		change.lines.add("§a" + title.getName() + " §7(" + title.getId() + ") §anow has provinces §f" + title.getProvinces());
+		change.lines.add(Reply.of("staff.admin.title.provinces-now", "title", name(title), "id", title.getId(),
+				"provinces", title.getProvinces().toString()));
 		return change.done();
 	}
 
 	public static Result removeProvinces(String id, List<String> rawProvinces) {
 		Title title = TitleLoader.getById(id);
-		if (title == null) return Result.error("No title with the id " + id);
+		if (title == null) return unknown(id);
 		List<Integer> provinces = parseProvinces(rawProvinces, p -> true);
 		if (provinces == null) return Result.error(invalidProvinces(rawProvinces, p -> true));
 		for (int province : provinces) {
 			if (!title.getProvinces().contains(province)) {
-				return Result.error("Province " + province + " is not part of " + title.getId());
+				return refuse("staff.admin.title.province-elsewhere", "province", province, "id", title.getId());
 			}
 		}
 		long left = title.getProvinces().stream().filter(p -> !provinces.contains(p)).count();
 		if (left == 0 && title.getTitles().isEmpty()) {
-			return Result.error("That would leave " + title.getId() + " with no provinces");
+			return refuse("staff.admin.title.left-without-provinces", "id", title.getId());
 		}
 		for (int province : provinces) {
 			title.getProvinces().remove(Integer.valueOf(province));
 		}
 		Change change = new Change();
 		change.touch(title);
-		change.lines.add("§aRemoved provinces §f" + provinces + " §afrom §f" + title.getName() + " §7(" + title.getId() + ")"
-				+ " §7- they are now untitled");
+		change.lines.add(Reply.of("staff.admin.title.provinces-removed", "provinces", provinces, "title", name(title), "id", title.getId()));
 		return change.done();
 	}
 
 	public static Result addTitle(String id, String childId) {
 		Title parent = TitleLoader.getById(id);
-		if (parent == null) return Result.error("No title with the id " + id);
+		if (parent == null) return unknown(id);
 		Title child = TitleLoader.getById(childId);
-		if (child == null) return Result.error("No title with the id " + childId);
-		if (!parent.isComposite()) return Result.error(parent.getId() + " is made of provinces, not titles. Use addprovince");
+		if (child == null) return unknown(childId);
+		if (!parent.isComposite()) return refuse("staff.admin.title.made-of-provinces", "id", parent.getId());
 		if (child.getTier().getTier() != parent.getTier().getTier() - 1) {
-			return Result.error(child.getId() + " is a " + child.getTier().getId() + "; " + parent.getId()
-					+ " can only contain titles one tier below it");
+			return refuse("staff.admin.title.wrong-tier", "id", child.getId(), "tier", child.getTier().getId(), "parent", parent.getId());
 		}
-		if (containsId(parent.getTitles(), child.getId())) return Result.error(parent.getId() + " already contains " + child.getId());
+		if (containsId(parent.getTitles(), child.getId())) return refuse("staff.admin.title.has-title", "parent", parent.getId(), "id", child.getId());
 		Title previous = null;
 		for (Title t : TitleLoader.getTitles()) {
 			if (t != parent && containsId(t.getTitles(), child.getId())) {
@@ -190,32 +207,34 @@ public final class TitleAdminService {
 			}
 		}
 		if (previous != null && previous.getTitles().size() <= 1 && previous.getProvinces().isEmpty()) {
-			return Result.error("Moving " + child.getId() + " would leave " + previous.getId() + " empty");
+			return refuse("staff.admin.title.leaves-empty", "id", child.getId(), "parent", previous.getId());
 		}
 		Change change = new Change();
 		if (previous != null) {
 			change.touch(previous);
 			removeId(previous.getTitles(), child.getId());
-			change.lines.add("§eMoved §f" + child.getName() + " §7(" + child.getId() + ") §efrom §f" + previous.getName()
-					+ " §7(" + previous.getId() + ")");
+			change.lines.add(Reply.of("staff.admin.title.title-moved", "title", name(child), "id", child.getId(),
+					"parent", name(previous), "parent-id", previous.getId()));
 		}
 		parent.getTitles().add(child.getId());
 		change.touch(parent);
-		change.lines.add("§a" + parent.getName() + " §7(" + parent.getId() + ") §anow contains §f" + parent.getTitles());
+		change.lines.add(Reply.of("staff.admin.title.titles-now", "title", name(parent), "id", parent.getId(),
+				"titles", parent.getTitles().toString()));
 		return change.done();
 	}
 
 	public static Result removeTitle(String id, String childId) {
 		Title parent = TitleLoader.getById(id);
-		if (parent == null) return Result.error("No title with the id " + id);
-		if (!containsId(parent.getTitles(), childId)) return Result.error(childId + " is not part of " + parent.getId());
+		if (parent == null) return unknown(id);
+		if (!containsId(parent.getTitles(), childId)) return refuse("staff.admin.title.title-elsewhere", "id", childId, "parent", parent.getId());
 		if (parent.getTitles().size() <= 1 && parent.getProvinces().isEmpty()) {
-			return Result.error("That would leave " + parent.getId() + " empty");
+			return refuse("staff.admin.title.left-empty", "parent", parent.getId());
 		}
 		Change change = new Change();
 		change.touch(parent);
 		removeId(parent.getTitles(), childId);
-		change.lines.add("§aRemoved §f" + childId + " §afrom §f" + parent.getName() + " §7(" + parent.getId() + ")");
+		change.lines.add(Reply.of("staff.admin.title.title-removed", "id", childId,
+				"parent", name(parent), "parent-id", parent.getId()));
 		return change.done();
 	}
 
@@ -258,19 +277,21 @@ public final class TitleAdminService {
 		return out.isEmpty() ? null : out;
 	}
 
-	private static String invalidProvinces(List<String> raw, IntPredicate provinceExists) {
+	private static Reply invalidProvinces(List<String> raw, IntPredicate provinceExists) {
 		for (String arg : raw) {
 			for (String part : arg.split(",")) {
 				if (part.isBlank()) continue;
 				try {
 					int province = Integer.parseInt(part.trim());
-					if (!provinceExists.test(province)) return "No province with the id " + province;
+					if (!provinceExists.test(province)) {
+						return Reply.of("staff.admin.title.unknown-province", "id", province);
+					}
 				} catch (NumberFormatException e) {
-					return "Province ids must be numbers: " + part.trim();
+					return Reply.of("staff.admin.title.province-not-a-number-named", "id", part.trim());
 				}
 			}
 		}
-		return "Give at least one province id";
+		return Reply.of("staff.admin.title.province-needed");
 	}
 
 	private static boolean containsId(List<String> ids, String id) {

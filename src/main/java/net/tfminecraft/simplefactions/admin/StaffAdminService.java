@@ -6,6 +6,7 @@ import java.util.List;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 
+import net.kyori.adventure.text.Component;
 import net.tfminecraft.simplefactions.economy.TreasuryActions;
 import net.tfminecraft.simplefactions.economy.TreasuryTopology;
 import net.tfminecraft.simplefactions.guild.Guild;
@@ -16,6 +17,8 @@ import net.tfminecraft.simplefactions.installation.InstallationConstruction;
 import net.tfminecraft.simplefactions.installation.handler.ConstructResult;
 import net.tfminecraft.simplefactions.installation.handler.InstallationHandler;
 import net.tfminecraft.simplefactions.managers.FactionManager;
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.objects.Bank;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.settlement.Settlement;
@@ -33,7 +36,9 @@ import net.tfminecraft.tlibs.objects.api.subapi.StringFormatter;
 public final class StaffAdminService {
 	/** Faction fields staff set with {@code /faction admin set}. */
 	public static final List<String> FIELDS = List.of("culture", "religion", "rulingsystem", "rulertitle");
-	static final String NEEDS_CHARACTER = "§cPlay a character to move a capital: the treasury records who made the change.";
+	static final Reply NEEDS_CHARACTER = Reply.of("staff.admin.faction.move-needs-character");
+	private static final Reply NONE = Reply.of("staff.admin.none");
+	private static final Reply NO_BANNER = Reply.of("staff.admin.no-banner");
 
 	private StaffAdminService() {}
 
@@ -53,13 +58,13 @@ public final class StaffAdminService {
 	}
 
 	/** Why {@code rgb} cannot be used, or null. {@code current} is the colour it replaces. */
-	static String colourProblem(String rgb, String current) {
+	static Reply colourProblem(String rgb, String current) {
 		return switch (FactionManager.validateRGB(rgb)) {
-			case 1 -> "§cInvalid format. Use: R,G,B (e.g. 255,0,0)";
-			case 2 -> "§cRGB values must be numbers (e.g. 128,128,128)";
-			case 3 -> "§cEach RGB value must be between 0 and 255";
-			case 4 -> "§c0,0,0 is reserved for unclaimed land; pick another colour";
-			default -> !RandomRGB.sameRGB(rgb, current) && !RandomRGB.isFree(rgb) ? "§cThat colour is already used" : null;
+			case 1 -> Reply.of("common.colour-format");
+			case 2 -> Reply.of("common.colour-not-a-number");
+			case 3 -> Reply.of("common.colour-out-of-range");
+			case 4 -> Reply.of("common.colour-reserved");
+			default -> !RandomRGB.sameRGB(rgb, current) && !RandomRGB.isFree(rgb) ? Reply.of("staff.admin.colour-used") : null;
 		};
 	}
 
@@ -70,86 +75,102 @@ public final class StaffAdminService {
 
 	// ---- Faction ----
 
-	public static List<String> info(Faction faction) {
-		List<String> lines = new ArrayList<>();
-		lines.add("§6=== §f" + faction.getName() + " §7(" + faction.getId() + ") §6===");
-		lines.add("§7Leader: §f" + character(faction.getLeader()));
-		lines.add("§7Members: §f" + faction.getMembers().size() + " §7Provinces: §f" + faction.getProvinces().size()
-				+ " §7Colour: §f" + faction.getRGB());
-		lines.add("§7Culture: §f" + orNone(faction.getCulture()) + " §7Religion: §f" + orNone(faction.getReligion())
-				+ " §7Ruling system: §f" + orNone(faction.getGovernmentString())
-				+ " §7Ruler title: §f" + orNone(faction.getRulerTitle()));
+	public static List<Reply> info(Faction faction) {
+		List<Reply> lines = new ArrayList<>();
+		lines.add(Reply.of("staff.admin.faction.heading", "faction", name(faction), "id", faction.getId()));
+		lines.add(Reply.of("staff.admin.faction.leader", "leader", character(faction.getLeader())));
+		lines.add(Reply.of("staff.admin.faction.size", "members", faction.getMembers().size(),
+				"provinces", faction.getProvinces().size(), "colour", faction.getRGB()));
+		lines.add(Reply.of("staff.admin.faction.culture", "culture", orNone(faction.getCulture()),
+				"religion", orNone(faction.getReligion()), "government", orNone(faction.getGovernmentString()),
+				"ruler", orNone(faction.getRulerTitle())));
 		Settlement capital = faction.hasCapital() ? faction.getSettlementHandler().getByProvince(faction.getCapital()) : null;
-		lines.add("§7Capital: §f" + (!faction.hasCapital() ? "none"
-				: "province " + faction.getCapital() + (capital == null ? "" : ", " + settlement(capital)))
-				+ " §7Capital changes made: §f" + faction.getCapitalMoves());
+		lines.add(Reply.of("staff.admin.faction.capital",
+				"capital", faction.hasCapital() ? place(faction.getCapital(), capital) : NONE, "changes", faction.getCapitalMoves()));
 		for (Settlement other : faction.getSettlementHandler().getAll()) {
-			if (other != capital) lines.add("§7Settlement: §f" + settlement(other) + " §7in province §f" + other.getCenterProvince());
+			if (other != capital) lines.add(Reply.of("staff.admin.faction.settlement", "settlement", Texts.name(other.getName()),
+					"id", other.getId(), "province", other.getCenterProvince()));
 		}
 		for (Guild guild : faction.getGuildHandler().getGuilds()) {
 			if (guild.isBase()) continue;
-			lines.add("§7Guild: §f" + guild.getName() + " §7(" + guild.getId() + ") led by §f" + character(guild.getLeader())
-					+ " §7with §f" + guild.getMembers().size() + " §7members");
+			lines.add(Reply.of("staff.admin.faction.guild", "guild", name(guild), "id", guild.getId(),
+					"leader", character(guild.getLeader()), "members", guild.getMembers().size()));
 		}
 		InstallationHandler installations = faction.getInstallationHandler();
 		for (Installation installation : installations.getAll()) {
-			lines.add("§7Installation: §f" + installation.getName() + " §7(" + installation.getId() + ") §f"
-					+ installation.getKind().getDisplayName() + " §7level §f" + installation.getLevel()
-					+ " §7in province §f" + installation.getProvince());
+			lines.add(Reply.of("staff.admin.faction.installation", "installation", Texts.name(installation.getName()),
+					"id", installation.getId(), "kind", installation.getKind().getDisplayName(),
+					"level", installation.getLevel(), "province", installation.getProvince()));
 		}
 		InstallationConstruction building = installations.getPendingConstruction();
 		if (building != null) {
-			lines.add("§7" + (building.isUpgrade() ? "Upgrading" : "Building") + ": §f" + building.getName()
-					+ " §7(" + building.getId() + ") §f" + building.getKind().getDisplayName()
-					+ " §7in province §f" + building.getProvince());
+			lines.add(Reply.of(building.isUpgrade() ? "staff.admin.faction.upgrading" : "staff.admin.faction.building",
+					"installation", Texts.name(building.getName()), "id", building.getId(),
+					"kind", building.getKind().getDisplayName(), "province", building.getProvince()));
 		}
-		Bank bank = faction.getBank();
-		lines.add("§7Bank: §f" + (bank == null ? "none" : Formatter.formatMoney(bank.getWealth()) + "d"));
+		lines.add(bank(faction.getBank()));
 		return lines;
 	}
 
-	private static String character(String key) {
-		return key == null || key.isEmpty() ? "nobody" : Members.display(key) + " §7(" + key + ")§f";
+	private static Component name(Faction faction) {
+		return Texts.name(faction.getName());
 	}
 
-	private static String orNone(String value) {
-		return value == null || value.isBlank() ? "none" : value;
+	private static Component name(Guild guild) {
+		return Texts.name(guild.getName());
 	}
 
-	private static String settlement(Settlement settlement) {
-		return settlement.getName() + " §7(" + settlement.getId() + ")§f";
+	private static Reply bank(Bank bank) {
+		return bank == null ? Reply.of("staff.admin.faction.no-bank")
+				: Reply.of("staff.admin.faction.bank", "money", Formatter.formatMoney(bank.getWealth()));
+	}
+
+	private static Reply character(String key) {
+		return key == null || key.isEmpty() ? Reply.of("staff.admin.nobody")
+				: Reply.of("staff.admin.character", "name", Members.display(key), "key", key);
+	}
+
+	private static Object orNone(String value) {
+		return value == null || value.isBlank() ? NONE : Texts.name(value);
+	}
+
+	/** Where a capital or guild seat is; its settlement may be gone. */
+	private static Reply place(int province, Settlement settlement) {
+		return settlement == null ? Reply.of("staff.admin.in-province", "province", province)
+				: Reply.of("staff.admin.in-settlement", "province", province,
+						"settlement", Texts.name(settlement.getName()), "id", settlement.getId());
 	}
 
 	/** Where a character belongs, searched by name or character ID across every realm. */
-	public static List<String> who(String input) {
-		List<String> lines = new ArrayList<>();
+	public static List<Reply> who(String input) {
+		List<Reply> lines = new ArrayList<>();
 		for (Faction faction : FactionManager.getCopy()) {
 			String key = Members.find(faction.getMembers(), input);
 			if (key == null) continue;
-			StringBuilder line = new StringBuilder("§f" + character(key) + " §7is in §f" + faction.getName()
-					+ " §7(" + faction.getId() + ")");
-			if (key.equals(faction.getLeader())) line.append(" §7and leads it");
+			Component guilds = Component.empty();
 			for (Guild guild : faction.getGuildHandler().getGuilds()) {
 				if (guild.isBase() || !guild.isMember(key)) continue;
-				line.append("§7, guild §f").append(guild.getName()).append(" §7(").append(guild.getId()).append(")");
-				if (guild.isLeader(key)) line.append(" §7as its leader");
+				guilds = guilds.append(Texts.part(guild.isLeader(key) ? "staff.admin.faction.member-guild-leader"
+						: "staff.admin.faction.member-guild", "guild", name(guild), "id", guild.getId()));
 			}
-			lines.add(line.toString());
+			lines.add(Reply.of("staff.admin.faction.member", "character", character(key),
+					"faction", name(faction), "id", faction.getId(),
+					"leads", key.equals(faction.getLeader()) ? Reply.of("staff.admin.faction.member-leads") : "", "guilds", guilds));
 		}
-		if (lines.isEmpty()) lines.add("§cNo faction member matches " + input);
+		if (lines.isEmpty()) lines.add(Reply.of("staff.admin.faction.member-unknown", "name", input));
 		return lines;
 	}
 
-	public static List<String> rename(Faction faction, String input) {
-		if (!validName(input)) return List.of("§cInvalid faction name");
+	public static List<Reply> rename(Faction faction, String input) {
+		if (!validName(input)) return List.of(Reply.of("staff.admin.faction.bad-name"));
 		String old = faction.getName();
 		faction.setName(displayName(input));
 		FactionManager.getMap().enqueue("nation", faction.getRGB());
-		return List.of("§aRenamed faction §f" + old + " §ato §f" + faction.getName());
+		return List.of(Reply.of("staff.admin.faction.renamed", "old", Texts.name(old), "faction", name(faction)));
 	}
 
 	/** {@code which} is a settlement id, or {@code capital} for the faction capital. */
-	public static List<String> renameSettlement(Faction faction, String which, String input) {
+	public static List<Reply> renameSettlement(Faction faction, String which, String input) {
 		SettlementHandler settlements = faction.getSettlementHandler();
 		Settlement settlement = null;
 		if (which.equalsIgnoreCase("capital")) {
@@ -162,37 +183,36 @@ public final class StaffAdminService {
 			}
 		}
 		if (settlement == null) {
-			return List.of("§c" + faction.getName() + " §chas no settlement " + which
-					+ "§c. §e/faction admin info " + faction.getId() + " §clists them.");
+			return List.of(Reply.of("staff.admin.faction.settlement-unknown", "faction", name(faction),
+					"id", which, "faction-id", faction.getId()));
 		}
-		CapitalResult result = settlements.rename(settlement.getCenterProvince(), input, false);
-		return List.of(result.getMessage().legacy());
+		return List.of(settlements.rename(settlement.getCenterProvince(), input, false).getMessage());
 	}
 
 	/**
 	 * Checks moving {@code faction}'s capital to {@code province}, where the staff
 	 * member stands. Returns the move to confirm, or null with the refusal in {@code lines}.
 	 */
-	public static CapitalMove previewCapital(Player staff, Faction faction, int province, String name, List<String> lines) {
+	public static CapitalMove previewCapital(Player staff, Faction faction, int province, String name, List<Reply> lines) {
 		if (province == -2) {
-			lines.add("§a[SimpleFactions] §cError! could not resolve province");
+			lines.add(Reply.of("common.province-unresolved"));
 			return null;
 		}
 		if (province == 0) {
-			lines.add("§cThis location has no province!");
+			lines.add(Reply.of("land.admin.no-province"));
 			return null;
 		}
 		if (!faction.ownsProvince(province)) {
-			lines.add("§c" + faction.getName() + " §cdoes not own province " + province
-					+ "§c. Give it to them with §e/faction forceclaim " + faction.getId() + " §cfirst.");
+			lines.add(Reply.of("staff.admin.faction.move-not-owned", "faction", name(faction),
+					"province", province, "id", faction.getId()));
 			return null;
 		}
 		SettlementHandler settlements = faction.getSettlementHandler();
 		Settlement existing = settlements.getByProvince(province);
 		boolean inCapital = faction.hasCapital() && faction.getCapital() == province;
 		if (inCapital && existing != null) {
-			lines.add("§cProvince " + province + " §cis already the capital of " + faction.getName()
-					+ "§c. Rename it with §e/faction admin renamesettlement " + faction.getId() + " capital <name>");
+			lines.add(Reply.of("staff.admin.faction.move-already-there", "province", province,
+					"faction", name(faction), "id", faction.getId()));
 			return null;
 		}
 		// Only a real move goes through the treasury, which needs the character making it.
@@ -203,80 +223,88 @@ public final class StaffAdminService {
 		// Also refuses a missing or invalid name when a new settlement would be founded.
 		CapitalResult check = settlements.validateFactionCapital(staff, province, name);
 		if (!check.isSuccess()) {
-			lines.add(check.getMessage().legacy());
+			lines.add(check.getMessage());
 			return null;
 		}
 		if (inCapital) {
 			// A capital whose settlement is gone: found it again in place, as /faction setcapital <name> does.
-			lines.add("§eFound " + displayName(name) + " §ein the capital of " + faction.getName() + " §e(province " + province + ")");
+			lines.add(Reply.of("staff.admin.faction.move-preview-found", "settlement", Texts.name(displayName(name)),
+					"faction", name(faction), "province", province));
 		} else {
-			lines.add("§eMove the capital of " + faction.getName() + " §efrom "
-					+ (faction.hasCapital() ? "province " + faction.getCapital() : "nowhere") + " §eto province " + province
-					+ (existing != null ? " §e(" + existing.getName() + "§e)" : " §e(new settlement " + displayName(name) + "§e)"));
+			lines.add(Reply.of(existing != null ? "staff.admin.faction.move-preview" : "staff.admin.faction.move-preview-new",
+					"faction", name(faction), "from", faction.hasCapital() ? place(faction.getCapital(), null)
+							: Reply.of("staff.admin.faction.move-from-nowhere"), "province", province,
+					"settlement", Texts.name(existing != null ? existing.getName() : displayName(name))));
 		}
 		List<Integer> lost = faction.hasCapital() && !inCapital
 				? faction.getProvinceHandler().previewProvincesLostIfCapitalMoved(province) : List.of();
-		if (!lost.isEmpty()) lines.add("§c" + faction.getName() + " §cwould lose provinces cut off from the new capital: " + lost);
-		lines.add("§7It is free and does not use up their free capital change. Run §e/faction admin confirm §7to apply it.");
+		if (!lost.isEmpty()) lines.add(Reply.of("staff.admin.faction.move-loses", "faction", name(faction), "provinces", lost));
+		lines.add(Reply.of("staff.admin.faction.move-how"));
 		return new CapitalMove(faction, faction.getCapital(), province, existing != null ? null : name);
 	}
 
 	/** Applies a confirmed move if nothing changed since the preview. */
-	public static List<String> moveCapital(Player staff, CapitalMove move, int standing) {
+	public static List<Reply> moveCapital(Player staff, CapitalMove move, int standing) {
 		Faction faction = move.faction();
-		if (FactionManager.getByString(faction.getId()) != faction) return List.of("§cThat faction no longer exists. Nothing changed.");
-		if (faction.getCapital() != move.fromCapital()) return List.of("§cTheir capital changed since the preview. Nothing changed.");
-		if (standing != move.province()) return List.of("§cStand in province " + move.province() + " §cto confirm. Nothing changed.");
+		if (FactionManager.getByString(faction.getId()) != faction) return List.of(Reply.of("staff.admin.faction.move-faction-gone"));
+		if (faction.getCapital() != move.fromCapital()) return List.of(Reply.of("staff.admin.faction.move-outdated"));
+		if (standing != move.province()) {
+			return List.of(Reply.of("staff.admin.faction.move-elsewhere", "province", move.province()));
+		}
 		if (!faction.hasCapital() || faction.getCapital() == move.province()) {
 			// A first capital, or a capital without its settlement, is founded in place.
 			CapitalResult result = faction.getSettlementHandler().applyFactionCapital(staff, move.province(), move.name());
-			if (!result.isSuccess()) return List.of(result.getMessage().legacy());
+			if (!result.isSuccess()) return List.of(result.getMessage());
 			faction.setCapital(move.province());
 			faction.getProvinceHandler().revalidateClaims();
-			return List.of(result.getMessage().legacy(), "§aSet the capital of " + faction.getName() + " §ato province " + move.province());
+			return List.of(result.getMessage(), Reply.of("staff.admin.faction.capital-set", "faction", name(faction),
+					"province", move.province()));
 		}
 		// The treasury journal records the character that made the change.
 		if (Members.session(staff).isEmpty()) return List.of(NEEDS_CHARACTER);
 		List<Integer> before = new ArrayList<>(faction.getProvinces());
 		if (!TreasuryTopology.capital(staff, faction, move.province(), move.name(), false, 0, TreasuryActions.newId(), false)) {
-			return List.of("§cThe capital move failed. Nothing changed.");
+			return List.of(Reply.of("staff.admin.faction.move-failed"));
 		}
 		before.removeAll(faction.getProvinces());
-		List<String> lines = new ArrayList<>();
-		lines.add("§aMoved the capital of " + faction.getName() + " §ato province " + move.province());
-		if (!before.isEmpty()) lines.add("§e" + faction.getName() + " §elost provinces cut off from their realm: " + before);
+		List<Reply> lines = new ArrayList<>();
+		lines.add(Reply.of("staff.admin.faction.capital-moved", "faction", name(faction), "province", move.province()));
+		if (!before.isEmpty()) lines.add(Reply.of("land.admin.cut-off", "faction", name(faction), "provinces", before));
 		return lines;
 	}
 
-	public static List<String> setColour(Faction faction, String rgb) {
+	public static List<Reply> setColour(Faction faction, String rgb) {
 		String old = faction.getRGB();
-		String problem = colourProblem(rgb, old);
+		Reply problem = colourProblem(rgb, old);
 		if (problem != null) return List.of(problem);
 		FactionManager.getMap().enqueue("nation", old);
 		faction.setRGB(rgb);
 		FactionManager.getMap().enqueue("nation", faction.getRGB());
-		return List.of("§aColour of " + faction.getName() + " §aset to §f" + rgb);
+		return List.of(Reply.of("staff.admin.faction.coloured", "faction", name(faction), "colour", rgb));
 	}
 
-	public static List<String> setBanner(Faction faction, ItemStack held) {
-		if (!isBanner(held)) return List.of("§cHold the new banner in your main hand");
+	public static List<Reply> setBanner(Faction faction, ItemStack held) {
+		if (!isBanner(held)) return List.of(NO_BANNER);
 		faction.setBanner(held);
-		return List.of("§aBanner of " + faction.getName() + " §achanged");
+		return List.of(Reply.of("staff.admin.faction.banner-changed", "faction", name(faction)));
 	}
 
-	public static List<String> set(Faction faction, String field, String input) {
+	public static List<Reply> set(Faction faction, String field, String input) {
 		String value = input.replace("_", " ");
-		if (value.startsWith("<") && value.endsWith(">")) return List.of("§cEnter a value instead of " + value + "§c.");
+		if (value.startsWith("<") && value.endsWith(">")) {
+			return List.of(Reply.of("staff.admin.faction.value-needed", "value", value));
+		}
 		switch (field.toLowerCase()) {
 			case "culture" -> faction.setCulture(value);
 			case "religion" -> faction.setReligion(value);
 			case "rulingsystem" -> faction.setGovernment(value);
 			case "rulertitle" -> faction.setRulerTitle(value);
 			default -> {
-				return List.of("§cUnknown field " + field + "§c. Use one of: " + String.join(", ", FIELDS));
+				return List.of(Reply.of("staff.admin.faction.unknown-field", "field", field, "fields", String.join(", ", FIELDS)));
 			}
 		}
-		return List.of("§aSet " + field.toLowerCase() + " of " + faction.getName() + " §ato §f" + value);
+		return List.of(Reply.of("staff.admin.faction.field-set", "field", field.toLowerCase(), "faction", name(faction),
+				"value", Texts.name(value)));
 	}
 
 	/** Ids staff can pass to {@link #removeInstallation}: built installations and a new one under construction. */
@@ -290,100 +318,98 @@ public final class StaffAdminService {
 	}
 
 	/** The leader's {@code /faction deconstruct}: takes down an installation or cancels its construction. */
-	public static List<String> removeInstallation(Faction faction, String input) {
+	public static List<Reply> removeInstallation(Faction faction, String input) {
 		String id = input;
 		// Ids keep the builder's capitals, so staff need not match them.
 		for (String each : installationIds(faction)) {
 			if (each.equalsIgnoreCase(input)) id = each;
 		}
 		ConstructResult result = faction.getInstallationHandler().deconstruct(id);
-		if (result.isSuccess()) return List.of(result.getMessage().legacy());
-		return List.of(result.getMessage().legacy() + "§c. §e/faction admin info " + faction.getId() + " §clists them.");
+		if (result.isSuccess()) return List.of(result.getMessage());
+		return List.of(Reply.of("staff.admin.faction.installation-refused", "reason", result.getMessage(), "faction-id", faction.getId()));
 	}
 
 	/** Removes a character from the faction and any guild in it; leaders must be replaced first. */
-	public static List<String> kick(Faction faction, String input) {
+	public static List<Reply> kick(Faction faction, String input) {
 		String key = Members.find(faction.getMembers(), input);
-		if (key == null) return List.of("§cNo member of " + faction.getName() + " §cmatches " + input);
+		if (key == null) return List.of(Reply.of("staff.admin.faction.no-member", "faction", name(faction), "name", input));
 		if (key.equals(faction.getLeader())) {
-			return List.of("§c" + Members.display(key) + " §cleads " + faction.getName()
-					+ "§c. Replace them with §e/faction forceleader §cfirst.");
+			return List.of(Reply.of("staff.admin.faction.kick-leader", "player", Members.display(key), "faction", name(faction)));
 		}
 		for (Guild guild : faction.getGuildHandler().getGuilds()) {
 			if (!guild.isBase() && guild.isLeader(key)) {
-				return List.of("§c" + Members.display(key) + " §cleads the guild " + guild.getName()
-						+ "§c. Replace them with §e/guild forceleader §cor delete the guild first.");
+				return List.of(Reply.of("staff.admin.faction.kick-guild-leader", "player", Members.display(key), "guild", name(guild)));
 			}
 		}
 		MemberDepartures.leaveRealm(faction, key, false);
-		Members.online(key).ifPresent(kicked -> kicked.sendMessage("§cStaff removed you from " + faction.getName()));
-		return List.of("§aRemoved " + Members.display(key) + " §afrom " + faction.getName());
+		Members.online(key).ifPresent(kicked -> Texts.send(kicked, "staff.removed-from-faction", "faction", name(faction)));
+		return List.of(Reply.of("staff.admin.faction.kicked", "player", Members.display(key), "faction", name(faction)));
 	}
 
 	// ---- Guild ----
 
-	static String baseGuild(Guild guild, String instead) {
-		return guild.isBase() ? "§c" + guild.getId() + " §cis the main guild of " + guild.getFaction().getName()
-				+ "§c; use §e/faction admin " + instead + " " + guild.getFaction().getId() + " §cinstead" : null;
+	/** The refusal for a faction's main guild, whose settings are the faction's own; null for any other guild. */
+	static Reply baseGuild(Guild guild, String instead) {
+		return guild.isBase() ? Reply.of("staff.admin.guild.is-main", "id", guild.getId(), "faction", name(guild.getFaction()),
+				"command", instead, "faction-id", guild.getFaction().getId()) : null;
 	}
 
-	public static List<String> guildInfo(Guild guild) {
-		List<String> lines = new ArrayList<>();
+	public static List<Reply> guildInfo(Guild guild) {
+		List<Reply> lines = new ArrayList<>();
 		Faction faction = guild.getFaction();
-		lines.add("§6=== §f" + guild.getName() + " §7(" + guild.getId() + ") §6===");
-		lines.add("§7Faction: §f" + faction.getName() + " §7(" + faction.getId() + ")" + (guild.isBase() ? " §7- its main guild" : ""));
-		lines.add("§7Leader: §f" + character(guild.getLeader()));
+		lines.add(Reply.of("staff.admin.guild.heading", "guild", name(guild), "id", guild.getId()));
+		lines.add(Reply.of(guild.isBase() ? "staff.admin.guild.faction-main" : "staff.admin.guild.faction",
+				"faction", name(faction), "id", faction.getId()));
+		lines.add(Reply.of("staff.admin.faction.leader", "leader", character(guild.getLeader())));
 		List<String> names = new ArrayList<>();
 		for (String member : guild.getMembers()) names.add(Members.display(member));
-		lines.add("§7Members (" + names.size() + "): §f" + String.join(", ", names));
+		lines.add(Reply.of("staff.admin.guild.members", "count", names.size(), "members", String.join(", ", names)));
 		Settlement seat = guild.hasCapital() ? faction.getSettlementHandler().getByProvince(guild.getCapital()) : null;
-		lines.add("§7Seat: §f" + (!guild.hasCapital() ? "none"
-				: "province " + guild.getCapital() + (seat == null ? "" : ", " + settlement(seat))) + " §7Colour: §f" + guild.getRGB());
-		Bank bank = guild.getBank();
-		lines.add("§7Bank: §f" + (bank == null ? "none" : Formatter.formatMoney(bank.getWealth()) + "d"));
+		lines.add(Reply.of("staff.admin.guild.seat", "seat", guild.hasCapital() ? place(guild.getCapital(), seat) : NONE,
+				"colour", guild.getRGB()));
+		lines.add(bank(guild.getBank()));
 		return lines;
 	}
 
-	public static List<String> guildRename(Guild guild, String input) {
-		String base = baseGuild(guild, "rename");
+	public static List<Reply> guildRename(Guild guild, String input) {
+		Reply base = baseGuild(guild, "rename");
 		if (base != null) return List.of(base);
-		if (!validName(input)) return List.of("§cInvalid guild name");
+		if (!validName(input)) return List.of(Reply.of("staff.admin.guild.bad-name"));
 		String old = guild.getName();
 		guild.setName(displayName(input));
-		return List.of("§aRenamed guild §f" + old + " §ato §f" + guild.getName());
+		return List.of(Reply.of("staff.admin.guild.renamed", "old", Texts.name(old), "guild", name(guild)));
 	}
 
-	public static List<String> guildSetColour(Guild guild, String rgb) {
-		String base = baseGuild(guild, "setcolour");
+	public static List<Reply> guildSetColour(Guild guild, String rgb) {
+		Reply base = baseGuild(guild, "setcolour");
 		if (base != null) return List.of(base);
-		String problem = colourProblem(rgb, guild.getRGB());
+		Reply problem = colourProblem(rgb, guild.getRGB());
 		if (problem != null) return List.of(problem);
 		guild.setRGB(rgb);
-		return List.of("§aColour of " + guild.getName() + " §aset to §f" + rgb);
+		return List.of(Reply.of("staff.admin.guild.coloured", "guild", name(guild), "colour", rgb));
 	}
 
-	public static List<String> guildSetBanner(Guild guild, ItemStack held) {
-		String base = baseGuild(guild, "setbanner");
+	public static List<Reply> guildSetBanner(Guild guild, ItemStack held) {
+		Reply base = baseGuild(guild, "setbanner");
 		if (base != null) return List.of(base);
-		if (!isBanner(held)) return List.of("§cHold the new banner in your main hand");
+		if (!isBanner(held)) return List.of(NO_BANNER);
 		guild.setBanner(held);
-		return List.of("§aBanner of " + guild.getName() + " §achanged");
+		return List.of(Reply.of("staff.admin.guild.banner-changed", "guild", name(guild)));
 	}
 
 	/** Sends a member back to the faction's main guild, as a guild leader's kick does. */
-	public static List<String> guildKick(Guild guild, String input) {
-		String base = baseGuild(guild, "kick");
+	public static List<Reply> guildKick(Guild guild, String input) {
+		Reply base = baseGuild(guild, "kick");
 		if (base != null) return List.of(base);
 		String key = Members.find(guild.getMembers(), input);
-		if (key == null) return List.of("§cNo member of " + guild.getName() + " §cmatches " + input);
+		if (key == null) return List.of(Reply.of("staff.admin.guild.no-member", "guild", name(guild), "name", input));
 		if (guild.isLeader(key)) {
-			return List.of("§c" + Members.display(key) + " §cleads " + guild.getName()
-					+ "§c. Replace them with §e/guild forceleader §cfirst.");
+			return List.of(Reply.of("staff.admin.guild.kick-leader", "player", Members.display(key), "guild", name(guild)));
 		}
 		MemberDepartures.leaveGuild(guild, key);
-		Members.online(key).ifPresent(kicked -> kicked.sendMessage("§cStaff removed you from " + guild.getName()
-				+ "§c. You are back in the main guild of " + guild.getFaction().getName()));
-		return List.of("§aMoved " + Members.display(key) + " §afrom " + guild.getName() + " §ato the main guild of "
-				+ guild.getFaction().getName());
+		Members.online(key).ifPresent(kicked -> Texts.send(kicked, "staff.removed-from-guild", "guild", name(guild),
+				"faction", name(guild.getFaction())));
+		return List.of(Reply.of("staff.admin.guild.kicked", "player", Members.display(key), "guild", name(guild),
+				"faction", name(guild.getFaction())));
 	}
 }

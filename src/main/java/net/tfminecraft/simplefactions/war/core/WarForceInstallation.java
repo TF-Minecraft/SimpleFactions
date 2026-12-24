@@ -59,10 +59,9 @@ final class WarForceInstallation {
 	}
 
 	/** The confirm prompt, or null when the command would only refuse. */
-	static String risk(String[] args) {
+	static Reply risk(String[] args) {
 		Target target = resolve(args).target();
-		return target == null ? null : "commits " + target.installation().getName() + " to this battle: vehicles"
-				+ " berthed there can be used, it can't berth or unberth, and it's open to attack until the battle day ends.";
+		return target == null ? null : Reply.of("staff.admin.risk.installation", "installation", Texts.name(target.installation().getName()));
 	}
 
 	static Reply run(String[] args, String by) {

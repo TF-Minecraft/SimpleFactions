@@ -286,7 +286,7 @@ class BattleInventoryCoverageTest {
     assertEquals("§cEnd Battle", name(inventory.getItem(18)));
     lore(inventory.getItem(18), "Right-click to end the battle now");
     assertEquals("§eRestart Battle", name(inventory.getItem(19)));
-    lore(inventory.getItem(19), "Right-click: " + BattleStaffCommands.RESTART_RISK);
+    lore(inventory.getItem(19), "Right-click: " + BattleStaffCommands.RESTART_RISK.plain());
     assertEquals("§6Stop Battle (no result)", name(inventory.getItem(20)));
     assertNull(inventory.getItem(8));
     assertNull(inventory.getItem(22));

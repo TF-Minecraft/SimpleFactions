@@ -25,29 +25,25 @@ import net.tfminecraft.simplefactions.war.battle.warband.WarbandManager;
  * forcekick, toggleopen and forcevehicle on {@code /warband}. Callers have already checked staff access.
  */
 public final class BattleStaffCommands {
-	static final String RESTART_RISK = "puts every soldier back at their spawn and resets lives, casualties,"
-			+ " capture points and the battle timer. Dropped items and broken vehicles stay.";
-	static final String ABORT_RISK = "stops the battle with no winner and no casualties. It stays on hold"
-			+ " until staff start it again. Mercenary pay already charged for it stays charged.";
-	static final String END_RISK = "ends the battle now. In a campaign battle the casualties so far count;"
-			+ " a named winner wins the battle, and with no winner voting reopens.";
-	static final String RELEASE_RISK = "its start time has passed, so releasing the hold starts the battle"
-			+ " within a minute and teleports its soldiers.";
+	static final Reply RESTART_RISK = Reply.of("staff.admin.risk.battle-restart");
+	static final Reply ABORT_RISK = Reply.of("staff.admin.risk.battle-abort");
+	static final Reply END_RISK = Reply.of("staff.admin.risk.battle-end");
+	static final Reply RELEASE_RISK = Reply.of("staff.admin.risk.release");
 
 	private BattleStaffCommands() {}
 
 	/** Handles a {@code /battle} staff subcommand; false when {@code args} is not one of them. */
 	public static boolean battle(Player player, String[] rawArgs) {
 		String sub = rawArgs[0].toLowerCase(Locale.ROOT);
-		String risk = switch (sub) {
-			case "restart" -> RESTART_RISK;
-			case "abort" -> ABORT_RISK;
-			case "end" -> END_RISK;
-			case "watch", "info", "hold", "lives", "vehicles" -> null;
-			default -> "";
-		};
-		if ("".equals(risk)) {
-			return false;
+		Reply risk;
+		switch (sub) {
+			case "restart" -> risk = RESTART_RISK;
+			case "abort" -> risk = ABORT_RISK;
+			case "end" -> risk = END_RISK;
+			case "watch", "info", "hold", "lives", "vehicles" -> risk = null;
+			default -> {
+				return false;
+			}
 		}
 		if (sub.equals("watch") && rawArgs.length == 2 && rawArgs[1].equalsIgnoreCase("off")) {
 			BattleWatchService.stop(player).send(player);
@@ -93,7 +89,7 @@ public final class BattleStaffCommands {
 	}
 
 	/** Taking a side to 0 lives can end the battle on the next check, so it asks first. */
-	static String livesRisk(Battle battle, String[] args) {
+	static Reply livesRisk(Battle battle, String[] args) {
 		if (args.length != 5 || battle.getSideById(args[2]) == null) {
 			return null;
 		}
@@ -106,8 +102,7 @@ public final class BattleStaffCommands {
 			return null;
 		}
 		boolean empties = (operation.equals("set") && amount == 0) || (operation.equals("remove") && amount >= lives);
-		return empties ? "leaves " + args[2] + " with no lives. If nobody on that side can still fight,"
-				+ " the side loses the battle on the next check." : null;
+		return empties ? Reply.of("staff.admin.risk.battle-lives", "side", args[2]) : null;
 	}
 
 	private static Reply end(Battle battle, String[] args, String by) {
@@ -214,8 +209,8 @@ public final class BattleStaffCommands {
 				return true;
 			}
 			CampaignBattleJoinService.CampaignBattleContext ctx = CampaignBattleJoinService.findCampaignBattleForWarband(warband);
-			String risk = ctx != null && ctx.battle().hasStarted() ? "removes them from the running battle " + ctx.battle()
-					.getDisplayName() + ". If they were their side's last soldier, that side loses at once." : null;
+			Reply risk = ctx != null && ctx.battle().hasStarted()
+					? Reply.of("staff.admin.risk.warband-kick", "battle", Texts.name(ctx.battle().getDisplayName())) : null;
 			if (StaffConfirm.gate(player, "warband", rawArgs, risk) == null) {
 				return true;
 			}
