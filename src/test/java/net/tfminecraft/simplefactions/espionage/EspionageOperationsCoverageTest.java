@@ -3,8 +3,9 @@ package net.tfminecraft.simplefactions.espionage;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
-
 import java.io.IOException;
+
+import org.junit.jupiter.api.extension.ExtendWith;
 import java.lang.reflect.Field;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -60,6 +61,7 @@ import org.mockito.MockedConstruction;
 import org.mockito.MockedStatic;
 
 /** Real office/report workflows with optional character storage and Paper at the boundary. */
+@ExtendWith(Said.class)
 class EspionageOperationsCoverageTest {
   @TempDir Path directory;
   private FactionDomainFixture fixture;
@@ -409,7 +411,7 @@ class EspionageOperationsCoverageTest {
     assertTrue(
         EspionageCommands.handle(leader, new String[] {"spymaster", "remove", "accidental"}));
     assertSame(before, home.getEspionage().getSpymaster());
-    verify(leader).sendMessage(contains("<player|remove>"));
+    Said.part(leader, "<player|remove>");
   }
 
   @Test
@@ -451,7 +453,7 @@ class EspionageOperationsCoverageTest {
         alias.equals("positions") ? SFGUI.SPECIAL_POSITIONS : SFGUI.SPYMASTER_VIEW,
         ((SFInventoryHolder) candidate.getOpenInventory().getTopInventory().getHolder()).getType());
     assertTrue(EspionageCommands.handle(visitor, new String[] {alias}));
-    verify(visitor).sendMessage(contains("belong to a faction"));
+    Said.part(visitor, "You are not in a faction");
     verify(visitor, never()).openInventory(any(org.bukkit.inventory.Inventory.class));
   }
 
@@ -510,7 +512,7 @@ class EspionageOperationsCoverageTest {
     assertEquals(0, before.offenseReduction);
     assertEquals(0, before.defenseReduction);
     if (kind.equals("missing-player")) Said.part(leader, "No online player");
-    else verify(leader).sendMessage(contains("<player|remove>"));
+    else Said.part(leader, "<player|remove>");
   }
 
   @Test
@@ -564,7 +566,7 @@ class EspionageOperationsCoverageTest {
         EspionageCommands.handle(
             leader, new String[] {"spymaster", "share", "overlord", "everything"}));
     assertEquals(IntelligenceTier.RELIABLE, home.getEspionage().sharing(SharingPartner.OVERLORD));
-    verify(leader, times(2)).sendMessage(contains("<overlord|vassals|allies>"));
+    Said.parts(2, leader, "<overlord|vassals|allies>");
     assertTrue(EspionageCommands.complete(leader, new String[] {"spymaster", ""}).contains("share"));
     assertEquals(
         List.of("overlord", "vassals", "allies"),
@@ -675,12 +677,12 @@ class EspionageOperationsCoverageTest {
     assertTrue(EspionageCommands.reload(sender, args));
     String expected =
         switch (state) {
-          case "denied" -> "do not have permission";
+          case "denied" -> "do not have access";
           case "extra-argument" -> "/faction reloadespionage";
           case "missing-resource" -> "Could not reload";
           default -> "0 intelligence reports regenerated";
         };
-    verify(sender).sendMessage(contains(expected));
+    Said.part(sender, expected);
     if (!state.equals("valid"))
       assertFalse(Files.exists(directory.resolve("special-positions.yml")));
   }

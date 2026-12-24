@@ -14,6 +14,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import org.junit.jupiter.api.extension.ExtendWith;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -40,6 +42,7 @@ import net.tfminecraft.simplefactions.settlement.Settlement;
 import net.tfminecraft.simplefactions.settlement.handler.SettlementHandler;
 import net.tfminecraft.simplefactions.utils.Permissions;
 
+@ExtendWith(Said.class)
 class StaffAdminCommandTest {
 	private MockedStatic<StaffAdminService> service;
 	private MockedStatic<FactionManager> factions;
@@ -220,8 +223,8 @@ class StaffAdminCommandTest {
 		Cache.provincesEnabled = false;
 		run(console, "faction", "admin", "renamesettlement", "sunsora", "capital", "X");
 		run(staff, "faction", "admin", "movecapital", "sunsora");
-		verify(console).sendMessage(Cache.PROVINCES_DISABLED_MESSAGE);
-		verify(staff).sendMessage(Cache.PROVINCES_DISABLED_MESSAGE);
+		Said.refused(console, "Provinces are disabled on this server");
+		Said.refused(staff, "Provinces are disabled on this server");
 		service.verifyNoInteractions();
 	}
 

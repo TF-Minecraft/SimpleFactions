@@ -10,6 +10,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import org.junit.jupiter.api.extension.ExtendWith;
 import net.tfminecraft.simplefactions.testsupport.Said;
 import java.lang.reflect.Field;
 import java.time.Instant;
@@ -43,6 +44,7 @@ import net.tfminecraft.simplefactions.vehicles.berth.VehicleTransferConsentServi
 import net.tfminecraft.simplefactions.war.core.CallToArms;
 import net.tfminecraft.simplefactions.war.core.War;
 
+@ExtendWith(Said.class)
 class RequestManagerDeclineTest {
 	private List<Faction> savedFactions;
 	private int savedPenalty;
@@ -75,7 +77,7 @@ class RequestManagerDeclineTest {
 
 		assertTrue(new CommandManager().onCommand(player, command, "faction", new String[] {"decline"}));
 
-		verify(player).sendMessage("§cYou have no requests to decline");
+		Said.refused(player, "You have no requests to decline");
 	}
 
 	@Test
@@ -167,7 +169,7 @@ class RequestManagerDeclineTest {
 		assertEquals(1, captor.getValue().getDecay());
 		Said.told(caller, "Allies declined your call to arms: " + war.getName() + ".");
 		Said.told(calledPlayer, "You declined the call to arms.");
-		verify(calledPlayer, never()).sendMessage("§cYou have no requests to decline");
+		Said.times(0, calledPlayer, "You have no requests to decline");
 	}
 
 	@Test
@@ -176,7 +178,7 @@ class RequestManagerDeclineTest {
 
 		assertTrue(new CommandManager().onCommand(player, factionCommand(), "faction", new String[] {"accept"}));
 
-		verify(player).sendMessage("§cYou have no requests to accept");
+		Said.refused(player, "You have no requests to accept");
 	}
 
 	@Test
@@ -193,7 +195,7 @@ class RequestManagerDeclineTest {
 				calledPlayer, factionCommand(), "faction", new String[] {"accept"}));
 
 		Said.told(calledPlayer, "Open calls to arms:");
-		verify(calledPlayer, never()).sendMessage("§cYou have no requests to accept");
+		Said.times(0, calledPlayer, "You have no requests to accept");
 		assertEquals(1, first.getCallsToArms().size());
 		assertEquals(1, second.getCallsToArms().size());
 	}

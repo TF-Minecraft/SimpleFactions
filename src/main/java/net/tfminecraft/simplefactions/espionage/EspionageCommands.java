@@ -10,25 +10,26 @@ import org.bukkit.entity.Player;
 import net.tfminecraft.simplefactions.managers.FactionManager;
 import net.tfminecraft.simplefactions.managers.InventoryManager;
 import net.tfminecraft.simplefactions.managers.inventory.EspionageView;
+import net.tfminecraft.simplefactions.messages.Texts;
 
 public final class EspionageCommands {
     private EspionageCommands() {}
 
     public static boolean reload(org.bukkit.command.CommandSender sender, String[] args) {
         if (!sender.hasPermission(EspionageConfig.reloadPermission())) {
-            sender.sendMessage("\u00a7cYou do not have permission to refresh intelligence reports.");
+            Texts.send(sender, "common.no-permission");
             return true;
         }
         if (args.length != 1) {
-            sender.sendMessage("\u00a77/faction reloadespionage");
+            Texts.send(sender, "espionage.admin.usage-reload");
             return true;
         }
         try {
             SpecialPositionsConfigFile.load(net.tfminecraft.simplefactions.SimpleFactions.plugin);
             int count = EspionageService.regenerateReports();
-            sender.sendMessage("\u00a7aEspionage settings reloaded and " + count + " intelligence reports regenerated.");
+            Texts.send(sender, "espionage.admin.reloaded", "count", count);
         } catch (IllegalStateException exception) {
-            sender.sendMessage("\u00a7cCould not reload espionage settings. Check the server log.");
+            Texts.send(sender, "espionage.admin.reload-failed");
             net.tfminecraft.simplefactions.SimpleFactions.plugin.getLogger().log(java.util.logging.Level.SEVERE,
                     "Espionage reload failed", exception);
         }
@@ -43,7 +44,7 @@ public final class EspionageCommands {
     public static boolean handle(Player player, String[] args) {
         var faction = FactionManager.getByMember(Members.key(player));
         if (faction == null) {
-            player.sendMessage("§cYou need to belong to a faction.");
+            Texts.send(player, "faction.not-in-one");
             return true;
         }
         InventoryManager manager = new InventoryManager();
@@ -82,9 +83,9 @@ public final class EspionageCommands {
     }
 
     private static void usage(Player player) {
-        player.sendMessage("§7/faction positions §8| §7/faction espionage §8| §7/faction spymaster <player|remove>");
-        player.sendMessage("§7/faction spymaster sabotage <offense|defense> <0|25|50|75|100>");
-        player.sendMessage("§7/faction spymaster share <overlord|vassals|allies> <none|rumours|broad|reliable|detailed>");
+        Texts.send(player, "espionage.usage.office");
+        Texts.send(player, "espionage.usage.sabotage");
+        Texts.send(player, "espionage.usage.share");
     }
 
     /** Online members who could hold the office, completed by character name. */

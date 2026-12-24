@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import org.junit.jupiter.api.extension.ExtendWith;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import io.papermc.paper.plugin.configuration.PluginMeta;
 import io.papermc.paper.plugin.provider.classloader.ConfiguredPluginClassLoader;
 import io.papermc.paper.plugin.provider.classloader.PluginClassLoaderGroup;
@@ -97,6 +99,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.MockedStatic;
 
+@ExtendWith(Said.class)
 class PluginLifecycleCoverageTest {
   private FactionDomainFixture domain;
   private PersistenceFilesFixture disk;
@@ -576,8 +579,8 @@ class PluginLifecycleCoverageTest {
 
     assertSame(original, TitleLoader.getById("prior_county"));
     assertEquals("{ malformed", Files.readString(title));
-    verify(admin).sendMessage(contains("Could not reload titles"));
-    verify(admin, never()).sendMessage("§eReloaded titles!");
+    Said.part(admin, "Could not reload titles");
+    Said.parts(0, admin, "Reloaded");
     verify(plugins, never()).disablePlugin(plugin);
     plugin.onDisable();
     scoped(BattlePersistenceService.class).verify(BattlePersistenceService::saveAll);
@@ -606,8 +609,8 @@ class PluginLifecycleCoverageTest {
 
     assertSame(original, RegimentLoader.getByString("guard"));
     assertEquals(3, original.getCurrentSlots());
-    verify(admin).sendMessage(contains("Could not reload configs"));
-    verify(admin, never()).sendMessage("§eReloaded configs!");
+    Said.part(admin, "Could not reload configs");
+    Said.parts(0, admin, "Reloaded");
     verify(plugins, never()).disablePlugin(plugin);
     plugin.onDisable();
     scoped(BattlePersistenceService.class).verify(BattlePersistenceService::saveAll);

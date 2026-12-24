@@ -25,11 +25,27 @@ import net.tfminecraft.simplefactions.mercenary.contract.ContractBook;
 import net.tfminecraft.simplefactions.mercenary.contract.ContractHandler;
 import net.tfminecraft.simplefactions.mercenary.contract.ContractTerms;
 import net.tfminecraft.simplefactions.mercenary.contract.MercenaryMarket;
+import net.tfminecraft.simplefactions.messages.Texts;
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.diplomacy.coalition.CoalitionService;
 
 public final class MercenaryCommandManager implements CommandExecutor {
     public static final String CMD = "company";
     /** The hiring side of the same feature, so both live in one executor. */
     public static final String MARKET_CMD = "mercenaries";
+    private static final List<Reply> HELP = List.of(
+            Reply.of("company.help.found"),
+            Reply.of("company.help.invite"),
+            Reply.of("company.help.accept"),
+            Reply.of("company.help.decline"),
+            Reply.of("company.help.kick"),
+            Reply.of("company.help.expand"),
+            Reply.of("company.help.draft"),
+            Reply.of("company.help.offer"),
+            Reply.of("company.help.contracts"),
+            Reply.of("company.help.market"),
+            Reply.of("company.help.market-list"),
+            Reply.of("company.help.hire"));
 
     @Override
     public boolean onCommand(CommandSender sender, Command command, String label, String[] args) {
@@ -38,7 +54,7 @@ public final class MercenaryCommandManager implements CommandExecutor {
             return false;
         }
         if (!(sender instanceof Player p)) {
-            sender.sendMessage("§cThis command can only be used by players.");
+            Texts.send(sender, "common.players-only");
             return true;
         }
         if (market) {
@@ -53,7 +69,7 @@ public final class MercenaryCommandManager implements CommandExecutor {
             case "found" -> found(p, args);
             case "invite" -> {
                 if (args.length < 2) {
-                    p.sendMessage("§cUsage: /company invite <player>");
+                    Texts.send(p, "company.usage.invite");
                     return true;
                 }
                 MercenaryInvites.invite(p, rest(args));
@@ -62,7 +78,7 @@ public final class MercenaryCommandManager implements CommandExecutor {
             case "decline" -> MercenaryInvites.decline(p);
             case "kick" -> {
                 if (args.length < 2) {
-                    p.sendMessage("§cUsage: /company kick <player>");
+                    Texts.send(p, "company.usage.kick");
                     return true;
                 }
                 kick(p, rest(args));
@@ -71,7 +87,7 @@ public final class MercenaryCommandManager implements CommandExecutor {
             case "draft" -> draft(p);
             case "offer" -> {
                 if (args.length < 2) {
-                    p.sendMessage("§cUsage: /company offer <faction>");
+                    Texts.send(p, "company.usage.offer");
                     return true;
                 }
                 offer(p, String.join(" ", java.util.Arrays.copyOfRange(args, 1, args.length)));
@@ -85,7 +101,7 @@ public final class MercenaryCommandManager implements CommandExecutor {
 
     private void found(Player p, String[] args) {
         if (args.length < 2) {
-            p.sendMessage("§cUsage: /company found <name>");
+            Texts.send(p, "company.usage.found");
             return;
         }
         String name = String.join(" ", java.util.Arrays.copyOfRange(args, 1, args.length));
@@ -120,16 +136,15 @@ public final class MercenaryCommandManager implements CommandExecutor {
         if (args.length > 0 && args[0].equalsIgnoreCase("list")) {
             List<MercenaryCompany> listing = MercenaryMarket.listing();
             if (listing.isEmpty()) {
-                p.sendMessage("§7No mercenary companies are for hire.");
+                Texts.send(p, "company.market.none");
                 return true;
             }
-            p.sendMessage("§7Companies for hire, best reputation first:");
+            Texts.send(p, "company.market.heading");
             for (MercenaryCompany company : listing) {
-                p.sendMessage("§e" + company.getName()
-                        + " §7- reputation " + company.getReputationString()
-                        + " §7- §e" + MercenaryMarket.availableToday(company)
-                        + "§7/§e" + company.getSlots() + " §7free"
-                        + " §7- §e" + MercenaryMarket.homeSettlement(company));
+                Texts.send(p, "company.market.line", "company", Texts.name(company.getName()),
+                        "reputation", Texts.name(company.getReputationString()),
+                        "free", MercenaryMarket.availableToday(company), "slots", company.getSlots(),
+                        "settlement", Texts.name(MercenaryMarket.homeSettlement(company)));
             }
             return true;
         }
@@ -137,7 +152,7 @@ public final class MercenaryCommandManager implements CommandExecutor {
             String name = String.join(" ", java.util.Arrays.copyOfRange(args, 1, args.length));
             MercenaryCompany company = MercenaryMarket.byName(name);
             if (company == null) {
-                p.sendMessage("§cNo company by that name is for hire.");
+                Texts.send(p, "company.market.unknown");
                 return true;
             }
             report(p, MercenaryMarket.canSign(company, p));
@@ -151,13 +166,13 @@ public final class MercenaryCommandManager implements CommandExecutor {
     private void draft(Player p) {
         MercenaryCompany company = company(p);
         if (company == null || !company.isLeader(Members.key(p))) {
-            p.sendMessage("§cOnly a company leader may draft a contract.");
+            Texts.send(p, "company.contract.draft-not-leader");
             return;
         }
         for (ItemStack leftover : p.getInventory().addItem(ContractBook.draftBook(company)).values()) {
             p.getWorld().dropItemNaturally(p.getLocation(), leftover);
         }
-        p.sendMessage("§aDraft written. Fill in the terms page and sign it.");
+        Texts.send(p, "company.contract.draft-written");
     }
 
     /**
@@ -168,47 +183,46 @@ public final class MercenaryCommandManager implements CommandExecutor {
     private void offer(Player p, String factionName) {
         MercenaryCompany company = company(p);
         if (company == null || !company.isLeader(Members.key(p))) {
-            p.sendMessage("§cOnly a company leader may offer a contract.");
+            Texts.send(p, "company.contract.publish-not-leader");
             return;
         }
         ItemStack held = p.getInventory().getItemInMainHand();
         if (held == null || !(held.getItemMeta() instanceof BookMeta meta)
                 || !Integer.valueOf(ContractBook.STAGE_REVIEW).equals(ContractBook.stage(meta))
                 || !company.getGuild().getId().equalsIgnoreCase(ContractBook.companyGuildId(meta))) {
-            p.sendMessage("§cHold a reviewed contract book to offer it.");
+            Texts.send(p, "company.contract.hold-book");
             return;
         }
         Long expiry = ContractBook.expiry(meta);
         if (expiry == null || expiry <= System.currentTimeMillis()) {
-            p.sendMessage("§cThis contract has expired! Unable to process.");
+            Texts.send(p, "company.contract.expired");
             return;
         }
         ContractTerms terms = ContractBook.parseTerms(meta);
         if (terms == null) {
-            p.sendMessage("§cThe terms page could not be read.");
+            Texts.send(p, "company.contract.unreadable");
             return;
         }
         if (!ContractBook.matchesSnapshot(meta)) {
-            p.sendMessage("§cThis contract has been tampered with! Unable to process.");
+            Texts.send(p, "company.contract.tampered");
             return;
         }
         Faction hirer = resolveFaction(factionName);
         if (hirer == null) {
-            p.sendMessage("§cNo faction by that name.");
+            CoalitionService.NO_FACTION.send(p);
             return;
         }
         ContractHandler.Offer offer = company.getContractHandler().offer(hirer, terms);
         report(p, offer.result());
         if (!offer.ok()) return;
         p.getInventory().setItemInMainHand(ContractBook.agreementBook(offer.contract()));
-        p.sendMessage("§7Give this book to a member of "
-                + hirer.getName() + "§7's government to sign.");
+        Texts.send(p, "company.contract.give-book", "faction", Texts.name(hirer.getName()));
     }
 
     private void contracts(Player p) {
         Guild guild = leaderGuild(p);
         if (guild == null || guild.getCompany() == null) {
-            p.sendMessage("§cYou are not in a company.");
+            Texts.send(p, "company.not-in-one");
             return;
         }
         FactionManager.getInv().contractListView(p, guild);
@@ -216,21 +230,21 @@ public final class MercenaryCommandManager implements CommandExecutor {
 
     private void admin(Player p, String[] args) {
         if (!Permissions.isAdmin(p)) {
-            p.sendMessage("§a[SimpleFactions]§c You do not have access to this command");
+            Texts.send(p, "common.no-permission");
             return;
         }
         if (args.length >= 2 && args[1].equalsIgnoreCase("add")) {
             if (args.length < 4) {
-                p.sendMessage("§cUsage: §e/company admin add <company> <character>");
+                Texts.send(p, "company.admin.usage-add");
                 return;
             }
             MercenaryCompany company = resolveCompany(args[2]);
-            if (company == null) p.sendMessage("§cNo company by that name.");
+            if (company == null) Texts.send(p, "company.admin.unknown");
             else StaffJoins.company(company, String.join(" ", java.util.Arrays.copyOfRange(args, 3, args.length))).send(p);
             return;
         }
         if (args.length < 3) {
-            p.sendMessage("§cUsage: §e/company admin give|take|add <company> [amount|character]");
+            Texts.send(p, "company.admin.usage");
             return;
         }
         boolean give;
@@ -239,12 +253,12 @@ public final class MercenaryCommandManager implements CommandExecutor {
         } else if (args[1].equalsIgnoreCase("take")) {
             give = false;
         } else {
-            p.sendMessage("§cUsage: §e/company admin give|take <company> [amount]");
+            Texts.send(p, "company.admin.usage-slots");
             return;
         }
         MercenaryCompany company = resolveCompany(args[2]);
         if (company == null) {
-            p.sendMessage("§cNo company by that name.");
+            Texts.send(p, "company.admin.unknown");
             return;
         }
         int amount = 1;
@@ -252,11 +266,11 @@ public final class MercenaryCommandManager implements CommandExecutor {
             try {
                 amount = Integer.parseInt(args[3]);
             } catch (NumberFormatException e) {
-                p.sendMessage("§cAmount must be a positive whole number.");
+                Texts.send(p, "command.admin.amount-not-whole");
                 return;
             }
             if (amount <= 0) {
-                p.sendMessage("§cAmount must be a positive whole number.");
+                Texts.send(p, "command.admin.amount-not-whole");
                 return;
             }
         }
@@ -298,17 +312,6 @@ public final class MercenaryCommandManager implements CommandExecutor {
     }
 
     private static void usage(Player p) {
-        p.sendMessage("§7/company found <name> §8- §7hire a company charter");
-        p.sendMessage("§7/company invite <player> §8- §7offer a slot");
-        p.sendMessage("§7/company accept §8- §7sign on");
-        p.sendMessage("§7/company decline §8- §7turn down an offer");
-        p.sendMessage("§7/company kick <player> §8- §7dismiss a mercenary");
-        p.sendMessage("§7/company expand §8- §7queue another slot");
-        p.sendMessage("§7/company draft §8- §7write a contract book");
-        p.sendMessage("§7/company offer <faction> §8- §7send the reviewed book as an offer");
-        p.sendMessage("§7/company contracts §8- §7open the contract ledger");
-        p.sendMessage("§7/mercenaries §8- §7browse the companies for hire");
-        p.sendMessage("§7/mercenaries list §8- §7the same list in chat");
-        p.sendMessage("§7/mercenaries hire <company> §8- §7check whether you may sign here");
+        HELP.forEach(line -> line.send(p));
     }
 }

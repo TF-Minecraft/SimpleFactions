@@ -401,7 +401,7 @@ public final class CoalitionService {
 		Coalition coalition = ledBy(leader);
 		if (coalition == null) return Result.fail(of(leader) == null ? NOT_IN_COALITION : NOT_LEADER);
 		if (held == null || !held.getType().toString().endsWith("_BANNER")) {
-			return Result.fail(Reply.of("coalition.hold-banner"));
+			return Result.fail(Reply.of("common.hold-banner"));
 		}
 		coalition.setBannerPatterns(BannerPatterns.fromItem(held));
 		CoalitionRegistry.save();

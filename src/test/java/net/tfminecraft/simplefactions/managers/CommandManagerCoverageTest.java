@@ -75,7 +75,6 @@ import net.tfminecraft.simplefactions.utils.RandomRGB;
 import net.tfminecraft.simplefactions.vehicles.VehicleFactionCommands;
 import net.tfminecraft.simplefactions.vehicles.berth.VehicleFindMessages;
 import net.tfminecraft.simplefactions.vehicles.maintenance.VehicleMaintenancePayService.PaymentSource;
-import net.kyori.adventure.text.Component;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Chunk;
@@ -212,14 +211,14 @@ class CommandManagerCoverageTest {
     else run("faction", action, "realm", "festival", amount);
     verify(faction, never()).addPersistentPrestigeModifier(any());
     verify(government, never()).setPower(anyDouble());
-    verify(player).sendMessage(contains("number"));
+    Said.part(player, "number");
   }
 
   @ParameterizedTest
   @ValueSource(strings = {"faction", "guild"})
   void missingSubcommandHasUsageAndConsoleCannotRunPlayerCommands(String name) {
     assertTrue(run(name));
-    verify(player).sendMessage(contains("command format"));
+    Said.part(player, "command format");
     CommandSender console = mock(CommandSender.class);
     assertFalse(run(console, name, "create", "Realm"));
     verifyNoInteractions(console);
@@ -228,7 +227,7 @@ class CommandManagerCoverageTest {
   @Test
   void unknownCommandExplainsTheFormat() {
     assertFalse(run("unrelated", "unknown"));
-    verify(player).sendMessage(contains("command format"));
+    Said.part(player, "command format");
   }
 
   static Stream<String> administrativeCommands() {
@@ -266,7 +265,7 @@ class CommandManagerCoverageTest {
   @MethodSource("administrativeCommands")
   void staffCommandsRefusePlayersWithoutPermission(String command) {
     assertTrue(run("faction", command.split(" ")));
-    verify(player).sendMessage(contains("do not have access"));
+    Said.part(player, "do not have access");
     verify(faction, never()).setLeader(anyString());
     verify(government, never()).setPower(anyDouble());
     verifyNoInteractions(map);
@@ -276,10 +275,10 @@ class CommandManagerCoverageTest {
   @ValueSource(strings = {"dummyLeader", "dummify"})
   void guildStaffCommandsRequirePermissionAndAnExistingMembership(String action) {
     assertTrue(run("guild", action));
-    verify(player).sendMessage(contains("do not have access"));
+    Said.part(player, "do not have access");
     admin();
     assertTrue(run("guild", action));
-    verify(player).sendMessage("§cYou are not in a guild");
+    Said.refused(player, "You are not in a guild");
     guildLeader();
     assertTrue(run("guild", action));
     if (action.equals("dummify")) verify(guild).dummify(player);
@@ -310,7 +309,7 @@ class CommandManagerCoverageTest {
     admin();
     Cache.provincesEnabled = false;
     assertTrue(run("faction", command.split(" ")));
-    verify(player).sendMessage(contains("disabled"));
+    Said.part(player, "disabled");
     verifyNoInteractions(map);
   }
 
@@ -345,11 +344,7 @@ class CommandManagerCoverageTest {
   void administrativeActionsReportMissingFaction(String command) {
     admin();
     assertTrue(run("faction", command.split(" ")));
-    verify(player)
-        .sendMessage(
-            argThat(
-                (String text) ->
-                    text.contains("does not exist") || text.contains("Faction not found")));
+    Said.refused(player, "No faction by the id missing");
   }
 
   @ParameterizedTest
@@ -366,7 +361,7 @@ class CommandManagerCoverageTest {
   void incompleteStaffConstructionAndRegimentCommandsDescribeUsage(String command) {
     admin();
     assertTrue(run("faction", command.split(" ")));
-    verify(player).sendMessage(contains("Usage:"));
+    Said.part(player, "Usage:");
     verify(installations, never()).upgradeInstant(anyString());
   }
 
@@ -379,12 +374,12 @@ class CommandManagerCoverageTest {
         run(
             "faction",
             forced ? new String[] {action, "realm", "unknown"} : new String[] {action, "unknown"}));
-    verify(player).sendMessage(contains("Unknown installation type"));
+    Said.part(player, "Unknown installation type");
     assertTrue(
         run(
             "faction",
             forced ? new String[] {action, "realm", "fort"} : new String[] {action, "fort"}));
-    verify(player).sendMessage(contains("Name required"));
+    Said.part(player, "Name required");
     String[] valid =
         forced
             ? new String[] {action, "realm", "fort", "North", "Gate"}
@@ -392,10 +387,10 @@ class CommandManagerCoverageTest {
     try (MockedStatic<RestServer> rest = mockStatic(RestServer.class)) {
       rest.when(() -> RestServer.getProvince(player)).thenReturn(-2);
       assertTrue(run("faction", valid));
-      verify(player).sendMessage(contains("could not resolve province"));
+      Said.part(player, "Could not resolve your province.");
       rest.when(() -> RestServer.getProvince(player)).thenReturn(0);
       assertTrue(run("faction", valid));
-      verify(player).sendMessage("§cThis location has no province!");
+      Said.refused(player, "This location has no province.");
       rest.when(() -> RestServer.getProvince(player)).thenReturn(7);
       ConstructResult result = ConstructResult.ok(Reply.finished("Construction complete"));
       when(installations.constructInstant(
@@ -449,9 +444,8 @@ class CommandManagerCoverageTest {
     assertTrue(
         run("faction", "forceregiment", "realm", action, "guards", Integer.toString(amount)));
     verify(military).adminAdjustSlots("guards", delta);
-    verify(player)
-        .sendMessage(contains(verb + " " + amount + " " + (amount == 1 ? "slot" : "slots")));
-    verify(player).sendMessage(contains("Royal Guards"));
+    Said.told(player, verb + " " + amount + " " + (amount == 1 ? "slot" : "slots")
+        + (action.equals("give") ? " to " : " from ") + "Royal Guards");
   }
 
   @ParameterizedTest
@@ -459,7 +453,7 @@ class CommandManagerCoverageTest {
   void regimentAmountsMustBePositiveIntegers(String amount) {
     admin();
     assertTrue(run("faction", "forceregiment", "realm", "give", "guards", amount));
-    verify(player).sendMessage(contains("positive whole number"));
+    Said.part(player, "positive whole number");
     verify(faction, never()).getMilitary();
   }
 
@@ -471,10 +465,10 @@ class CommandManagerCoverageTest {
     when(military.adminAdjustSlots("guards", 1))
         .thenReturn(new ExpandResult(false, "Cannot grow levies"));
     assertTrue(run("faction", "forceregiment", "realm", "give", "guards"));
-    verify(player).sendMessage("§cCannot grow levies");
+    Said.refused(player, "Cannot grow levies");
     when(military.adminAdjustSlots("guards", 1)).thenReturn(new ExpandResult(true, ""));
     assertTrue(run("faction", "forceregiment", "realm", "give", "guards"));
-    verify(player).sendMessage("§aAdded 1 slot to guards");
+    Said.told(player, "Added 1 slot to guards");
   }
 
   @Test
@@ -496,7 +490,7 @@ class CommandManagerCoverageTest {
   void pendingRequestsAreRequiredBeforeTheyCanBeResolved(String action) {
     try (MockedStatic<RequestManager> requests = mockStatic(RequestManager.class)) {
       assertTrue(run("faction", action));
-      verify(player).sendMessage(contains("no requests"));
+      Said.part(player, "no requests");
       requests.when(() -> RequestManager.hasRequest(player)).thenReturn(true);
       assertTrue(run("faction", action));
       if (action.equals("accept")) requests.verify(() -> RequestManager.accept(player));
@@ -507,7 +501,7 @@ class CommandManagerCoverageTest {
   @Test
   void missingFactionJoinReportsTheMissingIdWithoutConsumingAnInvite() {
     assertTrue(run("faction", "join", "missing"));
-    verify(player).sendMessage(contains("No faction"));
+    Said.part(player, "No faction");
     verify(faction, never()).consumeInvite(anyString());
   }
 
@@ -523,7 +517,7 @@ class CommandManagerCoverageTest {
     }
     factions.when(() -> FactionManager.getByLeader("Leader")).thenReturn(null);
     assertTrue(run("faction", action, "Other"));
-    verify(player).sendMessage(contains("must be the leader"));
+    Said.part(player, "must be the leader");
   }
 
   @ParameterizedTest
@@ -532,7 +526,7 @@ class CommandManagerCoverageTest {
     assertTrue(run("faction", "set" + field, "<" + field.toUpperCase() + ">"));
     verify(faction, never()).setCulture(anyString());
     verify(faction, never()).setReligion(anyString());
-    verify(player).sendMessage(contains("name instead"));
+    Said.part(player, "name instead");
   }
 
   private void admin() {
@@ -553,10 +547,7 @@ class CommandManagerCoverageTest {
       run("faction", "forcewithdraw", "realm", amount);
       verify(bank, never()).withdraw(anyDouble());
       verify(money, never()).amountToItems(anyDouble());
-      verify(player)
-          .sendMessage(
-              argThat(
-                  (String message) -> message.contains("amount") || message.contains("Amount")));
+      Said.refused(player, "Enter a positive amount in whole cents, such as 10 or 2.50");
     }
   }
 
@@ -564,7 +555,7 @@ class CommandManagerCoverageTest {
   void forcedWithdrawalReportsAMissingBank() {
     admin();
     assertTrue(run("faction", "forcewithdraw", "realm", "10"));
-    verify(player).sendMessage(contains("bank"));
+    Said.part(player, "bank");
   }
 
   @Test
@@ -604,12 +595,12 @@ class CommandManagerCoverageTest {
     boolean deposit = action.equals("deposit");
     factions.when(() -> FactionManager.getByLeader("Leader")).thenReturn(null);
     assertTrue(run(name, action, "10"));
-    verify(player).sendMessage(contains("need to be"));
+    Said.part(player, "need to be");
     member();
     factions.when(() -> FactionManager.getByLeader("Leader")).thenReturn(faction);
     guildLeader();
     assertFalse(run(name, action, "10"));
-    verify(player).sendMessage(contains("not established a bank"));
+    Said.part(player, "not established a bank");
     Bank bank = mock(Bank.class);
     when(faction.getBank()).thenReturn(bank);
     when(guild.getBank()).thenReturn(bank);
@@ -618,20 +609,24 @@ class CommandManagerCoverageTest {
     when(location.getChunk()).thenReturn(here);
     when(player.getLocation()).thenReturn(location);
     assertFalse(run(name, action, "10"));
-    verify(player).sendMessage(contains("must be at your"));
+    Said.part(player, "must be at your");
     when(bank.getChunk()).thenReturn(here);
     assertFalse(run(name, action, "bad"));
-    verify(player).sendMessage(contains("whole cents"));
+    Said.part(player, "whole cents");
     try (var treasury = mockStatic(net.tfminecraft.simplefactions.economy.TreasuryActions.class)) {
       treasury.when(() -> net.tfminecraft.simplefactions.economy.TreasuryActions.pouch(player)).thenReturn(0d);
       assertFalse(run(name, action, "10"));
-      verify(player).sendMessage(contains("Not enough funds"));
+      Said.part(player, "Not enough funds");
       when(bank.getWealth()).thenReturn(100.0);
       treasury.when(() -> net.tfminecraft.simplefactions.economy.TreasuryActions.pouch(player)).thenReturn(100d);
       treasury.when(() -> net.tfminecraft.simplefactions.economy.TreasuryActions.bank(player, guild, 10.25, deposit)).thenReturn(true);
       assertTrue(run(name, action, "10.25"));
       treasury.verify(() -> net.tfminecraft.simplefactions.economy.TreasuryActions.bank(player, guild, 10.25, deposit));
-      verify(player).sendMessage(contains("Bank Report"));
+      String holder = name.equals("guild") ? "Guild" : "Faction";
+      List<String> told = Said.all(player);
+      assertEquals(List.of("============[Bank Report]==============", (deposit ? "Deposited" : "Withdrew") + ": 10.25d",
+          "New " + holder + " Balance: 100.0d", "New Pouch Balance: 100.0d", "====================================="),
+          told.subList(told.size() - 5, told.size()));
       verify(player).playSound(player, Sound.BLOCK_NOTE_BLOCK_CHIME, 1f, 1f);
     }
   }
@@ -667,7 +662,7 @@ class CommandManagerCoverageTest {
       when(guild.getBank()).thenReturn(existing);
       assertTrue(run(name, "setbank"));
       verify(existing).setChunk(chunk);
-      verify(player).sendMessage("§aBank moved");
+      Said.worked(player, "Bank moved");
     }
   }
 
@@ -691,9 +686,9 @@ class CommandManagerCoverageTest {
       assertTrue(run("faction", "forcewithdraw", "realm", "10"));
       assertEquals(9000, net.tfminecraft.denareconomy.api.Denars.balance(net.tfminecraft.denareconomy.api.Denars.guild(guild.getIncarnationId())));
       verify(player.getInventory()).addItem(any(ItemStack.class));
-      verify(alice).sendMessage(contains("withdrawn from the faction by admins"));
+      Said.part(alice, "withdrawn from the faction by admins");
       assertTrue(run("faction", "forcewithdraw", "realm", "101"));
-      verify(player).sendMessage(contains("enough wealth"));
+      Said.part(player, "enough wealth");
       assertFalse(run("faction", "forcewithdraw", "realm", "-1"));
       assertEquals(9000, net.tfminecraft.denareconomy.api.Denars.balance(net.tfminecraft.denareconomy.api.Denars.guild(guild.getIncarnationId())));
     }
@@ -726,7 +721,7 @@ class CommandManagerCoverageTest {
     verify(map).queueAllNations();
     assertTrue(run("faction", "fullregen", "wrong"));
     verify(map, never()).fullRegen();
-    verify(player).sendMessage(contains("incorrect passcode"));
+    Said.part(player, "incorrect passcode");
     assertTrue(run("faction", "fullregen", "i_love_tfmc"));
     verify(map).fullRegen();
     try (MockedStatic<SimpleFactions> plugin = mockStatic(SimpleFactions.class)) {
@@ -734,7 +729,8 @@ class CommandManagerCoverageTest {
       plugin.verify(SimpleFactions::reloadTitles);
       assertTrue(run("faction", "reloadconfigs"));
       plugin.verify(SimpleFactions::reloadConfigs);
-      Said.nothing(player);
+      Said.told(player, "Reloaded configs!");
+      Said.parts(0, player, "could not be used");
       try (MockedStatic<Texts> texts = mockStatic(Texts.class, CALLS_REAL_METHODS)) {
         texts.when(Texts::hasProblems).thenReturn(true);
         assertTrue(run("faction", "reloadconfigs"));
@@ -751,8 +747,10 @@ class CommandManagerCoverageTest {
     factions.when(FactionManager::getBankWealth).thenReturn(5.0);
     factions.when(FactionManager::getGlobalNodeWealth).thenReturn(25.0);
     assertTrue(run("faction", "getglobalwealth"));
-    verify(player).sendMessage("§eGlobal Wealth: §6125.0d");
-    verify(player).sendMessage("§aNode Percentage: §f20% §aof global wealth");
+    String rule = "======================================";
+    assertEquals(List.of(rule, "Global Wealth: 125.0d", "Taken up by Nodes: 25.0d", "Liquid Faction Capital: 0.0d",
+        "Liquid Guild Capital: 0.0d", "Guild Expansions: 0.0d", "Personal Pouches: 20.0d", "Personal Banks: 5.0d",
+        "Node Percentage: 20% of global wealth", "Daily Total Guild Income: 0.0d/day", rule), Said.all(player));
   }
 
   @ParameterizedTest
@@ -765,22 +763,22 @@ class CommandManagerCoverageTest {
     online(alice, outsider);
     if (action.equals("startelection")) {
       assertTrue(run("faction", action, "realm"));
-      verify(player).sendMessage(contains("does not have elections"));
+      Said.part(player, "does not have elections");
       when(government.hasElections()).thenReturn(true);
       when(election.isActive()).thenReturn(true);
       assertTrue(run("faction", action, "realm"));
-      verify(player).sendMessage(contains("already active"));
+      Said.part(player, "already active");
       when(election.isActive()).thenReturn(false);
       assertTrue(run("faction", action, "realm"));
       verify(election).start();
-      verify(alice).sendMessage(contains("Election Started"));
+      Said.part(alice, "Election Started");
     } else {
       assertTrue(run("faction", action, "realm"));
-      verify(player).sendMessage(contains("No active election"));
+      Said.part(player, "No active election");
       when(election.isActive()).thenReturn(true);
       assertTrue(run("faction", action, "realm"));
       verify(election).end();
-      verify(alice).sendMessage(contains("Election Ended"));
+      Said.part(alice, "Election Ended");
     }
     verify(outsider, never()).sendMessage(anyString());
     Said.nothing(outsider);
@@ -795,7 +793,7 @@ class CommandManagerCoverageTest {
   void renamingRequiresLeadershipAndAcceptsOnlyConfirmedDisplayNames(String name) {
     factions.when(() -> FactionManager.getByLeader("Leader")).thenReturn(null);
     assertTrue(run(name, "rename", "New_Realm"));
-    verify(player).sendMessage(contains("must be the leader"));
+    Said.part(player, "must be the leader");
     factions.when(() -> FactionManager.getByLeader("Leader")).thenReturn(faction);
     guildLeader();
     NameOperation operation =
@@ -828,7 +826,7 @@ class CommandManagerCoverageTest {
     var stone = new ItemStack(Material.STONE);
     when(player.getInventory().getItemInMainHand()).thenReturn(stone);
     assertTrue(run(name, "setbanner"));
-    verify(player).sendMessage(contains("holding a banner"));
+    Said.part(player, "Hold a banner in your main hand.");
     var held = new ItemStack(Material.WHITE_BANNER, 12);
     when(player.getInventory().getItemInMainHand()).thenReturn(held);
     assertTrue(run(name, "setbanner"));
@@ -849,7 +847,7 @@ class CommandManagerCoverageTest {
         run(
             "guild",
             action.equals("setbanner") ? new String[] {action} : new String[] {action, value}));
-    verify(player).sendMessage(contains("base guild"));
+    Said.part(player, "base guild");
     verify(guild, never()).setRGB(anyString());
     verify(guild, never()).setBanner(any());
   }
@@ -869,7 +867,7 @@ class CommandManagerCoverageTest {
     guildLeader();
     factions.when(() -> FactionManager.validateRGB("invalid")).thenReturn(code);
     assertTrue(run(name, "setcolour", "invalid"));
-    verify(player).sendMessage(contains(message));
+    Said.part(player, message);
     verify(guild, never()).setRGB(anyString());
     verify(faction, never()).setRGB(anyString());
   }
@@ -884,11 +882,11 @@ class CommandManagerCoverageTest {
     verify(map).enqueue("nation", "2,2,2");
     try (MockedStatic<RandomRGB> colours = mockStatic(RandomRGB.class)) {
       assertTrue(run("faction", "setcolour", "3,3,3"));
-      verify(player).sendMessage(contains("already used"));
+      Said.part(player, "already used");
       verify(faction, never()).setRGB("3,3,3");
-      clearInvocations(player);
+      Said.clear();
       assertTrue(run("guild", "setcolour", "2,2,2"));
-      verify(player).sendMessage(contains("already used"));
+      Said.part(player, "already used");
       colours.when(() -> RandomRGB.isFree("2,2,2")).thenReturn(true);
       assertTrue(run("guild", "setcolour", "2,2,2"));
       verify(guild).setRGB("2,2,2");
@@ -900,23 +898,23 @@ class CommandManagerCoverageTest {
   void leavingRequiresMembershipAndNonLeadership(String name) {
     factions.when(() -> FactionManager.getByLeader("Leader")).thenReturn(null);
     assertTrue(run(name, "leave"));
-    verify(player).sendMessage(contains("not in a"));
+    Said.part(player, "not in a");
     member();
     guildLeader();
     factions.when(() -> FactionManager.getByLeader("Leader")).thenReturn(faction);
     assertTrue(run(name, "leave"));
-    verify(player).sendMessage(contains("cannot abandon"));
+    Said.part(player, "cannot abandon");
     factions.when(() -> FactionManager.getByLeader("Leader")).thenReturn(null);
     factions.when(() -> FactionManager.getGuildByLeader("Leader")).thenReturn(null);
     if (name.equals("faction")) {
       when(faction.isInGuild("Leader")).thenReturn(true);
       assertTrue(run(name, "leave"));
-      verify(player).sendMessage(contains("Use /guild leave first"));
+      Said.part(player, "Use /guild leave first");
       when(faction.isInGuild("Leader")).thenReturn(false);
     } else {
       when(guild.isBase()).thenReturn(true);
       assertTrue(run(name, "leave"));
-      verify(player).sendMessage(contains("Use /faction leave"));
+      Said.part(player, "Use /faction leave");
       verify(guild, never()).kick("Leader");
       when(guild.isBase()).thenReturn(false);
       when(guild.getFaction()).thenReturn(faction);
@@ -932,7 +930,7 @@ class CommandManagerCoverageTest {
       verify(guild).forgetDeparted("Leader");
       verify(faction).addMember("Leader");
     }
-    verify(player).sendMessage(contains("Left "));
+    Said.part(player, "Left ");
   }
 
   @ParameterizedTest
@@ -941,7 +939,7 @@ class CommandManagerCoverageTest {
     String id = name.equals("faction") ? "realm" : "merchants";
     factions.when(() -> FactionManager.canJoinGuild(player)).thenReturn(true);
     assertTrue(run(name, "join", id));
-    verify(player).sendMessage(contains("need to be invited"));
+    Said.part(player, "need to be invited");
     verify(faction, never()).addMember(anyString());
     verify(guild, never()).addMember(anyString());
     when(faction.consumeInvite("Leader")).thenReturn(true);
@@ -958,8 +956,8 @@ class CommandManagerCoverageTest {
       verify(guild).addMember("Leader");
     }
     verify(faction).updatePrestige();
-    if (name.equals("faction")) verify(alice).sendMessage("§aLeader joined the faction!");
-    else verify(alice).sendMessage("§aLeader joined the guild Merchants§a!");
+    if (name.equals("faction")) Said.told(alice, "Leader joined the faction!");
+    else Said.told(alice, "Leader joined the guild Merchants!");
     verify(outsider, never()).sendMessage(anyString());
     Said.nothing(outsider);
   }
@@ -970,9 +968,8 @@ class CommandManagerCoverageTest {
     when(guild.consumeInvite("Leader")).thenReturn(true);
     online(player);
     assertTrue(run("guild", "join", "merchants"));
-    verify(player).sendMessage("§aJoined Merchants");
-    verify(player, never()).sendMessage(contains("joined the"));
-    Said.nothing(player);
+    Said.worked(player, "Joined Merchants");
+    Said.total(1, player);
   }
 
   @ParameterizedTest
@@ -982,7 +979,7 @@ class CommandManagerCoverageTest {
     when(guilds.getGuilds()).thenReturn(List.of(guild));
     factions.when(() -> FactionManager.canJoinGuild(player)).thenReturn(true);
     assertTrue(run(name, "join"));
-    verify(player).sendMessage("§cYou have no " + name + " invites");
+    Said.refused(player, "You have no " + name + " invites");
     when(faction.isInvited("Leader")).thenReturn(true);
     when(guild.isInvited("Leader")).thenReturn(true);
     when(faction.consumeInvite("Leader")).thenReturn(true);
@@ -1009,10 +1006,9 @@ class CommandManagerCoverageTest {
     when(faction.isInvited("Leader")).thenReturn(true);
     when(guild.isInvited("Leader")).thenReturn(true);
     assertTrue(run(name, "join"));
-    verify(player).sendMessage(contains("invites:"));
-    ArgumentCaptor<Component> rows = ArgumentCaptor.forClass(Component.class);
-    verify(player, atLeast(2)).sendMessage(rows.capture());
-    List<String> commands = rows.getAllValues().stream().flatMap(row -> clickCommands(row).stream()).toList();
+    Said.part(player, "invites:");
+    List<String> commands = Said.messages(player).stream()
+        .flatMap(row -> Said.commands(row.component()).stream()).toList();
     String first = name.equals("faction") ? "realm" : "merchants";
     assertTrue(commands.contains("/" + name + " join " + first));
     assertTrue(commands.contains("/" + name + " decline " + first));
@@ -1026,9 +1022,9 @@ class CommandManagerCoverageTest {
     String id = name.equals("faction") ? "realm" : "merchants";
     String shown = name.equals("faction") ? "Realm" : "Merchants";
     assertTrue(run(name, "decline", id));
-    verify(player).sendMessage("§cYou have no invite from that " + name);
+    Said.refused(player, "You have no invite from that " + name);
     assertTrue(run(name, "decline", "missing"));
-    verify(player, times(2)).sendMessage("§cYou have no invite from that " + name);
+    Said.times(2, player, "You have no invite from that " + name);
     Player alice = gui.player("Alice");
     when(faction.getLeader()).thenReturn("Alice");
     when(guild.getLeader()).thenReturn("Alice");
@@ -1036,8 +1032,8 @@ class CommandManagerCoverageTest {
     when(faction.consumeInvite("Leader")).thenReturn(true);
     when(guild.consumeInvite("Leader")).thenReturn(true);
     assertTrue(run(name, "decline", id));
-    verify(player).sendMessage("§aDeclined the invite to " + shown);
-    verify(alice).sendMessage("§cLeader declined your invite to " + shown);
+    Said.told(player, "Declined the invite to " + shown);
+    Said.told(alice, "Leader declined your invite to " + shown);
     verify(faction, never()).addMember(anyString());
     verify(guild, never()).addMember(anyString());
   }
@@ -1047,10 +1043,10 @@ class CommandManagerCoverageTest {
     try (MockedStatic<StaffJoins> joins = mockStatic(StaffJoins.class)) {
       joins.when(() -> StaffJoins.guild(guild, "Big Bob")).thenReturn(Reply.finished("joined"));
       assertTrue(run("guild", "forcejoin", "merchants", "Big", "Bob"));
-      verify(player).sendMessage(contains("do not have access"));
+      Said.part(player, "do not have access");
       admin();
       assertTrue(run("guild", "forcejoin", "missing", "Bob"));
-      verify(player).sendMessage("§cNo guild by the id missing");
+      Said.refused(player, "No guild by the id missing");
       assertTrue(run("guild", "forcejoin", "merchants", "Big", "Bob"));
       Said.told(player, "joined");
     }
@@ -1059,50 +1055,43 @@ class CommandManagerCoverageTest {
   @Test
   void forceLeaderHandsAGuildToAnExistingMemberForAdminsOnly() {
     assertTrue(run("guild", "forceleader", "merchants", "alice"));
-    verify(player).sendMessage(contains("do not have access"));
+    Said.part(player, "do not have access");
     admin();
     assertTrue(run("guild", "forceleader", "missing", "alice"));
-    verify(player).sendMessage("§cNo guild by the id missing");
+    Said.refused(player, "No guild by the id missing");
     when(guild.isBase()).thenReturn(true);
     assertTrue(run("guild", "forceleader", "merchants", "alice"));
-    verify(player).sendMessage(contains("use /faction forceleader"));
+    Said.part(player, "use /faction forceleader");
     when(guild.isBase()).thenReturn(false);
     assertTrue(run("guild", "forceleader", "merchants", "Visitor"));
-    verify(player).sendMessage("§cPlayer is not in the guild");
+    Said.refused(player, "Player is not in the guild");
     when(guild.isLeader("Leader")).thenReturn(true);
     assertTrue(run("guild", "forceleader", "merchants", "leader"));
-    verify(player).sendMessage("§cPlayer is already the leader");
+    Said.refused(player, "Player is already the leader");
     verify(guild, never()).setLeader(anyString());
     Player alice = gui.player("Alice"), outsider = gui.player("Visitor");
     when(guild.isMember("Alice")).thenReturn(true);
     online(player, alice, outsider);
     assertTrue(run("guild", "forceleader", "merchants", "alice"));
     verify(guild).setLeader("Alice");
-    verify(player).sendMessage("§aAlice now leads Merchants");
-    verify(alice).sendMessage("§aAlice is the new guild leader!");
-    verify(player, never()).sendMessage("§aAlice is the new guild leader!");
+    Said.told(player, "Alice now leads Merchants");
+    Said.told(alice, "Alice is the new guild leader!");
+    Said.times(0, player, "Alice is the new guild leader!");
     verify(outsider, never()).sendMessage(anyString());
     Said.nothing(outsider);
-  }
-
-  private static List<String> clickCommands(Component component) {
-    List<String> commands = new ArrayList<>();
-    if (component.clickEvent() != null) commands.add(component.clickEvent().value());
-    for (Component child : component.children()) commands.addAll(clickCommands(child));
-    return commands;
   }
 
   @Test
   void joiningRefusesExistingMembershipOrGuildLeadership() {
     member();
     assertTrue(run("faction", "join", "realm"));
-    verify(player).sendMessage(contains("Already in a faction"));
+    Said.part(player, "Already in a faction");
     guildLeader();
     assertTrue(run("guild", "join", "merchants"));
-    verify(player).sendMessage(contains("leader of a guild"));
+    Said.part(player, "leader of a guild");
     factions.when(() -> FactionManager.getGuildByLeader("Leader")).thenReturn(null);
     assertTrue(run("guild", "join", "merchants"));
-    verify(player).sendMessage(contains("already in a guild"));
+    Said.part(player, "already in a guild");
     verify(faction, never()).consumeInvite(anyString());
     verify(guild, never()).consumeInvite(anyString());
   }
@@ -1110,23 +1099,23 @@ class CommandManagerCoverageTest {
   @Test
   void factionKickProtectsLeadersGuildMembersAndNonMembers() {
     assertTrue(run("faction", "kick", "Alice"));
-    verify(player).sendMessage(contains("need to have a faction"));
+    Said.part(player, "need to have a faction");
     member();
     when(faction.getLeader()).thenReturn("Ruler");
     assertTrue(run("faction", "kick", "Alice"));
-    verify(player).sendMessage(contains("Only the leader"));
+    Said.part(player, "Only the leader");
     when(faction.getLeader()).thenReturn("Leader");
     assertTrue(run("faction", "kick", "Leader"));
-    verify(player).sendMessage(contains("cannot dismiss the leader"));
+    Said.part(player, "cannot dismiss the leader");
     assertTrue(run("faction", "kick", "Visitor"));
-    verify(player).sendMessage(contains("not a member"));
+    Said.part(player, "not a member");
     Guild smiths = mock(Guild.class);
     when(smiths.getName()).thenReturn("Smiths");
     when(smiths.isLeader("Alice")).thenReturn(true);
     when(guilds.getGuilds()).thenReturn(List.of(smiths));
     when(faction.isInGuild("Alice")).thenReturn(true);
     assertTrue(run("faction", "kick", "Alice"));
-    verify(player).sendMessage(contains("evict the whole guild"));
+    Said.part(player, "evict the whole guild");
     verify(faction, never()).forceRemoveMember(anyString());
     when(guilds.getGuilds()).thenReturn(List.of());
     when(faction.isInGuild("Alice")).thenReturn(false);
@@ -1135,7 +1124,7 @@ class CommandManagerCoverageTest {
     assertTrue(run("faction", "kick", "Alice"));
     verify(faction).forceRemoveMember("Alice");
     verify(government).removeRights("Alice");
-    verify(alice).sendMessage(contains("kicked you"));
+    Said.part(alice, "kicked you");
     verify(visitor, never()).sendMessage(anyString());
     Said.nothing(visitor);
   }
@@ -1172,8 +1161,8 @@ class CommandManagerCoverageTest {
     assertTrue(run("faction", "kick", "Alice"));
     verify(faction).forceRemoveMember("Alice");
     verify(government).removeRights("Alice");
-    verify(alice).sendMessage(contains("kicked you"));
-    verify(bob).sendMessage(contains("from your guild Smiths"));
+    Said.part(alice, "kicked you");
+    Said.part(bob, "from your guild Smiths");
   }
 
   @ParameterizedTest
@@ -1182,15 +1171,15 @@ class CommandManagerCoverageTest {
     if (action.equals("forceleader")) admin();
     else {
       assertTrue(run("faction", action, "Alice"));
-      verify(player).sendMessage(contains("need to have a faction"));
+      Said.part(player, "need to have a faction");
       member();
       when(faction.getLeader()).thenReturn("Ruler");
       assertTrue(run("faction", action, "Alice"));
-      verify(player).sendMessage(contains("Only the leader"));
+      Said.part(player, "Only the leader");
       when(faction.getLeader()).thenReturn("Leader");
       when(government.hasLeaderElections()).thenReturn(true);
       assertTrue(run("faction", action, "Alice"));
-      verify(player).sendMessage(contains("democracy"));
+      Said.part(player, "democracy");
       when(government.hasLeaderElections()).thenReturn(false);
     }
     String[] leader =
@@ -1198,25 +1187,25 @@ class CommandManagerCoverageTest {
             ? new String[] {action, "realm", "Leader"}
             : new String[] {action, "Leader"};
     assertTrue(run("faction", leader));
-    verify(player).sendMessage(contains("already the leader"));
+    Said.part(player, "already the leader");
     String[] missing =
         action.equals("forceleader")
             ? new String[] {action, "realm", "Visitor"}
             : new String[] {action, "Visitor"};
     assertTrue(run("faction", missing));
-    verify(player).sendMessage(contains("not in the faction"));
+    Said.part(player, "not in the faction");
     String[] eligible =
         action.equals("forceleader")
             ? new String[] {action, "realm", "Alice"}
             : new String[] {action, "Alice"};
     assertTrue(run("faction", eligible));
-    verify(player).sendMessage(contains("not eligible"));
+    Said.part(player, "not eligible");
     when(faction.canBecomeLeader("Alice")).thenReturn(true);
     Player alice = gui.player("Alice"), visitor = gui.player("Visitor");
     online(alice, visitor);
     assertTrue(run("faction", eligible));
     verify(faction).setLeader("Alice");
-    verify(alice).sendMessage(contains("Alice is the new faction leader"));
+    Said.part(alice, "Alice is the new faction leader");
     verify(visitor, never()).sendMessage(anyString());
     Said.nothing(visitor);
   }
@@ -1224,23 +1213,23 @@ class CommandManagerCoverageTest {
   @Test
   void guildLeaderChangesCheckMembershipAndNotifyOnlyGuildMembers() {
     assertTrue(run("guild", "setleader", "Alice"));
-    verify(player).sendMessage(contains("need to have a guild"));
+    Said.part(player, "need to have a guild");
     guildLeader();
     when(guild.getLeader()).thenReturn("Other");
     assertTrue(run("guild", "setleader", "Alice"));
-    verify(player).sendMessage(contains("Only the leader"));
+    Said.part(player, "Only the leader");
     when(guild.getLeader()).thenReturn("Leader");
     assertTrue(run("guild", "setleader", "Visitor"));
-    verify(player).sendMessage(contains("not in the guild"));
+    Said.part(player, "not in the guild");
     when(guild.isMember("Leader")).thenReturn(true);
     assertTrue(run("guild", "setleader", "Leader"));
-    verify(player).sendMessage(contains("already the leader"));
+    Said.part(player, "already the leader");
     when(guild.isMember("Alice")).thenReturn(true);
     Player alice = gui.player("Alice"), visitor = gui.player("Visitor");
     online(alice, visitor);
     assertTrue(run("guild", "setleader", "Alice"));
     verify(guild).setLeader("Alice");
-    verify(alice).sendMessage(contains("new guild leader"));
+    Said.part(alice, "new guild leader");
     verify(visitor, never()).sendMessage(anyString());
     Said.nothing(visitor);
   }
@@ -1249,19 +1238,19 @@ class CommandManagerCoverageTest {
   void administrativeJoinRefusesExistingMembershipAndNotifiesAfterAdding() {
     admin();
     assertTrue(run("faction", "forcejoin", "realm", "Nobody"));
-    verify(player).sendMessage(contains("No online character or character ID matches Nobody"));
+    Said.part(player, "No living character matches Nobody");
     Player alice = gui.player("Alice"), bob = gui.player("Bob"), visitor = gui.player("Visitor");
     online(alice, bob, visitor);
     assertTrue(run("faction", "forcejoin", "realm", "Alice"));
-    verify(player).sendMessage(contains("already in the faction"));
+    Said.part(player, "already in the faction");
     Faction other = mock(Faction.class);
     factions.when(() -> FactionManager.getByMember("Bob")).thenReturn(other);
     assertTrue(run("faction", "forcejoin", "realm", "Bob"));
-    verify(player).sendMessage(contains("already in a faction"));
+    Said.part(player, "already in a faction");
     factions.when(() -> FactionManager.getByMember("Bob")).thenReturn(null);
     assertTrue(run("faction", "forcejoin", "realm", "Bob"));
     verify(faction).addMember("Bob");
-    verify(alice).sendMessage(contains("Bob joined"));
+    Said.part(alice, "Bob joined");
     verify(visitor, never()).sendMessage(anyString());
     Said.nothing(visitor);
   }
@@ -1280,18 +1269,18 @@ class CommandManagerCoverageTest {
     try (MockedStatic<TitleLoader> titles = mockStatic(TitleLoader.class);
         MockedStatic<TitleManager> ownership = mockStatic(TitleManager.class)) {
       assertFalse(run("faction", "granttitle", "missing", "crown"));
-      verify(player).sendMessage("§cNo faction by that id");
+      Said.refused(player, "No faction by the id missing");
       assertFalse(run("faction", "granttitle", "realm", "crown"));
       assertFalse(run("faction", "destroytitle", "crown"));
-      verify(player, times(2)).sendMessage("§cNo title by that id");
+      Said.times(2, player, "No title by that id");
       titles.when(() -> TitleLoader.getById("crown")).thenReturn(title);
       assertFalse(run("faction", "destroytitle", "crown"));
-      verify(player).sendMessage("§cNo faction owns that title");
+      Said.refused(player, "No faction owns that title");
       assertTrue(run("faction", "granttitle", "realm", "crown"));
       verify(faction).addTitle(title);
       ownership.when(() -> TitleManager.getOwner(title)).thenReturn(faction);
       assertFalse(run("faction", "granttitle", "realm", "crown"));
-      verify(player).sendMessage(contains("already owns that title"));
+      Said.part(player, "already owns that title");
       assertTrue(run("faction", "destroytitle", "crown"));
       verify(faction).removeTitle(title);
     }
@@ -1305,22 +1294,22 @@ class CommandManagerCoverageTest {
     when(other.getName()).thenReturn("Other");
     try (MockedStatic<RelationManager> relations = mockStatic(RelationManager.class)) {
       assertFalse(run("faction", "transfersubject", "missing", "other"));
-      verify(player).sendMessage("§cNo faction by the id missing");
+      Said.refused(player, "No faction by the id missing");
       assertFalse(run("faction", "transfersubject", "realm", "other"));
-      verify(player).sendMessage("§cNo faction by the id other");
+      Said.refused(player, "No faction by the id other");
       factions.when(() -> FactionManager.getByString("other")).thenReturn(other);
       assertFalse(run("faction", "transfersubject", "realm", "other"));
-      verify(player).sendMessage(contains("not a subject"));
+      Said.part(player, "not a subject");
       relations.when(() -> RelationManager.getOverlord(faction)).thenReturn("other");
       assertFalse(run("faction", "transfersubject", "realm", "other"));
-      verify(player).sendMessage(contains("already a subject"));
+      Said.part(player, "already a subject");
       relations.when(() -> RelationManager.getOverlord(faction)).thenReturn("former");
       relations.when(() -> RelationManager.isOnOverlordPath(other, faction)).thenReturn(true);
       assertFalse(run("faction", "transfersubject", "realm", "other"));
-      verify(player).sendMessage(contains("cause a loop"));
+      Said.part(player, "cause a loop");
       relations.when(() -> RelationManager.isOnOverlordPath(other, faction)).thenReturn(false);
       assertFalse(run("faction", "transfersubject", "realm", "other"));
-      verify(player).sendMessage(contains("cannot have vassals"));
+      Said.part(player, "cannot have vassals");
       when(other.canHaveVassals()).thenReturn(true);
       assertTrue(run("faction", "transfersubject", "realm", "other"));
       relations.verify(() -> RelationManager.transferSubject(faction, other));
@@ -1337,17 +1326,17 @@ class CommandManagerCoverageTest {
     try (MockedStatic<RelationLoader> types = mockStatic(RelationLoader.class);
         MockedStatic<RelationManager> relations = mockStatic(RelationManager.class)) {
       assertFalse(run("faction", action, "missing", "other", "agreement"));
-      verify(player).sendMessage("§cNo faction by the id missing");
+      Said.refused(player, "No faction by the id missing");
       assertFalse(run("faction", action, "realm", "other", "agreement"));
-      verify(player).sendMessage("§cNo faction by the id other");
+      Said.refused(player, "No faction by the id other");
       factions.when(() -> FactionManager.getByString("other")).thenReturn(other);
       assertFalse(run("faction", action, "realm", "other", "agreement"));
-      verify(player).sendMessage(contains("with the id agreement"));
+      Said.part(player, "with the id agreement");
       types.when(() -> RelationLoader.getType("agreement")).thenReturn(type);
       if (action.equals("setrelation")) {
         when(type.isTradeAgreement()).thenReturn(true);
         assertFalse(run("faction", action, "realm", "other", "agreement"));
-        verify(player).sendMessage(contains("Use /faction settreaty"));
+        Said.part(player, "Use /faction settreaty");
         when(type.isTradeAgreement()).thenReturn(false);
         assertTrue(run("faction", action, "realm", "other", "agreement"));
         relations.verify(() -> RelationManager.setRelation(player, type, other, faction, false));
@@ -1376,15 +1365,15 @@ class CommandManagerCoverageTest {
     var owned = mock(LawGroup.class);
     try (MockedStatic<LawLoader> laws = mockStatic(LawLoader.class)) {
       assertFalse(run("faction", "setlaw", "missing", "levy", "low"));
-      verify(player).sendMessage(contains("No faction"));
+      Said.part(player, "No faction");
       assertFalse(run("faction", "setlaw", "realm", "levy", "low"));
-      verify(player).sendMessage(contains("No law group"));
+      Said.part(player, "No law group");
       laws.when(() -> LawLoader.getByString("levy")).thenReturn(template);
       assertFalse(run("faction", "setlaw", "realm", "levy", "low"));
-      verify(player).sendMessage(contains("No law low"));
+      Said.part(player, "No law low");
       when(template.getLaw("low")).thenReturn(chosen);
       assertFalse(run("faction", "setlaw", "realm", "levy", "low"));
-      verify(player).sendMessage(contains("has no group"));
+      Said.part(player, "has no group");
       when(handler.getGroup("levy")).thenReturn(owned);
       assertTrue(run("faction", "setlaw", "realm", "levy", "low"));
       verify(faction).applyLaw(chosen, owned);
@@ -1395,9 +1384,9 @@ class CommandManagerCoverageTest {
   void staffStanceUpdatesResolveFactionMainGuildsAndPersistOnlyValidStances() {
     admin();
     assertFalse(run("faction", "setstance", "missing", "support"));
-    verify(player).sendMessage(contains("No guild or faction"));
+    Said.part(player, "No guild or faction");
     assertFalse(run("faction", "setstance", "merchants", "unknown"));
-    verify(player).sendMessage(contains("oppose, neutral, or support"));
+    Said.part(player, "oppose, neutral, or support");
     try (MockedConstruction<Database> databases = mockConstruction(Database.class)) {
       assertTrue(run("faction", "setstance", "realm", "SUPPORT"));
       verify(guild).setStance(Stance.SUPPORT);
@@ -1410,9 +1399,9 @@ class CommandManagerCoverageTest {
   void usurpChecksBothFactionsAndReportsSuccessfulTransfers() {
     admin();
     assertFalse(run("faction", "usurp", "missing", "realm"));
-    verify(player).sendMessage(contains("No faction by the id missing"));
+    Said.part(player, "No faction by the id missing");
     assertFalse(run("faction", "usurp", "realm", "other"));
-    verify(player).sendMessage(contains("No faction by the id other"));
+    Said.part(player, "No faction by the id other");
     Faction other = mock(Faction.class);
     factions.when(() -> FactionManager.getByString("other")).thenReturn(other);
     assertTrue(run("faction", "usurp", "realm", "other"));
@@ -1420,7 +1409,7 @@ class CommandManagerCoverageTest {
     when(title.getName()).thenReturn("Crown");
     factions.when(() -> FactionManager.usurp(player, faction, other)).thenReturn(title);
     assertTrue(run("faction", "usurp", "realm", "other"));
-    verify(player).sendMessage(contains("usurped Crown"));
+    Said.part(player, "usurped Crown");
   }
 
   @Test
@@ -1457,7 +1446,7 @@ class CommandManagerCoverageTest {
   @ValueSource(strings = {"faction", "guild"})
   void menuCommandsRouteToThePlayersOwnDomainAndListToTheOverview(String name) {
     assertTrue(run(name, "menu"));
-    verify(player).sendMessage(contains("not in a"));
+    Said.part(player, "not in a");
     member();
     guildLeader();
     try (MockedConstruction<InventoryManager> menus = mockConstruction(InventoryManager.class)) {
@@ -1477,18 +1466,18 @@ class CommandManagerCoverageTest {
   @Test
   void guildCreationRejectsConflictingMembershipOrAnUnconfirmedName() {
     assertTrue(run("guild", "create", "New_Guild"));
-    verify(player).sendMessage(contains("need to be in a faction"));
+    Said.part(player, "need to be in a faction");
     member();
     when(faction.isInGuild("Leader")).thenReturn(true);
     assertTrue(run("guild", "create", "New_Guild"));
-    verify(player).sendMessage(contains("already in a guild"));
+    Said.part(player, "already in a guild");
     when(faction.isInGuild("Leader")).thenReturn(false);
     assertTrue(run("guild", "create", "New_Guild"));
-    verify(player).sendMessage(contains("leader of the faction"));
+    Said.part(player, "leader of the faction");
     when(faction.getLeader()).thenReturn("Other");
     factions.when(() -> FactionManager.guildExists("New_Guild")).thenReturn(true);
     assertTrue(run("guild", "create", "New_Guild"));
-    verify(player).sendMessage(contains("guild already exists"));
+    Said.part(player, "guild already exists");
     factions.when(() -> FactionManager.guildExists("New_Guild")).thenReturn(false);
     try (MockedStatic<DisplayNameGate> names = mockStatic(DisplayNameGate.class);
         MockedConstruction<Guild> created = mockConstruction(Guild.class)) {
@@ -1511,7 +1500,7 @@ class CommandManagerCoverageTest {
   void factionCreationHonoursNameConfirmationAndTheCreateEvent(boolean cancelled) {
     member();
     assertTrue(run("faction", "create", "New_Realm"));
-    verify(player).sendMessage(contains("already have a faction"));
+    Said.part(player, "already have a faction");
     factions.when(() -> FactionManager.getByMember("Leader")).thenReturn(null);
     PluginManager plugins = mock(PluginManager.class);
     when(Bukkit.getPluginManager()).thenReturn(plugins);
@@ -1572,36 +1561,36 @@ class CommandManagerCoverageTest {
     factions.verify(() -> FactionManager.deleteFaction(faction));
     assertTrue(BankManager.banks.isEmpty());
     if (action.equals("delete")) assertFalse(relations.containsKey("realm"));
-    verify(player).sendMessage(contains("deleted!"));
+    Said.part(player, "deleted!");
   }
 
   @Test
   void factionDeletionRequiresMembershipLeadershipAndSettledFinances() {
     assertTrue(run("faction", "delete", "missing"));
-    verify(player).sendMessage(contains("does not exist"));
+    Said.part(player, "does not exist");
     when(faction.getMembers()).thenReturn(List.of());
     assertTrue(run("faction", "delete", "realm"));
-    verify(player).sendMessage(contains("not part of"));
+    Said.part(player, "not part of");
     when(faction.getMembers()).thenReturn(List.of("Leader"));
     when(guild.isBankrupt()).thenReturn(true);
     assertTrue(run("faction", "delete", "realm"));
-    verify(player).sendMessage(contains("bankruptcy"));
+    Said.part(player, "bankruptcy");
     when(guild.isBankrupt()).thenReturn(false);
     var loan = mock(Loan.class);
     when(guild.getLoanHandler().getLoansTaken()).thenReturn(List.of(loan));
     assertTrue(run("faction", "delete", "realm"));
-    verify(player).sendMessage(contains("active loans"));
+    Said.part(player, "active loans");
     when(guild.getLoanHandler().getLoansTaken()).thenReturn(List.of());
     when(faction.getLeader()).thenReturn("Other");
     assertTrue(run("faction", "delete", "realm"));
-    verify(player).sendMessage(contains("Only the faction leader"));
+    Said.part(player, "Only the faction leader");
     when(faction.getLeader()).thenReturn("Leader");
     Bank bank = mock(Bank.class);
     when(faction.getBank()).thenReturn(bank);
     when(bank.getWealth()).thenReturn(1.0);
     assertTrue(run("faction", "delete", "realm"));
-    verify(player).sendMessage(contains("forfeit this balance"));
-    verify(player).sendMessage(contains("/faction delete realm confirm"));
+    Said.part(player, "forfeit this balance");
+    Said.part(player, "/faction delete realm confirm");
     factions.verify(() -> FactionManager.deleteFaction(any()), never());
   }
 
@@ -1609,23 +1598,23 @@ class CommandManagerCoverageTest {
   void claimsRequireAnExistingCapitalAndUnclaimsResolveAnAuthorizedFaction() {
     member();
     assertTrue(run("faction", "claim"));
-    verify(player).sendMessage(contains("claim your first province"));
+    Said.part(player, "claim your first province");
     when(faction.getProvinces()).thenReturn(List.of(1));
     try (MockedStatic<RestServer> rest = mockStatic(RestServer.class)) {
       rest.when(() -> RestServer.getProvince(player)).thenReturn(-2);
       assertTrue(run("faction", "claim"));
       assertTrue(run("faction", "unclaim"));
-      verify(player, times(2)).sendMessage(contains("could not resolve province"));
+      Said.parts(2, player, "Could not resolve your province.");
       rest.when(() -> RestServer.getProvince(player)).thenReturn(7);
       assertTrue(run("faction", "claim"));
       verify(map).claim(player, faction, 7, false);
       assertTrue(run("faction", "unclaim"));
       verify(map).unclaim(player, faction, 7);
       assertTrue(run("faction", "unclaim", "realm"));
-      verify(player).sendMessage(contains("do not have access"));
+      Said.part(player, "do not have access");
       admin();
       assertTrue(run("faction", "unclaim", "missing"));
-      verify(player).sendMessage(contains("No faction by the id missing"));
+      Said.part(player, "No faction by the id missing");
       assertTrue(run("faction", "unclaim", "realm"));
       verify(map, times(2)).unclaim(player, faction, 7);
     }
@@ -1637,11 +1626,11 @@ class CommandManagerCoverageTest {
         MockedStatic<CedeService> cede = mockStatic(CedeService.class)) {
       factions.when(() -> FactionManager.getByLeader("Leader")).thenReturn(null);
       assertTrue(run("faction", "cede"));
-      verify(player).sendMessage("§cYou need to be a faction leader to cede land");
+      Said.refused(player, "You need to be a faction leader to cede land");
       factions.when(() -> FactionManager.getByLeader("Leader")).thenReturn(faction);
       rest.when(() -> RestServer.getProvince(player)).thenReturn(-2);
       assertTrue(run("faction", "cede"));
-      verify(player).sendMessage(contains("could not resolve province"));
+      Said.part(player, "Could not resolve your province.");
       cede.verifyNoInteractions();
       rest.when(() -> RestServer.getProvince(player)).thenReturn(7);
       assertTrue(run("faction", "cede"));
@@ -1661,15 +1650,15 @@ class CommandManagerCoverageTest {
       Cache.provincesEnabled = true;
       assertTrue(run("faction", "forceclaim", "realm"));
       assertTrue(run("guild", "forceremovecapital", "merchants"));
-      verify(player, times(2)).sendMessage(contains("do not have access"));
+      Said.parts(2, player, "do not have access");
       admin();
       assertTrue(run("faction", "forceclaim", "missing"));
-      verify(player).sendMessage(contains("No faction by the id missing"));
+      Said.part(player, "No faction by the id missing");
       assertTrue(run("guild", "forceremovecapital", "missing"));
-      verify(player).sendMessage(contains("No guild by the id missing"));
+      Said.part(player, "No guild by the id missing");
       rest.when(() -> RestServer.getProvince(player)).thenReturn(-2);
       assertTrue(run("faction", "forceclaim", "realm"));
-      verify(player).sendMessage(contains("could not resolve province"));
+      Said.part(player, "Could not resolve your province.");
       rest.when(() -> RestServer.getProvince(player)).thenReturn(7);
       assertTrue(run("faction", "forceclaim", "realm"));
       Said.told(player, "Gave province 7");
@@ -1688,15 +1677,15 @@ class CommandManagerCoverageTest {
         MockedStatic<DisplayNameGate> names = mockStatic(DisplayNameGate.class)) {
       rest.when(() -> RestServer.getProvince(player)).thenReturn(-2);
       assertTrue(run(name, "setcapital"));
-      verify(player).sendMessage(contains("could not resolve province"));
+      Said.part(player, "Could not resolve your province.");
       rest.when(() -> RestServer.getProvince(player)).thenReturn(0);
       assertTrue(run(name, "setcapital"));
-      verify(player).sendMessage(contains("no province"));
+      Said.part(player, "no province");
       rest.when(() -> RestServer.getProvince(player)).thenReturn(7);
       when(settlements.requiresFoundingName(7)).thenReturn(true);
       if (name.equals("faction")) {
         assertTrue(run(name, "setcapital"));
-        verify(player).sendMessage(contains("Name required"));
+        Said.part(player, "Name required");
       }
       names
           .when(() -> DisplayNameGate.check(player, NameOperation.SETTLEMENT_FOUND, "Capital"))
@@ -1710,11 +1699,11 @@ class CommandManagerCoverageTest {
       when(foreign.getId()).thenReturn("foreign");
       factions.when(() -> FactionManager.getByProvince(7)).thenReturn(foreign);
       assertTrue(run(name, "setcapital", "Capital"));
-      verify(player).sendMessage(contains("owned by another faction"));
+      Said.part(player, "owned by another faction");
       factions.when(() -> FactionManager.getByProvince(7)).thenReturn(null);
       when(faction.getProvinces()).thenReturn(List.of(1));
       assertTrue(run(name, "setcapital", "Capital"));
-      verify(player).sendMessage(contains("doesn't own this province"));
+      Said.part(player, "doesn't own this province");
       when(faction.getProvinces()).thenReturn(List.of());
       assertTrue(run(name, "setcapital", "Capital"));
       verify(map).claimForCapital(player, faction, 7, true);
@@ -1754,7 +1743,7 @@ class CommandManagerCoverageTest {
         MockedStatic<CapitalMovePrompt> prompt = mockStatic(CapitalMovePrompt.class)) {
       rest.when(() -> RestServer.getProvince(player)).thenReturn(7);
       assertTrue(run("faction", "setcapital"));
-      verify(player).sendMessage(contains("already set here"));
+      Said.part(player, "already set here");
       when(settlements.rename(7, "Capital", true)).thenReturn(CapitalResult.fail(Reply.finished("Duplicate name")));
       assertTrue(run("faction", "setcapital", "Capital"));
       Said.told(player, "Duplicate name");
@@ -1809,28 +1798,28 @@ class CommandManagerCoverageTest {
   void administratorGuildBankGrantsValidateTheGuildAmountAndLedger() {
     CommandSender console = mock(CommandSender.class);
     assertTrue(run(console, "faction", "addguildbank", "merchants", "10"));
-    verify(console).sendMessage(contains("do not have access"));
+    Said.part(console, "do not have access");
     when(console.hasPermission(Permissions.Permission_Admin)).thenReturn(true);
     assertTrue(run(console, "faction", "addguildbank"));
-    verify(console).sendMessage(contains("Usage:"));
+    Said.part(console, "Usage:");
     assertTrue(run(console, "faction", "addguildbank", "missing", "10"));
-    verify(console).sendMessage(contains("guild does not exist"));
+    Said.part(console, "No guild by the id missing");
     assertTrue(run(console, "faction", "addguildbank", "merchants", "NaN"));
-    verify(console, times(2)).sendMessage(contains("Usage:"));
+    Said.parts(2, console, "Usage:");
     assertTrue(run(console, "faction", "addguildbank", "merchants", "10"));
-    verify(console).sendMessage(contains("does not have a bank"));
+    Said.part(console, "does not have a bank");
     Bank bank = mock(Bank.class);
     when(guild.getBank()).thenReturn(bank);
     when(bank.getWealth()).thenReturn(10.0);
     try (MockedStatic<GuildBankGrant> grant = mockStatic(GuildBankGrant.class)) {
       assertTrue(run(console, "faction", "addguildbank", "merchants", "10"));
-      verify(console, times(2)).sendMessage(contains("does not have a bank"));
+      Said.parts(2, console, "does not have a bank");
     }
     try (var treasury = mockStatic(net.tfminecraft.simplefactions.economy.TreasuryActions.class)) {
       treasury.when(() -> net.tfminecraft.simplefactions.economy.TreasuryActions.grant(guild, 10.0)).thenReturn(true);
       assertTrue(run(console, "faction", "addguildbank", "merchants", "10"));
       treasury.verify(() -> net.tfminecraft.simplefactions.economy.TreasuryActions.grant(guild, 10.0));
-      verify(console).sendMessage(contains("New balance:"));
+      Said.part(console, "New balance:");
     }
   }
 
@@ -1928,22 +1917,22 @@ class CommandManagerCoverageTest {
   void guildCapitalIsUnavailableWhenProvincesAreDisabled() {
     Cache.provincesEnabled = false;
     assertTrue(run("guild", "setcapital"));
-    verify(player).sendMessage(Cache.PROVINCES_DISABLED_MESSAGE);
+    Said.refused(player, "Provinces are disabled on this server");
     verify(guild, never()).setCapital(anyInt());
   }
 
   @Test
   void installationMenusAndUnknownIdsPreserveThePendingConfirmation() {
     assertTrue(run("faction", "construct"));
-    verify(player).sendMessage(contains("Usage:"));
+    Said.part(player, "Usage:");
     assertTrue(run("faction", "deconstruct"));
     verify(registered.installationView).installationsView(null, player, faction, true);
     assertTrue(run("faction", "deconstruct", "missing"));
-    verify(player).sendMessage(contains("No installation with id"));
+    Said.part(player, "No installation with id");
     assertTrue(run("faction", "upgrade"));
-    verify(player).sendMessage(contains("upgrade <installation id>"));
+    Said.part(player, "upgrade <installation id>");
     assertTrue(run("faction", "upgrade", "missing"));
-    verify(player, times(2)).sendMessage(contains("No installation with id"));
+    Said.parts(2, player, "No installation with id");
     var construction = mock(InstallationConstruction.class);
     when(construction.getId()).thenReturn("pending");
     when(installations.getPendingConstruction()).thenReturn(construction);
@@ -1968,7 +1957,7 @@ class CommandManagerCoverageTest {
   void factionLeadershipIsRequiredForTerritoryAndAppearanceActions(String command) {
     factions.when(() -> FactionManager.getByLeader("Leader")).thenReturn(null);
     assertTrue(run("faction", command.split(" ")));
-    verify(player).sendMessage(contains("leader"));
+    Said.part(player, "leader");
     verifyNoInteractions(map);
   }
 
@@ -1984,7 +1973,7 @@ class CommandManagerCoverageTest {
       })
   void guildLeadershipIsRequiredForGuildManagement(String command) {
     assertTrue(run("guild", command.split(" ")));
-    verify(player).sendMessage(contains("leader"));
+    Said.part(player, "leader");
     verify(guild, never()).setBank(any());
     verify(guild, never()).setBanner(any());
   }
@@ -1995,7 +1984,7 @@ class CommandManagerCoverageTest {
       rest.when(() -> RestServer.getProvince(player)).thenReturn(7);
       assertFalse(run("faction", "unclaim", "realm", "extra"));
       verifyNoInteractions(map);
-      verify(player).sendMessage(contains("command format"));
+      Said.part(player, "command format");
     }
   }
 
@@ -2003,7 +1992,7 @@ class CommandManagerCoverageTest {
   void settingPowerForAMissingFactionReportsTheId() {
     admin();
     assertFalse(run("faction", "setpower", "missing", "2.5"));
-    verify(player).sendMessage("§cNo faction by the id missing");
+    Said.refused(player, "No faction by the id missing");
   }
 
   @Test
@@ -2014,7 +2003,7 @@ class CommandManagerCoverageTest {
     when(guildCommand.getName()).thenReturn("guild");
     assertTrue(commands.onCommand(stranger, guildCommand, "guild", new String[] {"menu"}));
     assertTrue(commands.onCommand(stranger, guildCommand, "guild", new String[] {"join", "merchants"}));
-    verify(stranger, times(2)).sendMessage(CommandManager.NO_CHARACTER);
+    Said.times(2, stranger, CommandManager.NO_CHARACTER);
     verify(guild, never()).consumeInvite(any());
   }
 
@@ -2031,7 +2020,7 @@ class CommandManagerCoverageTest {
       assertTrue(commands.onCommand(staff, factionCommand, "faction", new String[] {"create", "New_Realm"}));
       assertTrue(created.constructed().isEmpty());
     }
-    verify(staff).sendMessage(CommandManager.NO_CHARACTER);
+    Said.told(staff, CommandManager.NO_CHARACTER);
   }
 
   @ParameterizedTest
@@ -2045,7 +2034,7 @@ class CommandManagerCoverageTest {
       characters.when(() -> Members.resolveOnline(player, "Alice")).thenReturn(alice);
       assertTrue(run(name, "invite", "Alice"));
     }
-    verify(player).sendMessage("§cThat player has not chosen a character yet");
+    Said.refused(player, "That player has not chosen a character yet");
     verify(faction, never()).invite(any());
     verify(guild, never()).invite(any());
   }
@@ -2079,11 +2068,11 @@ class CommandManagerCoverageTest {
   @Test
   void factionInvitationsRequireLeadershipCapacityAndAnUnalignedInvitee() {
     assertTrue(run("faction", "invite", "Lady", "Alice"));
-    verify(player).sendMessage(contains("need to have a faction"));
+    Said.part(player, "need to have a faction");
     member();
     when(faction.getLeader()).thenReturn("Other");
     assertTrue(run("faction", "invite", "Lady", "Alice"));
-    verify(player).sendMessage(contains("Only the leader"));
+    Said.part(player, "Only the leader");
     when(faction.getLeader()).thenReturn("Leader");
     int oldMaximum = Cache.maxMembers;
     try (MockedStatic<Members> characters = mockStatic(Members.class, CALLS_REAL_METHODS)) {
@@ -2093,24 +2082,23 @@ class CommandManagerCoverageTest {
       characters.when(() -> Members.resolveOnline(player, "Lady Alice")).thenReturn(alice);
       when(faction.isMember("Alice")).thenReturn(true);
       assertTrue(run("faction", "invite", "Lady", "Alice"));
-      verify(player).sendMessage(contains("already a member"));
+      Said.part(player, "already a member");
       when(faction.isMember("Alice")).thenReturn(false);
       Faction other = mock(Faction.class);
       factions.when(() -> FactionManager.getByMember("Alice")).thenReturn(other);
       assertTrue(run("faction", "invite", "Lady", "Alice"));
-      verify(player).sendMessage(contains("member of another faction"));
+      Said.part(player, "member of another faction");
       factions.when(() -> FactionManager.getByMember("Alice")).thenReturn(null);
       Cache.maxMembers = 2;
       assertTrue(run("faction", "invite", "Lady", "Alice"));
-      verify(player).sendMessage(contains("maximum amount"));
+      Said.part(player, "maximum amount");
       Cache.maxMembers = 3;
       assertTrue(run("faction", "invite", "Lady", "Alice"));
       verify(faction).invite("Alice");
-      verify(alice).sendMessage(contains("invited you"));
-      ArgumentCaptor<Component> buttons = ArgumentCaptor.forClass(Component.class);
-      verify(alice).sendMessage(buttons.capture());
+      Said.told(alice, "Leader invited you to Realm");
+      Said.told(alice, "[Accept]  [Decline]");
       assertEquals(
-          List.of("/faction join realm", "/faction decline realm"), clickCommands(buttons.getValue()));
+          List.of("/faction join realm", "/faction decline realm"), Said.commands(Said.messages(alice).get(1).component()));
     } finally {
       Cache.maxMembers = oldMaximum;
     }
@@ -2121,51 +2109,50 @@ class CommandManagerCoverageTest {
     guildLeader();
     when(guild.isLeader(player)).thenReturn(false);
     assertTrue(run("guild", "invite", "Lady", "Alice"));
-    verify(player).sendMessage(contains("Only the guild leader"));
+    Said.part(player, "Only the guild leader");
     when(guild.isLeader(player)).thenReturn(true);
     when(guild.isBase()).thenReturn(true);
     assertTrue(run("guild", "invite", "Lady", "Alice"));
-    verify(player).sendMessage(contains("use /faction invite"));
+    Said.part(player, "use /faction invite");
     when(guild.isBase()).thenReturn(false);
     try (MockedStatic<Members> characters = mockStatic(Members.class, CALLS_REAL_METHODS)) {
       assertTrue(run("guild", "invite", "Lady", "Alice"));
       verify(guild, never()).invite(anyString());
       characters.when(() -> Members.resolveOnline(player, "Lady Alice")).thenReturn(player);
       assertTrue(run("guild", "invite", "Lady", "Alice"));
-      verify(player).sendMessage(contains("Cannot invite yourself"));
+      Said.part(player, "Cannot invite yourself");
       Player alice = gui.player("Alice");
       characters.when(() -> Members.resolveOnline(player, "Lady Alice")).thenReturn(alice);
       when(guild.isInvited("Alice")).thenReturn(true);
       assertTrue(run("guild", "invite", "Lady", "Alice"));
-      verify(player).sendMessage(contains("already invited"));
+      Said.part(player, "already invited");
       when(guild.isInvited("Alice")).thenReturn(false);
       when(guild.isMember("Alice")).thenReturn(true);
       assertTrue(run("guild", "invite", "Lady", "Alice"));
-      verify(player).sendMessage(contains("already a member"));
+      Said.part(player, "already a member");
       when(guild.isMember("Alice")).thenReturn(false);
       Guild other = mock(Guild.class);
       Faction foreign = mock(Faction.class);
       when(other.getFaction()).thenReturn(foreign);
       factions.when(() -> FactionManager.getGuildByMember("Alice")).thenReturn(other);
       assertTrue(run("guild", "invite", "Lady", "Alice"));
-      verify(player).sendMessage(contains("in another faction"));
+      Said.part(player, "in another faction");
       when(other.getFaction()).thenReturn(faction);
       assertTrue(run("guild", "invite", "Lady", "Alice"));
-      verify(player).sendMessage(contains("in the same faction"));
+      Said.part(player, "in the same faction");
       when(other.isBase()).thenReturn(true);
       when(other.isLeader("Alice")).thenReturn(true);
       assertTrue(run("guild", "invite", "Lady", "Alice"));
-      verify(player).sendMessage(contains("leader of the faction, cannot invite"));
+      Said.part(player, "leader of the faction, cannot invite");
       when(other.isLeader("Alice")).thenReturn(false);
       assertTrue(run("guild", "invite", "Lady", "Alice"));
       verify(guild).invite("Alice");
-      verify(player).sendMessage("§aInvited Alice");
-      verify(alice).sendMessage("§aLeader invited you to the guild Merchants");
-      ArgumentCaptor<Component> buttons = ArgumentCaptor.forClass(Component.class);
-      verify(alice).sendMessage(buttons.capture());
+      Said.worked(player, "Invited Alice");
+      Said.told(alice, "Leader invited you to the guild Merchants");
+      Said.told(alice, "[Accept]  [Decline]");
       assertEquals(
           List.of("/guild join merchants", "/guild decline merchants"),
-          clickCommands(buttons.getValue()));
+          Said.commands(Said.messages(alice).get(1).component()));
     }
   }
 
@@ -2177,7 +2164,7 @@ class CommandManagerCoverageTest {
     try (MockedStatic<Members> characters = mockStatic(Members.class, CALLS_REAL_METHODS)) {
       characters.when(() -> Members.resolveOnline(player, "Alice")).thenReturn(alice);
       assertTrue(run("guild", "invite", "Alice"));
-      verify(player).sendMessage(contains("closed borders"));
+      Said.part(player, "closed borders");
       verify(guild, never()).invite("Alice");
       when(faction.isLeader("Leader")).thenReturn(true);
       assertTrue(run("guild", "invite", "Alice"));
@@ -2219,19 +2206,19 @@ class CommandManagerCoverageTest {
       leaderless.when(() -> net.tfminecraft.simplefactions.guild.LeaderlessGuilds.handles(anyString(), any()))
           .thenReturn(false);
       assertTrue(run("guild", "forceleader", "merchants", "Ghost"));
-      verify(player).sendMessage("§cNo living member of Realm §cby that name");
+      Said.refused(player, "No living member of Realm by that name");
       assertTrue(run("guild", "forceleader", "merchants", "Nobody"));
-      verify(player, times(2)).sendMessage("§cNo living member of Realm §cby that name");
+      Said.times(2, player, "No living member of Realm by that name");
       factions.when(() -> FactionManager.getGuildByLeader("Alice")).thenReturn(guild);
       assertTrue(run("guild", "forceleader", "merchants", "Alice"));
-      verify(player).sendMessage("§cAlice already leads a guild");
+      Said.refused(player, "Alice already leads a guild");
       factions.when(() -> FactionManager.getGuildByLeader("Alice")).thenReturn(null);
       leaderless.when(() -> net.tfminecraft.simplefactions.guild.LeaderlessGuilds.fill(guild, "Alice")).thenReturn(Reply.finished("Not saved"));
       assertTrue(run("guild", "forceleader", "merchants", "Alice"));
       Said.told(player, "Not saved");
       leaderless.when(() -> net.tfminecraft.simplefactions.guild.LeaderlessGuilds.fill(guild, "Alice")).thenReturn(null);
       assertTrue(run("guild", "forceleader", "merchants", "Alice"));
-      verify(player).sendMessage("§aAlice now leads Merchants");
+      Said.told(player, "Alice now leads Merchants");
     }
   }
 }

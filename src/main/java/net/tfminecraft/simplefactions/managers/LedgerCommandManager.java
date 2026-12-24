@@ -5,6 +5,8 @@ import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
+import net.tfminecraft.simplefactions.messages.Texts;
+
 public final class LedgerCommandManager implements CommandExecutor {
     public final String cmd = "ledger";
     private final InventoryManager inventoryManager;
@@ -19,7 +21,7 @@ public final class LedgerCommandManager implements CommandExecutor {
             return false;
         }
         if (!(sender instanceof Player)) {
-            sender.sendMessage("§cThis command can only be used by players.");
+            Texts.send(sender, "common.players-only");
             return true;
         }
         inventoryManager.playerLedgerView.open((Player) sender);

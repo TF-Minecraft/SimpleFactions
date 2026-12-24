@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import org.junit.jupiter.api.extension.ExtendWith;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import java.util.ArrayList;
@@ -39,6 +40,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 
 /** Real realm/title state with only Paper scheduling and title-file persistence isolated. */
+@ExtendWith(Said.class)
 class TitleManagementCoverageTest {
   private FactionDomainFixture fixture;
   private Faction faction;
@@ -329,7 +331,7 @@ class TitleManagementCoverageTest {
     when(sender.hasPermission("simplefactions.admin")).thenReturn(true);
     clearInvocations(sender);
     assertTrue(TitleAdminCommand.handle(sender, new String[] {"title", "list"}));
-    assertTrue(messages(sender).stream().anyMatch(m -> m.toLowerCase().contains("disabled")));
+    Said.refused(sender, "Provinces are disabled on this server");
     assertTrue(TitleLoader.getTitles().isEmpty());
   }
 
@@ -717,7 +719,7 @@ class TitleManagementCoverageTest {
     assertFalse(
         subject.hasTitle(title), "The admin command must remove the title from its actual holder");
     assertTrue(faction.getTitles().isEmpty());
-    verify(player).sendMessage("§aDestroyed title subject_county §7(subject_county)");
+    Said.told(player, "Destroyed title subject_county (subject_county)");
   }
 
   @Test

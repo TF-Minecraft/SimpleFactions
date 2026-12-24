@@ -9,14 +9,10 @@ import java.util.Locale;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.event.ClickEvent;
-import net.kyori.adventure.text.event.HoverEvent;
-import net.kyori.adventure.text.format.NamedTextColor;
-import net.kyori.adventure.text.format.TextDecoration;
-import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.tfminecraft.simplefactions.guild.Guild;
 import net.tfminecraft.simplefactions.objects.Faction;
+import net.tfminecraft.simplefactions.messages.Texts;
+import net.tfminecraft.simplefactions.messages.Reply;
 
 /**
  * Faction and guild invites: Accept/Decline chat buttons, {@code join [id]} and {@code decline <id>}.
@@ -39,7 +35,7 @@ public final class InviteCommands {
 	public static boolean handle(Player p, String command, String[] args) {
 		boolean guild = command.equalsIgnoreCase(GUILD);
 		if (Members.key(p) == null) {
-			p.sendMessage(CommandManager.NO_CHARACTER);
+			CommandManager.NO_CHARACTER.send(p);
 			return true;
 		}
 		if (args[0].equalsIgnoreCase("decline")) {
@@ -61,29 +57,13 @@ public final class InviteCommands {
 	}
 
 	/** The Accept/Decline line sent under an invite. */
-	public static Component buttons(String command, String id, String name) {
-		return Component.text()
-				.append(button("[Accept]", NamedTextColor.GREEN, "/" + command + " join " + id,
-						Component.text("Join ").append(legacy(name))))
-				.append(Component.text("  "))
-				.append(button("[Decline]", NamedTextColor.RED, "/" + command + " decline " + id,
-						Component.text("Turn down this invite")))
-				.build();
-	}
-
-	private static Component button(String label, NamedTextColor colour, String command, Component hover) {
-		return Component.text(label, colour, TextDecoration.BOLD)
-				.clickEvent(ClickEvent.runCommand(command))
-				.hoverEvent(HoverEvent.showText(hover));
-	}
-
-	private static Component legacy(String text) {
-		return LegacyComponentSerializer.legacySection().deserialize(text == null ? "" : text);
+	public static Reply buttons(String command, String id) {
+		return Reply.of(command.equals(GUILD) ? "invite.guild.buttons" : "invite.faction.buttons", "id", id);
 	}
 
 	private static void joinOnlyInvite(Player p, String command, List<String> ids, List<String> names) {
 		if (ids.isEmpty()) {
-			p.sendMessage("§cYou have no " + command + " invites");
+			Texts.send(p, command.equals(GUILD) ? "invite.guild.none" : "invite.faction.none");
 			return;
 		}
 		if (ids.size() == 1) {
@@ -91,9 +71,9 @@ public final class InviteCommands {
 			else joinFaction(p, ids.get(0));
 			return;
 		}
-		p.sendMessage("§aYou have " + ids.size() + " " + command + " invites:");
+		Texts.send(p, command.equals(GUILD) ? "invite.guild.several" : "invite.faction.several", "count", ids.size());
 		for (int i = 0; i < ids.size(); i++) {
-			p.sendMessage(legacy(names.get(i)).append(Component.text(" ")).append(buttons(command, ids.get(i), names.get(i))));
+			Texts.send(p, "invite.line", "name", Texts.name(names.get(i)), "buttons", buttons(command, ids.get(i)));
 		}
 	}
 
@@ -126,91 +106,93 @@ public final class InviteCommands {
 
 	private static void joinGuild(Player p, String id) {
 		if (FactionManager.getGuildByLeader(Members.key(p)) != null) {
-			p.sendMessage("§cYou are the leader of a guild");
+			Texts.send(p, "invite.guild.you-lead-one");
 			return;
 		}
 		if (!FactionManager.canJoinGuild(p)) {
-			p.sendMessage("§cYou are already in a guild");
+			Texts.send(p, "guild.already-in-one");
 			return;
 		}
 		Guild g = FactionManager.getGuildByString(id);
 		if (g == null) {
-			p.sendMessage("§cNo guild by the id " + id);
+			Texts.send(p, "guild.unknown-id", "id", id);
 			return;
 		}
 		Guild previous = FactionManager.getGuildByMember(Members.key(p));
 		// An invite sent while they had no faction must not move them out of one they joined since.
 		if (previous != null && previous.getFaction() != g.getFaction()) {
-			p.sendMessage("§cYou belong to " + previous.getFaction().getName() + "§c. Use §e/faction leave §cfirst.");
+			Texts.send(p, "invite.guild.leave-first", "faction", Texts.name(previous.getFaction().getName()));
 			return;
 		}
 		if (!g.consumeInvite(Members.key(p))) {
-			p.sendMessage("§cYou need to be invited to this guild by the leader first!");
+			Texts.send(p, "invite.guild.not-invited");
 			return;
 		}
 		if (previous != null) {
 			previous.kick(Members.key(p));
 		}
 		g.addMember(Members.key(p));
-		p.sendMessage("§aJoined " + g.getName());
+		Texts.send(p, "guild.joined-yours", "guild", Texts.name(g.getName()));
 		g.getFaction().updatePrestige();
-		tellOthers(g.getFaction(), p, "§a" + Members.name(p) + " joined the guild " + g.getName() + "§a!");
+		tellOthers(g.getFaction(), p,
+				Reply.of("guild.joined", "player", Members.name(p), "guild", Texts.name(g.getName())));
 	}
 
 	private static void joinFaction(Player p, String id) {
 		if (FactionManager.getByMember(Members.key(p)) != null) {
-			p.sendMessage("§cAlready in a faction, leave your current faction first!");
+			Texts.send(p, "invite.faction.leave-first");
 			return;
 		}
 		Faction f = FactionManager.getByString(id);
 		if (f == null) {
-			p.sendMessage("§cNo faction with that name exists");
+			Texts.send(p, "invite.faction.unknown");
 			return;
 		}
 		if (net.tfminecraft.simplefactions.guild.HeldRealms.isHeld(f)) {
-			p.sendMessage("§c" + f.getName() + " §chas no living members, so nobody can join it.");
+			Texts.send(p, "invite.faction.no-living-members", "faction", Texts.name(f.getName()));
 			return;
 		}
 		if (!f.consumeInvite(Members.key(p))) {
-			p.sendMessage("§cYou need to be invited to this faction by the leader first!");
+			Texts.send(p, "invite.faction.not-invited");
 			return;
 		}
 		f.addMember(Members.key(p));
-		p.sendMessage("§aJoined " + f.getName());
+		Texts.send(p, "faction.joined-yours", "faction", Texts.name(f.getName()));
 		f.updatePrestige();
-		tellOthers(f, p, "§a" + Members.name(p) + " joined the faction!");
+		tellOthers(f, p, Reply.of("faction.joined", "player", Members.name(p)));
 	}
 
 	private static void declineGuild(Player p, String id) {
 		Guild g = FactionManager.getGuildByString(id);
 		if (g != null && net.tfminecraft.simplefactions.guild.LeaderlessGuilds.decline(p, g)) return;
 		if (g == null || !g.consumeInvite(Members.key(p))) {
-			p.sendMessage("§cYou have no invite from that guild");
+			Texts.send(p, "invite.guild.none-from-it");
 			return;
 		}
-		p.sendMessage("§aDeclined the invite to " + g.getName());
-		tellLeader(g.getLeader(), "§c" + Members.name(p) + " declined your invite to " + g.getName());
+		Texts.send(p, "invite.declined-yours", "name", Texts.name(g.getName()));
+		tellLeader(g.getLeader(), p, g.getName());
 	}
 
 	private static void declineFaction(Player p, String id) {
 		Faction f = FactionManager.getByString(id);
 		if (f == null || !f.consumeInvite(Members.key(p))) {
-			p.sendMessage("§cYou have no invite from that faction");
+			Texts.send(p, "invite.faction.none-from-it");
 			return;
 		}
-		p.sendMessage("§aDeclined the invite to " + f.getName());
-		tellLeader(f.getLeader(), "§c" + Members.name(p) + " declined your invite to " + f.getName());
+		Texts.send(p, "invite.declined-yours", "name", Texts.name(f.getName()));
+		tellLeader(f.getLeader(), p, f.getName());
 	}
 
-	private static void tellOthers(Faction f, Player joiner, String message) {
+	private static void tellOthers(Faction f, Player joiner, Reply message) {
 		for (Player pl : Bukkit.getOnlinePlayers()) {
 			if (!pl.equals(joiner) && f.getMembers().contains(Members.key(pl))) {
-				pl.sendMessage(message);
+				message.send(pl);
 			}
 		}
 	}
 
-	private static void tellLeader(String leader, String message) {
-		Members.online(leader).ifPresent(online -> online.sendMessage(message));
+	private static void tellLeader(String leader, Player decliner, String name) {
+		Members.online(leader).ifPresent(online ->
+				Texts.send(online, "invite.declined", "player", Members.name(decliner), "name", Texts.name(name)));
 	}
 }

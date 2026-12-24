@@ -6,9 +6,10 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import net.tfminecraft.simplefactions.testsupport.Said;
+import org.junit.jupiter.api.extension.ExtendWith;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -30,6 +31,7 @@ import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.testsupport.FactionDomainFixture;
 import net.tfminecraft.simplefactions.testsupport.TestTreasuries;
 
+@ExtendWith(Said.class)
 class DisbandLeftoverBankTest {
     private FactionDomainFixture fixture;
     private TestCharacters characters;
@@ -87,8 +89,9 @@ class DisbandLeftoverBankTest {
         BankManager.banks.add(smiths.getBank());
 
         assertTrue(run(guildLeaderPlayer, "guild", "delete", "smiths"));
-        verify(guildLeaderPlayer).sendMessage(contains("125.50d"));
-        verify(guildLeaderPlayer).sendMessage(contains("/guild delete smiths confirm"));
+        assertEquals(java.util.List.of("Warning: " + Said.plain(smiths.getName())
+                + " still has 125.50d in its bank! Disbanding will permanently forfeit this balance.",
+                "Run /guild delete smiths confirm to disband anyway."), Said.all(guildLeaderPlayer));
         assertNotNull(realm.getGuildHandler().getGuild("smiths"));
         assertEquals(125.50, smiths.getBank().getWealth(), 1e-9);
 
@@ -104,7 +107,7 @@ class DisbandLeftoverBankTest {
         TestTreasuries.set(smiths.getBank(), 10.0);
 
         assertTrue(run(guildLeaderPlayer, "guild", "delete", "smiths", "yes"));
-        verify(guildLeaderPlayer).sendMessage(contains("/guild delete <guild id> [confirm]"));
+        Said.part(guildLeaderPlayer, "/guild delete <guild id> [confirm]");
         assertNotNull(realm.getGuildHandler().getGuild("smiths"));
         assertEquals(10.0, smiths.getBank().getWealth(), 1e-9);
     }
@@ -117,8 +120,9 @@ class DisbandLeftoverBankTest {
         BankManager.banks.add(smiths.getBank());
 
         assertTrue(run(rulerPlayer, "faction", "delete", "realm"));
-        verify(rulerPlayer).sendMessage(contains("251.00d"));
-        verify(rulerPlayer).sendMessage(contains("/faction delete realm confirm"));
+        assertEquals(java.util.List.of("Warning: " + Said.plain(realm.getName())
+                + " still has 251.00d in its banks! Disbanding will permanently forfeit this balance.",
+                "Run /faction delete realm confirm to disband anyway."), Said.all(rulerPlayer));
         assertNotNull(FactionManager.getByString("realm"));
         assertEquals(200.25, realm.getBank().getWealth(), 1e-9);
         assertEquals(50.75, smiths.getBank().getWealth(), 1e-9);
@@ -169,14 +173,14 @@ class DisbandLeftoverBankTest {
 
         // Invalid 3rd arg on faction delete.
         assertTrue(run(rulerPlayer, "faction", "delete", "realm", "nope"));
-        verify(rulerPlayer).sendMessage(contains("/faction delete <faction id> [confirm]"));
+        Said.part(rulerPlayer, "/faction delete <faction id> [confirm]");
 
         // Burn guards: empty map, non-positive entries, economy offline.
         assertTrue(net.tfminecraft.simplefactions.economy.TreasuryActions.burn(rulerPlayer, "empty", java.util.Map.of()));
         assertTrue(net.tfminecraft.simplefactions.economy.TreasuryActions.burn(rulerPlayer, "zero", java.util.Map.of(smiths, 0.0)));
         net.tfminecraft.simplefactions.economy.EconomyRuntime.failClosed(new RuntimeException("test"));
         assertTrue(run(rulerPlayer, "faction", "delete", "realm", "confirm"));
-        verify(rulerPlayer).sendMessage(contains("treasury is not ready"));
+        Said.part(rulerPlayer, "treasury is not ready");
         assertTrue(run(guildLeaderPlayer, "guild", "delete", "smiths", "confirm"));
         assertNotNull(FactionManager.getByString("realm"));
 

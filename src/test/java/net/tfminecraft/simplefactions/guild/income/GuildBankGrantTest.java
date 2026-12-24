@@ -9,6 +9,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import net.tfminecraft.simplefactions.testsupport.Said;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.bukkit.command.Command;
 import org.bukkit.command.CommandSender;
 import org.junit.jupiter.api.AfterEach;
@@ -21,6 +23,7 @@ import net.tfminecraft.simplefactions.managers.CommandManager;
 import net.tfminecraft.simplefactions.managers.FactionManager;
 import net.tfminecraft.simplefactions.objects.Bank;
 
+@ExtendWith(Said.class)
 class GuildBankGrantTest {
 
     private net.tfminecraft.simplefactions.testsupport.FactionDomainFixture fixture;
@@ -71,7 +74,7 @@ class GuildBankGrantTest {
                     new String[] {"addguildbank", "missing", "25"}));
         }
 
-        verify(sender).sendMessage("§a[SimpleFactions]§c Error! guild does not exist!");
+        Said.refused(sender, "No guild by the id missing");
         assertEquals(100.0, bank.getWealth(), 1e-9);
     }
 
@@ -88,7 +91,7 @@ class GuildBankGrantTest {
             factions.verify(() -> FactionManager.getGuildByString("guild"), never());
         }
 
-        verify(sender).sendMessage("§a[SimpleFactions]§c You do not have access to this command");
+        Said.refused(sender, "You do not have access to this command");
         assertEquals(100.0, bank.getWealth(), 1e-9);
     }
 }

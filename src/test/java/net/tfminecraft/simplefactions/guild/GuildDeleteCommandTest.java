@@ -14,6 +14,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import org.junit.jupiter.api.extension.ExtendWith;
 import java.util.ArrayList;
 import java.util.List;
 import net.tfminecraft.simplefactions.SimpleFactions;
@@ -36,6 +37,7 @@ import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.MockedStatic;
 
+@ExtendWith(Said.class)
 class GuildDeleteCommandTest {
   @ParameterizedTest
   @EnumSource(FinancialBlock.class)
@@ -45,7 +47,7 @@ class GuildDeleteCommandTest {
 
       assertTrue(fixture.run("delete", "smiths"));
 
-      verify(fixture.player).sendMessage(block.message);
+      Said.told(fixture.player, block.message);
       fixture.assertUntouched();
     }
   }
@@ -67,7 +69,7 @@ class GuildDeleteCommandTest {
         upkeep.when(() -> net.tfminecraft.simplefactions.vehicles.upkeep.UpkeepGuildChanges.holdsVehicles(fixture.guild))
             .thenReturn(true);
         assertTrue(fixture.run("delete", "smiths"));
-        verify(fixture.player).sendMessage(org.mockito.ArgumentMatchers.contains("still keeps upkeep-only vehicles"));
+        Said.part(fixture.player, "still keeps upkeep-only vehicles");
         fixture.assertUntouched();
         upkeep.verify(
             () -> net.tfminecraft.simplefactions.vehicles.upkeep.UpkeepGuildChanges.disbanded(fixture.guild), never());
@@ -121,7 +123,7 @@ class GuildDeleteCommandTest {
 
       assertTrue(fixture.run("delete", "smiths"));
 
-      verify(fixture.player).sendMessage("§cYou cannot delete the base guild of a faction");
+      Said.refused(fixture.player, "You cannot delete the base guild of a faction");
       fixture.assertUntouched();
     }
   }
@@ -132,7 +134,7 @@ class GuildDeleteCommandTest {
     try (Fixture fixture = new Fixture(name, false)) {
       assertTrue(fixture.run("delete", "smiths"));
 
-      verify(fixture.player).sendMessage("§cYou are not the leader of this guild");
+      Said.refused(fixture.player, "You are not the leader of this guild");
       fixture.assertUntouched();
     }
   }
@@ -142,7 +144,7 @@ class GuildDeleteCommandTest {
     try (Fixture fixture = new Fixture("Leader", false)) {
       assertTrue(fixture.run("delete", "missing"));
 
-      verify(fixture.player).sendMessage("§cNo guild by the id missing");
+      Said.refused(fixture.player, "No guild by the id missing");
       fixture.assertUntouched();
     }
   }
@@ -156,7 +158,7 @@ class GuildDeleteCommandTest {
 
       assertTrue(fixture.run("join", "missing"));
 
-      verify(fixture.player).sendMessage("§cNo guild by the id missing");
+      Said.refused(fixture.player, "No guild by the id missing");
       verifyNoInteractions(previous);
       fixture.assertUntouched();
     }
@@ -178,8 +180,8 @@ class GuildDeleteCommandTest {
       verify(fixture.guild).consumeInvite("Joiner");
       assertEquals(List.of("Leader", "Member", "Offline", "Joiner"), fixture.members);
       verify(fixture.faction).updatePrestige();
-      verify(fixture.player).sendMessage("§aJoined Smiths");
-      verify(fixture.member).sendMessage("§aJoiner joined the guild Smiths§a!");
+      Said.worked(fixture.player, "Joined Smiths");
+      Said.told(fixture.member, "Joiner joined the guild Smiths!");
       assertSame(fixture.guild, fixture.guilds.getGuild("smiths"));
       verifyNoInteractions(fixture.provinces);
     }
@@ -198,7 +200,7 @@ class GuildDeleteCommandTest {
 
       assertTrue(fixture.run("join", "smiths"));
 
-      verify(fixture.player).sendMessage("§cYou belong to Other§c. Use §e/faction leave §cfirst.");
+      Said.refused(fixture.player, "You belong to Other. Use /faction leave first.");
       verify(previous, never()).kick("Joiner");
       verify(fixture.guild, never()).consumeInvite("Joiner");
       fixture.assertUntouched();
@@ -304,11 +306,11 @@ class GuildDeleteCommandTest {
       assertNull(guilds.getGuild("smiths"));
       assertEquals(List.of("Leader", "Member", "Offline"), returnedMembers);
       verify(provinces, atLeastOnce()).revalidateClaims();
-      verify(member).sendMessage("§cYour guild has been deleted!");
-      verify(member).sendMessage("§aJoined Realm");
-      verify(leader, never()).sendMessage(anyString());
+      Said.told(member, "Your guild has been deleted!");
+      Said.worked(member, "Joined Realm");
       Said.nothing(leader);
-      verify(player).sendMessage("§cGuild Smiths §cdeleted!");
+      Said.nothing(leader);
+      Said.told(player, "Guild Smiths deleted!");
     }
 
     @Override

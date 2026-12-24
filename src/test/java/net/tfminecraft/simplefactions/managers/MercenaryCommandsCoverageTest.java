@@ -4,12 +4,14 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import org.junit.jupiter.api.extension.ExtendWith;
 import java.lang.reflect.Field;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.tfminecraft.simplefactions.Cache;
 import net.tfminecraft.simplefactions.army.Regiment;
 import net.tfminecraft.simplefactions.database.MercenaryCompanyData;
@@ -59,6 +61,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 
+@ExtendWith(Said.class)
 class MercenaryCommandsCoverageTest {
   private FactionDomainFixture fixture;
   private Guild guild;
@@ -203,7 +206,7 @@ class MercenaryCommandsCoverageTest {
     verifyNoInteractions(console);
     when(command.getName()).thenReturn("company");
     assertTrue(commands.onCommand(console, command, "company", new String[0]));
-    verify(console).sendMessage(contains("only be used by players"));
+    Said.part(console, "only be used by players");
     assertEquals(1, company.getSlots());
     assertTrue(company.getContractHandler().getAll().isEmpty());
   }
@@ -212,9 +215,9 @@ class MercenaryCommandsCoverageTest {
   @ValueSource(strings = {"", "unknown"})
   void unknownOrEmptySubcommandListsTheSupportedActions(String subcommand) {
     run(captain, subcommand.isEmpty() ? new String[0] : new String[] {subcommand});
-    verify(captain).sendMessage(contains("/company found <name>"));
-    verify(captain).sendMessage(contains("/company draft"));
-    verify(captain).sendMessage(contains("/mercenaries hire <company>"));
+    Said.part(captain, "/company found <name>");
+    Said.part(captain, "/company draft");
+    Said.part(captain, "/mercenaries hire <company>");
     assertEquals(1000, guild.getBank().getWealth());
   }
 
@@ -222,7 +225,7 @@ class MercenaryCommandsCoverageTest {
   @ValueSource(strings = {"found", "invite", "kick", "offer"})
   void missingRequiredArgumentsDoNotMutateCompanyState(String subcommand) {
     run(captain, subcommand);
-    verify(captain).sendMessage(contains("Usage: /company " + subcommand));
+    Said.part(captain, "Usage: /company " + subcommand);
     assertEquals(List.of("Captain"), company.getEnlisted());
     assertTrue(company.getContractHandler().getAll().isEmpty());
   }
@@ -322,8 +325,8 @@ class MercenaryCommandsCoverageTest {
     verify(fixture.inventory).contractListView(member, guild);
     run(member, "draft");
     run(member, "offer", "hirer");
-    verify(member).sendMessage(contains("Only a company leader may draft"));
-    verify(member).sendMessage(contains("Only a company leader may offer"));
+    Said.part(member, "Only the company leader may draft");
+    Said.part(member, "Only the company leader may publish");
     assertTrue(company.getContractHandler().getAll().isEmpty());
   }
 
@@ -455,9 +458,9 @@ class MercenaryCommandsCoverageTest {
     try (MockedStatic<StaffJoins> joins = mockStatic(StaffJoins.class)) {
       joins.when(() -> StaffJoins.company(company, "Big Bob")).thenReturn(Reply.finished("enlisted"));
       run(captain, "admin", "add", guild.getId());
-      verify(captain).sendMessage("§cUsage: §e/company admin add <company> <character>");
+      Said.told(captain, "Usage: /company admin add <company> <character>");
       run(captain, "admin", "add", "missing", "Bob");
-      verify(captain).sendMessage("§cNo company by that name.");
+      Said.refused(captain, "No company by that name.");
       run(captain, "admin", "ADD", guild.getId(), "Big", "Bob");
       Said.told(captain, "enlisted");
     }
@@ -469,15 +472,20 @@ class MercenaryCommandsCoverageTest {
     run(customer);
     verify(fixture.inventory).mercenaryMarketList(customer);
     run(customer, "list");
-    verify(customer).sendMessage(contains("Companies for hire"));
-    verify(customer).sendMessage(contains("Hired Blades"));
+    Said.part(customer, "Companies for hire");
+    Said.part(customer, "Hired Blades");
+    // The rating keeps the shade of its score.
+    String rating = company.getReputationString();
+    assertTrue(Said.messages(customer).stream().anyMatch(line ->
+        LegacyComponentSerializer.legacySection().toBuilder().hexColors().useUnusualXRepeatedCharacterHexFormat()
+            .build().serialize(line.component()).contains(rating)));
     run(customer, "hire", "Hired", "Blades");
     Said.part(customer, "You may hire Hired Blades");
     run(customer, "hire", "Missing");
-    verify(customer).sendMessage(contains("No company by that name is for hire"));
+    Said.part(customer, "No company by that name is for hire");
     guild.setCompany(null);
     run(customer, "list");
-    verify(customer).sendMessage(contains("No mercenary companies are for hire"));
+    Said.part(customer, "No mercenary companies are for hire");
   }
 
   @ParameterizedTest
