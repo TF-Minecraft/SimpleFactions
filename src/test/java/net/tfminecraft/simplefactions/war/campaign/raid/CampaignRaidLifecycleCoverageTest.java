@@ -487,6 +487,10 @@ public class CampaignRaidLifecycleCoverageTest {
     rig.defender.addMember("Reserved");
     Warband existing = new Warband("lifecycle_existing", reserved);
     WarbandManager.addWarband(existing);
+    Battle other = net.tfminecraft.simplefactions.war.battle.engine.core.BattleFactory.createBlank(
+        net.tfminecraft.simplefactions.war.battle.enums.BattleType.FIELD, "Other");
+    other.getSides().get(0).addBand(existing);
+    BattleManager.addBattle(other);
     var listener = new CampaignRaidWarbandService.Listener();
     listener.onSessionStart(
             new net.tfminecraft.tlibs.character.CharacterSessionStartEvent(

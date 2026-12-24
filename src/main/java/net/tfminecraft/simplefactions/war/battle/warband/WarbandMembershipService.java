@@ -18,6 +18,7 @@ import net.tfminecraft.simplefactions.war.battle.campaign.warband.CampaignWarban
 import net.tfminecraft.simplefactions.war.battle.engine.core.Battle;
 import net.tfminecraft.simplefactions.war.battle.engine.core.BattleManager;
 import net.tfminecraft.simplefactions.war.battle.engine.core.BattleSide;
+import net.tfminecraft.simplefactions.war.battle.persistence.BattlePersistenceService;
 import net.tfminecraft.tlibs.character.CharacterRef;
 import net.tfminecraft.tlibs.character.CharacterSession;
 
@@ -70,6 +71,11 @@ public class WarbandMembershipService {
 			pendingRejoin.put(playerId, new WarbandRejoinState(warband.getId(), faction, character));
 		}
 		warband.removeMember(playerId);
+		// Without a leader nobody could invite, open or delete the warband any more.
+		if (playerId.equals(warband.getLeaderId()) && warband.getRealMemberCount() > 0
+				&& BattlePersistenceService.isIdleManualWarband(warband)) {
+			warband.setLeaderId(warband.getOldestRealMemberId(null));
+		}
 	}
 
 	/** The outgoing session is already noncurrent when its end event fires. */

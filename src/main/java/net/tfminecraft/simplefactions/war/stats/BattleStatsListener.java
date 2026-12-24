@@ -24,6 +24,7 @@ import net.tfminecraft.simplefactions.war.battle.engine.core.Battle;
 import net.tfminecraft.simplefactions.war.battle.engine.core.BattleManager;
 import net.tfminecraft.simplefactions.war.battle.engine.core.BattleSide;
 import net.tfminecraft.simplefactions.war.battle.events.BattleEndedEvent;
+import net.tfminecraft.simplefactions.war.battle.persistence.BattlePersistenceService;
 import net.tfminecraft.simplefactions.war.battle.warband.Warband;
 import net.tfminecraft.tlibs.character.CharacterRef;
 import net.tfminecraft.tlibs.character.CharacterSessionEndEvent;
@@ -180,6 +181,7 @@ public final class BattleStatsListener implements Listener {
 		FighterStats dead = stats.fighter(victim, place.side());
 		if (dead == null) return;
 		dead.deaths++;
+		saveRaid(place.battle());
 		List<FighterStats> hitters = stats.takeHitters(victim.getUniqueId(), System.currentTimeMillis());
 		Player killer = victim.getKiller();
 		BattleSide killerSide = killer == null || killer == victim ? null : sideOf(place.battle(), killer);
@@ -286,6 +288,13 @@ public final class BattleStatsListener implements Listener {
 		}
 	}
 
+	/** Whoever dies or leaves is out of a campaign raid, and a crash must not put them back in. */
+	private static void saveRaid(Battle battle) {
+		if (battle.isCampaignRaid()) {
+			BattlePersistenceService.persistBattle(battle);
+		}
+	}
+
 	private static void logout(Player player, CharacterRef character) {
 		UUID owner = player.getUniqueId();
 		for (Battle battle : BattleManager.get()) {
@@ -297,6 +306,7 @@ public final class BattleStatsListener implements Listener {
 					if (band.getMemberCharacter(owner).filter(character::equals).isPresent()) {
 						FighterStats fighter = battle.stats().fighter(Members.key(character), player, side);
 						if (fighter != null) fighter.logouts++;
+						saveRaid(battle);
 						return;
 					}
 				}

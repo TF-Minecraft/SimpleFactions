@@ -31,6 +31,9 @@ import net.tfminecraft.simplefactions.Cache;
 import net.tfminecraft.simplefactions.managers.FactionManager;
 import net.tfminecraft.simplefactions.managers.WarManager;
 import net.tfminecraft.simplefactions.objects.Faction;
+import net.tfminecraft.simplefactions.war.battle.engine.core.Battle;
+import net.tfminecraft.simplefactions.war.battle.engine.core.BattleManager;
+import net.tfminecraft.simplefactions.war.battle.engine.core.BattleSide;
 import net.tfminecraft.simplefactions.war.battle.template.BattleTemplate;
 import net.tfminecraft.simplefactions.war.battle.warband.Warband;
 import net.tfminecraft.simplefactions.war.battle.warband.WarbandManager;
@@ -105,6 +108,7 @@ class CampaignRaidWarbandServiceTest {
 		FactionManager.factions.remove(attacker);
 		FactionManager.factions.remove(defender);
 		WarManager.get().clear();
+		BattleManager.resetForTests();
 		WarbandManager.resetForTests();
 		CampaignRaidMusterScheduler.resetForTests();
 	}
@@ -214,11 +218,16 @@ class CampaignRaidWarbandServiceTest {
 	}
 
 	@Test
-	void enrollOnlineDefenders_skipsPlayersAlreadyInWarband() {
+	void enrollOnlineDefenders_skipsPlayersInAWarbandThatHasABattle() {
 		when(defender.getMembers()).thenReturn(List.of("Carol", "Dave"));
 
 		Warband other = Warband.createWithMemberIds("other_band", CAROL_ID, true);
 		WarbandManager.addWarband(other);
+		BattleSide side = mock(BattleSide.class);
+		when(side.getBands()).thenReturn(List.of(other));
+		Battle battle = mock(Battle.class);
+		when(battle.getSides()).thenReturn(List.of(side));
+		BattleManager.addBattle(battle);
 
 		Player carol = mock(Player.class);
 		when(carol.getUniqueId()).thenReturn(CAROL_ID);
@@ -234,6 +243,31 @@ class CampaignRaidWarbandServiceTest {
 
 		Warband def = CampaignRaidWarbandService.getDefenderWarband(raid);
 		assertFalse(def.hasMember(CAROL_ID));
+	}
+
+	@Test
+	void enrollOnlineDefenders_takesDefendersOutOfAWarbandInNoBattle() {
+		when(defender.getMembers()).thenReturn(List.of("Carol", "Dave"));
+
+		Warband other = Warband.createWithMemberIds("other_band", CAROL_ID, true, BOB_ID);
+		WarbandManager.addWarband(other);
+
+		Player carol = mock(Player.class);
+		when(carol.getUniqueId()).thenReturn(CAROL_ID);
+		when(carol.getName()).thenReturn("Carol");
+		when(carol.isOnline()).thenReturn(true);
+
+		try (MockedStatic<Bukkit> bukkit = mockStatic(Bukkit.class)) {
+			bukkit.when(() -> Bukkit.getPlayerExact("Carol")).thenReturn(carol);
+			bukkit.when(() -> Bukkit.getPlayerExact("Dave")).thenReturn(null);
+
+			CampaignRaidWarbandService.enrollOnlineDefenders(war, raid);
+		}
+
+		Warband def = CampaignRaidWarbandService.getDefenderWarband(raid);
+		assertTrue(def.hasMember(CAROL_ID));
+		assertFalse(other.hasMember(CAROL_ID));
+		assertEquals(BOB_ID, other.getLeaderId());
 	}
 
 	@Test

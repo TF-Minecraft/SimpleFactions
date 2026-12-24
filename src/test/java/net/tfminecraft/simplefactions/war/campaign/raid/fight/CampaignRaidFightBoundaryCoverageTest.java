@@ -3,7 +3,10 @@ package net.tfminecraft.simplefactions.war.campaign.raid.fight;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import net.tfminecraft.simplefactions.Cache;
 import net.tfminecraft.simplefactions.testsupport.Said;
+import net.tfminecraft.simplefactions.database.BattleData;
+import net.tfminecraft.simplefactions.database.JsonUtil;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -14,6 +17,8 @@ import net.tfminecraft.simplefactions.war.battle.engine.raid.RaidAttackerElimina
 import net.tfminecraft.simplefactions.war.battle.enums.BattleEndReason;
 import net.tfminecraft.simplefactions.war.battle.enums.BattleType;
 import net.tfminecraft.simplefactions.war.battle.events.BattleEndedEvent;
+import net.tfminecraft.simplefactions.war.battle.persistence.BattleMapper;
+import net.tfminecraft.simplefactions.war.battle.template.BattleTemplate;
 import net.tfminecraft.simplefactions.war.campaign.raid.*;
 import net.tfminecraft.simplefactions.war.campaign.raid.CampaignRaidLifecycleCoverageTest.Fixture;
 import net.tfminecraft.simplefactions.war.campaign.raid.CampaignRaidResults.*;
@@ -297,5 +302,120 @@ class CampaignRaidFightBoundaryCoverageTest {
   private BattleEndedEvent event(String id, Integer warId, boolean raid) {
     return new BattleEndedEvent(
         id, BattleType.RAID, warId, null, Map.of(), Set.of(), BattleEndReason.TIMER, raid, false);
+  }
+
+  private Battle fightBattle() {
+    return BattleManager.getByString(fight().getBattleId());
+  }
+
+  /** The battle as it comes back from its file, with nobody online yet. */
+  private Battle afterRestart(Battle running) {
+    var file = JsonUtil.GSON.toJson(BattleMapper.toData(running));
+    Battle loaded = BattleMapper.fromData(JsonUtil.GSON.fromJson(file, BattleData.class));
+    for (var side : running.getSides()) {
+      side.getBands().forEach(loaded.getSideById(side.getId())::addBand);
+    }
+    BattleManager.get().clear();
+    BattleManager.addBattle(loaded);
+    RaidAttackerEliminationService.resetForTests();
+    rig.domain.online.clear();
+    CampaignRaidResumeService.resumeAll();
+    return loaded;
+  }
+
+  private static void graceIsOver(Battle battle) {
+    RaidAttackerEliminationService.resume(
+        battle, java.time.Instant.now().minusSeconds(Cache.battleEmptySideGraceSeconds + 1L));
+  }
+
+  @Test
+  void raidersAtTheirStartPointAreStillInTheRaid() {
+    Battle battle = fightBattle();
+    var attacker = battle.getSideById(BattleTemplate.ATTACKER_SIDE);
+    assertNotNull(attacker.getJail());
+    when(rig.alice.getLocation()).thenReturn(attacker.getJail().clone());
+    when(rig.alice.getWorld()).thenReturn(attacker.getJail().getWorld());
+    battle.tick();
+    assertTrue(battle.hasStarted());
+    assertEquals(1, RaidAttackerEliminationService.countActiveAttackers(battle));
+
+    // The jail of a staff raid is set by staff, and standing in it still counts as out.
+    battle.setCampaignRaid(false);
+    assertTrue(RaidAttackerEliminationService.isAttackerSideEliminated(battle));
+    assertEquals(0, RaidAttackerEliminationService.countActiveAttackers(battle));
+    battle.setCampaignRaid(true);
+
+    RaidAttackerEliminationService.markOut(battle, rig.alice.getUniqueId());
+    battle.tick();
+    assertFalse(battle.hasStarted());
+  }
+
+  @Test
+  void theRaidEndsWhenTheLastRaiderLeavesTheRoster() {
+    Battle battle = fightBattle();
+    battle.getSideById(BattleTemplate.ATTACKER_SIDE).getBands().getFirst()
+        .removeMember(rig.alice.getUniqueId());
+    battle.tick();
+    assertFalse(battle.hasStarted());
+  }
+
+  @Test
+  void aRaidNobodyJoinedStillRunsUntilItsTimeIsUp() {
+    CampaignRaid raid = muster();
+    rig.time(raid.getMusterEndsAt());
+    CampaignRaidLaunchService.startFight(rig.war, rig.now());
+    Battle battle = BattleManager.getByString(raid.getBattleId());
+    battle.tick();
+    assertTrue(battle.hasStarted());
+    battle.setStats(null);
+    battle.tick();
+    assertTrue(battle.hasStarted());
+  }
+
+  @Test
+  void raidersMayComeBackAfterARestart() {
+    Battle battle = afterRestart(fightBattle());
+    battle.tick();
+    assertTrue(battle.hasStarted());
+    assertEquals(1, RaidAttackerEliminationService.countActiveAttackers(battle));
+
+    rig.domain.online.put("Alice", rig.alice);
+    graceIsOver(battle);
+    battle.tick();
+    assertTrue(battle.hasStarted());
+    assertEquals(1, RaidAttackerEliminationService.countActiveAttackers(battle));
+  }
+
+  @Test
+  void raidersWhoDoNotComeBackAfterARestartAreOut() {
+    Battle battle = afterRestart(fightBattle());
+    graceIsOver(battle);
+    battle.tick();
+    assertFalse(battle.hasStarted());
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void raidersWhoWereOutStayOutAfterARestart(boolean died) {
+    Battle running = fightBattle();
+    var attacker = running.getSideById(BattleTemplate.ATTACKER_SIDE);
+    var stats = running.stats().fighter(rig.alice, attacker);
+    if (died) stats.deaths++;
+    else stats.logouts++;
+    Battle battle = afterRestart(running);
+    rig.domain.online.put("Alice", rig.alice);
+    assertTrue(RaidAttackerEliminationService.isMarkedOut(battle, rig.alice.getUniqueId()));
+    battle.tick();
+    assertFalse(battle.hasStarted());
+  }
+
+  @Test
+  void aRaidSavedWithoutStatsOrAttackersCanStillBeResumed() {
+    Battle battle = fightBattle();
+    battle.setStats(null);
+    RaidAttackerEliminationService.resume(battle, rig.now());
+    assertFalse(RaidAttackerEliminationService.isMarkedOut(battle, rig.alice.getUniqueId()));
+    battle.getSides().clear();
+    assertDoesNotThrow(() -> RaidAttackerEliminationService.resume(battle, rig.now()));
   }
 }

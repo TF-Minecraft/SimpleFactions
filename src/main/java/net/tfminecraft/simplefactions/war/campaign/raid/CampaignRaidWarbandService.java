@@ -156,12 +156,22 @@ public final class CampaignRaidWarbandService {
 		}
 		var character = Warband.participant(playerId, memberKey, null).orElse(null);
 		if (character == null) return;
+		Warband idle = WarbandManager.getByMemberId(playerId);
+		if (idle != null) {
+			CampaignWarbandBattleService.processLeave(playerId, Bukkit.getPlayer(playerId), idle, true);
+		}
 		applyRaidLeaderRules(war, warband, playerId, memberKey);
 		warband.addMember(playerId, character);
 		if (warband.getMemberCharacter(playerId).isPresent()) {
 			// Raid callers save the war after enrolling.
 			war.bindAccountCoalition(playerId, coalition);
 		}
+	}
+
+	/** A hand-made warband that is in no battle doesn't keep anyone from defending. */
+	private static boolean isBoundToWarband(Player player) {
+		Warband warband = WarbandManager.getByMemberId(player.getUniqueId());
+		return warband != null && !BattlePersistenceService.isIdleManualWarband(warband);
 	}
 
 	public static void enrollOnlineDefenders(War war, CampaignRaid raid) {
@@ -180,7 +190,7 @@ public final class CampaignRaidWarbandService {
 			if (player == null || !player.isOnline()) {
 				continue;
 			}
-			if (WarbandManager.getByMemberId(player.getUniqueId()) != null) {
+			if (isBoundToWarband(player)) {
 				continue;
 			}
 			signupDefender(war, raid, player.getUniqueId(), memberName);
@@ -195,7 +205,7 @@ public final class CampaignRaidWarbandService {
 		if (faction == null) {
 			faction = FactionManager.getByLeader(Members.key(player));
 		}
-		if (faction == null || WarbandManager.getByMemberId(player.getUniqueId()) != null) {
+		if (faction == null || isBoundToWarband(player)) {
 			return;
 		}
 		for (War war : WarManager.getActive()) {

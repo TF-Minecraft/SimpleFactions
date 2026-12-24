@@ -422,4 +422,31 @@ class BattlePersistenceLifecycleCoverageTest {
     assertFalse(Files.exists(files.root.resolve("Warbands/warband_fighters.json")));
     assertTrue(Files.exists(files.root.resolve("Battles/battle_active.json")));
   }
+
+  @Test
+  void aNewWarbandStaysUntilItsLastMemberLogsOut() {
+    var alice = fixture.player("Alice");
+    when(Bukkit.getPlayer(alice.getUniqueId())).thenReturn(alice);
+    Warband band = new Warband("newcomers", alice);
+    WarbandManager.addWarband(band);
+    BattlePersistenceService.saveAll();
+    BattlePersistenceService.saveAll();
+    assertSame(band, WarbandManager.getByString("newcomers"));
+    var bob = fixture.player("Bob");
+    when(Bukkit.getPlayer(bob.getUniqueId())).thenReturn(bob);
+    band.addPlayer(bob);
+    // It is still only saved once it is in a battle.
+    assertFalse(Files.exists(files.root.resolve("Warbands/warband_newcomers.json")));
+
+    net.tfminecraft.simplefactions.war.battle.warband.WarbandMembershipService.getInstance()
+        .handleQuit(alice);
+    BattlePersistenceService.saveAll();
+    // Somebody is left who can invite, open or delete it.
+    assertSame(band, WarbandManager.getByString("newcomers"));
+    assertTrue(band.isLeader(bob));
+    net.tfminecraft.simplefactions.war.battle.warband.WarbandMembershipService.getInstance()
+        .handleQuit(bob);
+    BattlePersistenceService.saveAll();
+    assertNull(WarbandManager.getByString("newcomers"));
+  }
 }
