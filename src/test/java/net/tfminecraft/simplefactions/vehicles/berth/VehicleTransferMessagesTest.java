@@ -71,11 +71,12 @@ class VehicleTransferMessagesTest {
                 org.mockito.Mockito.mock(net.tfminecraft.simplefactions.objects.Faction.class);
         try (MockedStatic<net.tfminecraft.simplefactions.war.freeze.PreparationFreeze> freeze = mockStatic(
                 net.tfminecraft.simplefactions.war.freeze.PreparationFreeze.class, CALLS_REAL_METHODS)) {
-            freeze.when(() -> net.tfminecraft.simplefactions.war.freeze.PreparationFreeze.block(faction,
-                    net.tfminecraft.simplefactions.war.freeze.PreparationFreeze.VEHICLES))
-                    .thenReturn(Reply.of("vehicle.unknown"));
+            freeze.when(() -> net.tfminecraft.simplefactions.war.freeze.PreparationFreeze.freeze(
+                    org.mockito.ArgumentMatchers.eq(faction), org.mockito.ArgumentMatchers.any()))
+                    .thenReturn(new net.tfminecraft.simplefactions.war.freeze.PreparationFreeze.Freeze(
+                            net.tfminecraft.simplefactions.war.freeze.PreparationFreeze.Reason.BUILDUP, null));
 
-            Said.refusal("§cThis vehicle is not registered for faction upkeep.", VehicleTransferMessages.forPoolResult(
+            Said.refusal("§cYour war is in its buildup. No new vehicles can be started until the first battle.", VehicleTransferMessages.forPoolResult(
                             net.tfminecraft.simplefactions.vehicles.pool.FactionVehiclePoolService.CanAddResult.FROZEN,
                             "coal_car", faction));
         }
