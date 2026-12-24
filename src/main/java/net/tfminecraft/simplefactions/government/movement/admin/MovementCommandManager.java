@@ -5,6 +5,7 @@ import org.bukkit.command.CommandExecutor;
 import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Player;
 
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.utils.Permissions;
 
 public class MovementCommandManager implements CommandExecutor {
@@ -20,18 +21,18 @@ public class MovementCommandManager implements CommandExecutor {
 			return true;
 		}
 		if (args.length < 1 || !args[0].equalsIgnoreCase("admin")) {
-			player.sendMessage(MovementAdminService.USAGE);
+			MovementAdminService.USAGE.send(player);
 			return true;
 		}
 		if (args.length < 2) {
-			player.sendMessage(MovementAdminService.USAGE);
+			MovementAdminService.USAGE.send(player);
 			return true;
 		}
 		String sub = args[1].toLowerCase(java.util.Locale.ROOT);
 		return switch (sub) {
 			case "list" -> {
-				for (String line : MovementAdminService.listLines()) {
-					player.sendMessage(line);
+				for (Reply line : MovementAdminService.listLines()) {
+					line.send(player);
 				}
 				yield true;
 			}
@@ -43,7 +44,7 @@ public class MovementCommandManager implements CommandExecutor {
 				if (args.length >= 4 && args[2].equalsIgnoreCase("demands")) {
 					yield handleDemands(player, args, 1);
 				}
-				player.sendMessage(MovementAdminService.USAGE);
+				MovementAdminService.USAGE.send(player);
 				yield true;
 			}
 		};
@@ -51,30 +52,30 @@ public class MovementCommandManager implements CommandExecutor {
 
 	private boolean handleDemands(Player player, String[] args, int idIndex) {
 		if (args.length < 4) {
-			player.sendMessage(MovementAdminService.DEMANDS_USAGE);
+			MovementAdminService.DEMANDS_USAGE.send(player);
 			return true;
 		}
 		String movementId = args[idIndex];
 		String outcome = args[3];
 		MovementAdminService.Result result = MovementAdminService.demands(movementId, outcome);
-		player.sendMessage(result.message());
+		result.message().send(player);
 		return true;
 	}
 
 	private boolean handleTarget(Player player, String[] args) {
 		if (args.length < 5) {
-			player.sendMessage(MovementAdminService.TARGET_USAGE);
+			MovementAdminService.TARGET_USAGE.send(player);
 			return true;
 		}
 		MovementAdminService.Result result = MovementAdminService.target(args[2], args[3], tail(args, 4));
-		player.sendMessage(result.message());
+		result.message().send(player);
 		return true;
 	}
 
 	private boolean handleMutate(Player player, boolean joining, String[] args) {
-		String usage = joining ? MovementAdminService.JOIN_USAGE : MovementAdminService.LEAVE_USAGE;
+		Reply usage = joining ? MovementAdminService.JOIN_USAGE : MovementAdminService.LEAVE_USAGE;
 		if (args.length < 4) {
-			player.sendMessage(usage);
+			usage.send(player);
 			return true;
 		}
 		String movementId = args[2];
@@ -82,7 +83,7 @@ public class MovementCommandManager implements CommandExecutor {
 		MovementAdminService.Result result;
 		if (slot.equals("backer")) {
 			if (args.length < 5) {
-				player.sendMessage(usage);
+				usage.send(player);
 				return true;
 			}
 			result = joining
@@ -90,7 +91,7 @@ public class MovementCommandManager implements CommandExecutor {
 					: MovementAdminService.leaveBacker(movementId, args[4]);
 		} else if (slot.equals("supporter")) {
 			if (args.length < 6) {
-				player.sendMessage(usage);
+				usage.send(player);
 				return true;
 			}
 			result = joining
@@ -98,17 +99,17 @@ public class MovementCommandManager implements CommandExecutor {
 					: MovementAdminService.leaveSupporter(movementId, args[4], tail(args, 5));
 		} else if (slot.equals("cause")) {
 			if (args.length < 7) {
-				player.sendMessage(usage);
+				usage.send(player);
 				return true;
 			}
 			result = joining
 					? MovementAdminService.joinCause(movementId, args[4], args[5], tail(args, 6))
 					: MovementAdminService.leaveCause(movementId, args[4], args[5], tail(args, 6));
 		} else {
-			player.sendMessage(usage);
+			usage.send(player);
 			return true;
 		}
-		player.sendMessage(result.message());
+		result.message().send(player);
 		return true;
 	}
 

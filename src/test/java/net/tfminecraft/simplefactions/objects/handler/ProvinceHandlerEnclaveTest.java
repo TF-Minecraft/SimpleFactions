@@ -30,6 +30,7 @@ import net.tfminecraft.simplefactions.map.MapSystem;
 import net.tfminecraft.simplefactions.map.provinces.Province;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.settlement.handler.SettlementHandler;
+import net.tfminecraft.simplefactions.testsupport.Said;
 
 /** A guild capital cut off from the realm must trace back to the faction capital, not to itself. */
 class ProvinceHandlerEnclaveTest {
@@ -145,7 +146,7 @@ class ProvinceHandlerEnclaveTest {
 		ProvinceHandler handler = new ProvinceHandler(faction, 1, List.of(1, 5));
 
 		assertFalse(handler.canClaim(9, true));
-		assertTrue(handler.getClaimDeniedReason(9, true).contains("connected"));
+		assertTrue(Said.text(handler.getClaimDeniedReason(9, true)).contains("connected"));
 		assertTrue(handler.canClaim(3, true));
 	}
 

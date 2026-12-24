@@ -19,6 +19,7 @@ import net.tfminecraft.simplefactions.map.provinces.Province;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.tiers.Title;
 import net.tfminecraft.simplefactions.enums.Terrain;
+import net.tfminecraft.simplefactions.messages.Reply;
 
 public class ProvinceHandler {
     private Faction f;
@@ -612,32 +613,33 @@ public class ProvinceHandler {
 		}
 	}
 
-    public String getClaimDeniedReason(int provinceId, boolean sea) {
+    /** Why the province cannot be claimed, or null when it can. */
+    public Reply getClaimDeniedReason(int provinceId, boolean sea) {
 		ProvinceManager pm = SimpleFactions.getInstance().getProvinceManager();
 		Province target = pm.get(provinceId);
 
 		if (target == null || !target.isValid()) {
-			return "§cThis location has no province.";
+			return Reply.of("common.no-province");
 		}
 
 		if (provinces.contains(provinceId)) {
-			return "§cThis province is already part of your realm.";
+			return Reply.of("land.claim.in-realm");
 		}
-		if (provinces.isEmpty()) return "Success";
+		if (provinces.isEmpty()) return null;
 
 		boolean adjacent = bordersRealm(pm, provinceId);
 
 		if (!sea) {
 			return adjacent
-				? "Success"
-				: "§cThis province does not border your realm or your vassals' land.";
+				? null
+				: Reply.of("land.claim.not-bordering");
 		}
 
 		if (adjacent || seaReachableCoasts(pm, seaClaimSources(pm)).contains(provinceId)) {
-			return "Success";
+			return null;
 		}
 
-		return "§cThis province must be connected to your realm by land or by sea.";
+		return Reply.of("land.claim.not-connected");
 	}
 
 	/**

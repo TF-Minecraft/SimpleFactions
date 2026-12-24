@@ -37,6 +37,7 @@ import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.objects.handler.ProvinceHandler;
 import net.tfminecraft.simplefactions.objects.request.CedeRequest;
 import net.tfminecraft.simplefactions.objects.request.Request;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.tiers.CountyLand;
 import net.tfminecraft.simplefactions.tiers.Title;
 import net.tfminecraft.simplefactions.war.civilwar.wartime.CivilWarBorderLock;
@@ -123,31 +124,27 @@ class CedeServiceTest {
 
 	@Test
 	void theVassalMustOwnTheProvinceAndKeepItsCapital() {
-		assertEquals("§cMarch §cdoes not own this province!", CedeService.problem(vassal, overlord, 0));
-		assertEquals("§cMarch §cdoes not own this province!", CedeService.problem(vassal, overlord, 7));
-		assertEquals("§cA capital cannot be ceded.", CedeService.problem(vassal, overlord, 1));
+		Said.refusal("March does not own this province!", CedeService.problem(vassal, overlord, 0));
+		Said.refusal("March does not own this province!", CedeService.problem(vassal, overlord, 7));
+		Said.refusal("A capital cannot be ceded.", CedeService.problem(vassal, overlord, 1));
 	}
 
 	@Test
 	void aCivilWarOnEitherSideFreezesTheBorders() {
 		lock.when(() -> CivilWarBorderLock.isLocked(overlord)).thenReturn(true);
-		assertEquals("§cBorders are frozen by a civil war; land cannot change hands.",
-				CedeService.problem(vassal, overlord, 5));
+		Said.refusal("Borders are frozen by a civil war; land cannot change hands.", CedeService.problem(vassal, overlord, 5));
 		lock.when(() -> CivilWarBorderLock.isLocked(vassal)).thenReturn(true);
-		assertEquals("§cBorders are frozen by a civil war; land cannot change hands.",
-				CedeService.problem(vassal, overlord, 5));
+		Said.refusal("Borders are frozen by a civil war; land cannot change hands.", CedeService.problem(vassal, overlord, 5));
 	}
 
 	@Test
 	void theOverlordNeedsThePrestigeAndCountyRoomOfAClaim() {
 		when(overlord.getPrestige()).thenReturn(4.0);
-		assertEquals("§cCrown §cneeds at least §f10.0§c prestige to hold another province §7(currently 4.0)",
-				CedeService.problem(vassal, overlord, 5));
+		Said.refusal("Crown needs at least 10.0 prestige to hold another province (currently 4.0)", CedeService.problem(vassal, overlord, 5));
 
 		when(overlord.getPrestige()).thenReturn(100.0);
 		county.when(() -> CountyLand.mustFormCounty(overlord)).thenReturn(true);
-		assertEquals("§cCrown §chas 4 connected untitled provinces and must form a county first!",
-				CedeService.problem(vassal, overlord, 5));
+		Said.refusal("Crown has 4 connected untitled provinces and must form a county first!", CedeService.problem(vassal, overlord, 5));
 
 		titleLoader.when(() -> TitleLoader.getByProvince(5)).thenReturn(mock(Title.class));
 		assertNull(CedeService.problem(vassal, overlord, 5));
@@ -167,27 +164,25 @@ class CedeServiceTest {
 		assertNull(CedeService.problem(vassal, overlord, 5));
 
 		when(county.canBeHeld(vassal, List.of(1, 6), List.of(county))).thenReturn(false);
-		assertEquals("§cCeding province 5 §cwould cost March §cthe title Eastmarch§c.",
-				CedeService.problem(vassal, overlord, 5));
+		Said.refusal("Ceding province 5 would cost March the title Eastmarch.", CedeService.problem(vassal, overlord, 5));
 	}
 
 	@Test
 	void theProvinceMustConnectToTheOverlordsRealm() {
 		when(overlordLand.previewLegalProvinces(List.of(9, 5))).thenReturn(Set.of(9));
-		assertEquals("§cProvince 5 §cdoes not connect to Crown§c's realm.", CedeService.problem(vassal, overlord, 5));
+		Said.refusal("Province 5 does not connect to Crown's realm.", CedeService.problem(vassal, overlord, 5));
 	}
 
 	@Test
 	void theVassalMayNotCutItsOwnLandOffFromItsCapital() {
 		when(vassalLand.previewLegalProvinces(List.of(1, 6))).thenReturn(Set.of(1));
-		assertEquals("§cCeding province 5 §cwould cut provinces [6] §coff from March§c's capital.",
-				CedeService.problem(vassal, overlord, 5));
+		Said.refusal("Ceding province 5 would cut provinces [6] off from March's capital.", CedeService.problem(vassal, overlord, 5));
 	}
 
 	@Test
 	void aRefusedOfferNeverReachesTheOverlord() {
 		CedeService.request(vassalLeader, vassal, 1);
-		verify(vassalLeader).sendMessage("§cA capital cannot be ceded.");
+		Said.refused(vassalLeader, "A capital cannot be ceded.");
 		requests.verify(() -> RequestManager.addRequest(any(), any(), any()), never());
 	}
 
@@ -195,13 +190,13 @@ class CedeServiceTest {
 	void theOverlordsLeaderMustBeOnlineAndFree() {
 		members.when(() -> Members.player("crown-key")).thenReturn(null);
 		CedeService.request(vassalLeader, vassal, 5);
-		verify(vassalLeader).sendMessage("§cThe leader of Crown §cis not online");
+		Said.refused(vassalLeader, "The leader of Crown is not online");
 
 		members.when(() -> Members.player("crown-key")).thenReturn(overlordLeader);
 		requests.when(() -> RequestManager.hasRequest(overlordLeader)).thenReturn(true);
 		CedeService.request(vassalLeader, vassal, 5);
-		verify(vassalLeader).sendMessage("§cThe target is already considering another request.");
-		verify(overlordLeader, never()).sendMessage(anyString());
+		Said.refused(vassalLeader, "The target is already considering another request.");
+		Said.total(0, overlordLeader);
 		requests.verify(() -> RequestManager.addRequest(any(), any(), any()), never());
 	}
 
@@ -209,9 +204,9 @@ class CedeServiceTest {
 	void anOfferAsksTheOverlordsLeader() {
 		CedeService.request(vassalLeader, vassal, 5);
 
-		verify(overlordLeader).sendMessage("March §7offers to cede province §f5 §7to you");
-		verify(overlordLeader).sendMessage("§7Type §a/faction accept §7to accept");
-		verify(vassalLeader).sendMessage("§aOffered province 5 §ato Crown");
+		Said.told(overlordLeader, "March offers to cede province 5 to you");
+		Said.told(overlordLeader, "Type /faction accept to accept");
+		Said.worked(vassalLeader, "Offered province 5 to Crown");
 		ArgumentCaptor<Request> offer = ArgumentCaptor.forClass(Request.class);
 		requests.verify(() -> RequestManager.addRequest(eq(vassalLeader), eq(overlordLeader), offer.capture()));
 		CedeRequest cede = (CedeRequest) offer.getValue();
@@ -225,6 +220,7 @@ class CedeServiceTest {
 		requests.when(() -> RequestManager.getRequest(overlordLeader)).thenReturn(mock(Request.class));
 		CedeService.accept(overlordLeader);
 		verify(overlordLeader, never()).sendMessage(anyString());
+		Said.nothing(overlordLeader);
 	}
 
 	@Test
@@ -239,7 +235,7 @@ class CedeServiceTest {
 		factions.when(() -> FactionManager.getByLeader("crown-key")).thenReturn(null);
 		CedeService.accept(overlordLeader);
 
-		verify(overlordLeader, org.mockito.Mockito.times(3)).sendMessage(CedeService.NO_LONGER_VALID);
+		Said.times(3, overlordLeader, CedeService.NO_LONGER_VALID);
 		verify(map, never()).unclaim(any(), any(), anyInt());
 	}
 
@@ -250,7 +246,7 @@ class CedeServiceTest {
 
 		CedeService.accept(overlordLeader);
 
-		verify(overlordLeader).sendMessage("§cMarch §cdoes not own this province!");
+		Said.refused(overlordLeader, "March does not own this province!");
 		verify(overlord, never()).addProvince(anyInt());
 	}
 
@@ -265,8 +261,8 @@ class CedeServiceTest {
 		InOrder order = inOrder(overlord, map);
 		order.verify(overlord).addProvince(5);
 		order.verify(map).unclaim(null, vassal, 5);
-		verify(overlordLeader).sendMessage("§aProvince 5 §ais now part of Crown");
-		verify(vassalLeader).sendMessage("Crown §aaccepted province 5");
+		Said.worked(overlordLeader, "Province 5 is now part of Crown");
+		Said.worked(vassalLeader, "Crown accepted province 5");
 
 		members.when(() -> Members.player("vassal-key")).thenReturn(null);
 		CedeService.accept(overlordLeader);

@@ -9,6 +9,7 @@ import net.tfminecraft.simplefactions.guild.Guild;
 import net.tfminecraft.simplefactions.loaders.RelationLoader;
 import net.tfminecraft.simplefactions.objects.request.*;
 import net.tfminecraft.simplefactions.testsupport.FactionDomainFixture;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.vehicles.berth.*;
 import net.tfminecraft.simplefactions.vehicles.handover.VehicleHandoverService;
 import org.bukkit.entity.Player;
@@ -147,10 +148,10 @@ class RequestLifecycleCoverageTest {
       RequestManager.accept(bob);
       assertFalse(RequestManager.hasRequest(bob));
     }
-    verify(bob).sendMessage("§cYou do not have a faction");
-    verify(bob).sendMessage("§cYou are not the leader of a guild");
-    verify(bob).sendMessage("§cRequest sender is not online");
-    verify(bob).sendMessage("§cThat movement is no longer available.");
+    Said.refused(bob, "You do not have a faction");
+    Said.refused(bob, "You are not the leader of a guild");
+    Said.refused(bob, "Request sender is not online");
+    Said.refused(bob, "That movement is no longer available.");
   }
 
   @Test
@@ -159,7 +160,7 @@ class RequestLifecycleCoverageTest {
     var overlord = fixture.saved("crown", "Carol");
     RequestManager.addRequest(alice, bob, new CedeRequest(vassal, overlord, 5));
     RequestManager.accept(bob);
-    verify(bob).sendMessage("§cThat offer of land is no longer valid.");
+    Said.refused(bob, "That offer of land is no longer valid.");
     assertFalse(RequestManager.hasRequest(bob));
   }
 
@@ -172,7 +173,7 @@ class RequestLifecycleCoverageTest {
     RequestManager.addRequest(alice, bob, new MercenaryInviteRequest(company));
     guild.setCompany(null);
     RequestManager.accept(bob);
-    verify(bob).sendMessage("§cThat company invite has expired.");
+    Said.refused(bob, "That company invite has expired.");
     assertFalse(RequestManager.hasRequest(bob));
     assertNull(guild.getCompany());
   }

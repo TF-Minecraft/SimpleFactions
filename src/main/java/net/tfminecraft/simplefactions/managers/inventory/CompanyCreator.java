@@ -21,6 +21,7 @@ import net.tfminecraft.simplefactions.utils.HomeSettlementNames;
 import net.tfminecraft.simplefactions.enums.GuildModifier;
 import net.tfminecraft.simplefactions.keys.Keys;
 import net.tfminecraft.simplefactions.mercenary.company.MercenaryCompany;
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.tlibs.objects.api.subapi.StringFormatter;
 import net.tfminecraft.tlibs.utils.TimeFormatter;
 
@@ -126,11 +127,11 @@ public class CompanyCreator {
 			lore.add(StringFormatter.formatHex(
 					"#877e7cand takes the reputation hit for each of them"));
 		}
-		String blocked = company.getExpansionBlockedReason();
+		Reply blocked = company.getExpansionBlockedReason();
 		if (blocked != null) {
 			lore.add(" ");
 			lore.add(StringFormatter.formatHex("#c74d32Cannot expand"));
-			lore.add(StringFormatter.formatHex("#877e7c" + blocked));
+			lore.add(StringFormatter.formatHex("#877e7c" + blocked.plain()));
 		}
 		return lore;
 	}
@@ -269,7 +270,7 @@ public class CompanyCreator {
 	// Keep the existing legacy text representation, formatting, and exact-string comparisons.
 	@SuppressWarnings("deprecation")
 	public ItemStack createExpandButton(MercenaryCompany company) {
-		String blocked = company.getExpansionBlockedReason();
+		Reply blocked = company.getExpansionBlockedReason();
 		ItemStack item = new ItemStack(
 				blocked == null ? Material.LIME_DYE : Material.GRAY_DYE, 1);
 		ItemMeta meta = item.getItemMeta();
@@ -281,7 +282,7 @@ public class CompanyCreator {
 		lore.add("§7Upkeep: §e" + Formatter.formatMoney(Cache.mercenarySlotUpkeep) + "d per slot");
 		if (blocked != null) {
 			lore.add(" ");
-			lore.add(StringFormatter.formatHex("#c74d32" + blocked));
+			lore.add(StringFormatter.formatHex("#c74d32" + blocked.plain()));
 		}
 		meta.setLore(lore);
 		item.setItemMeta(meta);

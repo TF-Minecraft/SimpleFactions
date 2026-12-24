@@ -31,6 +31,7 @@ import net.tfminecraft.simplefactions.mercenary.contract.ContractBook;
 import net.tfminecraft.simplefactions.mercenary.contract.ContractTerms;
 import net.tfminecraft.simplefactions.mercenary.contract.ContractValidator;
 import net.tfminecraft.simplefactions.mercenary.contract.MercenaryContract;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.denareconomy.DenarEconomy;
 import net.tfminecraft.denareconomy.item.Coin;
 import net.tfminecraft.denareconomy.event.PlayerBankPulseEvent;
@@ -86,7 +87,7 @@ public class PlayerManager implements Listener{
         if((stage == 1 || stage == 2) && !issuer.isLeader(p)) {
             // Drafting and reviewing commit the lending guild's bank, so only its leader may sign.
             e.setCancelled(true);
-            p.sendMessage("§cOnly the leader of "+issuer.getName()+" can draft its loans.");
+            Texts.send(p, "loan.draft-not-leader", "guild", Texts.name(issuer.getName()));
             return;
         }
         if(stage == 1) {
@@ -96,13 +97,13 @@ public class PlayerManager implements Listener{
                 public void run() {
                     Long time = newMeta.getPersistentDataContainer().get(Keys.LONG, PersistentDataType.LONG);
                     if(time != null && time < System.currentTimeMillis()) {
-                        p.sendMessage("§cThis loan contract has expired! Unable to process.");
+                        Texts.send(p, "loan.expired");
                         replacement.accept(new ItemStack(Material.WRITABLE_BOOK));
                         return;
                     }
                     Loan draft = LoanBook.createLoanFromBook(newMeta, null);
                     if(draft == null) {
-                        p.sendMessage(LoanBook.INVALID_TERMS_MESSAGE);
+                        LoanBook.INVALID_TERMS.send(p);
                         return;
                     }
                     replacement.accept(LoanBook.getEstimatedBook(draft));
@@ -116,13 +117,13 @@ public class PlayerManager implements Listener{
                 public void run() {
                     Long time = newMeta.getPersistentDataContainer().get(Keys.LONG, PersistentDataType.LONG);
                     if(time != null && time < System.currentTimeMillis()) {
-                        p.sendMessage("§cThis loan contract has expired! Unable to process.");
+                        Texts.send(p, "loan.expired");
                         replacement.accept(new ItemStack(Material.WRITABLE_BOOK));
                         return;
                     }
                     Loan draft = LoanBook.createLoanFromBook(newMeta, null);
                     if(draft == null) {
-                        p.sendMessage(LoanBook.INVALID_TERMS_MESSAGE);
+                        LoanBook.INVALID_TERMS.send(p);
                         return;
                     }
                     replacement.accept(LoanBook.getLoanBook(draft));
@@ -131,7 +132,7 @@ public class PlayerManager implements Listener{
         } else if(stage == 3) {
             e.setCancelled(true);
             if (!LoanBook.currentIssuer(newMeta, issuer)) {
-                p.sendMessage("§cThis loan agreement is out of date. Ask the lender for a new one.");
+                Texts.send(p, "loan.outdated");
                 return;
             }
             Guild borrowerGuild = FactionManager.getGuildByLeader(Members.key(p));
@@ -140,16 +141,16 @@ public class PlayerManager implements Listener{
             String validate = newMeta.getPersistentDataContainer().get(Keys.SECONDARY_STRING_KEY, PersistentDataType.STRING);
             Long time = newMeta.getPersistentDataContainer().get(Keys.LONG, PersistentDataType.LONG);
             if(time != null && time < System.currentTimeMillis()) {
-                p.sendMessage("§cThis loan contract has expired! Unable to process.");
+                Texts.send(p, "loan.expired");
                 replacement.accept(new ItemStack(Material.WRITABLE_BOOK));
                 return;
             }
             if(offerId == null) {
-                p.sendMessage("§cThis loan agreement is out of date. Ask the lender for a new one.");
+                Texts.send(p, "loan.outdated");
                 return;
             }
             if(validate == null) {
-                p.sendMessage("§cThis loan contract has been tampered with! Unable to process.");
+                Texts.send(p, "loan.tampered");
                 new BukkitRunnable() {
                 @Override
                     public void run() {
@@ -160,7 +161,7 @@ public class PlayerManager implements Listener{
             }
             Loan validation = LoanBook.createLoanFromString(validate, issuer, borrowerGuild);
             if(loan == null || validation == null || !loan.validate(validation)) {
-                p.sendMessage("§cThis loan contract has been tampered with! Unable to process.");
+                Texts.send(p, "loan.tampered");
                 new BukkitRunnable() {
                 @Override
                     public void run() {
@@ -170,29 +171,29 @@ public class PlayerManager implements Listener{
                 return;
             }
             if(borrowerGuild == null) {
-                p.sendMessage("§cYou must be the leader of a guild to sign a loan contract!");
+                Texts.send(p, "loan.not-a-leader");
                 return;
             }
             if(issuer.getBank() == null || borrowerGuild.getBank() == null) {
-                p.sendMessage("§cBoth guilds need a bank to take out a loan!");
+                Texts.send(p, "loan.no-bank");
                 return;
             }
             if(issuer.getBank().getWealth() < loan.getAmount()) {
-                p.sendMessage("§cThe issuer cannot afford this loan!");
+                Texts.send(p, "loan.issuer-too-poor");
                 return;
             }
             // Each agreement pays out once. The book is only swapped a few ticks later, so a
             // second signature before then, or after a restart, must not take the loan again.
             long bookExpiresAt = time != null ? time : System.currentTimeMillis() + 86400000L;
             if (!net.tfminecraft.simplefactions.economy.TreasuryActions.acceptLoan(p, loan, offerId, bookExpiresAt)) {
-                p.sendMessage("§cLoan agreement could not be accepted.");
+                Texts.send(p, "loan.not-accepted");
                 return;
             }
             p.playSound(p, Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
-            p.sendMessage("§aLoan taken!");
+            Texts.send(p, "loan.taken");
             Player lender = Members.player(issuer.getLeader());
             if(lender != null && lender.isOnline()) {
-                lender.sendMessage("§aYour loan has been accepted by "+borrowerGuild.getName()+"!");
+                Texts.send(lender, "loan.accepted", "guild", Texts.name(borrowerGuild.getName()));
                 lender.playSound(lender, Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
             }
             new BukkitRunnable() {
@@ -225,29 +226,29 @@ public class PlayerManager implements Listener{
         e.setCancelled(true);
         MercenaryCompany company = host.getCompany();
         if(company == null || !company.isFormed()) {
-            p.sendMessage("§cThat company is not open for hire.");
+            Texts.send(p, "company.contract.not-for-hire");
             return;
         }
         Long expiry = ContractBook.expiry(newMeta);
         if(expiry != null && expiry < System.currentTimeMillis()) {
-            p.sendMessage("§cThis contract has expired! Unable to process.");
+            Texts.send(p, "company.contract.expired");
             replaceHeldBook(replacement, new ItemStack(Material.WRITABLE_BOOK));
             return;
         }
         ContractTerms terms = ContractBook.parseTerms(newMeta);
         if(terms == null) {
-            p.sendMessage("§cThe terms page could not be read.");
+            Texts.send(p, "company.contract.unreadable");
             return;
         }
         if(stage == ContractBook.STAGE_DRAFT) {
             if(!company.isLeader(Members.key(p))) {
-                p.sendMessage("§cOnly the company leader may draft a contract.");
+                Texts.send(p, "company.contract.draft-not-leader");
                 return;
             }
             MercenaryResult valid = ContractValidator.validate(
                     terms, company, System.currentTimeMillis());
             if(!valid.ok()) {
-                p.sendMessage("§c"+valid.message());
+                valid.message().send(p);
                 return;
             }
             replaceHeldBook(replacement, ContractBook.reviewBook(company, terms));
@@ -255,15 +256,15 @@ public class PlayerManager implements Listener{
         }
         if(stage == ContractBook.STAGE_REVIEW) {
             if(!company.isLeader(Members.key(p))) {
-                p.sendMessage("§cOnly the company leader may publish an offer.");
+                Texts.send(p, "company.contract.publish-not-leader");
                 return;
             }
             if(!ContractBook.matchesSnapshot(newMeta)) {
-                p.sendMessage("§cThis contract has been tampered with! Unable to process.");
+                Texts.send(p, "company.contract.tampered");
                 replaceHeldBook(replacement, new ItemStack(Material.WRITABLE_BOOK));
                 return;
             }
-            p.sendMessage("§7Choose who to offer this to with §e/company offer <faction>");
+            Texts.send(p, "company.contract.choose-hirer");
             replaceHeldBook(replacement, ContractBook.reviewBook(company, terms));
             return;
         }
@@ -271,22 +272,22 @@ public class PlayerManager implements Listener{
             String contractId = ContractBook.contractId(newMeta);
             MercenaryContract contract = company.getContractHandler().getById(contractId);
             if(contract == null) {
-                p.sendMessage("§cThat offer no longer exists.");
+                Texts.send(p, "company.contract.offer-gone");
                 return;
             }
             if(!ContractBook.matchesSnapshot(newMeta)) {
-                p.sendMessage("§cThis contract has been tampered with! Unable to process.");
+                Texts.send(p, "company.contract.tampered");
                 replaceHeldBook(replacement, new ItemStack(Material.WRITABLE_BOOK));
                 return;
             }
             MercenaryResult result = company.getContractHandler()
                     .acceptAtHall(contractId, contract.getHirer(), p);
-            p.sendMessage((result.ok() ? "§a" : "§c")+result.message());
+            result.message().send(p);
             if(!result.ok()) return;
             p.playSound(p, Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
             Player leader = Members.player(company.getLeader());
             if(leader != null && leader.isOnline()) {
-                leader.sendMessage("§a"+result.message());
+                result.message().send(leader);
                 leader.playSound(leader, Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
             }
             replaceHeldBook(replacement, signedAgreement(company, contract, Members.name(p)));
@@ -361,12 +362,12 @@ public class PlayerManager implements Listener{
         Guild g = FactionManager.getGuildByMember(Members.key(p));
 
         if (f == null && g == null) {
-            p.sendMessage("§cYou must belong to a guild or faction to bank here.");
+            Texts.send(p, "treasury.bank-no-guild");
             return false;
         }
 
         if (!inFactionOrGuildBankChunk(p)) {
-            p.sendMessage("§cYou must be at your bank to deposit or withdraw.");
+            Texts.send(p, "treasury.bank-too-far");
             return false;
         }
 

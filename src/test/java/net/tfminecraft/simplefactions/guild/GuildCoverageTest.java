@@ -40,12 +40,14 @@ import net.tfminecraft.simplefactions.managers.ProvinceManager;
 import net.tfminecraft.simplefactions.managers.RelationManager;
 import net.tfminecraft.simplefactions.map.provinces.Province;
 import net.tfminecraft.simplefactions.mercenary.company.MercenaryCompany;
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.objects.Bank;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.objects.Modifier;
 import net.tfminecraft.simplefactions.rest.BannerFetcher;
 import net.tfminecraft.simplefactions.settlement.handler.CapitalResult;
 import net.tfminecraft.simplefactions.testsupport.GuiTestFixture;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.testsupport.TestRegistryAccess;
 import net.tfminecraft.simplefactions.utils.RandomRGB;
 import org.bukkit.Bukkit;
@@ -381,9 +383,9 @@ public class GuildCoverageTest {
     when(other.getId()).thenReturn("other");
     Guild guild = fixture.guild("guild", 0);
     when(other.getSettlementHandler().onGuildRelocateTo(fixture.player, guild, 8, "New City"))
-        .thenReturn(CapitalResult.ok("Relocated"));
+        .thenReturn(CapitalResult.ok(Reply.finished("Relocated")));
     guild.relocate(other, 8, fixture.player, "New City");
-    verify(fixture.player).sendMessage("Relocated");
+    Said.told(fixture.player, "Relocated");
     guild.relocate(other, 9);
     assertEquals(8, guild.getCapital());
     guild.relocate(fixture.host, -1);
@@ -393,9 +395,9 @@ public class GuildCoverageTest {
     assertSame(fixture.host, base.getFaction());
     assertFalse(base.relocateWithinFaction(fixture.player, 8, null).isSuccess());
     when(fixture.host.getSettlementHandler().onGuildRelocateTo(fixture.player, guild, 9, null))
-        .thenReturn(CapitalResult.ok("Within realm"));
+        .thenReturn(CapitalResult.ok(Reply.finished("Within realm")));
     assertTrue(guild.relocateWithinFaction(fixture.player, 9, null).isSuccess());
-    verify(fixture.player).sendMessage("Within realm");
+    Said.told(fixture.player, "Within realm");
   }
 
   @Test
@@ -563,8 +565,8 @@ public class GuildCoverageTest {
     fixture.factions.when(() -> FactionManager.getGuildByMember("dummy_1")).thenReturn(guild);
     guild.dummify(fixture.player);
     assertEquals(List.of("dummy_2", "existing_dummy"), guild.getMembers());
-    verify(fixture.player).sendMessage("§adummy_2 replaced Leader");
-    verify(fixture.player).sendMessage("§adummy_2 became leader");
+    Said.told(fixture.player, "dummy_2 replaced Leader");
+    Said.told(fixture.player, "dummy_2 became leader");
     if (base) verify(fixture.host).setLeader("dummy_2");
     else assertEquals("dummy_2", guild.getLeader());
     fixture.factions.when(() -> FactionManager.getGuildByMember("dummy_2")).thenReturn(guild);
@@ -572,7 +574,7 @@ public class GuildCoverageTest {
     assertTrue(guild.getMembers().contains("dummy_3"));
     if (base) verify(fixture.host).setLeader("dummy_3");
     else assertEquals("dummy_3", guild.getLeader());
-    verify(fixture.player).sendMessage("§adummy_3 became leader");
+    Said.told(fixture.player, "dummy_3 became leader");
     guild.setLeader(null);
     if (!base) assertFalse(guild.isLeader("Leader"));
   }
@@ -627,7 +629,7 @@ public class GuildCoverageTest {
     assertFalse(base.canBeElevated(fixture.player));
     assertFalse(guild.canBeElevated(fixture.player));
     assertNull(guild.elevate(false));
-    verify(fixture.player).sendMessage("§cHost faction cannot have vassals");
+    Said.refused(fixture.player, "Host faction cannot have vassals");
     when(fixture.host.hasFactionRule(Rules.CAN_HAVE_VASSALS)).thenReturn(true);
     when(fixture.host.getCapital()).thenReturn(7);
     assertFalse(guild.canBeElevated(fixture.player));
@@ -643,7 +645,7 @@ public class GuildCoverageTest {
     when(fixture.host.getGovernment().getMovementByMember("Leader"))
         .thenReturn(mock(Movement.class));
     assertFalse(guild.canBeEvicted(fixture.player));
-    verify(fixture.player).sendMessage("§cGuild is currently involved in a movement");
+    Said.refused(fixture.player, "Guild is currently involved in a movement");
     when(fixture.host.getGovernment().getMovementByMember("Leader")).thenReturn(null);
     assertTrue(guild.canBeEvicted(fixture.player));
     assertEquals(

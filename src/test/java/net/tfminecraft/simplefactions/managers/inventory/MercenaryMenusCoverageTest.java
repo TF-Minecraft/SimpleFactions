@@ -33,6 +33,7 @@ import net.tfminecraft.simplefactions.mercenary.contract.MercenaryMarket;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.rest.RestServer;
 import net.tfminecraft.simplefactions.testsupport.FactionDomainFixture;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.war.core.War;
 import net.tfminecraft.tlibs.TLibs;
 import net.tfminecraft.tlibs.objects.api.ItemAPI;
@@ -553,7 +554,7 @@ class MercenaryMenusCoverageTest {
   void closedCompaniesAndUnaffiliatedViewersCannotSignAtTheMarket() {
     Player outsider = fixture.player("Outsider");
     assertFalse(MercenaryMarket.canSign(company, outsider).ok());
-    assertTrue(MercenaryMarket.canSign(company, outsider).message().contains("not in a faction"));
+    assertTrue(Said.text(MercenaryMarket.canSign(company, outsider).message()).contains("not in a faction"));
     MercenaryCompany forming =
         new MercenaryCompany(guild, "New Company", new Regiment(prototype), 2);
     assertFalse(MercenaryMarket.canSign(forming, customer).ok());
@@ -783,7 +784,7 @@ class MercenaryMenusCoverageTest {
 
   private MercenaryContract offer() {
     var offered = company.getContractHandler().offer(hirer, ContractTerms.defaults());
-    assertTrue(offered.ok(), offered.message());
+    assertTrue(offered.ok(), Said.text(offered.message()));
     return offered.contract();
   }
 

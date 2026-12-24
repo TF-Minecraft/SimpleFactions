@@ -4,6 +4,7 @@ import net.tfminecraft.simplefactions.Cache;
 import net.tfminecraft.simplefactions.utils.Formatter;
 import net.tfminecraft.simplefactions.mercenary.MercenaryResult;
 import net.tfminecraft.simplefactions.mercenary.company.MercenaryCompany;
+import net.tfminecraft.simplefactions.messages.Reply;
 
 /**
  * Every rule a contract must pass before it is written, each with its own
@@ -19,10 +20,10 @@ public final class ContractValidator {
     public static MercenaryResult validate(
             ContractTerms terms, MercenaryCompany company, long from) {
         if (terms == null) {
-            return MercenaryResult.deny("The contract terms could not be read.");
+            return MercenaryResult.deny(Reply.of("company.contract.terms-unreadable"));
         }
         if (company == null || !company.isFormed()) {
-            return MercenaryResult.deny("That company is not open for hire yet.");
+            return MercenaryResult.deny(Reply.of("company.contract.not-for-hire-yet"));
         }
         MercenaryResult prices = validatePrices(terms);
         if (!prices.ok()) return prices;
@@ -38,25 +39,25 @@ public final class ContractValidator {
 
     static MercenaryResult validatePrices(ContractTerms terms) {
         if (terms.pricePerSlotPerBattle() < Cache.mercenaryMinPricePerBattle) {
-            return MercenaryResult.deny("The price per battle cannot be below "
-                    + money(Cache.mercenaryMinPricePerBattle) + " per slot.");
+            return MercenaryResult.deny(Reply.of("company.contract.battle-price-too-low",
+                    "price", Formatter.formatMoney(Cache.mercenaryMinPricePerBattle)));
         }
         if (terms.pricePerSlotPerDay() < Cache.mercenaryMinPricePerDay) {
-            return MercenaryResult.deny("The price per day cannot be below "
-                    + money(Cache.mercenaryMinPricePerDay) + " per slot.");
+            return MercenaryResult.deny(Reply.of("company.contract.day-price-too-low",
+                    "price", Formatter.formatMoney(Cache.mercenaryMinPricePerDay)));
         }
-        return MercenaryResult.ok("Prices accepted.");
+        return MercenaryResult.allowed();
     }
 
     static MercenaryResult validateDuration(ContractTerms terms) {
         if (terms.durationDays() < 1) {
-            return MercenaryResult.deny("A contract must run for at least one day.");
+            return MercenaryResult.deny(Reply.of("company.contract.too-short"));
         }
         if (terms.durationDays() > Cache.mercenaryMaxContractDays) {
-            return MercenaryResult.deny("A contract cannot run longer than "
-                    + Cache.mercenaryMaxContractDays + " days.");
+            return MercenaryResult.deny(Reply.of("company.contract.too-long",
+                    "days", Cache.mercenaryMaxContractDays));
         }
-        return MercenaryResult.ok("Duration accepted.");
+        return MercenaryResult.allowed();
     }
 
     /**
@@ -66,29 +67,25 @@ public final class ContractValidator {
      */
     static MercenaryResult validateRefunds(ContractTerms terms) {
         if (terms.absenceRefundPerSlotPerBattle() < terms.pricePerSlotPerBattle()) {
-            return MercenaryResult.deny("The absence refund must be at least the price per battle, "
-                    + money(terms.pricePerSlotPerBattle()) + " per slot.");
+            return MercenaryResult.deny(Reply.of("company.contract.absence-refund-too-low",
+                    "price", Formatter.formatMoney(terms.pricePerSlotPerBattle())));
         }
         if (terms.breachRefund() < 0) {
-            return MercenaryResult.deny("The breach refund cannot be negative.");
+            return MercenaryResult.deny(Reply.of("company.contract.breach-refund-negative"));
         }
-        return MercenaryResult.ok("Refunds accepted.");
+        return MercenaryResult.allowed();
     }
 
     static MercenaryResult validateSlots(
             ContractTerms terms, MercenaryCompany company, long from) {
         if (terms.slots() < 1) {
-            return MercenaryResult.deny("A contract must hire at least one slot.");
+            return MercenaryResult.deny(Reply.of("company.contract.no-slots"));
         }
         if (terms.slots() > company.getSlots()) {
-            return MercenaryResult.deny("That company only has " + company.getSlots()
-                    + " slot" + (company.getSlots() == 1 ? "" : "s") + ".");
+            return MercenaryResult.deny(Reply.of("company.contract.too-many-slots",
+                    "slots", MercenaryCompany.slots(company.getSlots())));
         }
         return SlotReservations.canPromise(
                 company, terms.slots(), from, from + terms.durationMillis());
-    }
-
-    private static String money(double amount) {
-        return Formatter.formatMoney(amount) + "d";
     }
 }

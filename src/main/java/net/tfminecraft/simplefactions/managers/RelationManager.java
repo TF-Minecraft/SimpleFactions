@@ -20,6 +20,8 @@ import net.tfminecraft.simplefactions.objects.handler.ProvinceHandler;
 import net.tfminecraft.simplefactions.objects.request.RelationRequest;
 import net.tfminecraft.simplefactions.utils.OpinionColourMapper;
 import net.tfminecraft.simplefactions.mercenary.contract.MercenaryLoyaltyWatcher;
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.tlibs.objects.api.subapi.StringFormatter;
 
 public class RelationManager {
@@ -235,7 +237,7 @@ public class RelationManager {
 			return false;
 		}
 		if (origin.getId().equalsIgnoreCase(target.getId())) {
-			if (p != null) p.sendMessage("§cYou cannot set a relation with your own faction");
+			if (p != null) Texts.send(p, "relation.self");
 			return false;
 		}
 		Relation relation = new Relation(origin.getRelation(target.getId()));
@@ -244,48 +246,30 @@ public class RelationManager {
 		if(r.isVassalage()) {
 			// War levy rows are snapshotted at declare / ally join only (61.01b); no mid-war add here.
 			if(!origin.canHaveVassals()) {
-				if(p != null) p.sendMessage("§cYour faction cannot have vassals!");
+				if(p != null) Texts.send(p, "relation.no-vassals");
 				return false;
 			}
 			if(!vassalCheck(target, origin)) {
-				if(p != null) p.sendMessage("§cThis faction is already a subject of someone else");
+				if(p != null) Texts.send(p, "relation.already-subject");
 				return false;
 			}
 			String topLiege = getTopLiege(origin);
 			if(topLiege != null && topLiege.equalsIgnoreCase(target.getId())) {
-				if(p != null) p.sendMessage("§cThis faction is your top overlord");
+				if(p != null) Texts.send(p, "relation.top-overlord");
 				return false;
 			}
 		}
 		if(atLimit(origin, r)) {
-			if(p != null) p.sendMessage("§cYou have reached the limit for this relation type");
+			if(p != null) Texts.send(p, "relation.limit");
 			return false;
 		}
-		String coalitionBlock = isAllyType(r) ? CoalitionService.allianceBlock(origin, target) : null;
+		Reply coalitionBlock = isAllyType(r) ? CoalitionService.allianceBlock(origin, target) : null;
 		if(!forced && coalitionBlock != null) {
-			if(p != null) p.sendMessage(coalitionBlock);
+			if(p != null) coalitionBlock.send(p);
 			return false;
 		}
-		if(!forced && r.hasThreshold()) {
-			Threshold h = r.getThreshold();
-			int opinion = origin.getRelation(target.getId()).getOpinion();
-			boolean fulfilled = true;
-			String plus = "";
-			if(h.getOpinion() > 0) plus = "+";
-			if(!h.fulfilled(opinion)) {
-				if(p != null) p.sendMessage(StringFormatter.formatHex("§cYou need an opinion "+h.getFormattedType()+" "+OpinionColourMapper.getOpinionColor(h.getOpinion())+plus+h.getOpinion()+ "§c of them §7(currently "+opinion+")"));
-				fulfilled = false;
-			}
-			if(h.isMutual()) {
-				int reverseOpinion = target.getRelation(origin.getId()).getOpinion();
-				if(!h.fulfilled(reverseOpinion)) {
-					if(p != null) p.sendMessage(StringFormatter.formatHex("§cThey need an opinion "+h.getFormattedType()+" "+OpinionColourMapper.getOpinionColor(h.getOpinion())+plus+h.getOpinion()+ "§c of us §7(currently "+reverseOpinion+")"));
-					fulfilled = false;
-				}
-			}
-			if(!fulfilled) {
-				return false;
-			}
+		if(!forced && r.hasThreshold() && !opinionFulfilled(p, r.getThreshold(), target, origin)) {
+			return false;
 		}
 		if(!forced && r.isMutual() && check) {
 			sendRequest(p, target, r);
@@ -307,7 +291,7 @@ public class RelationManager {
 		if(reverseChange) {
 			Player l = Members.player(target.getLeader());
 			if(l != null && l.isOnline()) {
-				l.sendMessage(StringFormatter.formatHex("#a89977Your relation with "+origin.getName()+" #a89977has been changed to "+r.getLink().getName()));
+				Texts.send(l, "relation.changed-by-them", "faction", Texts.name(origin.getName()), "relation", Texts.name(r.getLink().getName()));
 			}
 			reverse.setType(r.getLink());
 			target.setRelation(origin, reverse);
@@ -321,7 +305,7 @@ public class RelationManager {
 			net.tfminecraft.simplefactions.espionage.EspionageService.forgetReports(origin, target);
 		// A former liege keeps only the land that still connects without the subject's.
 		ProvinceHandler.dropCutOff(lieges);
-		if(p != null) p.sendMessage(StringFormatter.formatHex("#a89977Set relation to "+r.getName()));
+		if(p != null) Texts.send(p, "relation.set", "relation", Texts.name(r.getName()));
 		//An alliance or vassalage can make a signed mercenary contract treachery
 		MercenaryLoyaltyWatcher.onRelationChanged(origin, target);
 		// A new overlord ends a coalition membership or target.
@@ -329,19 +313,39 @@ public class RelationManager {
 		return true;
 	}
 
+	/** Whether the opinions a relation asks for are met; tells {@code p} each one that is not. */
+	private static boolean opinionFulfilled(Player p, Threshold h, Faction target, Faction origin) {
+		var needed = Texts.name(StringFormatter.formatHex(OpinionColourMapper.getOpinionColor(h.getOpinion())
+				+ (h.getOpinion() > 0 ? "+" : "") + h.getOpinion()));
+		boolean fulfilled = true;
+		int opinion = origin.getRelation(target.getId()).getOpinion();
+		if(!h.fulfilled(opinion)) {
+			if(p != null) Texts.send(p, "relation.opinion-ours", "type", h.getFormattedType(), "needed", needed, "current", opinion);
+			fulfilled = false;
+		}
+		if(h.isMutual()) {
+			int reverseOpinion = target.getRelation(origin.getId()).getOpinion();
+			if(!h.fulfilled(reverseOpinion)) {
+				if(p != null) Texts.send(p, "relation.opinion-theirs", "type", h.getFormattedType(), "needed", needed, "current", reverseOpinion);
+				fulfilled = false;
+			}
+		}
+		return fulfilled;
+	}
+
 	/**
 	 * Why a player may not set this relation during a war, or null if they may.
 	 * Neither side of a new alliance may be at war, and a faction at war may not
 	 * become someone's subject or tributary. Taking a subject while at war is fine.
 	 */
-	public static String wartimeBlock(RelationType r, Faction target, Faction origin) {
+	public static Reply wartimeBlock(RelationType r, Faction target, Faction origin) {
 		if (r == null || target == null || origin == null) {
 			return null;
 		}
 		if (r.getId().equalsIgnoreCase("ally")) {
 			if (origin.getRelation(target.getId()).getType().getId().equalsIgnoreCase("ally")) return null;
-			if (WarManager.isAtWar(origin)) return "§cYou cannot make new allies while at war";
-			if (WarManager.isAtWar(target)) return target.getName() + " §cis at war and cannot make new allies";
+			if (WarManager.isAtWar(origin)) return Reply.of("relation.war-no-allies");
+			if (WarManager.isAtWar(target)) return Reply.of("relation.war-no-allies-them", "faction", Texts.name(target.getName()));
 			return null;
 		}
 		if (r.isVassalage()) {
@@ -352,7 +356,7 @@ public class RelationManager {
 		} else {
 			return null;
 		}
-		if (WarManager.isAtWar(target)) return target.getName() + " §cis at war and cannot become a subject";
+		if (WarManager.isAtWar(target)) return Reply.of("relation.war-no-subject", "faction", Texts.name(target.getName()));
 		return null;
 	}
 
@@ -361,26 +365,8 @@ public class RelationManager {
 	}
 
 	private static boolean applyTradeRelation(Player p, RelationType r, Faction target, Faction origin, boolean check) {
-		if(r.hasThreshold()) {
-			Threshold h = r.getThreshold();
-			int opinion = origin.getRelation(target.getId()).getOpinion();
-			boolean fulfilled = true;
-			String plus = "";
-			if(h.getOpinion() > 0) plus = "+";
-			if(!h.fulfilled(opinion)) {
-				if(p != null) p.sendMessage(StringFormatter.formatHex("§cYou need an opinion "+h.getFormattedType()+" "+OpinionColourMapper.getOpinionColor(h.getOpinion())+plus+h.getOpinion()+ "§c of them §7(currently "+opinion+")"));
-				fulfilled = false;
-			}
-			if(h.isMutual()) {
-				int reverseOpinion = target.getRelation(origin.getId()).getOpinion();
-				if(!h.fulfilled(reverseOpinion)) {
-					if(p != null) p.sendMessage(StringFormatter.formatHex("§cThey need an opinion "+h.getFormattedType()+" "+OpinionColourMapper.getOpinionColor(h.getOpinion())+plus+h.getOpinion()+ "§c of us §7(currently "+reverseOpinion+")"));
-					fulfilled = false;
-				}
-			}
-			if(!fulfilled) {
-				return false;
-			}
+		if(r.hasThreshold() && !opinionFulfilled(p, r.getThreshold(), target, origin)) {
+			return false;
 		}
 		if(r.isMutual() && check) {
 			sendTradeRequest(p, target, r);
@@ -390,7 +376,7 @@ public class RelationManager {
 		if(r.isMutual()) {
 			target.getDiplomacyHandler().setTradeRelation(origin, r.getLink());
 		}
-		if(p != null) p.sendMessage(StringFormatter.formatHex("#a89977Set trade to "+r.getName()));
+		if(p != null) Texts.send(p, "relation.trade.set", "relation", Texts.name(r.getName()));
 		return true;
 	}
 
@@ -413,10 +399,12 @@ public class RelationManager {
 			target.getDiplomacyHandler().removeTradeRelation(origin.getId());
 			Player leader = Members.player(target.getLeader());
 			if (leader != null && leader.isOnline()) {
-				leader.sendMessage(StringFormatter.formatHex(origin.getName()+" #a89977ended the "+theirs.getName()+" #a89977with you"));
+				Texts.send(leader, "relation.trade.ended-by-them",
+						"faction", Texts.name(origin.getName()), "relation", Texts.name(theirs.getName()));
 			}
 		}
-		if (p != null) p.sendMessage(StringFormatter.formatHex("#a89977Ended "+current.getName()+" #a89977with "+target.getName()));
+		if (p != null) Texts.send(p, "relation.trade.ended",
+				"relation", Texts.name(current.getName()), "faction", Texts.name(target.getName()));
 		return true;
 	}
 
@@ -430,26 +418,8 @@ public class RelationManager {
 			withdrawTreatyNotice(r, target, origin);
 			return true;
 		}
-		if(r.hasThreshold()) {
-			Threshold h = r.getThreshold();
-			int opinion = origin.getRelation(target.getId()).getOpinion();
-			boolean fulfilled = true;
-			String plus = "";
-			if(h.getOpinion() > 0) plus = "+";
-			if(!h.fulfilled(opinion)) {
-				if(p != null) p.sendMessage(StringFormatter.formatHex("§cYou need an opinion "+h.getFormattedType()+" "+OpinionColourMapper.getOpinionColor(h.getOpinion())+plus+h.getOpinion()+ "§c of them §7(currently "+opinion+")"));
-				fulfilled = false;
-			}
-			if(h.isMutual()) {
-				int reverseOpinion = target.getRelation(origin.getId()).getOpinion();
-				if(!h.fulfilled(reverseOpinion)) {
-					if(p != null) p.sendMessage(StringFormatter.formatHex("§cThey need an opinion "+h.getFormattedType()+" "+OpinionColourMapper.getOpinionColor(h.getOpinion())+plus+h.getOpinion()+ "§c of us §7(currently "+reverseOpinion+")"));
-					fulfilled = false;
-				}
-			}
-			if(!fulfilled) {
-				return false;
-			}
+		if(r.hasThreshold() && !opinionFulfilled(p, r.getThreshold(), target, origin)) {
+			return false;
 		}
 		if(r.isClearTreaty()) {
 			RelationType current = currentTreaty(origin, target);
@@ -458,13 +428,13 @@ public class RelationManager {
 			}
 			origin.getDiplomacyHandler().removeTreatyRelation(target.getId());
 			target.getDiplomacyHandler().removeTreatyRelation(origin.getId());
-			if(p != null) p.sendMessage(StringFormatter.formatHex("#a89977Cleared treaty"));
+			if(p != null) Texts.send(p, "relation.treaty.cleared");
 			return true;
 		}
 		RelationType current = currentTreaty(origin, target);
 		if(current != null && !r.isMutual() && !r.equals(current) && current.getCancelNoticeMillis() > 0) {
 			// Only a treaty both sides agree to may replace a pact that needs notice to end.
-			if(p != null) p.sendMessage(StringFormatter.formatHex("§cGive notice to end the "+current.getName()+" §cfirst by picking No Treaty."));
+			if(p != null) Texts.send(p, "relation.treaty.needs-notice", "relation", Texts.name(current.getName()));
 			return false;
 		}
 		if(r.isMutual() && check) {
@@ -477,10 +447,10 @@ public class RelationManager {
 		if(r.isMutual()) {
 			target.getDiplomacyHandler().setTreatyRelation(origin, r.getLink());
 		}
-		if(p != null) p.sendMessage(StringFormatter.formatHex("#a89977Set treaty to "+r.getName()));
+		if(p != null) Texts.send(p, "relation.treaty.set", "relation", Texts.name(r.getName()));
 		if(noticeWithdrawn) {
-			notifyMembers(origin, "#a89977The notice is withdrawn. The "+r.getName()+" #a89977with "+target.getName()+" #a89977is in effect.");
-			notifyMembers(target, "#a89977The notice is withdrawn. The "+r.getName()+" #a89977with "+origin.getName()+" #a89977is in effect.");
+			notifyMembers(origin, Reply.of("relation.treaty.renewed", "relation", Texts.name(r.getName()), "faction", Texts.name(target.getName())));
+			notifyMembers(target, Reply.of("relation.treaty.renewed", "relation", Texts.name(r.getName()), "faction", Texts.name(origin.getName())));
 		}
 		return true;
 	}
@@ -534,24 +504,24 @@ public class RelationManager {
 	private static boolean giveTreatyNotice(Player p, RelationType current, Faction target, Faction origin) {
 		String running = treatyNoticeRemaining(origin, target);
 		if (running != null) {
-			if (p != null) p.sendMessage(StringFormatter.formatHex("#a89977The "+current.getName()+" #a89977with "+target.getName()+" #a89977already ends in "+running));
+			if (p != null) Texts.send(p, "relation.treaty.already-ending",
+					"relation", Texts.name(current.getName()), "faction", Texts.name(target.getName()), "time", running);
 			return false;
 		}
 		long endsAt = clock.getAsLong() + current.getCancelNoticeMillis();
 		origin.getDiplomacyHandler().setTreatyNoticeEnd(target.getId(), endsAt);
 		String left = treatyNoticeRemaining(origin, target);
 		LogManager.relations("NOTICE treaty %s -> %s %s endsAt=%d", origin.getId(), target.getId(), current.getId(), endsAt);
-		notifyMembers(origin, "#a89977We gave notice to end the "+current.getName()+" #a89977with "+target.getName()
-				+"#a89977. It stays in effect for #d4bb98"+left+"#a89977. Pick it again to withdraw the notice.");
-		notifyMembers(target, origin.getName()+" #a89977gave notice to end the "+current.getName()+" #a89977with us. It stays in effect for #d4bb98"+left+"#a89977.");
+		notifyMembers(origin, Reply.of("relation.treaty.notice-given", "relation", Texts.name(current.getName()), "faction", Texts.name(target.getName()), "time", left));
+		notifyMembers(target, Reply.of("relation.treaty.notice-received", "relation", Texts.name(current.getName()), "faction", Texts.name(origin.getName()), "time", left));
 		return true;
 	}
 
 	private static void withdrawTreatyNotice(RelationType r, Faction target, Faction origin) {
 		clearTreatyNotices(origin, target);
 		LogManager.relations("WITHDRAW treaty notice %s -> %s %s", origin.getId(), target.getId(), r.getId());
-		notifyMembers(origin, "#a89977We withdrew our notice. The "+r.getName()+" #a89977with "+target.getName()+" #a89977stays in effect.");
-		notifyMembers(target, origin.getName()+" #a89977withdrew its notice. The "+r.getName()+" #a89977with us stays in effect.");
+		notifyMembers(origin, Reply.of("relation.treaty.notice-withdrawn", "relation", Texts.name(r.getName()), "faction", Texts.name(target.getName())));
+		notifyMembers(target, Reply.of("relation.treaty.notice-withdrawn-by-them", "relation", Texts.name(r.getName()), "faction", Texts.name(origin.getName())));
 	}
 
 	/** Ends every treaty whose notice ran out by now and tells both sides. */
@@ -567,17 +537,16 @@ public class RelationManager {
 				other.getDiplomacyHandler().removeTreatyRelation(f.getId());
 				if (ended == null) continue;
 				LogManager.relations("EXPIRE treaty %s -> %s %s", f.getId(), other.getId(), ended.getId());
-				notifyMembers(f, "#a89977The "+ended.getName()+" #a89977with "+other.getName()+" #a89977has ended.");
-				notifyMembers(other, "#a89977The "+ended.getName()+" #a89977with "+f.getName()+" #a89977has ended.");
+				notifyMembers(f, Reply.of("relation.treaty.ended", "relation", Texts.name(ended.getName()), "faction", Texts.name(other.getName())));
+				notifyMembers(other, Reply.of("relation.treaty.ended", "relation", Texts.name(ended.getName()), "faction", Texts.name(f.getName())));
 			}
 		}
 	}
 
-	private static void notifyMembers(Faction f, String message) {
-		String text = StringFormatter.formatHex(message);
+	private static void notifyMembers(Faction f, Reply text) {
 		for (String member : f.getMembers()) {
 			Player p = Members.player(member);
-			if (p != null && p.isOnline()) p.sendMessage(text);
+			if (p != null && p.isOnline()) text.send(p);
 		}
 	}
 
@@ -768,31 +737,32 @@ public class RelationManager {
 		Relation r = origin.getRelation(target.getId());
 		Attitude current = r.getAttitude();
 		if (current != null && current.getId().equalsIgnoreCase(a.getId())) {
-			p.sendMessage(StringFormatter.formatHex("#a89977Set attitude to "+a.getName()));
+			Texts.send(p, "relation.attitude.set", "attitude", Texts.name(a.getName()));
 			return true;
 		}
 		double oldCost = getDiplomaticCost(origin, target, current);
 		double newCost = getDiplomaticCost(origin, target, a);
 		if (lacksCapacityForChange(origin.getDiplomacyHandler().getAvailableCapacity(), newCost, oldCost)) {
-			p.sendMessage("§cYou lack diplomatic capacity for this attitude!");
+			Texts.send(p, "relation.attitude.no-capacity");
 			return false;
 		}
 		r.setAttitude(a);
 		origin.setRelation(target, r);
-		p.sendMessage(StringFormatter.formatHex("#a89977Set attitude to "+a.getName()));
+		Texts.send(p, "relation.attitude.set", "attitude", Texts.name(a.getName()));
 		return true;
 	}
 	
 	private static void sendRequest(Player sender, Faction f, RelationType type) {
 		Player p = Members.player(f.getLeader());
 		if(p == null || !p.isOnline()) {
-			sender.sendMessage("§cCannot send request, target faction leader is not online!");
+			Texts.send(sender, "relation.request.leader-offline");
 			return;
 		}
-		sender.sendMessage("§aSent a request to "+f.getName()+" §afor them to become your "+type.getName());
-		p.sendMessage(FactionManager.getByLeader(Members.key(sender)).getName()+" §7is requesting that you become their "+type.getName());
-		p.sendMessage("§7Type §a/faction accept §7to accept");
-		p.sendMessage("§7Request will time out in 60 seconds");
+		Texts.send(sender, "relation.request.relation-sent", "faction", Texts.name(f.getName()), "relation", Texts.name(type.getName()));
+		Texts.send(p, "relation.request.relation", "relation", Texts.name(type.getName()),
+				"faction", Texts.name(FactionManager.getByLeader(Members.key(sender)).getName()));
+		Texts.send(p, "request.accept");
+		Texts.send(p, "request.timeout");
 		RequestManager.addRequest(sender, p, new RelationRequest(FactionManager.getByLeader(Members.key(sender)).getOrCreateMainGuild(), type, false));
 	}
 	
@@ -800,37 +770,39 @@ public class RelationManager {
 		RelationRequest req = (RelationRequest) RequestManager.getRequest(p);
 		Faction reciever = FactionManager.getByLeader(Members.key(p));
 		if(reciever == null) {
-			p.sendMessage("§cYou do not have a faction");
+			Texts.send(p, "request.no-faction");
 			return;
 		}
 		Faction sender = req.getFaction();
 		if (sender == null || FactionManager.getByString(sender.getId()) != sender) {
-			p.sendMessage("§cThis diplomacy request is no longer valid. Ask for a new request.");
+			Texts.send(p, "relation.request.invalid");
 			return;
 		}
 		Player sp = Members.player(sender.getLeader());
 		// The war may have started after the request was sent
-		String blocked = wartimeBlock(req.getType(), reciever, sender);
+		Reply blocked = wartimeBlock(req.getType(), reciever, sender);
 		if(blocked != null) {
-			p.sendMessage(blocked);
-			if(sp != null && sp.isOnline()) sp.sendMessage(blocked);
+			blocked.send(p);
+			if(sp != null && sp.isOnline()) blocked.send(sp);
 			return;
 		}
 		if (setRelation(p, req.getType(), reciever, sender, false, false) && sp != null && sp.isOnline()) {
-			sp.sendMessage(reciever.getName()+" §aaccepted your request and became your "+req.getType().getName());
+			Texts.send(sp, "relation.request.relation-accepted", "faction", Texts.name(reciever.getName()),
+					"relation", Texts.name(req.getType().getName()));
 		}
 	}
 
 	private static void sendTradeRequest(Player sender, Faction f, RelationType type) {
 		Player p = Members.player(f.getLeader());
 		if(p == null || !p.isOnline()) {
-			sender.sendMessage("§cCannot send request, target faction leader is not online!");
+			Texts.send(sender, "relation.request.leader-offline");
 			return;
 		}
-		sender.sendMessage("§aSent a request to "+f.getName()+" §ato set trade to "+type.getName());
-		p.sendMessage(FactionManager.getByLeader(Members.key(sender)).getName()+" §7is requesting that you set trade to "+type.getName());
-		p.sendMessage("§7Type §a/faction accept §7to accept");
-		p.sendMessage("§7Request will time out in 60 seconds");
+		Texts.send(sender, "relation.request.trade-sent", "faction", Texts.name(f.getName()), "relation", Texts.name(type.getName()));
+		Texts.send(p, "relation.request.trade", "relation", Texts.name(type.getName()),
+				"faction", Texts.name(FactionManager.getByLeader(Members.key(sender)).getName()));
+		Texts.send(p, "request.accept");
+		Texts.send(p, "request.timeout");
 		RequestManager.addRequest(sender, p, new RelationRequest(FactionManager.getByLeader(Members.key(sender)).getOrCreateMainGuild(), type, true));
 	}
 	
@@ -838,30 +810,32 @@ public class RelationManager {
 		RelationRequest req = (RelationRequest) RequestManager.getRequest(p);
 		Faction reciever = FactionManager.getByLeader(Members.key(p));
 		if(reciever == null) {
-			p.sendMessage("§cYou do not have a faction");
+			Texts.send(p, "request.no-faction");
 			return;
 		}
 		Faction sender = req.getFaction();
 		if (sender == null || FactionManager.getByString(sender.getId()) != sender) {
-			p.sendMessage("§cThis diplomacy request is no longer valid. Ask for a new request.");
+			Texts.send(p, "relation.request.invalid");
 			return;
 		}
 		Player sp = Members.player(sender.getLeader());
 		if (applyTradeRelation(p, req.getType(), reciever, sender, false) && sp != null && sp.isOnline()) {
-			sp.sendMessage(reciever.getName()+" §aaccepted your request and set trade to "+req.getType().getName());
+			Texts.send(sp, "relation.request.trade-accepted", "faction", Texts.name(reciever.getName()),
+					"relation", Texts.name(req.getType().getName()));
 		}
 	}
 
 	private static void sendTreatyRequest(Player sender, Faction f, RelationType type) {
 		Player p = Members.player(f.getLeader());
 		if(p == null || !p.isOnline()) {
-			sender.sendMessage("§cCannot send request, target faction leader is not online!");
+			Texts.send(sender, "relation.request.leader-offline");
 			return;
 		}
-		sender.sendMessage("§aSent a request to "+f.getName()+" §ato set treaty to "+type.getName());
-		p.sendMessage(FactionManager.getByLeader(Members.key(sender)).getName()+" §7is requesting that you set treaty to "+type.getName());
-		p.sendMessage("§7Type §a/faction accept §7to accept");
-		p.sendMessage("§7Request will time out in 60 seconds");
+		Texts.send(sender, "relation.request.treaty-sent", "faction", Texts.name(f.getName()), "relation", Texts.name(type.getName()));
+		Texts.send(p, "relation.request.treaty", "relation", Texts.name(type.getName()),
+				"faction", Texts.name(FactionManager.getByLeader(Members.key(sender)).getName()));
+		Texts.send(p, "request.accept");
+		Texts.send(p, "request.timeout");
 		RequestManager.addRequest(sender, p, new RelationRequest(FactionManager.getByLeader(Members.key(sender)).getOrCreateMainGuild(), type, false, true));
 	}
 
@@ -869,17 +843,18 @@ public class RelationManager {
 		RelationRequest req = (RelationRequest) RequestManager.getRequest(p);
 		Faction reciever = FactionManager.getByLeader(Members.key(p));
 		if(reciever == null) {
-			p.sendMessage("§cYou do not have a faction");
+			Texts.send(p, "request.no-faction");
 			return;
 		}
 		Faction sender = req.getFaction();
 		if (sender == null || FactionManager.getByString(sender.getId()) != sender) {
-			p.sendMessage("§cThis diplomacy request is no longer valid. Ask for a new request.");
+			Texts.send(p, "relation.request.invalid");
 			return;
 		}
 		Player sp = Members.player(sender.getLeader());
 		if (applyTreatyRelation(p, req.getType(), reciever, sender, false) && sp != null && sp.isOnline()) {
-			sp.sendMessage(reciever.getName()+" §aaccepted your request and set treaty to "+req.getType().getName());
+			Texts.send(sp, "relation.request.treaty-accepted", "faction", Texts.name(reciever.getName()),
+					"relation", Texts.name(req.getType().getName()));
 		}
 	}
 }

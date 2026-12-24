@@ -29,6 +29,7 @@ import net.tfminecraft.simplefactions.database.Database;
 import net.tfminecraft.simplefactions.managers.FactionManager;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.testsupport.FactionDomainFixture;
+import net.tfminecraft.simplefactions.testsupport.Said;
 
 /** A held realm passes to the heir its dead leader's will names (HeldRealms.inherit). */
 class HeldRealmsHeirTest {
@@ -90,7 +91,7 @@ class HeldRealmsHeirTest {
         assertTrue(realm.isMember(heir));
         assertFalse(HeldRealms.isHeld(realm));
         assertNull(main.getDeadLeader());
-        verify(younger).sendMessage("§aOmeleth left you " + realm.getName() + " §ain their will. You now lead it.");
+        Said.worked(younger, "Omeleth left you " + realm.getName() + " in their will. You now lead it.");
 
         HeldRealms.closeExpired(AT + WEEK, folder);
         assertSame(realm, FactionManager.getByString("realm"), "a realm with a leader never closes");
@@ -125,19 +126,20 @@ class HeldRealmsHeirTest {
         HeldRealms.closeExpired(AT + WAIT, folder);
         assertTrue(HeldRealms.isHeld(realm));
         verify(younger, never()).sendMessage(org.mockito.ArgumentMatchers.anyString());
+        Said.nothing(younger);
         HeldRealms.heirStarted(heir, AT + WAIT);
-        verify(younger).sendMessage("§eOmeleth left you " + realm.getName() + " §ein their will. Leave "
-                + other.getName() + " §ewithin 6 days to take it on.");
+        Said.told(younger, "Omeleth left you " + realm.getName() + " in their will. Leave "
+                + other.getName() + " within 6 days to take it on.");
 
         main.restoreLeaderless(ruler, AT, 0, null);
         HeldRealms.heirStarted(heir, AT + WAIT);
-        verify(younger).sendMessage("§eOmeleth left you " + realm.getName() + " §ein their will. Leave "
-                + other.getName() + " §esoon to take it on.");
+        Said.told(younger, "Omeleth left you " + realm.getName() + " in their will. Leave "
+                + other.getName() + " soon to take it on.");
 
         main.restoreLeaderless(ruler, AT, AT, null);
         HeldRealms.heirStarted(heir, AT + WEEK - 1);
-        verify(younger).sendMessage("§eOmeleth left you " + realm.getName() + " §ein their will. Leave "
-                + other.getName() + " §ewithin 1 day to take it on.");
+        Said.told(younger, "Omeleth left you " + realm.getName() + " in their will. Leave "
+                + other.getName() + " within 1 day to take it on.");
 
         other.getOrCreateMainGuild().getMembers().remove(heir);
         HeldRealms.closeExpired(AT + WEEK - 1, folder);
@@ -165,6 +167,7 @@ class HeldRealmsHeirTest {
         HeldRealms.closeExpired(AT + WAIT, folder);
         assertTrue(HeldRealms.isHeld(realm), "no usable will");
         verify(younger, never()).sendMessage(org.mockito.ArgumentMatchers.anyString());
+        Said.nothing(younger);
 
         HeldRealms.closeExpired(AT + WEEK, folder);
         assertNull(FactionManager.getByString("realm"));

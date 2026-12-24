@@ -19,6 +19,7 @@ import net.tfminecraft.simplefactions.guild.Guild;
 import net.tfminecraft.simplefactions.identity.Members;
 import net.tfminecraft.simplefactions.managers.FactionManager;
 import net.tfminecraft.simplefactions.managers.WarManager;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.war.battle.persistence.WarbandCharacters;
 import net.tfminecraft.simplefactions.war.battle.warband.WarbandManager;
@@ -191,8 +192,7 @@ final class FactionDeaths {
         if (vacatedOffice) {
             var owner = org.bukkit.Bukkit.getPlayer(journal.ownerId);
             String name = Members.info(key).map(CharacterInfo::name).orElse("your character");
-            if (owner != null) owner.sendMessage("§8§oWith the passing of " + name
-                    + ", the keys to the Spymaster's office return to the faction leader until a successor is appointed.");
+            if (owner != null) Texts.send(owner, "espionage.office.died", "player", name);
         }
         return true;
     }

@@ -63,6 +63,7 @@ import net.tfminecraft.simplefactions.objects.FactionModifier;
 import net.tfminecraft.simplefactions.objects.Modifier;
 import net.tfminecraft.simplefactions.rest.BannerFetcher;
 import net.tfminecraft.simplefactions.rest.RestServer;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.util.LegacyModelData;
 import net.tfminecraft.simplefactions.utils.FactionRanker;
 import net.tfminecraft.simplefactions.utils.HomeSettlementNames;
@@ -1295,7 +1296,7 @@ class GuildMenusCoverageTest {
       verify(fixture.provinces, never()).recalculate();
     }
     if (scenario.equals("insufficient"))
-      verify(fixture.player).sendMessage("§cCannot afford to upgrade");
+      Said.refused(fixture.player, "Cannot afford to upgrade");
   }
 
   @ParameterizedTest

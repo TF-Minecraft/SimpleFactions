@@ -32,6 +32,8 @@ import net.tfminecraft.simplefactions.government.movement.MovementOutcomeSource;
 import net.tfminecraft.simplefactions.government.movement.Pool;
 import net.tfminecraft.simplefactions.government.movement.cause.Cause;
 import net.tfminecraft.simplefactions.government.proposal.Proposal;
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.testsupport.Said;
 
 class MovementAdminServiceTest {
 
@@ -140,7 +142,7 @@ class MovementAdminServiceTest {
 			factions.when(() -> FactionManager.getMovementById("missing")).thenReturn(null);
 			MovementAdminService.Result result = MovementAdminService.joinSupporter("missing", "citizen", "Bob");
 			assertFalse(result.ok());
-			assertTrue(result.message().contains("Unknown movement"));
+			assertTrue(Said.text(result.message()).contains("Unknown movement"));
 		}
 	}
 
@@ -164,13 +166,13 @@ class MovementAdminServiceTest {
 		Faction host = hostWith("Bob");
 		when(movement.getFaction()).thenReturn(host);
 		when(movement.joinBlockReason(eq("Bob"), isNull(), eq(true)))
-				.thenReturn("§cBob is not a citizen of Lantan.");
+				.thenReturn(Reply.of("movement.join.citizen-must-be-member-named", "player", "Bob", "faction", "Lantan"));
 
 		try (MockedStatic<FactionManager> factions = mockStatic(FactionManager.class)) {
 			factions.when(() -> FactionManager.getMovementById("alice_movement")).thenReturn(movement);
 			MovementAdminService.Result result = MovementAdminService.joinSupporter("alice_movement", "citizen", "Bob");
 			assertFalse(result.ok());
-			assertEquals("§cBob is not a citizen of Lantan.", result.message());
+			Said.refusal("Bob is not a citizen of Lantan.", result.message());
 			verify(movement, never()).join(any(), any());
 		}
 	}

@@ -16,6 +16,7 @@ import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.settlement.handler.SettlementHandler;
 import net.tfminecraft.simplefactions.managers.WarManager;
 import net.tfminecraft.simplefactions.testsupport.FactionDomainFixture;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.war.core.War;
 import net.tfminecraft.simplefactions.war.core.WarDemand;
 import net.tfminecraft.simplefactions.war.declare.ActiveAnnexTitles;
@@ -158,7 +159,7 @@ class SettlementLifecycleCoverageTest {
     clearInvocations(fixture.map);
     var preview = settlements.validateFactionCapital(leader, 10, "River City");
     assertTrue(preview.isSuccess());
-    assertTrue(preview.getMessage().contains("Ready"));
+    assertTrue(Said.text(preview.getMessage()).contains("Ready"));
     assertNull(preview.getSettlement());
     assertTrue(settlements.requiresFoundingName(10));
     assertTrue(settlements.getAll().isEmpty());
@@ -211,7 +212,7 @@ class SettlementLifecycleCoverageTest {
     else fixture.provinceData.put(11, new Province(11, "SEA", 0));
     var result = settlements.applyFactionCapital(leader, 11, "Town");
     assertFalse(result.isSuccess());
-    assertTrue(result.getMessage().contains(state.equals("missing") ? "no province" : "water"));
+    assertTrue(Said.text(result.getMessage()).contains(state.equals("missing") ? "no province" : "water"));
     assertTrue(settlements.getAll().isEmpty());
   }
 
@@ -263,7 +264,7 @@ class SettlementLifecycleCoverageTest {
     assertNotNull(settlements.getByProvince(10));
     assertEquals(-1, home.getCapital());
     assertEquals(-1, visitor.getCapital());
-    verify(leader).sendMessage(contains("Stale"));
+    Said.part(leader, "Stale");
     verify(fixture.map, atLeastOnce()).enqueue("nation", home.getRGB());
   }
 
@@ -327,7 +328,7 @@ class SettlementLifecycleCoverageTest {
     assertEquals(-1, home.getCapital());
     assertEquals(-1, resident.getCapital());
     assertSame(retained, settlements.getByProvince(11));
-    verify(leader).sendMessage(contains("has been destroyed"));
+    Said.part(leader, "has been destroyed");
   }
 
   @Test
@@ -385,10 +386,10 @@ class SettlementLifecycleCoverageTest {
     assertFalse(ActiveAnnexTitles.isContested(10, home));
     var founding = settlements.resolveGuildCapital(leader, guild, 11, "Fort");
     assertFalse(founding.isSuccess());
-    assertTrue(founding.getMessage().contains("cannot found a settlement"));
+    assertTrue(Said.text(founding.getMessage()).contains("cannot found a settlement"));
     var move = settlements.validateFactionCapital(leader, 12, null);
     assertFalse(move.isSuccess());
-    assertTrue(move.getMessage().contains("cannot move your capital"));
+    assertTrue(Said.text(move.getMessage()).contains("cannot move your capital"));
     assertFalse(settlements.applyFactionCapital(leader, 11, "Fort").isSuccess());
     assertTrue(settlements.resolveGuildCapital(leader, guild, 12, null).isSuccess());
     assertTrue(settlements.validateFactionCapital(leader, 10, "Free City").isSuccess());

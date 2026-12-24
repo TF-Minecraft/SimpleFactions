@@ -1543,7 +1543,7 @@ public class CampaignRaidLifecycleCoverageTest {
           assertEquals(
               "attacker", CampaignRaidWarbandService.getDefenderWarband(raid).getCampaignSideId());
           Said.title(
-              rig.alice, "RAID INCOMING", "Defend " + rig.source.getName(), 10, 120, 10);
+              rig.alice, "Raid Incoming", "Defend " + rig.source.getName(), 10, 120, 10);
         });
   }
 

@@ -58,6 +58,8 @@ import net.tfminecraft.simplefactions.government.Government;
 import net.tfminecraft.simplefactions.government.VotingBlock;
 import net.tfminecraft.simplefactions.government.movement.Movement;
 import net.tfminecraft.simplefactions.government.movement.cause.Cause;
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.tlibs.TLibs;
 import net.tfminecraft.denareconomy.DenarEconomy;
 import net.tfminecraft.denareconomy.enums.Accounts;
@@ -563,8 +565,8 @@ public class FactionManager implements Listener{
 				if(leader == null) continue;
 				java.util.UUID leaderId = leader.getUniqueId();
 				if(TitleManager.overProvinceCap(f) && (leaderId == null || overProvinceCapWarned.add(leaderId))) {
-					leader.sendMessage("§cYou are over your province cap! Other nations can steal your provinces from you!");
-					leader.sendMessage("§cGet more prestige or unclaim provinces to counteract this!");
+					Texts.send(leader, "land.over-cap");
+					Texts.send(leader, "land.over-cap-help");
 				}
 			}
 			SimpleFactions.getInstance().getVehicleUpkeepService()
@@ -968,7 +970,7 @@ public class FactionManager implements Listener{
     public static Title usurp(Player p, Faction usurping, Faction losing) {
         Title t = losing.getHighestTitle();
 		if(t == null){
-			if(p != null) p.sendMessage("§ctarget has no titles");
+			if(p != null) Texts.send(p, "title.usurp-none");
 			return null;
 		}
 		usurping.addTitle(t);
@@ -993,17 +995,17 @@ public class FactionManager implements Listener{
 	public static void requestRelocation(Player sender, Guild g, Faction target, int capital, String settlementName) {
 		Player p = Members.player(target.getLeader());
 		if(p == null) {
-			sender.sendMessage("§cTarget faction leader is not online");
+			Texts.send(sender, "guild.relocate.leader-offline");
 			return;
 		}
-		p.sendMessage(g.getName()+" §7is requesting to relocate to your faction");
-		p.sendMessage("§7Type §a/faction accept §7to accept");
-		p.sendMessage("§7Request will time out in 60 seconds");
-		sender.sendMessage("§aRelocation request sent to "+target.getName());
+		Texts.send(p, "guild.relocate.request", "guild", Texts.name(g.getName()));
+		Texts.send(p, "request.accept");
+		Texts.send(p, "request.timeout");
+		Texts.send(sender, "guild.relocate.sent", "target", Texts.name(target.getName()));
         var sendingSession = Members.session(sender).orElse(null);
         var receivingSession = Members.session(p).orElse(null);
         if (sendingSession == null || receivingSession == null) {
-            sender.sendMessage("§cBoth characters must be ready before requesting relocation.");
+            Texts.send(sender, "guild.relocate.not-ready");
             return;
         }
         RequestManager.addRequest(sender, p, new RelocateRequest(g, capital, settlementName, target,
@@ -1014,58 +1016,58 @@ public class FactionManager implements Listener{
 		RelocateRequest req = (RelocateRequest) RequestManager.getRequest(p);
 		Faction reciever = FactionManager.getByLeader(Members.key(p));
 		if(reciever == null) {
-			p.sendMessage("§cYou do not have a faction");
+			Texts.send(p, "request.no-faction");
 			return;
 		}
 		Guild sender = req.getSender();
 		if (!req.isCurrentFor(reciever)) {
-			p.sendMessage("§cThis relocation request is no longer valid. Ask the guild to send a new request.");
+			Texts.send(p, "guild.relocate.invalid");
 			return;
 		}
 		int capital = req.getNewCapital();
 		if(reciever.getSettlementHandler().requiresFoundingName(capital)
 				&& (req.getSettlementName() == null || req.getSettlementName().isBlank())) {
-			p.sendMessage("§cA city name is required to relocate here");
+			Texts.send(p, "guild.relocate.name-required");
 			Player sp = Members.player(sender.getLeader());
 			if(sp != null && sp.isOnline()) {
-				sp.sendMessage("§cRelocation failed - a city name is required at the destination");
+				Texts.send(sp, "guild.relocate.failed-name");
 			}
 			return;
 		}
 		double cost = sender.getRelocationCost(capital);
 		Player sp = Members.player(sender.getLeader());
 		if(sender.getBank() == null || !Double.isFinite(cost) || cost < 0 || sender.getBank().getWealth() < cost) {
-			p.sendMessage("§c"+sender.getName()+" does not have enough funds to relocate (Cost: "+Formatter.formatDouble(cost)+"d)");
-			if(sp != null && sp.isOnline()) sp.sendMessage("§cYour guild does not have enough funds to relocate (Cost: "+Formatter.formatDouble(cost)+"d)");
+			Texts.send(p, "guild.relocate.guild-too-poor", "guild", Texts.name(sender.getName()), "cost", Formatter.formatDouble(cost));
+			if(sp != null && sp.isOnline()) Texts.send(sp, "guild.relocate.too-poor", "cost", Formatter.formatDouble(cost));
 			return;
 		}
 		Player actor = (sp != null && sp.isOnline()) ? sp : p;
 		if (!reciever.hasProvince(capital)) {
-			p.sendMessage("§cYour faction no longer owns the relocation province.");
+			Texts.send(p, "guild.relocate.province-lost");
 			return;
 		}
 		var validation = reciever.getSettlementHandler()
 				.validateRelocationCapital(actor, capital, req.getSettlementName());
 		if (!validation.isSuccess()) {
-			p.sendMessage(validation.getMessage());
+			validation.getMessage().send(p);
 			return;
 		}
 		if (!net.tfminecraft.simplefactions.economy.TreasuryTopology.relocate(p, sender, reciever,
 				capital, req.getSettlementName(), cost, req.getOperationId(), actor)) return;
-		if(sp != null && sp.isOnline()) sp.sendMessage(reciever.getName()+" §aaccepted your request to relocate to their faction");
-		p.sendMessage(sender.getName()+"§a has been relocated to your faction");
+		if(sp != null && sp.isOnline()) Texts.send(sp, "guild.relocate.accepted", "faction", Texts.name(reciever.getName()));
+		Texts.send(p, "guild.relocate.done", "guild", Texts.name(sender.getName()));
 	}
 
 	public static void requestElevation(Player sender, Guild target) {
 		Player p = Members.player(target.getLeader());
 		if(p == null) {
-			sender.sendMessage("§cTarget guild leader is not online");
+			Texts.send(sender, "guild.elevate.leader-offline");
 			return;
 		}
-		p.sendMessage(target.getFaction().getName()+" §7wants to elevate your guild to a faction");
-		p.sendMessage("§7Type §a/faction accept §7to accept");
-		p.sendMessage("§7Request will time out in 60 seconds");
-		sender.sendMessage("§aRelocation request sent to "+target.getName());
+		Texts.send(p, "guild.elevate.request", "faction", Texts.name(target.getFaction().getName()));
+		Texts.send(p, "request.accept");
+		Texts.send(p, "request.timeout");
+		Texts.send(sender, "guild.relocate.sent", "target", Texts.name(target.getName()));
 		RequestManager.addRequest(sender, p, new ElevateRequest(target));
 	}
 
@@ -1073,17 +1075,17 @@ public class FactionManager implements Listener{
 		if (!(RequestManager.getRequest(p) instanceof ElevateRequest req)) return;
 		Guild guild = FactionManager.getGuildByLeader(Members.key(p));
 		if(guild == null) {
-			p.sendMessage("§cYou are not the leader of a guild");
+			Texts.send(p, "guild.elevate.not-a-leader");
 			return;
 		}
 		Faction sponsoringFaction = req.getSponsoringFaction();
 		if (guild != req.getSender() || guild.getFaction() != sponsoringFaction) {
-			p.sendMessage("§cThat elevation request is no longer valid.");
+			Texts.send(p, "guild.elevate.invalid");
 			return;
 		}
 		double cost = guild.getElevationCost();
 		if(guild.getFaction().getGovernment().getPower() < cost) {
-			p.sendMessage("§cCannot afford to elevate");
+			Texts.send(p, "guild.elevate.too-poor");
 			p.playSound(p, Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 1f);
 			return;
 		}
@@ -1093,20 +1095,20 @@ public class FactionManager implements Listener{
 			return;
 		}
 		sponsoringFaction.getGovernment().spendPower(cost);
-		p.sendMessage("§aGuild elevated to Faction!");
+		Texts.send(p, "guild.elevate.done");
 		p.playSound(p, Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
 	}
 
 	public static void requestMovementJoin(Player sender, Movement movement, String type, Cause cause) {
 		Player p = Members.player(movement.getLeader());
 		if(p == null) {
-			sender.sendMessage("§cTarget movement leader is not online");
+			Texts.send(sender, "movement.request.leader-offline");
 			return;
 		}
-		p.sendMessage(Members.name(sender)+" §7wants to join your movement as a "+type);
-		p.sendMessage("§7Type §a/faction accept §7to accept");
-		p.sendMessage("§7Request will time out in 60 seconds");
-		sender.sendMessage("§aJoin request sent to "+Members.display(movement.getLeader()));
+		Texts.send(p, "movement.request.join", "player", Members.name(sender), "role", type);
+		Texts.send(p, "request.accept");
+		Texts.send(p, "request.timeout");
+		Texts.send(sender, "movement.request.join-sent", "player", Members.display(movement.getLeader()));
 		RequestManager.addRequest(sender, p, new MovementJoinRequest(null, Members.key(sender), type, movement, cause));
 	}
 
@@ -1115,60 +1117,59 @@ public class FactionManager implements Listener{
 		String sender = req.getPlayer();
 		Player sp = Members.player(sender);
 		if(sp == null || !sp.isOnline()) {
-			p.sendMessage("§cRequest sender is not online");
+			Texts.send(p, "movement.request.sender-offline");
 			return;
 		}
 		Faction f = getByString(req.getTargetFactionId());
 		if(f == null) {
-			p.sendMessage("§cTarget faction no longer exists");
+			Texts.send(p, "movement.request.faction-gone");
 			return;
 		}
 		Movement target = f.getGovernment().getMovementByLeader(Members.key(p));
 		if(target == null) {
-			p.sendMessage("§cYou are not the leader of a movement");
+			Texts.send(p, "movement.request.not-a-leader");
 			return;
 		}
 		if (target != req.getMovement()) {
-			p.sendMessage("§cThe requested movement is no longer available.");
+			Texts.send(p, "movement.request.gone");
 			return;
 		}
 		Object o = target.getJoiningAs(sp);
 		Cause cause = req.getCause();
 		if (cause != null && !target.getCauses().contains(cause)) {
-			p.sendMessage("§cSpecified cause no longer exists");
+			Texts.send(p, "movement.request.cause-gone");
 			return;
 		}
 		if ("foreign_backer".equalsIgnoreCase(req.getType())) {
 			Faction fac = getByMember(sender);
 			if (fac == null) {
-				p.sendMessage("§cSender has no faction.");
+				Texts.send(p, "movement.request.sender-no-faction");
 				return;
 			}
-			String staffReason = target.foreignBackerBlockReason(fac, true);
+			Reply staffReason = target.foreignBackerBlockReason(fac, true);
 			if (staffReason != null) {
-				p.sendMessage(staffReason);
-				sp.sendMessage(target.foreignBackerBlockReason(fac, false));
+				staffReason.send(p);
+				target.foreignBackerBlockReason(fac, false).send(sp);
 				return;
 			}
 			target.joinAsForeignBacker(fac);
-			p.sendMessage("§a"+Members.display(sender)+" has joined your movement as a "+req.getType()+"!");
+			Texts.send(p, "movement.request.joined", "player", Members.display(sender), "role", req.getType());
 			return;
 		}
 		if(!target.canJoin(o, cause)) {
-			String staffReason = o == null
-					? "§cSender cannot join movement as a "+req.getType()
-					: target.joinBlockReason(o, cause, true);
-			p.sendMessage(staffReason != null ? staffReason : "§cSender cannot join movement as a "+req.getType());
+			Reply staffReason = o == null ? null : target.joinBlockReason(o, cause, true);
+			if (staffReason != null) staffReason.send(p);
+			else Texts.send(p, "movement.request.cannot-join", "role", req.getType());
 			if (o != null) {
-				String playerReason = target.joinBlockReason(o, cause, false);
+				Reply playerReason = target.joinBlockReason(o, cause, false);
 				if (playerReason != null) {
-					sp.sendMessage(playerReason);
+					playerReason.send(sp);
 				}
 			}
 			return;
 		}
 		target.join(o, cause);
-		p.sendMessage("§a"+Members.display(sender)+" has joined your movement as a "+req.getType()+"!");
+		Texts.send(p, "movement.request.joined", "player", Members.display(sender), "role", req.getType());
 	}
 
 	/** Asks the character with member key {@code targetName} to be the movement's wanted leader. */
@@ -1178,18 +1179,18 @@ public class FactionManager implements Listener{
 		}
 		Player target = Members.player(targetName);
 		if (target == null || !target.isOnline()) {
-			sender.sendMessage("§cThat player must be online to become the wanted leader.");
+			Texts.send(sender, "movement.wanted.offline");
 			return;
 		}
 		Faction host = movement.getFaction();
 		if (host == null || !host.canBecomeLeader(targetName)) {
-			sender.sendMessage("§c" + Members.display(targetName) + " cannot be the wanted leader.");
+			Texts.send(sender, "movement.wanted.not-eligible", "player", Members.display(targetName));
 			return;
 		}
-		target.sendMessage(Members.name(sender) + " §7wants you to be the wanted leader of their movement.");
-		target.sendMessage("§7Type §a/faction accept §7to accept");
-		target.sendMessage("§7Request will time out in 60 seconds");
-		sender.sendMessage("§aLeader request sent to " + Members.display(targetName));
+		Texts.send(target, "movement.wanted.request", "player", Members.name(sender));
+		Texts.send(target, "request.accept");
+		Texts.send(target, "request.timeout");
+		Texts.send(sender, "movement.wanted.sent", "player", Members.display(targetName));
 		RequestManager.addRequest(
 				sender,
 				target,
@@ -1204,35 +1205,35 @@ public class FactionManager implements Listener{
 	public static void acceptMovementLeaderTargetRequest(Player p) {
 		if (!(RequestManager.getRequest(p) instanceof MovementLeaderTargetRequest req)) return;
 		if (!Members.is(p, req.getProposedName())) {
-			p.sendMessage("§cThat request is not for you.");
+			Texts.send(p, "movement.wanted.not-yours");
 			return;
 		}
 		Movement movement = getMovementById(req.getMovementId());
 		if (movement == null || movement != req.getMovement() || movement.isFrozen()) {
-			p.sendMessage("§cThat movement is no longer available.");
+			Texts.send(p, "movement.wanted.gone");
 			return;
 		}
 		Cause cause = req.getCause();
 		if (cause == null || !movement.getCauses().contains(cause)
 				|| cause.getProposal() == null || !cause.getProposal().needsTarget()) {
-			p.sendMessage("§cSpecified cause no longer exists");
+			Texts.send(p, "movement.request.cause-gone");
 			return;
 		}
 		if (!cause.hasLeader() || !cause.getLeader().equals(req.getRequester())) {
-			p.sendMessage("§cThe requester no longer leads that cause.");
+			Texts.send(p, "movement.wanted.requester-gone");
 			return;
 		}
 		Faction host = movement.getFaction();
 		if (host == null || !host.canBecomeLeader(req.getProposedName())) {
-			p.sendMessage("§cYou can no longer become the wanted leader.");
+			Texts.send(p, "movement.wanted.no-longer-eligible");
 			return;
 		}
 		cause.getProposal().setTarget(req.getProposedName());
 		new Database().saveFaction(host);
-		p.sendMessage("§aYou are now the wanted leader of this movement.");
+		Texts.send(p, "movement.wanted.accepted-yours");
 		Player requester = Members.player(req.getRequester());
 		if (requester != null && requester.isOnline()) {
-			requester.sendMessage("§a" + Members.name(p) + " accepted becoming the wanted leader.");
+			Texts.send(requester, "movement.wanted.accepted", "player", Members.name(p));
 		}
 	}
 
@@ -1265,12 +1266,12 @@ public class FactionManager implements Listener{
 		if (openedAt != null && now - openedAt < 400) return true;
 		boothOpenedAt.put(p.getUniqueId(), now);
 		if(!f.getGovernment().hasElections()) {
-			p.sendMessage("§cThis faction has no elections");
+			Texts.send(p, "election.none");
 			p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
 			return true;
 		}
 		if(!f.canVote(Members.key(p))) {
-			p.sendMessage("§cYou have no voting rights in this faction");
+			Texts.send(p, "election.no-vote");
 			p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
 			return true;
 		}
@@ -1291,14 +1292,14 @@ public class FactionManager implements Listener{
 		Faction f = FactionManager.getByMember(Members.key(p));
 		if(f == null) return;
 		if(!mayManageVotingBooths(p, f)) {
-			p.sendMessage("§cOnly the faction leader can set up a voting booth");
+			Texts.send(p, "election.booth.add-not-leader");
 			return;
 		}
 		Government gov = f.getGovernment();
 		if(gov.isVotingBooth(b.getLocation())) return;
 		gov.addVotingBooth(b.getLocation());
 		p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1.0f, 1.0f);
-		p.sendMessage("§aVoting booth added!");
+		Texts.send(p, "election.booth.added");
 	}
 
 	@EventHandler
@@ -1317,7 +1318,7 @@ public class FactionManager implements Listener{
 	boolean mayRemoveVotingBooth(Player p, Block b) {
 		Faction f = getByVotingBooth(b);
 		if(f == null || mayManageVotingBooths(p, f)) return true;
-		p.sendMessage("§cOnly the faction leader can remove this voting booth");
+		Texts.send(p, "election.booth.remove-not-leader");
 		return false;
 	}
 
@@ -1332,6 +1333,6 @@ public class FactionManager implements Listener{
 		if(!gov.isVotingBooth(b.getLocation())) return;
 		gov.removeVotingBooth(b.getLocation());
 		p.playSound(p.getLocation(), Sound.BLOCK_ANVIL_LAND, 1.0f, 1.0f);
-		p.sendMessage("§cVoting booth removed!");
+		Texts.send(p, "election.booth.removed");
 	}
 }

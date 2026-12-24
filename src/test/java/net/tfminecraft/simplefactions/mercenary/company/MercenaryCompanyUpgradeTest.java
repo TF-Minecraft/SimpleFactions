@@ -18,6 +18,8 @@ import net.tfminecraft.simplefactions.loaders.CompanyUpgradeLoader;
 import net.tfminecraft.simplefactions.loaders.UpgradeLoader;
 import net.tfminecraft.simplefactions.enums.GuildModifier;
 import net.tfminecraft.simplefactions.mercenary.MercenaryResult;
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.testsupport.Said;
 
 class MercenaryCompanyUpgradeTest {
 
@@ -109,7 +111,7 @@ class MercenaryCompanyUpgradeTest {
                 .upgrade(fixture.guild, "Ivar", "company_health");
 
         assertFalse(result.ok());
-        assertTrue(result.message().endsWith("is already at its maximum level."));
+        assertTrue(Said.text(result.message()).endsWith("is already at its maximum level."));
         assertTrue(company.getUpgradeQueue().isEmpty());
     }
 
@@ -120,14 +122,14 @@ class MercenaryCompanyUpgradeTest {
         try (org.mockito.MockedStatic<net.tfminecraft.simplefactions.war.freeze.PreparationFreeze> freeze =
                 org.mockito.Mockito.mockStatic(net.tfminecraft.simplefactions.war.freeze.PreparationFreeze.class,
                         org.mockito.Mockito.CALLS_REAL_METHODS)) {
-            freeze.when(() -> net.tfminecraft.simplefactions.war.freeze.PreparationFreeze.refusal(company, "company upgrades"))
-                    .thenReturn("A battle of yours was postponed. No new company upgrades can be started for 3h 0m.");
+            freeze.when(() -> net.tfminecraft.simplefactions.war.freeze.PreparationFreeze.block(company, Reply.of("war.freeze.company-upgrades")))
+                    .thenReturn(Reply.of("war.freeze.postponed", "what", Reply.of("war.freeze.company-upgrades"),
+                            "time", "3h 0m"));
 
             MercenaryResult result = MercenaryCompanyService.upgrade(fixture.guild, "Ivar", "company_mana");
 
             assertFalse(result.ok());
-            assertEquals("A battle of yours was postponed. No new company upgrades can be started for 3h 0m.",
-                    result.message());
+            Said.refusal("A battle of yours was postponed. No new company upgrades can be started for 3h 0m.", result.message());
             assertTrue(company.getUpgradeQueue().isEmpty());
         }
     }

@@ -14,6 +14,7 @@ import net.tfminecraft.simplefactions.database.MercenaryCompanyData;
 import net.tfminecraft.simplefactions.mercenary.MercenaryResult;
 import net.tfminecraft.simplefactions.mercenary.company.CompanyFixture;
 import net.tfminecraft.simplefactions.mercenary.company.MercenaryCompany;
+import net.tfminecraft.simplefactions.testsupport.Said;
 
 /** The contract object: its validation rules, its figures, and its round trip. */
 class MercenaryContractTest {
@@ -48,11 +49,11 @@ class MercenaryContractTest {
     void priceBelowEitherMinimumIsRefusedByItsOwnRule() {
         MercenaryResult battle = validate(new ContractTerms(1, 49.99, 10.0, 7, 50.0, 500.0));
         assertFalse(battle.ok());
-        assertTrue(battle.message().contains("per battle"));
+        assertTrue(Said.text(battle.message()).contains("per battle"));
 
         MercenaryResult day = validate(new ContractTerms(1, 50.0, 9.99, 7, 50.0, 500.0));
         assertFalse(day.ok());
-        assertTrue(day.message().contains("per day"));
+        assertTrue(Said.text(day.message()).contains("per day"));
     }
 
     @Test
@@ -69,11 +70,11 @@ class MercenaryContractTest {
     void durationOutsideOneToFourteenDaysIsRefused() {
         MercenaryResult tooShort = validate(new ContractTerms(1, 50.0, 10.0, 0, 50.0, 500.0));
         assertFalse(tooShort.ok());
-        assertTrue(tooShort.message().contains("at least one day"));
+        assertTrue(Said.text(tooShort.message()).contains("at least one day"));
 
         MercenaryResult tooLong = validate(new ContractTerms(1, 50.0, 10.0, 15, 50.0, 500.0));
         assertFalse(tooLong.ok());
-        assertTrue(tooLong.message().contains("14 days"));
+        assertTrue(Said.text(tooLong.message()).contains("14 days"));
 
         assertTrue(validate(new ContractTerms(1, 50.0, 10.0, 1, 50.0, 500.0)).ok());
         assertTrue(validate(new ContractTerms(1, 50.0, 10.0, 14, 50.0, 500.0)).ok());
@@ -87,8 +88,8 @@ class MercenaryContractTest {
     void absenceRefundBelowTheBattlePriceIsRefused() {
         MercenaryResult under = validate(new ContractTerms(1, 60.0, 10.0, 7, 59.99, 500.0));
         assertFalse(under.ok());
-        assertTrue(under.message().contains("absence refund"));
-        assertTrue(under.message().contains("at least"));
+        assertTrue(Said.text(under.message()).contains("absence refund"));
+        assertTrue(Said.text(under.message()).contains("at least"));
     }
 
     @Test
@@ -101,18 +102,18 @@ class MercenaryContractTest {
     void negativeBreachRefundIsRefused() {
         MercenaryResult result = validate(new ContractTerms(1, 50.0, 10.0, 7, 50.0, -1.0));
         assertFalse(result.ok());
-        assertTrue(result.message().contains("breach refund"));
+        assertTrue(Said.text(result.message()).contains("breach refund"));
     }
 
     @Test
     void slotsOutsideTheCompanySizeAreRefused() {
         MercenaryResult none = validate(new ContractTerms(0, 50.0, 10.0, 7, 50.0, 500.0));
         assertFalse(none.ok());
-        assertTrue(none.message().contains("at least one slot"));
+        assertTrue(Said.text(none.message()).contains("at least one slot"));
 
         MercenaryResult tooMany = validate(new ContractTerms(5, 50.0, 10.0, 7, 50.0, 500.0));
         assertFalse(tooMany.ok());
-        assertTrue(tooMany.message().contains("only has 4 slots"));
+        assertTrue(Said.text(tooMany.message()).contains("only has 4 slots"));
 
         assertTrue(validate(ContractFixture.validTerms(4)).ok());
     }
@@ -128,7 +129,7 @@ class MercenaryContractTest {
         MercenaryResult result = ContractValidator.validate(
                 ContractFixture.validTerms(1), host.company(), now);
         assertFalse(result.ok());
-        assertTrue(result.message().contains("not open for hire"));
+        assertTrue(Said.text(result.message()).contains("not open for hire"));
     }
 
     /* =====================================================

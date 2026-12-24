@@ -27,6 +27,7 @@ import net.tfminecraft.simplefactions.government.proposal.Proposal;
 import net.tfminecraft.simplefactions.government.session.Session;
 import net.tfminecraft.simplefactions.government.session.Vote;
 import net.tfminecraft.simplefactions.managers.FactionManager;
+import net.tfminecraft.simplefactions.messages.Texts;
 
 public class SessionManager implements Listener{
     private Map<Council, Session> sessions = new HashMap<>();
@@ -113,7 +114,7 @@ public class SessionManager implements Listener{
         for (Session session : sessions.values()) {
             if (session.getLantern() != null && session.getLantern().equals(brokenBlock)) {
                 if (event.getPlayer() != null) {
-                    event.getPlayer().sendMessage("§cSession ended!");
+                    Texts.send(event.getPlayer(), "session.ended");
                 }
                 session.kill();
                 return;
@@ -157,13 +158,13 @@ public class SessionManager implements Listener{
                 org.bukkit.Location lanternLocation = session.getLantern().getLocation();
                 if (!java.util.Objects.equals(playerLocation.getWorld(), lanternLocation.getWorld())
                         || playerLocation.distanceSquared(lanternLocation) > 100) {
-                    player.sendMessage("§cYou must be within 10 blocks of the lantern to vote!");
+                    Texts.send(player, "session.vote-too-far");
                     return;
                 }
             }
             
             if (session.recordVote(key, vote)) {
-                player.sendMessage("§aYour vote (" + vote.getDisplay() + ") has been recorded!");
+                Texts.send(player, "session.vote-recorded", "vote", vote.getDisplay());
                 Sound sound = switch (vote) {
                     case YAY -> Sound.BLOCK_NOTE_BLOCK_CHIME;
                     case NAY -> Sound.BLOCK_NOTE_BLOCK_BASS;

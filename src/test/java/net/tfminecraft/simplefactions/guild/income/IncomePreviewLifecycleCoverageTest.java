@@ -20,6 +20,7 @@ import net.tfminecraft.simplefactions.guild.income.entry.PlayerEntry;
 import net.tfminecraft.simplefactions.managers.ProvinceManager;
 import net.tfminecraft.simplefactions.map.provinces.Province;
 import net.tfminecraft.simplefactions.testsupport.FactionDomainFixture;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.AfterEach;
@@ -467,12 +468,9 @@ class IncomePreviewLifecycleCoverageTest {
       assertEquals(10.05, GuildDonation.fee(100.5));
       assertEquals(110.55, GuildDonation.cost(100.5));
       GuildDonation.notifyCancelled(guild, 100.5);
-      verify(leader)
-          .sendMessage(
-              argThat(
-                  (String message) ->
-                      message.contains("Daily donation") && message.contains("cancelled")));
+      Said.told(leader, "Daily donation of 100.50d was cancelled. The guild could not cover the day.");
       clearInvocations(leader);
+      Said.clear();
       GuildDonation.notifyCancelled(null, 100);
       GuildDonation.notifyCancelled(guild, 0);
       fixture.online.remove("Merchant");
@@ -485,6 +483,7 @@ class IncomePreviewLifecycleCoverageTest {
       when(Bukkit.getServer()).thenReturn(null);
       GuildDonation.notifyCancelled(guild, 100);
       verify(leader, never()).sendMessage(anyString());
+      Said.nothing(leader);
       for (double invalid : List.of(0.0, -1.0, Double.NaN, Double.POSITIVE_INFINITY)) {
         assertEquals(0.0, GuildDonation.fee(invalid));
         assertEquals(0.0, GuildDonation.cost(invalid));

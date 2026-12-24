@@ -107,9 +107,9 @@ public final class CallToArmsService {
 			WarNotices.send(leader, Reply.of("war.call.received-coalition",
 					"coalition", Texts.name(CoalitionService.displayName(coalition))));
 		}
-		String warning = CoalitionWars.acceptWarning(war, origin, target);
+		Reply warning = CoalitionWars.acceptWarning(war, origin, target);
 		if (warning != null) {
-			WarNotices.send(leader, Reply.finished(warning));
+			WarNotices.send(leader, warning);
 		}
 		WarNotices.send(leader, Reply.of("war.call.how-to-answer", "id", war.getId()));
 	}
@@ -256,8 +256,8 @@ public final class CallToArmsService {
 		Faction coalitionLeader = coalition == null ? null : CoalitionService.leader(coalition);
 		if (coalitionLeader != null && origin != null
 				&& !coalitionLeader.getId().equalsIgnoreCase(origin.getId())) {
-			CoalitionService.notifyFaction(coalitionLeader, receiver.getName()
-					+ " §cdeclined a coalition call to arms from " + origin.getName() + "§c.");
+			CoalitionService.notifyFaction(coalitionLeader, Reply.of("war.call.coalition-declined",
+					"faction", Texts.name(receiver.getName()), "caller", Texts.name(origin.getName())));
 		}
 		return Answer.ok();
 	}

@@ -16,6 +16,7 @@ import org.bukkit.scheduler.BukkitRunnable;
 import net.tfminecraft.simplefactions.guild.Guild;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.SimpleFactions;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.settlement.handler.CapitalResult;
 import net.tfminecraft.simplefactions.utils.DisplayNameGate;
 import net.tfminecraft.simplefactions.utils.DisplayNameGate.NameOperation;
@@ -66,14 +67,14 @@ public class RelocationPrompt implements Listener {
         }
         RelocationPending state = new RelocationPending(guild, target, province, crossFaction, cost);
         state.session = net.tfminecraft.simplefactions.identity.Members.session(player).orElse(null);
-        if (state.session == null) { player.sendMessage("§cYour character is not ready."); return true; }
+        if (state.session == null) { Texts.send(player, "common.character-not-ready"); return true; }
         pending.put(player, state);
-        player.sendMessage("§eEnter a name for the new city in chat:");
+        Texts.send(player, "guild.relocate.enter-name");
         new BukkitRunnable() {
             @Override
             public void run() {
                 if (pending.remove(player, state) && player.isOnline()) {
-                    player.sendMessage("§cRelocation timed out");
+                    Texts.send(player, "guild.relocate.timed-out");
                 }
             }
         }.runTaskLater(SimpleFactions.getInstance(), 20L * 60);
@@ -94,16 +95,16 @@ public class RelocationPrompt implements Listener {
     private static boolean completeIntraFactionRelocate(Player player, Guild guild, Faction target,
             int province, String settlementName, double cost, String operationId) {
         if (!guild.isLeader(player) || guild.getFaction() != target) {
-            player.sendMessage("§cYour guild changed while you were deciding. Start relocation again.");
+            Texts.send(player, "guild.relocate.outdated");
             return false;
         }
         if (guild.getBank() == null || !Double.isFinite(cost) || cost < 0 || guild.getBank().getWealth() < cost) {
-            player.sendMessage("§cCannot afford to relocate");
+            Texts.send(player, "guild.relocate.cannot-afford");
             return false;
         }
         CapitalResult validation = target.getSettlementHandler().validateRelocationCapital(player, province, settlementName);
         if (!validation.isSuccess()) {
-            player.sendMessage(validation.getMessage());
+            validation.getMessage().send(player);
             player.playSound(player, Sound.ENTITY_VILLAGER_NO, 1f, 1f);
             return false;
         }
@@ -134,7 +135,7 @@ public class RelocationPrompt implements Listener {
                     return;
                 }
                 if (name.isBlank()) {
-                    player.sendMessage("§cA city name is required to relocate here");
+                    Texts.send(player, "guild.relocate.name-required");
                     state.submitted.set(false);
                     return;
                 }
@@ -150,7 +151,7 @@ public class RelocationPrompt implements Listener {
                         || state.guild.getCapital() != state.fromCapital
                         || FactionManager.getGuildByString(state.guild.getId()) != state.guild
                         || FactionManager.getByString(state.target.getId()) != state.target) {
-                    player.sendMessage("§cYour guild changed while you were deciding. Start relocation again.");
+                    Texts.send(player, "guild.relocate.outdated");
                     return;
                 }
                 if (state.crossFaction) {

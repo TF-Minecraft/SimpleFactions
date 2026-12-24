@@ -24,6 +24,7 @@ import org.junit.jupiter.api.Test;
 import net.tfminecraft.simplefactions.database.Database;
 import net.tfminecraft.simplefactions.database.JsonUtil;
 import net.tfminecraft.simplefactions.objects.Faction;
+import net.tfminecraft.simplefactions.testsupport.Said;
 
 class OfficePersistenceTest {
     @Test void failedRemovalRestoresTheOfficeAndDoesNotClaimItWasRevoked() {
@@ -40,14 +41,14 @@ class OfficePersistenceTest {
             assertFalse(EspionageService.remove(actor, faction));
             assertSame(holder, state.getSpymaster());
             assertEquals(1, state.appointmentCount(SpecialPosition.SPYMASTER));
-            verify(actor).sendMessage(contains("could not be saved"));
-            verify(actor, never()).sendMessage(contains("dismissed"));
+            Said.part(actor, "could not be saved");
+            Said.parts(0, actor, "dismissed");
         }
         try (var databases = mockConstruction(Database.class, (database, context) -> when(database.saveFactionChecked(faction)).thenReturn(true))) {
             assertTrue(EspionageService.remove(actor, faction));
             assertNull(state.getSpymaster());
             assertEquals(1, state.appointmentCount(SpecialPosition.SPYMASTER));
-            verify(actor).sendMessage(contains("returns to you"));
+            Said.part(actor, "returns to you");
         }
     }
 
@@ -66,7 +67,7 @@ class OfficePersistenceTest {
             assertFalse(EspionageService.remove(actor, faction));
             assertSame(leader, state.getSpymaster());
             assertTrue(databases.constructed().isEmpty());
-            verify(actor).sendMessage(contains("already rests with you"));
+            Said.part(actor, "already rests with you");
         }
     }
 

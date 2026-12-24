@@ -19,6 +19,7 @@ import net.tfminecraft.simplefactions.guild.Guild;
 import net.tfminecraft.simplefactions.map.provinces.Province;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.testsupport.FactionDomainFixture;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -249,8 +250,8 @@ class MovementCoverageTest {
     Faction faction = host();
     Movement movement = movement(faction, "Bob");
     Movement other = movement(faction, "Cara");
-    assertTrue(movement.citizenSupporterBlockReason("Alice", true).contains("not a citizen"));
-    assertTrue(movement.citizenSupporterBlockReason("Cara", false).contains("another movement"));
+    assertTrue(Said.text(movement.citizenSupporterBlockReason("Alice", true)).contains("not a citizen"));
+    assertTrue(Said.text(movement.citizenSupporterBlockReason("Cara", false)).contains("another movement"));
     assertNull(movement.citizenSupporterBlockReason("Drew", true));
     Guild guild = fixture.guild(faction, "merchants", "Eve");
     guild.addMember("Finn");
@@ -259,38 +260,37 @@ class MovementCoverageTest {
     Guild foreignGuild = fixture.guild(foreign, "foreign_guild", "Hank");
     assertNotNull(movement.guildSupporterBlockReason(foreignGuild, true));
     assertTrue(
-        movement
-            .guildSupporterBlockReason(faction.getOrCreateMainGuild(), false)
+        Said.text(movement.guildSupporterBlockReason(faction.getOrCreateMainGuild(), false))
             .contains("base guild"));
     guild.setStance(Stance.SUPPORT);
-    assertTrue(movement.guildSupporterBlockReason(guild, true).contains("SUPPORT"));
+    assertTrue(Said.text(movement.guildSupporterBlockReason(guild, true)).contains("SUPPORT"));
     movement.join(guild, null);
     assertFalse(movement.isMember("Eve"));
     guild.setStance(Stance.OPPOSE);
     assertNull(movement.joinBlockReason(guild, null, false));
     other.join(guild, null);
-    assertTrue(movement.guildSupporterBlockReason(guild, true).contains("another movement"));
+    assertTrue(Said.text(movement.guildSupporterBlockReason(guild, true)).contains("another movement"));
     other.leave(guild, null);
     assertNull(movement.guildSupporterBlockReason(guild, false));
     Faction vassal = fixture.saved("vassal", "Iris");
     vassal.addMember("Jo");
-    assertTrue(movement.factionSupporterBlockReason(vassal, false).contains("must be a vassal"));
+    assertTrue(Said.text(movement.factionSupporterBlockReason(vassal, false)).contains("must be a vassal"));
     fixture.subject(faction, vassal);
     vassal.getOrCreateMainGuild().setStance(Stance.SUPPORT);
-    assertTrue(movement.factionSupporterBlockReason(vassal, true).contains("SUPPORT"));
+    assertTrue(Said.text(movement.factionSupporterBlockReason(vassal, true)).contains("SUPPORT"));
     movement.join(vassal, null);
     assertFalse(movement.isMember("Iris"));
     vassal.getOrCreateMainGuild().setStance(Stance.OPPOSE);
     assertNull(movement.joinBlockReason(vassal, null, false));
     other.join(vassal, null);
-    assertTrue(movement.factionSupporterBlockReason(vassal, true).contains("another movement"));
+    assertTrue(Said.text(movement.factionSupporterBlockReason(vassal, true)).contains("another movement"));
     other.leave(vassal, null);
     assertNull(movement.factionSupporterBlockReason(vassal, false));
-    assertTrue(movement.foreignBackerBlockReason(faction, false).contains("same realm"));
-    assertTrue(movement.foreignBackerBlockReason(vassal, true).contains("same realm"));
+    assertTrue(Said.text(movement.foreignBackerBlockReason(faction, false)).contains("same realm"));
+    assertTrue(Said.text(movement.foreignBackerBlockReason(vassal, true)).contains("same realm"));
     assertNull(movement.foreignBackerBlockReason(foreign, false));
     other.joinAsForeignBacker(foreign);
-    assertTrue(movement.foreignBackerBlockReason(foreign, true).contains("already backing"));
+    assertTrue(Said.text(movement.foreignBackerBlockReason(foreign, true)).contains("already backing"));
     movement.joinAsForeignBacker(foreign);
     assertTrue(movement.getForeignBackers().isEmpty());
     other.leaveAsForeignBacker(foreign);
@@ -301,7 +301,7 @@ class MovementCoverageTest {
     assertTrue(movement.getForeignBackers().isEmpty());
     fixture.provinceData.put(7, new Province(7, "PLAINS", 1));
     faction.addProvince(7);
-    assertTrue(movement.guildSupporterBlockReason(guild, false).contains("one-province"));
+    assertTrue(Said.text(movement.guildSupporterBlockReason(guild, false)).contains("one-province"));
   }
 
   @Test
@@ -508,8 +508,8 @@ class MovementCoverageTest {
     Guild guild = fixture.guild(faction, "smiths", "Eve");
     guild.kick("Eve");
     guild.markLeaderless("Eve", 1L);
-    assertTrue(movement.guildSupporterBlockReason(guild, false).contains("without a leader"));
-    assertTrue(movement.guildSupporterBlockReason(guild, true).contains("smiths has no leader"));
+    assertTrue(Said.text(movement.guildSupporterBlockReason(guild, false)).contains("without a leader"));
+    assertTrue(Said.text(movement.guildSupporterBlockReason(guild, true)).contains("smiths has no leader"));
     assertNotNull(movement.joinBlockReason(guild, null, true));
     movement.join(guild, null);
     assertFalse(movement.getSupporters().getGuilds().contains(guild));

@@ -23,6 +23,7 @@ import net.tfminecraft.simplefactions.mercenary.contract.ContractFixture;
 import net.tfminecraft.simplefactions.mercenary.contract.ContractHandler;
 import net.tfminecraft.simplefactions.mercenary.contract.MercenaryContract;
 import net.tfminecraft.simplefactions.objects.Faction;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.war.core.War;
 
 class PreparationFreezeMercenaryTest {
@@ -50,7 +51,7 @@ class PreparationFreezeMercenaryTest {
 		ContractHandler.Offer offer = fixture.company.getContractHandler()
 				.offer(fixture.hirer, ContractFixture.validTerms(1));
 
-		assertTrue(offer.ok(), offer.message());
+		assertTrue(offer.ok(), Said.text(offer.message()));
 	}
 
 	@Test
@@ -64,7 +65,7 @@ class PreparationFreezeMercenaryTest {
 		MercenaryResult result = fixture.company.getContractHandler()
 				.accept(contract.getId(), fixture.hirer, "signer");
 
-		assertTrue(result.ok(), result.message());
+		assertTrue(result.ok(), Said.text(result.message()));
 		assertFalse(contract.isOffered());
 	}
 
@@ -79,7 +80,7 @@ class PreparationFreezeMercenaryTest {
 		MercenaryResult result = company.enqueueExpansion();
 
 		assertFalse(result.ok());
-		assertTrue(result.message().contains("No new company slots"), result.message());
+		assertTrue(Said.text(result.message()).contains("No new company slots"), Said.text(result.message()));
 		assertTrue(PreparationFreeze.isFrozen(company));
 		assertTrue(PreparationFreeze.refusal(company, "company upgrades").contains("company upgrades"));
 	}

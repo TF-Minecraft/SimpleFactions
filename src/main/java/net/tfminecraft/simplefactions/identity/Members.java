@@ -15,6 +15,7 @@ import net.tfminecraft.tlibs.character.CharacterInfo;
 import net.tfminecraft.tlibs.character.CharacterRef;
 import net.tfminecraft.tlibs.character.CharacterSession;
 import net.tfminecraft.tlibs.character.Characters;
+import net.tfminecraft.simplefactions.messages.Texts;
 
 /**
  * Member keys: every stored member string is the lower-case ID of a character.
@@ -264,9 +265,7 @@ public final class Members {
         }
         if (matches.size() == 1) return matches.getFirst();
         if (sender != null) {
-            sender.sendMessage(matches.isEmpty()
-                    ? "\u00a7cNo online player found by that character or Minecraft name."
-                    : "\u00a7cSeveral characters share that name. Use their Minecraft name.");
+            Texts.send(sender, matches.isEmpty() ? "common.no-player" : "common.ambiguous-name");
         }
         return null;
     }

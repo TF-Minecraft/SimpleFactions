@@ -55,9 +55,9 @@ public final class CallToArmsEligibility {
 		if (topLiegeIsMain(target, war)) {
 			return Result.deny(LIEGE_ALREADY_MAIN);
 		}
-		String coalitionBlock = CoalitionWars.enemyCoalitionBlock(war, caller, target);
+		Reply coalitionBlock = CoalitionWars.enemyCoalitionBlock(war, caller, target);
 		if (coalitionBlock != null) {
-			return Result.deny(Reply.finished(coalitionBlock));
+			return Result.deny(coalitionBlock);
 		}
 		if (!isUnjoinedAlly(participant, target) && !CoalitionWars.canCallMember(war, caller, target)) {
 			return Result.deny(CANNOT_CALL);

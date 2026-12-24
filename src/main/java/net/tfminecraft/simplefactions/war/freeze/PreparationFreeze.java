@@ -13,6 +13,7 @@ import net.tfminecraft.simplefactions.managers.WarManager;
 import net.tfminecraft.simplefactions.mercenary.company.MercenaryCompanies;
 import net.tfminecraft.simplefactions.mercenary.company.MercenaryCompany;
 import net.tfminecraft.simplefactions.mercenary.contract.MercenaryContract;
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.war.campaign.runtime.BattleSideMembers;
 import net.tfminecraft.simplefactions.war.campaign.runtime.CampaignClock;
@@ -109,16 +110,31 @@ public final class PreparationFreeze {
 		return stronger(latest, freeze(MercenaryCompanies.findByMember(memberKey), now, ignoreBuildup));
 	}
 
-	/** Refusal, without colour, for starting something new while frozen; null when it may start. */
-	public static String refusal(Freeze freeze, String what, Instant now) {
+	/** Why something new cannot be started while frozen, or null when it may; {@code what} is a word or a reply. */
+	private static Reply block(Freeze freeze, Object what, Instant now) {
 		if (freeze == null) {
 			return null;
 		}
 		if (freeze.reason() == Reason.BUILDUP) {
-			return "Your war is in its buildup. No new " + what + " can be started until the first battle.";
+			return Reply.of("war.freeze.buildup", "what", what);
 		}
-		return "A battle of yours was postponed. No new " + what + " can be started for "
-				+ formatRemaining(freeze.until(), now) + ".";
+		return Reply.of("war.freeze.postponed", "what", what, "time", formatRemaining(freeze.until(), now));
+	}
+
+	public static Reply block(Faction faction, Reply what) {
+		Instant now = CampaignClock.now();
+		return block(freeze(faction, now), what, now);
+	}
+
+	public static Reply block(MercenaryCompany company, Reply what) {
+		Instant now = CampaignClock.now();
+		return block(freeze(company, now), what, now);
+	}
+
+	/** The same refusal without colour, for menus and code that passes texts on as strings; null when it may start. */
+	public static String refusal(Freeze freeze, String what, Instant now) {
+		Reply block = block(freeze, what, now);
+		return block == null ? null : block.plain();
 	}
 
 	public static String refusal(Faction faction, String what) {

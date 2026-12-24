@@ -35,6 +35,8 @@ import net.tfminecraft.simplefactions.SimpleFactions;
 import net.tfminecraft.simplefactions.tiers.CountyLand;
 import net.tfminecraft.simplefactions.tiers.Title;
 import net.tfminecraft.simplefactions.enums.Terrain;
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.messages.Texts;
 
 public class MapSystem {
 	private Compiler compiler = new Compiler();
@@ -312,10 +314,10 @@ public class MapSystem {
 
 	private void claim(Player p, Faction f, int pid, boolean sea, boolean forCapital) {
 		if(pid == 0) {
-			p.sendMessage("§cThis location has no province!");
+			Texts.send(p, "common.no-province");
 			return;
 		} else if(f.ownsProvince(pid)) {
-			p.sendMessage("§cYour faction already owns this province!");
+			Texts.send(p, "land.claim.already-yours");
 			return;
 		} else if (CivilWarBorderLock.isLocked(f)) {
 			CivilWarCopy.CANNOT_CLAIM.send(p);
@@ -323,12 +325,13 @@ public class MapSystem {
 		} else {
 			Province province = SimpleFactions.getInstance().getProvinceManager().get(pid);
 			if(province.getTerrain().equals(Terrain.WATER) || province.getTerrain().equals(Terrain.SEA)) {
-				p.sendMessage("§cThis location has no province!");
+				Texts.send(p, "common.no-province");
 				return;
 			}
 		}
 		if(!f.getProvinceHandler().canClaim(pid, sea)) {
-			p.sendMessage(f.getProvinceHandler().getClaimDeniedReason(pid, sea));
+			Reply denied = f.getProvinceHandler().getClaimDeniedReason(pid, sea);
+			if(denied != null) denied.send(p);
 			return;
 		}
 		Faction owner = FactionManager.getByProvince(pid);
@@ -341,7 +344,7 @@ public class MapSystem {
 				}
 				stolen = true;
 			} else {
-				p.sendMessage("§cProvince already claimed by " + owner.getName() + "!");
+				Texts.send(p, "land.claim.taken", "faction", Texts.name(owner.getName()));
 		    	return;
 			}
 		}
@@ -357,18 +360,18 @@ public class MapSystem {
 			boolean forCapital) {
 		double cost = TitleManager.getClaimCost(f);
 		if(f.getPrestige() < cost) {
-			p.sendMessage("§cYou need at least §f" + cost + "§c prestige to claim a new province §7(currently " + f.getPrestige() + ")");
+			Texts.send(p, "land.claim.prestige", "needed", cost, "current", f.getPrestige());
 			return;
 		}
 		if(!forCapital
 				&& TitleLoader.getByProvince(province) == null
 				&& CountyLand.mustFormCounty(f)) {
-			p.sendMessage("§cYou have " + CountyLand.claimCap() + " connected untitled provinces. Stand in them and form a county first!");
+			Texts.send(p, "land.claim.form-county", "count", CountyLand.claimCap());
 		    return;
 		}
 		if(stolen) {
 			Player leader = Members.player(owner.getLeader());
-			if(leader != null) leader.sendMessage(f.getName()+" §cclaimed one of your provinces since you lacked the prestige to hold it!");
+			if(leader != null) Texts.send(leader, "land.claim.lost-one", "faction", Texts.name(f.getName()));
 			InstallationTransferService.transfer(owner, f, province);
 			// Gain it before the owner loses it, so land that connected through it stays connected.
 			f.addProvince(province);
@@ -377,7 +380,8 @@ public class MapSystem {
 		} else {
 			f.addProvince(province);
 		}
-		p.sendMessage(stolen ? "§aSuccessfully  claimed province "+province+" §afrom "+owner.getName() : "§aSuccessfully  claimed province "+province);
+		if(stolen) Texts.send(p, "land.claim.done-from", "province", province, "faction", Texts.name(owner.getName()));
+		else Texts.send(p, "land.claim.done", "province", province);
 	}
 
 	public Faction getRelocationTarget(Player p) {
@@ -398,21 +402,21 @@ public class MapSystem {
 	
 	public void unclaim(Player p, Faction f, int province) {
 		if(province == 0) {
-			if(p != null) p.sendMessage("§cThis location has no province!");
+			if(p != null) Texts.send(p, "common.no-province");
 			return;
 		} else if(!f.getProvinces().contains(province)) {
-			if(p != null) p.sendMessage("§cYour faction does not own this province!");
+			if(p != null) Texts.send(p, "land.unclaim.not-yours");
 			return;
 		}
 		if(f.getCapital() == province) {
-			if(p != null) p.sendMessage("§cCannot unclaim the capital!");
+			if(p != null) Texts.send(p, "land.unclaim.capital");
 			return;
 		}
 		if (p != null && CivilWarBorderLock.isLocked(f)) {
 			CivilWarCopy.CANNOT_UNCLAIM.send(p);
 			return;
 		}
-		if(p != null) p.sendMessage("§aSuccessfully  unclaimed province "+province);
+		if(p != null) Texts.send(p, "land.unclaim.done", "province", province);
 		var lieges = ProvinceHandler.liegeConnections(f);
 		f.removeProvince(province, true);
 		f.getProvinceHandler().revalidateClaims();

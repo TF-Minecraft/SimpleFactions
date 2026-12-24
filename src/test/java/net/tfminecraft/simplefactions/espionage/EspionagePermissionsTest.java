@@ -20,6 +20,7 @@ import net.tfminecraft.simplefactions.managers.inventory.LawView;
 import net.tfminecraft.simplefactions.managers.inventory.MilitaryView;
 import net.tfminecraft.simplefactions.guild.Guild;
 import net.tfminecraft.simplefactions.objects.Faction;
+import net.tfminecraft.simplefactions.testsupport.Said;
 
 class EspionagePermissionsTest {
     @org.junit.jupiter.api.BeforeEach void guardEverything() { net.tfminecraft.simplefactions.testsupport.EspionageModes.guardEverything(); }
@@ -87,7 +88,7 @@ class EspionagePermissionsTest {
             assertTrue(EspionageService.setSabotage(holder, faction, false, 100));
             assertTrue(EspionageService.setSabotage(holder, faction, true, 0));
             assertEquals(0, assignment.offenseReduction);
-            verify(leader, times(1)).sendMessage(anyString());
+            Said.total(1, leader);
         }
     }
 
@@ -103,6 +104,7 @@ class EspionagePermissionsTest {
             assertFalse(EspionageService.remove(member, faction));
             assertTrue(databases.constructed().isEmpty());
             verifyNoInteractions(candidate);
+            Said.nothing(candidate);
         }
     }
 

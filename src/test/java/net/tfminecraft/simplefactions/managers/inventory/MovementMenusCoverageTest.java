@@ -373,12 +373,12 @@ class MovementMenusCoverageTest {
   void generalSupportRequestsRecheckEligibilityAndExplainDenials(String scenario) {
     if (scenario.equals("quick")) when(movement.quickJoinCheck(player)).thenReturn(false);
     if (scenario.equals("identity")) when(movement.getJoiningAs(player)).thenReturn(null);
-    if (scenario.equals("blocked")) when(movement.joinBlockReason("Alice", null, false)).thenReturn("Already committed elsewhere");
+    if (scenario.equals("blocked")) when(movement.joinBlockReason("Alice", null, false)).thenReturn(Reply.finished("Already committed elsewhere"));
     view.movementView(player, faction, movement, null);
     click(15);
     if (scenario.equals("allowed")) lookup.verify(() -> FactionManager.requestMovementJoin(player, movement, "supporter", null));
     else lookup.verify(() -> FactionManager.requestMovementJoin(any(), any(), anyString(), nullable(Cause.class)), never());
-    if (scenario.equals("blocked")) verify(player).sendMessage("Already committed elsewhere");
+    if (scenario.equals("blocked")) Said.told(player, "Already committed elsewhere");
   }
 
   @ParameterizedTest
@@ -390,14 +390,14 @@ class MovementMenusCoverageTest {
     lookup.when(() -> FactionManager.getByMember("Alice")).thenReturn(scenario.equals("own") ? faction : scenario.equals("factionless") ? null : foreign);
     if (scenario.equals("leave") || scenario.equals("supporter")) backers.add(foreign);
     if (scenario.equals("supporter")) supporters.addCitizen("Alice");
-    if (scenario.equals("blocked")) when(movement.foreignBackerBlockReason(foreign, false)).thenReturn("Backer prohibited");
+    if (scenario.equals("blocked")) when(movement.foreignBackerBlockReason(foreign, false)).thenReturn(Reply.finished("Backer prohibited"));
     view.movementView(player, faction, movement, null);
     click(16);
     if (scenario.equals("join")) lookup.verify(() -> FactionManager.requestMovementJoin(player, movement, "foreign_backer", null));
     else lookup.verify(() -> FactionManager.requestMovementJoin(any(), any(), anyString(), nullable(Cause.class)), never());
     if (scenario.equals("leave")) { verify(movement).leaveAsForeignBacker(foreign); assertTrue(backers.isEmpty()); }
     if (scenario.equals("supporter")) { assertEquals(List.of(foreign), backers); verify(player).sendMessage(contains("while you are a supporter")); }
-    if (scenario.equals("blocked")) verify(player).sendMessage("Backer prohibited");
+    if (scenario.equals("blocked")) Said.told(player, "Backer prohibited");
   }
 
   @ParameterizedTest
@@ -534,11 +534,11 @@ class MovementMenusCoverageTest {
     cause.getPool().getCitizens().clear();
     if (scenario.equals("identity")) when(movement.getJoiningAs(player)).thenReturn(null);
     if (scenario.equals("quick")) when(movement.quickJoinCheck(player)).thenReturn(false);
-    if (scenario.equals("blocked")) when(movement.joinBlockReason("Alice", cause, false)).thenReturn("Cause membership denied");
+    if (scenario.equals("blocked")) when(movement.joinBlockReason("Alice", cause, false)).thenReturn(Reply.finished("Cause membership denied"));
     view.causeView(player, faction, movement, cause, null);
     click(14);
     lookup.verify(() -> FactionManager.requestMovementJoin(any(), any(), anyString(), nullable(Cause.class)), never());
-    if (scenario.equals("blocked")) verify(player).sendMessage("Cause membership denied");
+    if (scenario.equals("blocked")) Said.told(player, "Cause membership denied");
   }
 
   @Test

@@ -23,6 +23,7 @@ import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.objects.handler.GuildHandler;
 import net.tfminecraft.simplefactions.testsupport.FactionDomainFixture;
 import net.tfminecraft.simplefactions.testsupport.PersistenceFilesFixture;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.utils.FactionCleanup;
 import net.tfminecraft.simplefactions.war.core.War;
 import org.bukkit.Bukkit;
@@ -138,7 +139,7 @@ class InactiveKicksTest {
     when(bob.getUniqueId()).thenReturn(account("Bob"));
     InactiveKicks.tellReturning(bob);
     InactiveKicks.tellReturning(bob);
-    verify(bob, times(1)).sendMessage(contains("was removed from home"));
+    verify(bob, times(1)).sendMessage(argThat((String line) -> Said.plain(line).contains("was removed from home")));
     InactiveKicks.tellReturning(null);
   }
 
@@ -299,6 +300,7 @@ class InactiveKicksTest {
     run();
     assertEquals("{broken", Files.readString(disk.root.resolve("Cache/inactivity-kicks.json")));
     verify(bob, never()).sendMessage(anyString());
+    Said.nothing(bob);
 
     disk.write("Cache/inactivity-kicks.json", "null");
     InactiveKicks.tellReturning(bob);
@@ -314,6 +316,7 @@ class InactiveKicksTest {
     Files.createDirectories(disk.root.resolve("Cache/inactivity-kicks.json"));
     InactiveKicks.tellReturning(bob);
     verify(bob, never()).sendMessage(anyString());
+    Said.nothing(bob);
   }
 
   @Test
@@ -361,7 +364,7 @@ class InactiveKicksTest {
     assertEquals(0, FactionCleanup.daysOffline("Nobody"));
     assertTrue(faction.getActiveMembers().contains("Bob"));
     assertTrue(other.getActiveMembers().contains("Cara"));
-    verify(bob).sendMessage("§aYou are active again.");
+    Said.worked(bob, "You are active again.");
   }
 
   @Test

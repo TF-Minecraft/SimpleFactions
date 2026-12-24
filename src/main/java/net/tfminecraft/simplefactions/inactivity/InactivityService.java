@@ -13,6 +13,7 @@ import java.util.logging.Level;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
+import net.kyori.adventure.text.Component;
 import net.tfminecraft.simplefactions.Cache;
 import net.tfminecraft.simplefactions.SimpleFactions;
 import net.tfminecraft.simplefactions.database.Database;
@@ -27,6 +28,7 @@ import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.utils.FactionCleanup;
 import net.tfminecraft.simplefactions.war.civilwar.wartime.CivilWarBorderLock;
 import net.tfminecraft.simplefactions.identity.Members;
+import net.tfminecraft.simplefactions.messages.Texts;
 
 /**
  * Tracks guild output penalties and faction prestige penalties, and sheds land
@@ -188,7 +190,7 @@ public final class InactivityService {
 
 		boolean outputCleared = false;
 		boolean anyCleared = false;
-		StringBuilder message = new StringBuilder("§aYou are active again.");
+		Component cleared = Component.empty();
 		for (String key : returning) {
 			Faction faction = FactionManager.getByMember(key);
 			if (faction == null) continue;
@@ -199,15 +201,15 @@ public final class InactivityService {
 			faction.updatePrestige();
 			outputCleared |= guildCleared;
 			anyCleared |= guildCleared || prestigeCleared;
-			if (guildCleared) message.append(" §7").append(guild.getName()).append(" output penalty cleared.");
-			if (prestigeCleared) message.append(" §7").append(faction.getName()).append(" prestige penalty cleared.");
+			if (guildCleared) cleared = cleared.append(Texts.part("faction.inactive.output-cleared", "guild", Texts.name(guild.getName())));
+			if (prestigeCleared) cleared = cleared.append(Texts.part("faction.inactive.prestige-cleared", "faction", Texts.name(faction.getName())));
 		}
 		if (anyCleared) {
 			recomputeEarliest();
 			save();
 			if (outputCleared) refreshEconomy();
 		}
-		player.sendMessage(message.toString());
+		Texts.send(player, "faction.inactive.active-again", "cleared", cleared);
 	}
 
 	/** Start the four-hour wait for groups that just became fully inactive. */

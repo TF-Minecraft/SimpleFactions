@@ -32,7 +32,9 @@ import net.tfminecraft.simplefactions.player.PlayerEconomyManager;
 import net.tfminecraft.simplefactions.player.income.PlayerCashflow;
 import net.tfminecraft.simplefactions.player.income.PlayerLedger;
 import net.tfminecraft.simplefactions.testsupport.FactionDomainFixture;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.utils.FactionCleanup;
+import net.tfminecraft.tlibs.feedback.MessageType;
 import org.bukkit.Bukkit;
 import org.bukkit.Chunk;
 import org.bukkit.Location;
@@ -176,7 +178,7 @@ class PlayerManagerCoverageTest {
     PlayerEditBookEvent event = sign(other, book);
     assertTrue(event.isCancelled());
     assertTrue(fixture.ui.tasks.isEmpty());
-    verify(other).sendMessage(contains("Only the leader of"));
+    Said.part(other, "Only the leader of");
     assertTrue(lender.getLoanHandler().getLoansGiven().isEmpty());
   }
 
@@ -195,10 +197,10 @@ class PlayerManagerCoverageTest {
     assertTrue(lender.getLoanHandler().getLoansGiven().isEmpty());
     BookMeta result = (BookMeta) leader.getInventory().getItem(0).getItemMeta();
     if (expired) {
-      verify(leader).sendMessage(contains("expired"));
+      Said.part(leader, "expired");
       assertNull(result.getPersistentDataContainer().get(Keys.INT, PersistentDataType.INTEGER));
     } else {
-      verify(leader).sendMessage(LoanBook.INVALID_TERMS_MESSAGE);
+      Said.told(leader, LoanBook.INVALID_TERMS);
       assertEquals(
           stage, result.getPersistentDataContainer().get(Keys.INT, PersistentDataType.INTEGER));
     }
@@ -291,7 +293,7 @@ class PlayerManagerCoverageTest {
     if (lender.getBank() != null) assertEquals(beforeLender, lender.getBank().getWealth());
     if (borrower.getBank() != null) assertEquals(beforeBorrower, borrower.getBank().getWealth());
     assertTrue(lender.getLoanHandler().getLoansGiven().isEmpty());
-    assertTrue(messages(signer).stream().anyMatch(m -> m.startsWith("§c")), reason);
+    assertEquals(MessageType.ERROR, Said.messages(signer).getLast().type(), reason);
   }
 
   @Test
@@ -312,7 +314,7 @@ class PlayerManagerCoverageTest {
     assertEquals(borrowerBefore, borrower.getBank().getWealth());
     assertNull(replacement.getLoanHandler().getLoanById(offer));
     assertFalse(LoanBook.currentIssuer((BookMeta) book.getItemMeta(), replacement));
-    verify(signer).sendMessage(contains("out of date"));
+    Said.part(signer, "out of date");
   }
 
   @ParameterizedTest
@@ -351,10 +353,10 @@ class PlayerManagerCoverageTest {
     assertEquals("Leader and Borrower", meta.getAuthor());
     assertTrue(meta.getTitle().contains("Loan Agreement"));
     assertTrue(meta.getPageCount() >= 2);
-    verify(signer).sendMessage("§aLoan taken!");
+    Said.worked(signer, "Loan taken!");
     if (notification.equals("online") || notification.equals("no_expiry"))
-      verify(leader).sendMessage(contains("Your loan has been accepted"));
-    else verify(leader, never()).sendMessage(contains("Your loan has been accepted"));
+      Said.part(leader, "Your loan has been accepted");
+    else Said.parts(0, leader, "Your loan has been accepted");
   }
 
   @ParameterizedTest
@@ -375,8 +377,8 @@ class PlayerManagerCoverageTest {
     listener.bankPulse(event);
     boolean allowed = state.endsWith("bank") && !state.equals("no_bank");
     assertEquals(!allowed, event.isCancelled());
-    if (state.equals("unknown")) verify(actor).sendMessage(contains("must belong"));
-    else if (!allowed) verify(actor).sendMessage(contains("must be at your bank"));
+    if (state.equals("unknown")) Said.part(actor, "must belong");
+    else if (!allowed) Said.part(actor, "must be at your bank");
   }
 
   @Test
@@ -444,7 +446,7 @@ class PlayerManagerCoverageTest {
     assertTrue(sign(captain, draft).isCancelled());
     fixture.ui.runTasks();
     assertTrue(company.getContractHandler().getAll().isEmpty());
-    assertTrue(messages(captain).stream().anyMatch(m -> m.startsWith("§c")), reason);
+    assertEquals(MessageType.ERROR, Said.messages(captain).getLast().type(), reason);
     BookMeta after = (BookMeta) captain.getInventory().getItem(0).getItemMeta();
     if (reason.equals("expired")) assertNull(ContractBook.stage(after));
     else assertEquals(ContractBook.STAGE_DRAFT, ContractBook.stage(after));
@@ -465,7 +467,7 @@ class PlayerManagerCoverageTest {
     assertTrue(ContractBook.matchesSnapshot(meta));
     sign(captain, review);
     fixture.ui.runTasks();
-    verify(captain).sendMessage("§7Choose who to offer this to with §e/company offer <faction>");
+    Said.told(captain, "Choose who to offer this to with /company offer <faction>");
     assertEquals(
         ContractBook.STAGE_REVIEW,
         ContractBook.stage((BookMeta) captain.getInventory().getItem(0).getItemMeta()));
@@ -483,9 +485,11 @@ class PlayerManagerCoverageTest {
     captain.getInventory().setItem(0, review);
     assertTrue(sign(captain, review).isCancelled());
     fixture.ui.runTasks();
-    verify(captain)
-        .sendMessage(
-            contains(reason.equals("not_leader") ? "Only the company leader" : "tampered"));
+    Said.refused(
+        captain,
+        reason.equals("not_leader")
+            ? "Only the company leader may publish an offer."
+            : "This contract has been tampered with! Unable to process.");
     assertTrue(company.getContractHandler().getAll().isEmpty());
     if (reason.equals("tampered"))
       assertNull(ContractBook.stage((BookMeta) captain.getInventory().getItem(0).getItemMeta()));
@@ -498,7 +502,7 @@ class PlayerManagerCoverageTest {
     Faction hirer = fixture.saved("hirer", "Hirer");
     hirer.getOrCreateMainGuild();
     var offer = company.getContractHandler().offer(hirer, ContractTerms.defaults());
-    assertTrue(offer.ok(), offer.message());
+    assertTrue(offer.ok(), Said.text(offer.message()));
     MercenaryContract contract = offer.contract();
     ItemStack book = ContractBook.agreementBook(contract);
     Player signer = player(reason.equals("outsider") ? "Stranger" : "Hirer");
@@ -514,7 +518,7 @@ class PlayerManagerCoverageTest {
     assertTrue(sign(signer, book).isCancelled());
     fixture.ui.runTasks();
     assertEquals(wasActive, contract.isActive());
-    assertTrue(messages(signer).stream().anyMatch(m -> m.startsWith("§c")), reason);
+    assertEquals(MessageType.ERROR, Said.messages(signer).getLast().type(), reason);
     assertNotEquals(Material.WRITTEN_BOOK, signer.getInventory().getItem(0).getType());
   }
 
@@ -537,7 +541,7 @@ class PlayerManagerCoverageTest {
       fixture.online.remove("Captain");
     }
     var offer = company.getContractHandler().offer(hirer, ContractTerms.defaults());
-    assertTrue(offer.ok(), offer.message());
+    assertTrue(offer.ok(), Said.text(offer.message()));
     MercenaryContract contract = offer.contract();
     ItemStack book = ContractBook.agreementBook(contract);
     signer.getInventory().setItem(0, book);
@@ -553,10 +557,10 @@ class PlayerManagerCoverageTest {
     assertEquals("Captain and Hirer", meta.getAuthor());
     assertTrue(meta.getTitle().contains("Mercenary Contract"));
     assertEquals(6, meta.getPageCount());
-    verify(signer).sendMessage(contains("entered your service"));
+    Said.part(signer, "entered your service");
     if (notification.equals("online"))
-      verify(captain).sendMessage(contains("entered your service"));
-    else verify(captain, never()).sendMessage(contains("entered your service"));
+      Said.part(captain, "entered your service");
+    else Said.parts(0, captain, "entered your service");
   }
 
   @ParameterizedTest
@@ -582,7 +586,7 @@ class PlayerManagerCoverageTest {
         hirer.getOrCreateMainGuild();
         signer = player("Hirer");
         var offer = company.getContractHandler().offer(hirer, ContractTerms.defaults());
-        assertTrue(offer.ok(), offer.message());
+        assertTrue(offer.ok(), Said.text(offer.message()));
         book = ContractBook.agreementBook(offer.contract());
       } else if (stage.equals("contract_offer")) {
         book = ContractBook.reviewBook(company, ContractTerms.defaults());

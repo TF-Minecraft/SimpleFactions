@@ -5,6 +5,7 @@ import static org.mockito.Mockito.*;
 
 import java.util.*;
 import net.tfminecraft.simplefactions.testsupport.FactionDomainFixture;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.utils.DisplayNameGate.NameOperation;
 import net.tfminecraft.simplefactions.utils.DisplayNameGate.Result;
 import org.bukkit.entity.Player;
@@ -76,7 +77,7 @@ class DisplayNameLifecycleCoverageTest {
   @Test
   void changingOperationsOrQuittingRequiresFreshConsent() {
     DisplayNameGate.check(player, NameOperation.FACTION_CREATE, "lower_name", true);
-    verify(player).sendMessage("§7Type the same name again in chat to keep it anyway.");
+    Said.told(player, "Type the same name again in chat to keep it anyway.");
     assertEquals(
         Result.NEEDS_CONFIRM,
         DisplayNameGate.check(player, NameOperation.GUILD_CREATE, "lower_name", false));

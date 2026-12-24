@@ -29,6 +29,7 @@ import net.tfminecraft.simplefactions.database.GuildData;
 import net.tfminecraft.simplefactions.managers.FactionManager;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.testsupport.FactionDomainFixture;
+import net.tfminecraft.simplefactions.testsupport.Said;
 
 class LeaderlessGuildsTest {
     private FactionDomainFixture fixture;
@@ -104,7 +105,9 @@ class LeaderlessGuildsTest {
         assertTrue(LeaderlessGuilds.handle(rulerPlayer, new String[] {"appoint", "smiths", "Kira", "Vale"}));
         assertEquals(kira, smiths.getLeaderOffer());
         assertTrue(smiths.isLeaderless());
-        verify(kiraPlayer).sendMessage(any(Component.class));
+        Said.part(kiraPlayer, "offers you the leadership of smiths. You would leave your current guild.");
+        Said.told(kiraPlayer, "[Accept]  [Decline]");
+        Said.total(2, kiraPlayer);
         assertSame(smiths, LeaderlessGuilds.offeredTo(kira));
 
         assertTrue(LeaderlessGuilds.handle(kiraPlayer, new String[] {"lead", "smiths"}));
@@ -113,7 +116,7 @@ class LeaderlessGuildsTest {
         assertFalse(realm.getOrCreateMainGuild().isMember(kira));
         assertFalse(smiths.isLeaderless());
         assertNull(smiths.getLeaderOffer());
-        verify(kiraPlayer).sendMessage("§aYou now lead smiths");
+        Said.worked(kiraPlayer, "You now lead smiths");
     }
 
     @Test
@@ -137,31 +140,31 @@ class LeaderlessGuildsTest {
         characters.play(kiraPlayer, kira);
 
         LeaderlessGuilds.appoint(kiraPlayer, "smiths", "Kira Vale");
-        verify(kiraPlayer).sendMessage(contains("Only the leader of realm"));
+        Said.part(kiraPlayer, "Only the leader of realm");
 
         LeaderlessGuilds.appoint(rulerPlayer, "nowhere", "Kira Vale");
-        verify(rulerPlayer).sendMessage("§cNo guild by the id nowhere");
+        Said.refused(rulerPlayer, "No guild by the id nowhere");
 
         String outsider = characters.character(UUID.randomUUID(), "Outsider");
         assertTrue(outsider != null);
         LeaderlessGuilds.appoint(rulerPlayer, "smiths", "Outsider");
-        verify(rulerPlayer).sendMessage("§cOutsider is not a member of realm");
+        Said.refused(rulerPlayer, "Outsider is not a member of realm");
 
         LeaderlessGuilds.appoint(rulerPlayer, "smiths", "Queen Ada");
-        verify(rulerPlayer).sendMessage("§cQueen Ada already leads a guild");
+        Said.refused(rulerPlayer, "Queen Ada already leads a guild");
 
         String fallen = citizen("Fallen One");
         characters.kill(fallen);
         LeaderlessGuilds.appoint(rulerPlayer, "smiths", "Fallen One");
-        verify(rulerPlayer).sendMessage("§cFallen One is not alive");
+        Said.refused(rulerPlayer, "Fallen One is not alive");
 
         LeaderlessGuilds.handle(rulerPlayer, new String[] {"appoint", "smiths"});
-        verify(rulerPlayer).sendMessage("§cUse /guild appoint <guild> <character name>");
+        Said.told(rulerPlayer, "Use /guild appoint <guild> <character name>");
         assertNull(smiths.getLeaderOffer());
 
         smiths.setLeader(kira);
         LeaderlessGuilds.appoint(rulerPlayer, "smiths", "Kira Vale");
-        verify(rulerPlayer).sendMessage("§csmiths §calready has a leader");
+        Said.refused(rulerPlayer, "smiths already has a leader");
     }
 
     @Test
@@ -171,12 +174,12 @@ class LeaderlessGuildsTest {
         characters.play(kiraPlayer, kira);
 
         LeaderlessGuilds.accept(kiraPlayer, "smiths");
-        verify(kiraPlayer).sendMessage("§cYou have no leadership offer from that guild");
+        Said.refused(kiraPlayer, "You have no leadership offer from that guild");
 
         smiths.offerLeadership(kira);
         realm.getOrCreateMainGuild().kick(kira);
         LeaderlessGuilds.accept(kiraPlayer, "smiths");
-        verify(kiraPlayer).sendMessage("§cYou are no longer a member of realm");
+        Said.refused(kiraPlayer, "You are no longer a member of realm");
         assertTrue(smiths.isLeaderless());
     }
 
@@ -190,7 +193,7 @@ class LeaderlessGuildsTest {
         smiths.offerLeadership(kira);
         assertTrue(LeaderlessGuilds.decline(kiraPlayer, smiths));
         assertNull(smiths.getLeaderOffer());
-        verify(rulerPlayer).sendMessage("§cKira Vale declined the leadership of smiths");
+        Said.told(rulerPlayer, "Kira Vale declined the leadership of smiths");
     }
 
     @Test
@@ -201,9 +204,10 @@ class LeaderlessGuildsTest {
         smiths.offerLeadership(kira);
 
         LeaderlessGuilds.remind(kiraPlayer);
-        verify(kiraPlayer, atLeastOnce()).sendMessage(any(Component.class));
+        Said.told(kiraPlayer, "[Accept]  [Decline]");
+        Said.total(2, kiraPlayer);
         LeaderlessGuilds.remind(rulerPlayer);
-        verify(rulerPlayer).sendMessage(contains("Appoint one with §f/guild appoint smiths <name>"));
+        Said.part(rulerPlayer, "Appoint one with /guild appoint smiths <name>");
     }
 
     @Test
@@ -260,7 +264,7 @@ class LeaderlessGuildsTest {
         assertFalse(LeaderlessGuilds.handles("guild", new String[] {"lead"}));
         assertFalse(LeaderlessGuilds.handles("faction", new String[] {"appoint"}));
         assertFalse(LeaderlessGuilds.handles("guild", new String[0]));
-        verify(rulerPlayer, never()).sendMessage(any(Component.class));
+        Said.nothing(rulerPlayer);
     }
 
     @Test
@@ -271,7 +275,7 @@ class LeaderlessGuildsTest {
         Guild masons = fixture.guild(realm, "masons", kira);
         smiths.offerLeadership(kira);
         LeaderlessGuilds.accept(kiraPlayer, "smiths");
-        verify(kiraPlayer).sendMessage("§cYou already lead a guild");
+        Said.refused(kiraPlayer, "You already lead a guild");
 
         masons.setLeader(characters.character(UUID.randomUUID(), "Mason Boss"));
         Player outsider = fixture.player("outsider");
@@ -279,9 +283,9 @@ class LeaderlessGuildsTest {
         when(org.bukkit.Bukkit.getOnlinePlayers()).thenAnswer(call -> List.of(rulerPlayer, kiraPlayer, outsider));
         LeaderlessGuilds.accept(kiraPlayer, "smiths");
         assertEquals(kira, smiths.getLeader());
-        verify(rulerPlayer).sendMessage("§aKira Vale now leads smiths§a!");
-        verify(kiraPlayer, never()).sendMessage("§aKira Vale now leads smiths§a!");
-        verify(outsider, never()).sendMessage("§aKira Vale now leads smiths§a!");
+        Said.told(rulerPlayer, "Kira Vale now leads smiths!");
+        Said.times(0, kiraPlayer, "Kira Vale now leads smiths!");
+        Said.times(0, outsider, "Kira Vale now leads smiths!");
     }
 
     @Test
@@ -297,7 +301,7 @@ class LeaderlessGuildsTest {
         failures = 1;
 
         LeaderlessGuilds.accept(kiraPlayer, "smiths");
-        verify(kiraPlayer).sendMessage("§cThe guild could not be saved. Nothing changed; try again shortly.");
+        Said.refused(kiraPlayer, "The guild could not be saved. Nothing changed; try again shortly.");
         assertTrue(smiths.isLeaderless());
         assertEquals(founder, smiths.getDeadLeader());
         assertEquals(1_000L, smiths.getLeaderlessSince());
@@ -315,13 +319,13 @@ class LeaderlessGuildsTest {
         characters.play(kiraPlayer, kira);
         failures = 1;
         LeaderlessGuilds.appoint(rulerPlayer, "smiths", "Kira Vale");
-        verify(rulerPlayer).sendMessage("§cThe guild could not be saved. Nothing changed; try again shortly.");
+        Said.refused(rulerPlayer, "The guild could not be saved. Nothing changed; try again shortly.");
         assertNull(smiths.getLeaderOffer());
 
         smiths.offerLeadership(kira);
         failures = 1;
         assertTrue(LeaderlessGuilds.decline(kiraPlayer, smiths));
-        verify(kiraPlayer).sendMessage("§cThe guild could not be saved. Nothing changed; try again shortly.");
+        Said.refused(kiraPlayer, "The guild could not be saved. Nothing changed; try again shortly.");
         assertEquals(kira, smiths.getLeaderOffer());
     }
 
@@ -350,7 +354,7 @@ class LeaderlessGuildsTest {
         assertFalse(crew.trackEmpty(6L));
         assertFalse(smiths.canBeEvicted(rulerPlayer));
         assertFalse(smiths.canBeElevated(rulerPlayer));
-        verify(rulerPlayer, times(2)).sendMessage("§cAppoint a leader for this guild first");
+        Said.times(2, rulerPlayer, "Appoint a leader for this guild first");
         assertFalse(smiths.canBeElevated(null));
     }
 
@@ -379,7 +383,7 @@ class LeaderlessGuildsTest {
         smiths.offerLeadership(kira);
         failures = 2;
         LeaderlessGuilds.accept(kiraPlayer, "smiths");
-        verify(kiraPlayer).sendMessage(LeaderlessGuilds.UNCERTAIN);
+        Said.told(kiraPlayer, LeaderlessGuilds.UNCERTAIN);
         assertTrue(smiths.isLeaderless());
         assertEquals(kira, smiths.getLeaderOffer());
     }

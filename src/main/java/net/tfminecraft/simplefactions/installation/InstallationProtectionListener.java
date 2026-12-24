@@ -13,6 +13,7 @@ import org.bukkit.event.block.BlockPlaceEvent;
 
 import net.tfminecraft.simplefactions.SimpleFactions;
 import net.tfminecraft.simplefactions.loaders.InstallationConfigLoader;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.utils.Permissions;
 import net.tfminecraft.simplefactions.war.battle.ui.BattlePermissions;
@@ -56,7 +57,8 @@ public final class InstallationProtectionListener implements Listener {
 				|| isOwnerMember(player, installation)) {
 			return false;
 		}
-		player.sendMessage(blockedMessage(installation));
+		Texts.send(player, "installation.protected", "kind", installation.getKind().getDisplayName(),
+				"installation", Texts.name(installation.getName()));
 		return true;
 	}
 
@@ -66,11 +68,6 @@ public final class InstallationProtectionListener implements Listener {
 			return false;
 		}
 		return owner.isMember(player) || owner.isLeader(player);
-	}
-
-	private static String blockedMessage(Installation installation) {
-		return "§cOnly its faction can build or dig near the "
-				+ installation.getKind().getDisplayName() + " §f" + installation.getName() + "§c.";
 	}
 
 	@EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)

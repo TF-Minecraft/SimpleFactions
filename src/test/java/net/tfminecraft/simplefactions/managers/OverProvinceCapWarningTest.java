@@ -21,6 +21,7 @@ import net.tfminecraft.simplefactions.guild.TestCharacters;
 import net.tfminecraft.simplefactions.inactivity.InactivityService;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.testsupport.FactionDomainFixture;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.vehicles.maintenance.VehicleUpkeepService;
 import net.tfminecraft.tlibs.character.CharacterSessionEndEvent;
 import net.tfminecraft.tlibs.character.CharacterSessionStartEvent;
@@ -72,10 +73,8 @@ class OverProvinceCapWarningTest {
             FactionManager.timer = 899;
             manager.time();
 
-            verify(leader, times(1)).sendMessage(
-                    "§cYou are over your province cap! Other nations can steal your provinces from you!");
-            verify(leader, times(1)).sendMessage(
-                    "§cGet more prestige or unclaim provinces to counteract this!");
+            Said.told(leader, "You are over your province cap! Other nations can steal your provinces from you!");
+            Said.told(leader, "Get more prestige or unclaim provinces to counteract this!");
 
             // Disconnect resets the session gate.
             PlayerQuitEvent quit = mock(PlayerQuitEvent.class);
@@ -84,8 +83,7 @@ class OverProvinceCapWarningTest {
 
             FactionManager.timer = 1199;
             manager.time();
-            verify(leader, times(2)).sendMessage(
-                    "§cYou are over your province cap! Other nations can steal your provinces from you!");
+            Said.times(2, leader, "You are over your province cap! Other nations can steal your provinces from you!");
 
             // Character session end resets the session gate too.
             CharacterSessionEndEvent end = mock(CharacterSessionEndEvent.class);
@@ -94,8 +92,7 @@ class OverProvinceCapWarningTest {
 
             FactionManager.timer = 1499;
             manager.time();
-            verify(leader, times(3)).sendMessage(
-                    "§cYou are over your province cap! Other nations can steal your provinces from you!");
+            Said.times(3, leader, "You are over your province cap! Other nations can steal your provinces from you!");
 
             // Character session start also resets the session gate.
             CharacterSessionStartEvent start = mock(CharacterSessionStartEvent.class);
@@ -104,8 +101,7 @@ class OverProvinceCapWarningTest {
 
             FactionManager.timer = 1799;
             manager.time();
-            verify(leader, times(4)).sendMessage(
-                    "§cYou are over your province cap! Other nations can steal your provinces from you!");
+            Said.times(4, leader, "You are over your province cap! Other nations can steal your provinces from you!");
         }
     }
 }

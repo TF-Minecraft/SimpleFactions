@@ -2,6 +2,7 @@ package net.tfminecraft.simplefactions.mercenary.contract;
 
 import net.tfminecraft.simplefactions.mercenary.MercenaryResult;
 import net.tfminecraft.simplefactions.mercenary.company.MercenaryCompany;
+import net.tfminecraft.simplefactions.messages.Reply;
 
 /**
  * The over-promising guard. The constraint is on <b>overlapping</b> windows, not
@@ -66,13 +67,13 @@ public final class SlotReservations {
     public static MercenaryResult canPromise(
             MercenaryCompany company, int slots, long from, long to) {
         if (company == null) {
-            return MercenaryResult.deny("That company no longer exists.");
+            return MercenaryResult.deny(Reply.of("company.gone"));
         }
         int free = remaining(company, from, to);
         if (slots > free) {
-            return MercenaryResult.deny("That company has only " + free + " of its "
-                    + company.getSlots() + " slots free for those dates.");
+            return MercenaryResult.deny(Reply.of("company.contract.slots-taken",
+                    "free", free, "slots", company.getSlots()));
         }
-        return MercenaryResult.ok("Slots available.");
+        return MercenaryResult.allowed();
     }
 }

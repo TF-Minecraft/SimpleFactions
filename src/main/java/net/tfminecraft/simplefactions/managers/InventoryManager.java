@@ -861,7 +861,7 @@ public class InventoryManager implements Listener{
 		MercenaryResult result = company.getContractHandler()
 				.proposeSlots(contract.getId(), Members.key(p), slots, System.currentTimeMillis());
 		slotChanges.remove(p);
-		p.sendMessage((result.ok() ? "§a" : "§c") + result.message());
+		result.message().send(p);
 		p.playSound(p, result.ok() ? Sound.ENTITY_PLAYER_LEVELUP : Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 1f);
 		contractView.detailView(p, guild, contract.getId());
 	}
@@ -1635,7 +1635,7 @@ public class InventoryManager implements Listener{
 					return;
 				}
 				ConstructResult result = f.getInstallationHandler().deconstruct(data);
-				p.sendMessage(result.getMessage());
+				result.getMessage().send(p);
 				if(result.isSuccess()) {
 					p.playSound(p, Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
 				} else {
@@ -1658,7 +1658,7 @@ public class InventoryManager implements Listener{
 					return;
 				}
 				ConstructResult result = f.getInstallationHandler().upgrade(data);
-				p.sendMessage(result.getMessage());
+				result.getMessage().send(p);
 				p.playSound(
 						p,
 						result.isSuccess()
@@ -1781,7 +1781,7 @@ public class InventoryManager implements Listener{
 					return;
 				}
 				MercenaryResult result = MercenaryCompanyService.requestFormation(guild, Members.key(p), name);
-				p.sendMessage((result.ok() ? "§a" : "§c") + result.message());
+				result.message().send(p);
 				if (!result.ok()) {
 					p.playSound(p, Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 1f);
 					p.closeInventory();

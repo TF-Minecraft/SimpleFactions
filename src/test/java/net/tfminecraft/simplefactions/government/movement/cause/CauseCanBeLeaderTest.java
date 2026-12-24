@@ -20,6 +20,7 @@ import net.tfminecraft.simplefactions.government.movement.Action;
 import net.tfminecraft.simplefactions.government.movement.Movement;
 import net.tfminecraft.simplefactions.government.movement.PoliticalAction;
 import net.tfminecraft.simplefactions.government.proposal.Proposal;
+import net.tfminecraft.simplefactions.testsupport.Said;
 
 class CauseCanBeLeaderTest {
 
@@ -83,7 +84,7 @@ class CauseCanBeLeaderTest {
 		Guild guild = mock(Guild.class);
 		when(guild.isLeaderless()).thenReturn(true);
 		when(guild.getId()).thenReturn("smiths");
-		assertEquals("§cA guild without a leader cannot support a movement.", cause.guildBlockReason(guild, true, false));
-		assertEquals("§csmiths has no leader and cannot support a movement.", cause.guildBlockReason(guild, true, true));
+		Said.refusal("A guild without a leader cannot support a movement.", cause.guildBlockReason(guild, true, false));
+		Said.refusal("smiths has no leader and cannot support a movement.", cause.guildBlockReason(guild, true, true));
 	}
 }

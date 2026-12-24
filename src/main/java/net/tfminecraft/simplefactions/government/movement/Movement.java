@@ -26,6 +26,7 @@ import net.tfminecraft.simplefactions.government.movement.cause.Cause;
 import net.tfminecraft.simplefactions.government.proposal.Proposal;
 import net.tfminecraft.simplefactions.laws.Law;
 import net.tfminecraft.simplefactions.laws.LawGroup;
+import net.tfminecraft.simplefactions.messages.Reply;
 
 public class Movement {
     private Faction f;
@@ -206,7 +207,7 @@ public class Movement {
         return foreignBackerBlockReason(faction, false) == null;
     }
 
-    public String foreignBackerBlockReason(Faction faction, boolean staff) {
+    public Reply foreignBackerBlockReason(Faction faction, boolean staff) {
         if (RelationManager.sameRealm(faction, f)) {
             return MovementJoinCopy.backerSameRealm(staff, faction, f);
         }
@@ -237,7 +238,7 @@ public class Movement {
         return citizenSupporterBlockReason(member, false) == null;
     }
 
-    public String citizenSupporterBlockReason(String member, boolean staff) {
+    public Reply citizenSupporterBlockReason(String member, boolean staff) {
         Member relation = f.getRelationToFaction(member);
         if (relation != Member.MEMBER) {
             return MovementJoinCopy.citizenMustBeMember(staff, member, f);
@@ -255,7 +256,7 @@ public class Movement {
         return guildSupporterBlockReason(guild, false) == null;
     }
 
-    public String guildSupporterBlockReason(Guild guild, boolean staff) {
+    public Reply guildSupporterBlockReason(Guild guild, boolean staff) {
         if (CivilWarHostMovementRules.blocksHostGuildJoin(f)) {
             return MovementJoinCopy.oneProvinceHostGuild(staff, guild);
         }
@@ -286,7 +287,7 @@ public class Movement {
         return factionSupporterBlockReason(faction, false) == null;
     }
 
-    public String factionSupporterBlockReason(Faction faction, boolean staff) {
+    public Reply factionSupporterBlockReason(Faction faction, boolean staff) {
         if (faction.getOverlord() == null
                 || !faction.getOverlord().getId().equalsIgnoreCase(f.getId())) {
             return MovementJoinCopy.notVassalSupporter(staff, faction, f);
@@ -305,7 +306,7 @@ public class Movement {
         return null;
     }
 
-    public String joinBlockReason(Object obj, Cause cause, boolean staff) {
+    public Reply joinBlockReason(Object obj, Cause cause, boolean staff) {
         if (cause == null) {
             if (obj instanceof String citizen) {
                 return citizenSupporterBlockReason(citizen, staff);

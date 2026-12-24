@@ -24,6 +24,8 @@ import net.tfminecraft.simplefactions.installation.Installation;
 import net.tfminecraft.simplefactions.installation.InstallationConstruction;
 import net.tfminecraft.simplefactions.installation.InstallationKind;
 import net.tfminecraft.simplefactions.identity.Members;
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.tlibs.objects.api.subapi.StringFormatter;
 import net.tfminecraft.tlibs.utils.TimeFormatter;
 
@@ -129,9 +131,9 @@ public class InstallationHandler {
             int province,
             int x,
             int z) {
-        String frozen = PreparationFreeze.refusal(faction, "installations");
+        Reply frozen = PreparationFreeze.block(faction, Reply.of("war.freeze.installations"));
         if (frozen != null) {
-            return ConstructResult.fail("§c" + frozen);
+            return ConstructResult.fail(frozen);
         }
         ValidatedConstruct validated = validateConstruct(kind, displayName, province, x, z);
         if (validated.failed()) {
@@ -148,13 +150,10 @@ public class InstallationHandler {
         setPendingConstruction(construction);
 
         return ConstructResult.ok(
-                "§eBuilding "
-                        + kind.getDisplayName()
-                        + " §f"
-                        + validated.name
-                        + "§e - §7"
-                        + TimeFormatter.formatTime(construction.getTimeLeft())
-                        + " remaining");
+                Reply.of("installation.building",
+                        "kind", kind.getDisplayName(),
+                        "installation", Texts.name(validated.name),
+                        "time", TimeFormatter.formatTime(construction.getTimeLeft())));
     }
 
     public ConstructResult constructInstant(
@@ -178,19 +177,16 @@ public class InstallationHandler {
                 System.currentTimeMillis());
 
         return ConstructResult.ok(
-                "§aConstructed "
-                        + kind.getDisplayName()
-                        + " §f"
-                        + validated.name
-                        + " §7("
-                        + validated.id
-                        + ")",
+                Reply.of("installation.constructed",
+                        "kind", kind.getDisplayName(),
+                        "installation", Texts.name(validated.name),
+                        "id", validated.id),
                 installation);
     }
 
     public ConstructResult deconstruct(String id) {
         if (id == null || id.isBlank()) {
-            return ConstructResult.fail("§cUsage: §e/faction deconstruct <id>");
+            return ConstructResult.fail(Reply.of("installation.usage-deconstruct"));
         }
 
         if (pendingConstruction != null
@@ -200,18 +196,15 @@ public class InstallationHandler {
             String constructionName = pendingConstruction.getName();
             clearPendingConstruction();
             return ConstructResult.ok(
-                    "§aCancelled construction of "
-                            + kindName
-                            + " §f"
-                            + constructionName
-                            + " §7("
-                            + id
-                            + ")");
+                    Reply.of("installation.construction-cancelled",
+                            "kind", kindName,
+                            "installation", Texts.name(constructionName),
+                            "id", id));
         }
 
         Installation installation = getById(id);
         if (installation == null) {
-            return ConstructResult.fail("§cNo installation with id §f" + id);
+            return ConstructResult.fail(Reply.of("installation.unknown-id", "id", id));
         }
 
         String installationName = installation.getName();
@@ -224,13 +217,10 @@ public class InstallationHandler {
         enqueueMapUpdate();
 
         return ConstructResult.ok(
-                "§aDeconstructed "
-                        + kindName
-                        + " §f"
-                        + installationName
-                        + " §7("
-                        + installation.getId()
-                        + ")",
+                Reply.of("installation.deconstructed",
+                        "kind", kindName,
+                        "installation", Texts.name(installationName),
+                        "id", installation.getId()),
                 installation);
     }
 
@@ -274,22 +264,22 @@ public class InstallationHandler {
 
     public ConstructResult upgrade(String id) {
         if (id == null || id.isBlank()) {
-            return ConstructResult.fail("§cUsage: §e/faction upgrade <installation id>");
+            return ConstructResult.fail(Reply.of("installation.usage-upgrade"));
         }
         if (pendingConstruction != null) {
-            return ConstructResult.fail("§cYour faction is already building an installation");
+            return ConstructResult.fail(Reply.of("installation.already-building"));
         }
-        String frozen = PreparationFreeze.refusal(faction, "installation upgrades");
+        Reply frozen = PreparationFreeze.block(faction, Reply.of("war.freeze.installation-upgrades"));
         if (frozen != null) {
-            return ConstructResult.fail("§c" + frozen);
+            return ConstructResult.fail(frozen);
         }
         Installation installation = getById(id);
         if (installation == null) {
-            return ConstructResult.fail("§cNo installation with id §f" + id);
+            return ConstructResult.fail(Reply.of("installation.unknown-id", "id", id));
         }
         int nextLevel = installation.getLevel() + 1;
         if (nextLevel > InstallationConfigLoader.getMaximumLevel(installation.getKind())) {
-            return ConstructResult.fail("§c" + installation.getKind().getDisplayName() + " is already at maximum level");
+            return ConstructResult.fail(Reply.of("installation.max-level", "kind", installation.getKind().getDisplayName()));
         }
         InstallationConstruction upgrade = new InstallationConstruction(
                 installation.getId(),
@@ -302,27 +292,31 @@ public class InstallationHandler {
                 System.currentTimeMillis(), true);
         setPendingConstruction(upgrade);
         return ConstructResult.ok(
-                "§eUpgrading " + installation.getKind().getDisplayName() + " §f"
-                        + installation.getName() + " §eto level " + nextLevel + " - §7"
-                        + TimeFormatter.formatTime(upgrade.getTimeLeft()) + " remaining");
+                Reply.of("installation.upgrading",
+                        "kind", installation.getKind().getDisplayName(),
+                        "installation", Texts.name(installation.getName()),
+                        "level", nextLevel,
+                        "time", TimeFormatter.formatTime(upgrade.getTimeLeft())));
     }
 
     public ConstructResult upgradeInstant(String id) {
         if (pendingConstruction != null) {
-            return ConstructResult.fail("§cYour faction is already building an installation");
+            return ConstructResult.fail(Reply.of("installation.already-building"));
         }
         Installation installation = getById(id);
         if (installation == null) {
-            return ConstructResult.fail("§cNo installation with id §f" + id);
+            return ConstructResult.fail(Reply.of("installation.unknown-id", "id", id));
         }
         if (installation.getLevel() >= InstallationConfigLoader.getMaximumLevel(installation.getKind())) {
-            return ConstructResult.fail("§c" + installation.getKind().getDisplayName() + " is already at maximum level");
+            return ConstructResult.fail(Reply.of("installation.max-level", "kind", installation.getKind().getDisplayName()));
         }
         installation.setLevel(installation.getLevel() + 1);
         enqueueMapUpdate();
         return ConstructResult.ok(
-                "§aUpgraded " + installation.getKind().getDisplayName() + " §f"
-                        + installation.getName() + " §7to level " + installation.getLevel(),
+                Reply.of("installation.upgraded",
+                        "kind", installation.getKind().getDisplayName(),
+                        "installation", Texts.name(installation.getName()),
+                        "level", installation.getLevel()),
                 installation);
     }
 
@@ -382,12 +376,8 @@ public class InstallationHandler {
 
         Player leader = Members.player(faction.getLeader());
         if (leader != null) {
-            leader.sendMessage(
-                    "§c"
-                            + installation.getKind().getDisplayName()
-                            + " §f"
-                            + installation.getName()
-                            + " §chas been destroyed");
+            Texts.send(leader, "installation.destroyed", "kind", installation.getKind().getDisplayName(),
+                    "installation", Texts.name(installation.getName()));
         }
     }
 
@@ -405,55 +395,52 @@ public class InstallationHandler {
             int x,
             int z) {
         if (kind == null) {
-            return ValidatedConstruct.fail(ConstructResult.fail("§cUnknown installation type"));
+            return ValidatedConstruct.fail(ConstructResult.fail(Reply.of("installation.unknown-type")));
         }
         if (displayName == null || displayName.isBlank()) {
             return ValidatedConstruct.fail(
                     ConstructResult.fail(
-                            "§cName required: §e/faction construct "
-                                    + kind.getCommandName()
-                                    + " <name>"));
+                            Reply.of("installation.name-required", "kind", kind.getCommandName())));
         }
         if (pendingConstruction != null) {
             return ValidatedConstruct.fail(
-                    ConstructResult.fail("§cYour faction is already building an installation"));
+                    ConstructResult.fail(Reply.of("installation.already-building")));
         }
         if (!faction.getProvinceHandler().hasProvince(province)) {
             return ValidatedConstruct.fail(
-                    ConstructResult.fail("§cYour faction doesn't own this province!"));
+                    ConstructResult.fail(Reply.of("settlement.not-yours")));
         }
         if (byProvinceKind.containsKey(indexKey(kind, province))
                 || pendingByProvinceKind.containsKey(indexKey(kind, province))) {
             return ValidatedConstruct.fail(
                     ConstructResult.fail(
-                            "§cThis province already has a " + kind.getDisplayName()));
+                            Reply.of("installation.already-here", "kind", kind.getDisplayName())));
         }
 
         Province prov = SimpleFactions.getInstance().getProvinceManager().get(province);
         if (!prov.isValid()) {
             return ValidatedConstruct.fail(
-                    ConstructResult.fail("§cThis location has no province!"));
+                    ConstructResult.fail(Reply.of("common.no-province")));
         }
         if (prov.isSea()) {
             return ValidatedConstruct.fail(
-                    ConstructResult.fail("§cYou cannot construct on water!"));
+                    ConstructResult.fail(Reply.of("installation.on-water")));
         }
         if (kind == InstallationKind.PORT
                 && !ProvinceSpatial.withinConfiguredPortSeaProximity(x, z)) {
             return ValidatedConstruct.fail(
                     ConstructResult.fail(
-                            "§cPorts must be within "
-                                    + net.tfminecraft.simplefactions.Cache.portSeaProximityBlocks
-                                    + " blocks of sea or river!"));
+                            Reply.of("installation.port-too-far",
+                                    "blocks", net.tfminecraft.simplefactions.Cache.portSeaProximityBlocks)));
         }
 
         String id = Formatter.formatId(displayName);
         if (id.isBlank()) {
-            return ValidatedConstruct.fail(ConstructResult.fail("§cInvalid installation name"));
+            return ValidatedConstruct.fail(ConstructResult.fail(Reply.of("installation.bad-name")));
         }
         if (byId.containsKey(id)) {
             return ValidatedConstruct.fail(
-                    ConstructResult.fail("§cAn installation with that id already exists"));
+                    ConstructResult.fail(Reply.of("installation.id-taken")));
         }
 
         String name = StringFormatter.formatHex(Formatter.formatName(displayName));
@@ -482,11 +469,8 @@ public class InstallationHandler {
                 enqueueMapUpdate();
                 Player leader = Members.player(faction.getLeader());
                 if (leader != null) {
-                    leader.sendMessage(
-                            "§a" + installation.getKind().getDisplayName()
-                                    + " §f" + installation.getName()
-                                    + " §ahas finished upgrading to level "
-                                    + installation.getLevel());
+                    Texts.send(leader, "installation.upgrade-finished", "kind", installation.getKind().getDisplayName(),
+                            "installation", Texts.name(installation.getName()), "level", installation.getLevel());
                 }
             }
             clearPendingConstruction();
@@ -504,12 +488,8 @@ public class InstallationHandler {
 
         Player leader = Members.player(faction.getLeader());
         if (leader != null) {
-            leader.sendMessage(
-                    "§a"
-                            + installation.getKind().getDisplayName()
-                            + " §f"
-                            + installation.getName()
-                            + " §ahas finished construction");
+            Texts.send(leader, "installation.construction-finished", "kind", installation.getKind().getDisplayName(),
+                    "installation", Texts.name(installation.getName()));
         }
     }
 

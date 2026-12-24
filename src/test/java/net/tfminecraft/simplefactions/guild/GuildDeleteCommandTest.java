@@ -25,6 +25,7 @@ import net.tfminecraft.simplefactions.objects.Bank;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.objects.handler.GuildHandler;
 import net.tfminecraft.simplefactions.objects.handler.ProvinceHandler;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.utils.Permissions;
 import org.bukkit.Bukkit;
 import org.bukkit.command.Command;
@@ -294,6 +295,8 @@ class GuildDeleteCommandTest {
       assertEquals(List.of("Leader", "Member", "Offline"), members);
       assertTrue(returnedMembers.isEmpty());
       verifyNoInteractions(provinces, leader, member);
+      Said.nothing(leader);
+      Said.nothing(member);
       bukkit.verifyNoInteractions();
     }
 
@@ -304,6 +307,7 @@ class GuildDeleteCommandTest {
       verify(member).sendMessage("§cYour guild has been deleted!");
       verify(member).sendMessage("§aJoined Realm");
       verify(leader, never()).sendMessage(anyString());
+      Said.nothing(leader);
       verify(player).sendMessage("§cGuild Smiths §cdeleted!");
     }
 

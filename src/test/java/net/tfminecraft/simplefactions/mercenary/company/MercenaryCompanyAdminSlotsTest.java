@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 
 import net.tfminecraft.simplefactions.Cache;
 import net.tfminecraft.simplefactions.mercenary.MercenaryResult;
+import net.tfminecraft.simplefactions.testsupport.Said;
 
 class MercenaryCompanyAdminSlotsTest {
 	private double oldSlotUpkeep;
@@ -62,7 +63,7 @@ class MercenaryCompanyAdminSlotsTest {
 		MercenaryResult result = company.adminAdjustSlots(1);
 
 		assertFalse(result.ok());
-		assertEquals("Your company is still being founded.", result.message());
+		Said.refusal("Your company is still being founded.", result.message());
 	}
 
 	@Test
@@ -72,7 +73,7 @@ class MercenaryCompanyAdminSlotsTest {
 		MercenaryResult result = company.adminAdjustSlots(-2);
 
 		assertFalse(result.ok());
-		assertEquals("Not enough slots to remove.", result.message());
+		Said.refusal("Not enough slots to remove.", result.message());
 		assertEquals(1, company.getSlots());
 	}
 
@@ -83,7 +84,7 @@ class MercenaryCompanyAdminSlotsTest {
 		MercenaryResult result = company.adminAdjustSlots(0);
 
 		assertFalse(result.ok());
-		assertEquals("Amount must be non-zero.", result.message());
+		Said.refusal("Amount must be non-zero.", result.message());
 	}
 
 	private static MercenaryCompany formedCompany() {

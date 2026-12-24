@@ -60,6 +60,7 @@ import net.tfminecraft.simplefactions.laws.Law;
 import net.tfminecraft.simplefactions.laws.LawGroup;
 import net.tfminecraft.simplefactions.enums.Rules;
 import net.tfminecraft.simplefactions.enums.Terrain;
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.tlibs.objects.api.subapi.StringFormatter;
 import net.tfminecraft.simplefactions.vehicles.VehicleFactionCommands.VehicleCommandRoute;
 import net.tfminecraft.denareconomy.DenarEconomy;
@@ -370,9 +371,9 @@ public class CommandManager implements Listener, CommandExecutor{
 			} else if(cmd.getName().equalsIgnoreCase(cmd2) && args[0].equalsIgnoreCase("setbank") && args.length == 1) {
 				if(FactionManager.getGuildByLeader(Members.key(p)) != null) {
 					Guild g = FactionManager.getGuildByLeader(Members.key(p));
-					String bankBlockReason = BankPlacementValidator.failureReasonForGuild(g, p.getLocation());
+					Reply bankBlockReason = BankPlacementValidator.failureReasonForGuild(g, p.getLocation());
 					if(bankBlockReason != null) {
-						p.sendMessage(bankBlockReason);
+						bankBlockReason.send(p);
 						return true;
 					}
 					if(g.getBank() != null) {
@@ -489,7 +490,7 @@ public class CommandManager implements Listener, CommandExecutor{
 				}
 				if(renaming) {
 					CapitalResult rename = settlements.renameGuildCapital(g, claim, name, false);
-					p.sendMessage(rename.getMessage());
+					rename.getMessage().send(p);
 					if(rename.isSuccess()) {
 						p.playSound(p, Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
 					}
@@ -500,7 +501,7 @@ public class CommandManager implements Listener, CommandExecutor{
 				}
 				CapitalResult result = g.getFaction().getSettlementHandler()
 						.resolveGuildCapital(p, g, claim, name);
-				p.sendMessage(result.getMessage());
+				result.getMessage().send(p);
 				if(result.isSuccess()) {
 					g.setCapital(claim);
 					p.playSound(p, Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
@@ -593,7 +594,7 @@ public class CommandManager implements Listener, CommandExecutor{
 					p.sendMessage("§cNo guild by the id "+args[1]);
 					return true;
 				}
-				AdminLandService.forceRemoveCapital(g).forEach(p::sendMessage);
+				AdminLandService.forceRemoveCapital(g).forEach(line -> line.send(p));
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd2) && args[0].equalsIgnoreCase("forcejoin") && args.length >= 3) {
 				if(!Permissions.isAdmin(sender)) {
@@ -601,7 +602,8 @@ public class CommandManager implements Listener, CommandExecutor{
 					return true;
 				}
 				Guild g = FactionManager.getGuildByString(args[1]);
-				p.sendMessage(g == null ? "§cNo guild by the id "+args[1] : StaffJoins.guild(g, rest(args, 2)));
+				if(g == null) p.sendMessage("§cNo guild by the id "+args[1]);
+				else StaffJoins.guild(g, rest(args, 2)).send(p);
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd2) && args[0].equalsIgnoreCase("forceleader") && args.length >= 3) {
 				if(!Permissions.isAdmin(sender)) {
@@ -625,8 +627,9 @@ public class CommandManager implements Listener, CommandExecutor{
 					} else if(FactionManager.getGuildByLeader(member) != null) {
 						p.sendMessage("§c"+Members.display(member)+" already leads a guild");
 					} else {
-						String failure = net.tfminecraft.simplefactions.guild.LeaderlessGuilds.fill(g, member);
-						p.sendMessage(failure != null ? failure : "§a"+Members.display(member)+" now leads "+g.getName());
+						Reply failure = net.tfminecraft.simplefactions.guild.LeaderlessGuilds.fill(g, member);
+						if(failure != null) failure.send(p);
+						else p.sendMessage("§a"+Members.display(member)+" now leads "+g.getName());
 					}
 					return true;
 				}
@@ -760,7 +763,7 @@ public class CommandManager implements Listener, CommandExecutor{
 						province,
 						p.getLocation().getBlockX(),
 						p.getLocation().getBlockZ());
-				p.sendMessage(result.getMessage());
+				result.getMessage().send(p);
 				if(result.isSuccess()) {
 					p.playSound(p, Sound.BLOCK_ANVIL_USE, 1f, 1f);
 				}
@@ -938,7 +941,7 @@ public class CommandManager implements Listener, CommandExecutor{
 					p.sendMessage("§a[SimpleFactions] §cError! could not resolve province");
 					return true;
 				}
-				AdminLandService.forceClaim(f, claim).forEach(p::sendMessage);
+				AdminLandService.forceClaim(f, claim).forEach(line -> line.send(p));
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("accept") && args.length == 1) {
 				if(!RequestManager.hasRequest(p)) {
@@ -1254,7 +1257,7 @@ public class CommandManager implements Listener, CommandExecutor{
 				}
 				CapitalResult result = f.getSettlementHandler().validateFactionCapital(p, claim, name);
 				if(!result.isSuccess()) {
-					p.sendMessage(result.getMessage());
+					result.getMessage().send(p);
 					return true;
 				}
 				if(inCapital) {
@@ -1264,7 +1267,7 @@ public class CommandManager implements Listener, CommandExecutor{
 					}
 					CapitalResult rename = f.getSettlementHandler().rename(claim, name, true);
 					if(!rename.isSuccess()) {
-						p.sendMessage(rename.getMessage());
+						rename.getMessage().send(p);
 						return true;
 					}
 					CapitalMovePrompt.begin(p, f, claim, name, true);
@@ -1332,9 +1335,9 @@ public class CommandManager implements Listener, CommandExecutor{
 			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("setbank") && args.length == 1) {
 				if(FactionManager.getByLeader(Members.key(p)) != null) {
 					Faction f = FactionManager.getByMember(Members.key(p));
-					String bankBlockReason = BankPlacementValidator.failureReasonForFaction(f, p.getLocation());
+					Reply bankBlockReason = BankPlacementValidator.failureReasonForFaction(f, p.getLocation());
 					if(bankBlockReason != null) {
-						p.sendMessage(bankBlockReason);
+						bankBlockReason.send(p);
 						return true;
 					}
 					if(f.getBank() != null) {
@@ -1532,7 +1535,7 @@ public class CommandManager implements Listener, CommandExecutor{
 					return true;
 				}
 				ConstructResult result = f.getInstallationHandler().upgradeInstant(args[2]);
-				p.sendMessage(result.getMessage());
+				result.getMessage().send(p);
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("forceconstruct")) {
 				if(!Permissions.isAdmin(sender)) {
@@ -1580,7 +1583,7 @@ public class CommandManager implements Listener, CommandExecutor{
 						province,
 						p.getLocation().getBlockX(),
 						p.getLocation().getBlockZ());
-				p.sendMessage(result.getMessage());
+				result.getMessage().send(p);
 				if(result.isSuccess()) {
 					p.playSound(p, Sound.BLOCK_ANVIL_USE, 1f, 1f);
 				}
@@ -1648,7 +1651,7 @@ public class CommandManager implements Listener, CommandExecutor{
 					return true;
 				}
 				if(net.tfminecraft.simplefactions.guild.HeldRealms.isClosing(f)) {
-					p.sendMessage(net.tfminecraft.simplefactions.guild.HeldRealms.CLOSING);
+					net.tfminecraft.simplefactions.guild.HeldRealms.CLOSING.send(p);
 					return true;
 				}
 				String heir = Members.find(f.getMembers(), rest(args, 2));
@@ -1682,7 +1685,7 @@ public class CommandManager implements Listener, CommandExecutor{
 					return true;
 				}
 				if(net.tfminecraft.simplefactions.guild.HeldRealms.isClosing(f)) {
-					p.sendMessage(net.tfminecraft.simplefactions.guild.HeldRealms.CLOSING);
+					net.tfminecraft.simplefactions.guild.HeldRealms.CLOSING.send(p);
 					return true;
 				}
 				String joiner = Members.findOnline(args[2]);

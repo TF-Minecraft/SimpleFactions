@@ -225,8 +225,8 @@ public final class MercenaryCommandManager implements CommandExecutor {
                 return;
             }
             MercenaryCompany company = resolveCompany(args[2]);
-            p.sendMessage(company == null ? "§cNo company by that name."
-                    : StaffJoins.company(company, String.join(" ", java.util.Arrays.copyOfRange(args, 3, args.length))));
+            if (company == null) p.sendMessage("§cNo company by that name.");
+            else StaffJoins.company(company, String.join(" ", java.util.Arrays.copyOfRange(args, 3, args.length))).send(p);
             return;
         }
         if (args.length < 3) {
@@ -294,7 +294,7 @@ public final class MercenaryCommandManager implements CommandExecutor {
     }
 
     private static void report(Player p, MercenaryResult result) {
-        p.sendMessage((result.ok() ? "§a" : "§c") + result.message());
+        result.message().send(p);
     }
 
     private static void usage(Player p) {

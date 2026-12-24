@@ -31,6 +31,7 @@ import net.tfminecraft.tlibs.character.CharacterStatus;
 import net.tfminecraft.simplefactions.managers.FactionManager;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.identity.Members;
+import net.tfminecraft.simplefactions.testsupport.Said;
 
 class OfficeVacancyTest {
     @AfterEach void defaults() { EspionageConfig.load(new YamlConfiguration()); }
@@ -91,7 +92,7 @@ class OfficeVacancyTest {
             assertEquals(0, fixture.state.lastAppointedAt(SpecialPosition.SPYMASTER));
             assertTrue(fixture.state.handledDeath(deathId));
             verify(fixture.databases.constructed().getFirst()).saveFactionChecked(fixture.faction);
-            verify(fixture.owner).sendMessage(contains("passing of Spy"));
+            Said.part(fixture.owner, "passing of Spy");
         }
     }
 
@@ -107,6 +108,7 @@ class OfficeVacancyTest {
                 assertFalse(fixture.state.handledDeath(deathId));
                 assertTrue(fixture.databases.constructed().isEmpty());
                 verify(fixture.owner, never()).sendMessage(anyString());
+                Said.nothing(fixture.owner);
             }
         }
     }
@@ -152,6 +154,7 @@ class OfficeVacancyTest {
             assertEquals(boundAt, fixture.state.pendingFounderBoundAt(SpecialPosition.SPYMASTER));
             assertFalse(fixture.state.handledDeath(deathId));
             verify(fixture.owner, never()).sendMessage(anyString());
+            Said.nothing(fixture.owner);
 
             fixture.saveSucceeds = true;
             EspionageService.characterDied(fixture.ref, deathId, at, "Founder");
@@ -160,7 +163,7 @@ class OfficeVacancyTest {
             assertEquals(0, fixture.state.appointmentCount(SpecialPosition.SPYMASTER));
             assertTrue(fixture.state.handledDeath(deathId));
             assertEquals(2, fixture.databases.constructed().size());
-            verify(fixture.owner).sendMessage(contains("passing of Founder"));
+            Said.part(fixture.owner, "passing of Founder");
         }
     }
 
@@ -173,6 +176,7 @@ class OfficeVacancyTest {
                 assertTrue(fixture.state.hasPendingFounder());
                 assertTrue(fixture.databases.constructed().isEmpty());
                 verify(fixture.owner, never()).sendMessage(anyString());
+                Said.nothing(fixture.owner);
             }
         }
     }
@@ -264,7 +268,7 @@ class OfficeVacancyTest {
             assertSame(successor, fixture.state.getSpymaster());
             assertEquals(2, fixture.state.appointmentCount(SpecialPosition.SPYMASTER));
             assertEquals(1, fixture.databases.constructed().size());
-            verify(fixture.owner, times(1)).sendMessage(anyString());
+            Said.total(1, fixture.owner);
         }
     }
 
@@ -315,6 +319,7 @@ class OfficeVacancyTest {
             assertEquals(before, JsonUtil.GSON.toJson(fixture.state));
             assertFalse(fixture.state.handledDeath(deathId));
             verify(fixture.owner, never()).sendMessage(anyString());
+            Said.nothing(fixture.owner);
 
             fixture.saveSucceeds = true;
             EspionageService.characterDied(fixture.ref, deathId, Instant.ofEpochMilli(2000), "Spy");
@@ -325,7 +330,7 @@ class OfficeVacancyTest {
             assertEquals(2, fixture.databases.constructed().size());
             EspionageService.characterDied(fixture.ref, deathId, Instant.ofEpochMilli(2000), "Spy");
             assertEquals(2, fixture.databases.constructed().size());
-            verify(fixture.owner).sendMessage(contains("passing of Spy"));
+            Said.part(fixture.owner, "passing of Spy");
         }
     }
 

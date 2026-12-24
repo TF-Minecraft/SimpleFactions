@@ -14,6 +14,7 @@ import org.bukkit.entity.Player;
 import net.tfminecraft.simplefactions.guild.Guild;
 import net.tfminecraft.simplefactions.enums.Rules;
 import net.tfminecraft.simplefactions.government.Government;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.tlibs.objects.api.subapi.StringFormatter;
 
 public class Election {
@@ -269,15 +270,16 @@ public class Election {
             if(notify == 300) {
                 for(Player p : Bukkit.getOnlinePlayers()) {
                     if(canVote(Members.key(p)) && gov.getVotingBooths().size() > 0) {
-                        p.sendMessage("§e=================================");
-                        p.sendMessage("§a§lActive Election! §7Head to a §e§lVoting Booth §7to vote!");
-                        p.sendMessage("§eBooths:");
+                        Texts.send(p, "election.notice.rule");
+                        Texts.send(p, "election.notice.active");
+                        Texts.send(p, "election.notice.booths");
                         int i = 1;
                         for(Location loc : gov.getVotingBooths()) {
-                            p.sendMessage("§7"+i+". §e"+(int)loc.getX()+"§fx §e"+(int)loc.getY()+"§fy §e"+(int)loc.getZ()+"§fz");
+                            Texts.send(p, "election.notice.booth", "number", i,
+                                    "x", (int)loc.getX(), "y", (int)loc.getY(), "z", (int)loc.getZ());
                             i++;
                         }
-                        p.sendMessage("§e=================================");
+                        Texts.send(p, "election.notice.rule");
                     }
                 }
                 notify = 0;

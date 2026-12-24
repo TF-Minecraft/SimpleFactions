@@ -94,17 +94,17 @@ class MapClaimsCoverageTest {
     fixture.provinceData.put(2, new Province(2, terrain, 0));
     map.claim(leader, home, 2, false);
     assertEquals(List.of(1), home.getProvinces());
-    verify(leader).sendMessage(contains("no province"));
+    Said.part(leader, "no province");
   }
 
   @Test
   void invalidOwnedAndDistantClaimsReturnSpecificDenials() {
     map.claim(leader, home, 0, false);
-    verify(leader).sendMessage(contains("no province"));
+    Said.part(leader, "no province");
     map.claim(leader, home, 1, false);
-    verify(leader).sendMessage(contains("already owns"));
+    Said.part(leader, "already owns");
     map.claim(leader, home, 8, false);
-    verify(leader).sendMessage(contains("does not border"));
+    Said.part(leader, "does not border");
     assertEquals(List.of(1), home.getProvinces());
   }
 
@@ -114,7 +114,7 @@ class MapClaimsCoverageTest {
     map.claim(leader, home, 2, false);
     assertEquals(List.of(1, 2), home.getProvinces());
     assertSame(home, FactionManager.getByProvince(2));
-    verify(leader).sendMessage(contains("Successfully"));
+    Said.part(leader, "Successfully");
   }
 
   @Test
@@ -123,7 +123,7 @@ class MapClaimsCoverageTest {
     assertTrue(home.getPrestige() < TitleManager.getClaimCost(home));
     map.claim(leader, home, 2, false);
     assertEquals(List.of(1), home.getProvinces());
-    verify(leader).sendMessage(contains("prestige to claim"));
+    Said.part(leader, "prestige to claim");
   }
 
   @Test
@@ -134,7 +134,7 @@ class MapClaimsCoverageTest {
     assertTrue(home.hasProvince(2), "Two lone untitled provinces are not yet a county's worth");
     map.claim(leader, home, 3, false);
     assertFalse(home.hasProvince(3));
-    verify(leader).sendMessage(contains("2 connected untitled provinces"));
+    Said.part(leader, "2 connected untitled provinces");
   }
 
   @Test
@@ -142,7 +142,7 @@ class MapClaimsCoverageTest {
     Cache.maxUntitledProvinces = 0;
     map.claim(leader, home, 2, false);
     assertFalse(home.hasProvince(2));
-    verify(leader).sendMessage(contains("connected untitled provinces"));
+    Said.part(leader, "connected untitled provinces");
     map.claimForCapital(leader, home, 2, false);
     assertTrue(home.hasProvince(2));
   }
@@ -153,7 +153,7 @@ class MapClaimsCoverageTest {
     map.claim(leader, home, 2, false);
     assertSame(owner, FactionManager.getByProvince(2));
     assertFalse(home.hasProvince(2));
-    verify(leader).sendMessage(contains("already claimed"));
+    Said.part(leader, "already claimed");
   }
 
   @Test
@@ -198,8 +198,8 @@ class MapClaimsCoverageTest {
     assertTrue(owner.hasProvince(3));
     assertSame(fort, home.getInstallationHandler().getById("fort"));
     assertNull(owner.getInstallationHandler().getById("fort"));
-    if (online) verify(other).sendMessage(contains("claimed one of your provinces"));
-    else verify(other, never()).sendMessage(anyString());
+    if (online) Said.part(other, "claimed one of your provinces");
+    else Said.nothing(other);
     verify(fixture.map, atLeastOnce()).enqueue("nation", home.getRGB());
   }
 
@@ -218,7 +218,7 @@ class MapClaimsCoverageTest {
     map.unclaim(null, home, 8);
     map.unclaim(null, home, 1);
     assertEquals(List.of(1), home.getProvinces());
-    verify(leader).sendMessage(contains("Cannot unclaim the capital"));
+    Said.part(leader, "Cannot unclaim the capital");
   }
 
   @Test

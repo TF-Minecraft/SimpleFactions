@@ -38,6 +38,7 @@ import net.tfminecraft.simplefactions.installation.handler.ConstructResult;
 import net.tfminecraft.simplefactions.installation.handler.InstallationHandler;
 import net.tfminecraft.simplefactions.managers.FactionManager;
 import net.tfminecraft.simplefactions.map.MapSystem;
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.objects.Bank;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.objects.handler.GuildHandler;
@@ -254,7 +255,7 @@ class StaffAdminServiceTest {
 		when(faction.hasCapital()).thenReturn(true);
 		when(faction.getCapital()).thenReturn(395);
 		when(settlements.getByProvince(395)).thenReturn(capital);
-		when(settlements.rename(395, "Sunsora Castle", false)).thenReturn(CapitalResult.ok("§aRenamed"));
+		when(settlements.rename(395, "Sunsora Castle", false)).thenReturn(CapitalResult.ok(Reply.finished("§aRenamed")));
 		assertEquals(List.of("§aRenamed"), StaffAdminService.renameSettlement(faction, "CAPITAL", "Sunsora Castle"));
 		Settlement port = settlement("Port", "Port", 393);
 		when(settlements.getAll()).thenReturn(List.of(port, capital));
@@ -286,7 +287,7 @@ class StaffAdminServiceTest {
 		assertEquals(List.of("§cProvince 395 §cis already the capital of Sunsora§c. Rename it with §e/faction admin renamesettlement sunsora capital <name>"), lines);
 		lines.clear();
 		when(faction.ownsProvince(393)).thenReturn(true);
-		when(settlements.validateFactionCapital(staff, 393, null)).thenReturn(CapitalResult.fail("§cName required"));
+		when(settlements.validateFactionCapital(staff, 393, null)).thenReturn(CapitalResult.fail(Reply.finished("§cName required")));
 		assertNull(StaffAdminService.previewCapital(staff, faction, 393, null, lines));
 		assertEquals(List.of("§cName required"), lines);
 		lines.clear();
@@ -301,7 +302,7 @@ class StaffAdminServiceTest {
 		when(faction.ownsProvince(395)).thenReturn(true);
 		when(faction.hasCapital()).thenReturn(true);
 		when(faction.getCapital()).thenReturn(395);
-		when(settlements.validateFactionCapital(staff, 395, "Sunsora_Castle")).thenReturn(CapitalResult.ok("ok"));
+		when(settlements.validateFactionCapital(staff, 395, "Sunsora_Castle")).thenReturn(CapitalResult.ok(Reply.finished("ok")));
 		// Founding in place needs no character: it does not go through the treasury.
 		members.when(() -> Members.session(staff)).thenReturn(Optional.empty());
 		StaffAdminService.CapitalMove move = StaffAdminService.previewCapital(staff, faction, 395, "Sunsora_Castle", lines);
@@ -309,7 +310,7 @@ class StaffAdminServiceTest {
 		assertEquals("§eFound " + StaffAdminService.displayName("Sunsora_Castle") + " §ein the capital of Sunsora §e(province 395)", lines.get(0));
 		assertEquals(2, lines.size());
 		verify(provinces, never()).previewProvincesLostIfCapitalMoved(395);
-		when(settlements.applyFactionCapital(staff, 395, "Sunsora_Castle")).thenReturn(CapitalResult.ok("§aFounded"));
+		when(settlements.applyFactionCapital(staff, 395, "Sunsora_Castle")).thenReturn(CapitalResult.ok(Reply.finished("§aFounded")));
 		assertEquals(List.of("§aFounded", "§aSet the capital of Sunsora §ato province 395"), StaffAdminService.moveCapital(staff, move, 395));
 		verify(faction).setCapital(395);
 	}
@@ -320,7 +321,7 @@ class StaffAdminServiceTest {
 		when(faction.ownsProvince(393)).thenReturn(true);
 		when(faction.hasCapital()).thenReturn(true);
 		when(faction.getCapital()).thenReturn(395);
-		when(settlements.validateFactionCapital(staff, 393, "Sunsora_Castle")).thenReturn(CapitalResult.ok("ok"));
+		when(settlements.validateFactionCapital(staff, 393, "Sunsora_Castle")).thenReturn(CapitalResult.ok(Reply.finished("ok")));
 		when(provinces.previewProvincesLostIfCapitalMoved(393)).thenReturn(List.of(12));
 		StaffAdminService.CapitalMove move = StaffAdminService.previewCapital(staff, faction, 393, "Sunsora_Castle", lines);
 		assertEquals(new StaffAdminService.CapitalMove(faction, 395, 393, "Sunsora_Castle"), move);
@@ -332,7 +333,7 @@ class StaffAdminServiceTest {
 		lines.clear();
 		Settlement port = settlement("port", "Port", 393);
 		when(settlements.getByProvince(393)).thenReturn(port);
-		when(settlements.validateFactionCapital(staff, 393, null)).thenReturn(CapitalResult.ok("ok"));
+		when(settlements.validateFactionCapital(staff, 393, null)).thenReturn(CapitalResult.ok(Reply.finished("ok")));
 		when(provinces.previewProvincesLostIfCapitalMoved(393)).thenReturn(List.of());
 		assertEquals(new StaffAdminService.CapitalMove(faction, 395, 393, null),
 				StaffAdminService.previewCapital(staff, faction, 393, null, lines));
@@ -342,7 +343,7 @@ class StaffAdminServiceTest {
 		lines.clear();
 		when(faction.hasCapital()).thenReturn(false);
 		when(faction.getCapital()).thenReturn(-1);
-		when(settlements.validateFactionCapital(staff, 393, "Ignored")).thenReturn(CapitalResult.ok("ok"));
+		when(settlements.validateFactionCapital(staff, 393, "Ignored")).thenReturn(CapitalResult.ok(Reply.finished("ok")));
 		assertEquals(new StaffAdminService.CapitalMove(faction, -1, 393, null),
 				StaffAdminService.previewCapital(staff, faction, 393, "Ignored", lines));
 		assertEquals("§eMove the capital of Sunsora §efrom nowhere §eto province 393 §e(Port§e)", lines.get(0));
@@ -372,10 +373,10 @@ class StaffAdminServiceTest {
 	void aFirstCapitalIsFoundedInPlace() {
 		when(faction.getCapital()).thenReturn(-1);
 		StaffAdminService.CapitalMove move = new StaffAdminService.CapitalMove(faction, -1, 393, "Sunsora_Castle");
-		when(settlements.applyFactionCapital(staff, 393, "Sunsora_Castle")).thenReturn(CapitalResult.fail("§cNo"));
+		when(settlements.applyFactionCapital(staff, 393, "Sunsora_Castle")).thenReturn(CapitalResult.fail(Reply.finished("§cNo")));
 		assertEquals(List.of("§cNo"), StaffAdminService.moveCapital(staff, move, 393));
 		verify(faction, never()).setCapital(393);
-		when(settlements.applyFactionCapital(staff, 393, "Sunsora_Castle")).thenReturn(CapitalResult.ok("§aFounded"));
+		when(settlements.applyFactionCapital(staff, 393, "Sunsora_Castle")).thenReturn(CapitalResult.ok(Reply.finished("§aFounded")));
 		assertEquals(List.of("§aFounded", "§aSet the capital of Sunsora §ato province 393"), StaffAdminService.moveCapital(staff, move, 393));
 		verify(faction).setCapital(393);
 		verify(provinces).revalidateClaims();
@@ -449,10 +450,10 @@ class StaffAdminServiceTest {
 	void removeInstallationDeconstructsWhateverTheCaseOfTheId() {
 		when(installations.getAll()).thenReturn(List.of(
 				new Installation("Sunray_Railway", "Sunray Railway", InstallationKind.TRAIN_STATION, 228, 4768, 3425, 0L)));
-		when(installations.deconstruct("Sunray_Railway")).thenReturn(new ConstructResult(true, "§aDeconstructed"));
+		when(installations.deconstruct("Sunray_Railway")).thenReturn(new ConstructResult(true, Reply.finished("§aDeconstructed")));
 		assertEquals(List.of("§aDeconstructed"), StaffAdminService.removeInstallation(faction, "sunray_railway"));
 		verify(installations).deconstruct("Sunray_Railway");
-		when(installations.deconstruct("Wunderbar")).thenReturn(ConstructResult.fail("§cNo installation with id §fWunderbar"));
+		when(installations.deconstruct("Wunderbar")).thenReturn(ConstructResult.fail(Reply.finished("§cNo installation with id §fWunderbar")));
 		assertEquals(List.of("§cNo installation with id §fWunderbar§c. §e/faction admin info sunsora §clists them."),
 				StaffAdminService.removeInstallation(faction, "Wunderbar"));
 	}

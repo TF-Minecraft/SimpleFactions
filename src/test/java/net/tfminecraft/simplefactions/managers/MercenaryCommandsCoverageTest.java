@@ -29,14 +29,17 @@ import net.tfminecraft.simplefactions.mercenary.contract.ContractStatus;
 import net.tfminecraft.simplefactions.mercenary.contract.ContractTerms;
 import net.tfminecraft.simplefactions.mercenary.contract.MercenaryContract;
 import net.tfminecraft.simplefactions.mercenary.contract.MercenaryMarket;
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.objects.request.MercenaryInviteRequest;
 import net.tfminecraft.simplefactions.objects.request.Request;
 import net.tfminecraft.simplefactions.rest.RestServer;
 import net.tfminecraft.simplefactions.testsupport.FactionDomainFixture;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.utils.DisplayNameGate;
 import net.tfminecraft.simplefactions.utils.Permissions;
 import net.tfminecraft.simplefactions.war.core.War;
+import net.tfminecraft.tlibs.feedback.MessageType;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.command.Command;
@@ -156,7 +159,7 @@ class MercenaryCommandsCoverageTest {
     }
     if (state.equals("agreement")) {
       var offer = company.getContractHandler().offer(hirer, ContractTerms.defaults());
-      assertTrue(offer.ok(), offer.message());
+      assertTrue(offer.ok(), Said.text(offer.message()));
       book = ContractBook.agreementBook(offer.contract());
       company.getContractHandler().remove(offer.contract().getId());
     }
@@ -242,7 +245,7 @@ class MercenaryCommandsCoverageTest {
       verify(fixture.inventory).confirmCompanyFoundView(captain, guild, name);
     } else {
       verify(fixture.inventory, never()).confirmCompanyFoundView(any(), any(), anyString());
-      verify(actor, atLeastOnce()).sendMessage(anyString());
+      assertFalse(Said.all(actor).isEmpty());
     }
     assertEquals(
         balance, guild.getBank().getWealth(), "Only the later confirmation may spend money");
@@ -269,17 +272,17 @@ class MercenaryCommandsCoverageTest {
     Player recruit = fixture.player("Recruit");
     run(recruit, "accept");
     run(recruit, "decline");
-    verify(recruit).sendMessage(contains("no company invite to accept"));
-    verify(recruit).sendMessage(contains("no company invite to decline"));
+    Said.part(recruit, "no company invite to accept");
+    Said.part(recruit, "no company invite to decline");
     assertTrue(company.adminAdjustSlots(1).ok());
     run(captain, "invite", "Offline");
-    verify(captain).sendMessage(contains("No online player found"));
+    Said.part(captain, "No online player found");
     Player newcomer = fixture.player("Newcomer");
     try (var members = mockStatic(net.tfminecraft.simplefactions.identity.Members.class, CALLS_REAL_METHODS)) {
       members.when(() -> net.tfminecraft.simplefactions.identity.Members.key(newcomer)).thenReturn(null);
       run(captain, "invite", "Newcomer");
     }
-    verify(captain).sendMessage(contains("Newcomer has no character to enlist"));
+    Said.refused(captain, "Newcomer has no character to enlist.");
     assertFalse(RequestManager.hasRequest(newcomer));
     assertEquals(List.of("Captain"), company.getEnlisted());
   }
@@ -304,7 +307,7 @@ class MercenaryCommandsCoverageTest {
   void outsiderCommandsCannotOperateAnotherGuildsCompany(String subcommand) {
     Player outsider = fixture.player("Outsider");
     run(outsider, subcommand, "hirer");
-    verify(outsider, atLeastOnce()).sendMessage(anyString());
+    Said.something(outsider);
     assertEquals(List.of("Captain"), company.getEnlisted());
     assertTrue(company.getSlotQueue().isEmpty());
     assertTrue(company.getContractHandler().getAll().isEmpty());
@@ -395,7 +398,7 @@ class MercenaryCommandsCoverageTest {
     } else {
       assertTrue(company.getContractHandler().getAll().isEmpty());
       assertSame(held, captain.getInventory().getItem(0));
-      verify(captain, atLeastOnce()).sendMessage(anyString());
+      Said.something(captain);
     }
     assertEquals(1000, guild.getBank().getWealth());
   }
@@ -443,20 +446,20 @@ class MercenaryCommandsCoverageTest {
     assertEquals(expected, company.getSlots());
     assertEquals(List.of("Captain"), company.getEnlisted());
     assertEquals(1000, guild.getBank().getWealth());
-    verify(captain, atLeastOnce()).sendMessage(anyString());
+    Said.something(captain);
   }
 
   @Test
   void staffEnlistACharacterNamedAfterTheCompany() {
     when(captain.hasPermission(Permissions.Permission_Admin)).thenReturn(true);
     try (MockedStatic<StaffJoins> joins = mockStatic(StaffJoins.class)) {
-      joins.when(() -> StaffJoins.company(company, "Big Bob")).thenReturn("enlisted");
+      joins.when(() -> StaffJoins.company(company, "Big Bob")).thenReturn(Reply.finished("enlisted"));
       run(captain, "admin", "add", guild.getId());
       verify(captain).sendMessage("§cUsage: §e/company admin add <company> <character>");
       run(captain, "admin", "add", "missing", "Bob");
       verify(captain).sendMessage("§cNo company by that name.");
       run(captain, "admin", "ADD", guild.getId(), "Big", "Bob");
-      verify(captain).sendMessage("enlisted");
+      Said.told(captain, "enlisted");
     }
   }
 
@@ -469,7 +472,7 @@ class MercenaryCommandsCoverageTest {
     verify(customer).sendMessage(contains("Companies for hire"));
     verify(customer).sendMessage(contains("Hired Blades"));
     run(customer, "hire", "Hired", "Blades");
-    verify(customer).sendMessage(contains("You may hire Hired Blades"));
+    Said.part(customer, "You may hire Hired Blades");
     run(customer, "hire", "Missing");
     verify(customer).sendMessage(contains("No company by that name is for hire"));
     guild.setCompany(null);
@@ -483,7 +486,10 @@ class MercenaryCommandsCoverageTest {
     when(command.getName()).thenReturn("mercenaries");
     rest.when(() -> RestServer.getProvince(customer)).thenReturn(province);
     run(customer, "hire", "Hired Blades");
-    verify(customer).sendMessage(startsWith(province == 10 ? "§a" : "§c"));
+    Said.total(1, customer);
+    assertEquals(
+        province == 10 ? MessageType.SUCCESS : MessageType.ERROR,
+        Said.messages(customer).getFirst().type());
     assertTrue(company.getContractHandler().getAll().isEmpty());
     assertEquals(1000, guild.getBank().getWealth());
     assertSame(company, MercenaryMarket.byName("hired_blades"));
@@ -513,7 +519,7 @@ class MercenaryCommandsCoverageTest {
     assertFalse(
         company.isEnlisted("Recruit"), "An obsolete invite must not enroll into an orphan company");
     if (!disbanded) assertFalse(guild.getCompany().isEnlisted("Recruit"));
-    verify(recruit, atLeastOnce()).sendMessage(startsWith("§c"));
+    assertEquals(MessageType.ERROR, Said.messages(recruit).getLast().type());
     assertEquals(1000.0, guild.getBank().getWealth());
   }
 
@@ -527,9 +533,9 @@ class MercenaryCommandsCoverageTest {
     RequestManager.addRequest(captain, recruit, original);
     run(captain, "invite", "Recruit");
     assertSame(original, RequestManager.getRequest(recruit));
-    verify(captain).sendMessage(contains("already considering another request"));
-    verify(captain, never()).sendMessage(contains("Invited Recruit"));
-    verify(recruit, never()).sendMessage(contains("offers you a slot"));
+    Said.part(captain, "already considering another request");
+    Said.parts(0, captain, "Invited Recruit");
+    Said.parts(0, recruit, "offers you a slot");
     assertEquals(List.of("Captain"), company.getEnlisted());
   }
 
@@ -541,8 +547,8 @@ class MercenaryCommandsCoverageTest {
     RequestManager.addRequest(captain, recruit, original);
     run(captain, "invite", "Recruit");
     assertSame(original, RequestManager.getRequest(recruit));
-    verify(captain).sendMessage(contains("already considering another request"));
-    verify(recruit, never()).sendMessage(contains("offers you a slot"));
+    Said.part(captain, "already considering another request");
+    Said.parts(0, recruit, "offers you a slot");
   }
 
   @Test
@@ -554,18 +560,18 @@ class MercenaryCommandsCoverageTest {
     run(recruit, "accept");
     assertFalse(RequestManager.hasRequest(recruit));
     assertEquals(List.of("Captain", "Earlier Recruit"), company.getEnlisted());
-    verify(recruit).sendMessage(contains("no free slot"));
+    Said.part(recruit, "no free slot");
   }
 
   @Test
   void fullAndStillFormingCompaniesCannotInvite() {
     Player recruit = fixture.player("Recruit");
     run(captain, "invite", "Recruit");
-    verify(captain).sendMessage(contains("Every slot is already filled"));
+    Said.part(captain, "Every slot is already filled");
     company = new MercenaryCompany(guild, "New Blades", new Regiment(prototype), 2);
     guild.setCompany(company);
     run(captain, "invite", "Recruit");
-    verify(captain).sendMessage(contains("still being founded"));
+    Said.part(captain, "still being founded");
     assertFalse(RequestManager.hasRequest(recruit));
     assertTrue(company.getEnlisted().isEmpty());
     assertFalse(MercenaryCompanyService.removeSlot(guild, "Captain").ok());
@@ -667,13 +673,14 @@ class MercenaryCommandsCoverageTest {
     assertSame(company, guild.getCompany());
     if (leaderChanged) {
       assertEquals(List.of("Recruit"), company.getEnlisted());
-      verify(captain).sendMessage(contains("dismissed from"));
+      Said.part(captain, "dismissed from");
       verify(recruit, never()).sendMessage(anyString());
+      Said.nothing(recruit);
     } else {
       assertFalse(company.isEnlisted("Recruit"));
       assertEquals(List.of("Captain"), company.getEnlisted());
-      verify(recruit).sendMessage(contains("dismissed from"));
-      verify(captain).sendMessage(contains("Recruit was dismissed"));
+      Said.part(recruit, "dismissed from");
+      Said.part(captain, "Recruit was dismissed");
     }
     assertEquals(1000.0, guild.getBank().getWealth());
   }
@@ -689,8 +696,8 @@ class MercenaryCommandsCoverageTest {
 
     assertNull(guild.getCompany());
     assertTrue(company.getEnlisted().isEmpty());
-    verify(captain).sendMessage(contains("disbanded because"));
-    verify(recruit).sendMessage(contains("has disbanded"));
+    Said.part(captain, "disbanded because");
+    Said.part(recruit, "has disbanded");
     assertEquals(1000.0, guild.getBank().getWealth());
   }
 
@@ -803,16 +810,17 @@ class MercenaryCommandsCoverageTest {
     when(Bukkit.getOnlinePlayers()).thenAnswer(call -> List.of(captain, customer, outsider));
     long now = System.currentTimeMillis();
     assertTrue(company.getContractHandler().proposeSlots(contract.getId(), "Captain", 2, now).ok());
-    verify(customer).sendMessage(contains("offered to change your contract"));
-    verify(captain, never()).sendMessage(contains("offered to change your contract"));
+    Said.part(customer, "offered to change your contract");
+    Said.parts(0, captain, "offered to change your contract");
     verify(outsider, never()).sendMessage(anyString());
+    Said.nothing(outsider);
     Faction enemy = fixture.saved("enemy", "Enemy");
     War frozen = new War(hirer, enemy);
     frozen.setPreparationFrozenUntil(Instant.ofEpochMilli(now + 3600000));
     WarManager.get().add(frozen);
     // A freeze stops new building, never hiring.
     var accepted = company.getContractHandler().acceptSlots(contract.getId(), hirer, "Hirer", now);
-    assertTrue(accepted.ok(), accepted.message());
+    assertTrue(accepted.ok(), Said.text(accepted.message()));
     assertEquals(2, contract.getSlots());
     assertFalse(contract.hasPendingSlots(now));
   }
@@ -832,7 +840,7 @@ class MercenaryCommandsCoverageTest {
     assertEquals(1, saved.getSlots());
     assertFalse(saved.hasPendingSlots(now));
     assertEquals(ContractStatus.ACTIVE, saved.getStatus());
-    verify(captain).sendMessage(contains("company no longer has room"));
+    Said.part(captain, "company no longer has room");
     assertEquals(1000.0, guild.getBank().getWealth());
   }
 
@@ -843,11 +851,11 @@ class MercenaryCommandsCoverageTest {
     Faction opponent = hostOpposes ? host : fixture.saved("opponent", "Opponent");
     if (!hostOpposes) {
       var other = company.getContractHandler().offer(opponent, ContractTerms.defaults());
-      assertTrue(other.ok(), other.message());
+      assertTrue(other.ok(), Said.text(other.message()));
       assertTrue(other.contract().activate());
     }
     var offer = company.getContractHandler().offer(hirer, ContractTerms.defaults());
-    assertTrue(offer.ok(), offer.message());
+    assertTrue(offer.ok(), Said.text(offer.message()));
     WarManager.get().add(new War(hirer, opponent));
     var result = company.getContractHandler().accept(offer.contract().getId(), hirer, "Hirer");
     assertFalse(result.ok());
@@ -858,7 +866,7 @@ class MercenaryCommandsCoverageTest {
 
   private MercenaryContract activeContract() {
     var offer = company.getContractHandler().offer(hirer, ContractTerms.defaults());
-    assertTrue(offer.ok(), offer.message());
+    assertTrue(offer.ok(), Said.text(offer.message()));
     assertTrue(company.getContractHandler().accept(offer.contract().getId(), hirer, "Hirer").ok());
     return offer.contract();
   }

@@ -34,6 +34,7 @@ import net.tfminecraft.simplefactions.mercenary.company.MercenaryCompany;
 import net.tfminecraft.simplefactions.mercenary.company.MercenaryCompanyService;
 import net.tfminecraft.simplefactions.mercenary.contract.ContractHandler;
 import net.tfminecraft.simplefactions.mercenary.contract.MercenaryContract;
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.objects.Bank;
 import net.tfminecraft.simplefactions.objects.Bracket;
 import net.tfminecraft.simplefactions.objects.Faction;
@@ -537,7 +538,7 @@ class InventoryManagerCoverageTest {
     MercenaryContract contract = contract();
     ContractHandler handler = guild.getCompany().getContractHandler();
     when(handler.proposeSlots(eq("contract"), eq("Leader"), eq(4), anyLong()))
-        .thenReturn(new MercenaryResult(accepted, accepted ? "Offer sent" : "Capacity changed"));
+        .thenReturn(new MercenaryResult(accepted, Reply.finished(accepted ? "Offer sent" : "Capacity changed")));
     manager.beginSlotChange(player, guild, contract);
     assertEquals("guild", manager.slotChanges.get(player).getGuildId());
     assertEquals("contract", manager.slotChanges.get(player).getContractId());
@@ -547,7 +548,7 @@ class InventoryManagerCoverageTest {
     gui.runTasks();
     verify(handler).proposeSlots(eq("contract"), eq("Leader"), eq(4), anyLong());
     assertFalse(manager.chatTrigger(player));
-    verify(player).sendMessage(accepted ? "§aOffer sent" : "§cCapacity changed");
+    Said.told(player, accepted ? "Offer sent" : "Capacity changed");
     verify(manager.contractView).detailView(player, guild, "contract");
   }
 
@@ -1453,8 +1454,8 @@ class InventoryManagerCoverageTest {
     InstallationHandler handler = mock(InstallationHandler.class);
     when(faction.getInstallationHandler()).thenReturn(handler);
     when(handler.deconstruct("fort"))
-        .thenReturn(new ConstructResult(success, "Deconstruction result"));
-    when(handler.upgrade("fort")).thenReturn(new ConstructResult(success, "Upgrade result"));
+        .thenReturn(new ConstructResult(success, Reply.finished("Deconstruction result")));
+    when(handler.upgrade("fort")).thenReturn(new ConstructResult(success, Reply.finished("Upgrade result")));
     when(handler.cancelPendingUpgrade("fort")).thenReturn(success);
     manager.confirming.put(player, faction);
     manager.confirmView(player, faction, action, "fort");
@@ -1462,11 +1463,11 @@ class InventoryManagerCoverageTest {
     switch (action) {
       case "installation" -> {
         verify(handler).deconstruct("fort");
-        verify(player).sendMessage("Deconstruction result");
+        Said.told(player, "Deconstruction result");
       }
       case "installation_upgrade" -> {
         verify(handler).upgrade("fort");
-        verify(player).sendMessage("Upgrade result");
+        Said.told(player, "Upgrade result");
       }
       case "installation_cancel_upgrade" -> {
         verify(handler).cancelPendingUpgrade("fort");
@@ -1488,8 +1489,8 @@ class InventoryManagerCoverageTest {
   void destructiveConfirmationRechecksLeadershipBeforeMutation(String action) {
     InstallationHandler installations = mock(InstallationHandler.class);
     when(faction.getInstallationHandler()).thenReturn(installations);
-    when(installations.deconstruct("fort")).thenReturn(ConstructResult.ok("Removed"));
-    when(installations.upgrade("fort")).thenReturn(ConstructResult.ok("Upgrade queued"));
+    when(installations.deconstruct("fort")).thenReturn(ConstructResult.ok(Reply.finished("Removed")));
+    when(installations.upgrade("fort")).thenReturn(ConstructResult.ok(Reply.finished("Upgrade queued")));
     when(installations.cancelPendingUpgrade("fort")).thenReturn(true);
     when(faction.getGuildHandler()).thenReturn(new GuildHandler(faction));
     when(faction.canDissolve()).thenReturn(true);
@@ -1541,14 +1542,14 @@ class InventoryManagerCoverageTest {
       service
           .when(() -> MercenaryCompanyService.requestFormation(guild, "Leader", "Silver Shields"))
           .thenReturn(
-              new MercenaryResult(success, success ? "Charter started" : "Not enough funds"));
+              new MercenaryResult(success, Reply.finished(success ? "Charter started" : "Not enough funds")));
       manager.clickButton(gui.click(player, 11));
       service.verify(
           () -> MercenaryCompanyService.requestFormation(guild, "Leader", "Silver Shields"));
     }
     assertFalse(manager.pendingCompanyFounds.containsKey(player));
     assertFalse(manager.confirming.containsKey(player));
-    verify(player).sendMessage(success ? "§aCharter started" : "§cNot enough funds");
+    Said.told(player, success ? "Charter started" : "Not enough funds");
     if (success) verify(manager.companyView).companyView(player, guild);
     else verify(player).closeInventory();
   }

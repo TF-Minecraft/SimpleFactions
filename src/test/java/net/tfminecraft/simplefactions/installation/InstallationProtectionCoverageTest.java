@@ -27,6 +27,7 @@ import net.tfminecraft.simplefactions.map.ProvinceGrid;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.testsupport.FactionDomainFixture;
 import net.tfminecraft.simplefactions.testsupport.PersistenceFilesFixture;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.vehicles.VehicleFactionCommands;
 import net.tfminecraft.simplefactions.vehicles.berth.FactionVehicleReleaseService;
 import net.tfminecraft.simplefactions.vehicles.berth.InstallationVehicleOwnerSync;
@@ -267,6 +268,7 @@ class InstallationProtectionCoverageTest {
     player = fixture.player("Builder");
     assertFalse(protectedAt(eventType, inside, neutral), "Members build too");
     verify(player, never()).sendMessage(anyString());
+    Said.nothing(player);
   }
 
   @ParameterizedTest
@@ -275,7 +277,7 @@ class InstallationProtectionCoverageTest {
     Faction other = faction("other", "Other", 43);
     other.addMember("Visitor");
     assertTrue(protectedAt(eventType, new Location(fixture.ui.world, 0, 64, 0), neutral));
-    verify(player).sendMessage("§cOnly its faction can build or dig near the port §fharbor§c.");
+    Said.refused(player, "Only its faction can build or dig near the port harbor.");
   }
 
   @Test

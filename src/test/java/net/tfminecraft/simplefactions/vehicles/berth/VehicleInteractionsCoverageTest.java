@@ -41,6 +41,7 @@ import net.tfminecraft.simplefactions.player.PlayerEconomyManager;
 import net.tfminecraft.simplefactions.player.income.PlayerCashflow;
 import net.tfminecraft.simplefactions.testsupport.FactionDomainFixture;
 import net.tfminecraft.simplefactions.testsupport.PersistenceFilesFixture;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.vehicles.VehicleIntegrationListener;
 import net.tfminecraft.simplefactions.vehicles.VehicleSpawnListener;
 import net.tfminecraft.simplefactions.vehicles.battle.BattleVehicleEligibilityService;
@@ -380,7 +381,7 @@ class VehicleInteractionsCoverageTest {
     assertTrue(click().isCancelled());
     assertSame(prior, RequestManager.getRequest(owner));
     assertNotNull(sessions.get(leader.getUniqueId()));
-    verify(leader).sendMessage(contains("already considering another request"));
+    Said.part(leader, "already considering another request");
     verify(leader, never()).sendMessage(VehicleTransferMessages.consentSent("Owner"));
     verify(owner, never()).sendMessage(contains("It will become a faction vehicle"));
     assertPersonalOwnershipUnchanged();
@@ -1049,8 +1050,8 @@ class VehicleInteractionsCoverageTest {
     handoverService.acceptRequest(recipient);
     handoverService.acceptRequest(leader);
     assertPersonalOwnershipUnchanged();
-    verify(recipient, never()).sendMessage(anyString());
-    verify(owner).sendMessage("§cThe target is already considering another request.");
+    Said.total(0, recipient);
+    Said.refused(owner, "The target is already considering another request.");
     assertEquals(
         VehicleHandoverService.Status.NOT_OWNER,
         handoverService.evaluate(null, recipient.getUniqueId(), "vehicle-1").status());

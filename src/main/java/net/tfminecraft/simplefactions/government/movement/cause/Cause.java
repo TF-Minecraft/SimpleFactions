@@ -13,6 +13,7 @@ import net.tfminecraft.simplefactions.enums.Stance;
 import net.tfminecraft.simplefactions.government.movement.Action;
 import net.tfminecraft.simplefactions.government.movement.Pool;
 import net.tfminecraft.simplefactions.government.proposal.Proposal;
+import net.tfminecraft.simplefactions.messages.Reply;
 
 public class Cause {
     private Movement movement;
@@ -96,7 +97,7 @@ public class Cause {
         return joinBlockReason(obj, false) == null;
     }
 
-    public String joinBlockReason(Object obj, boolean staff) {
+    public Reply joinBlockReason(Object obj, boolean staff) {
         if (obj instanceof String citizen) {
             return memberBlockReason(citizen, true, staff);
         }
@@ -134,7 +135,7 @@ public class Cause {
         return memberBlockReason(member, checkExisting, false) == null;
     }
 
-    public String memberBlockReason(String member, boolean checkExisting, boolean staff) {
+    public Reply memberBlockReason(String member, boolean checkExisting, boolean staff) {
         Member relation = movement.getFaction().getRelationToFaction(member);
         if (relation != Member.MEMBER) {
             return MovementJoinCopy.causeCitizenMustBeMember(staff, member, movement.getFaction());
@@ -152,7 +153,7 @@ public class Cause {
         return guildBlockReason(guild, checkExisting, false) == null;
     }
 
-    public String guildBlockReason(Guild guild, boolean checkExisting, boolean staff) {
+    public Reply guildBlockReason(Guild guild, boolean checkExisting, boolean staff) {
         if (!proposal.getPoliticalAction().allowGuilds()) {
             return MovementJoinCopy.causeGuildsNotAllowed(staff, guild);
         }
@@ -181,7 +182,7 @@ public class Cause {
         return factionBlockReason(faction, checkExisting, false) == null;
     }
 
-    public String factionBlockReason(Faction faction, boolean checkExisting, boolean staff) {
+    public Reply factionBlockReason(Faction faction, boolean checkExisting, boolean staff) {
         if (!proposal.getPoliticalAction().allowFactions()) {
             return MovementJoinCopy.causeFactionsNotAllowed(staff, faction);
         }

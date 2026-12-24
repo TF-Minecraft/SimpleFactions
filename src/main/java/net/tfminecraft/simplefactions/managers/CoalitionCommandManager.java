@@ -95,7 +95,7 @@ public final class CoalitionCommandManager implements CommandExecutor {
 		}
 		Faction target = MercenaryCommandManager.resolveFaction(args[1]);
 		String name = String.join(" ", Arrays.copyOfRange(args, 2, args.length));
-		p.sendMessage(CoalitionService.create(leader, name, target).message());
+		CoalitionService.create(leader, name, target).message().send(p);
 	}
 
 	private void join(Player p, String[] args) {
@@ -108,7 +108,7 @@ public final class CoalitionCommandManager implements CommandExecutor {
 			p.sendMessage(NOT_A_LEADER);
 			return;
 		}
-		p.sendMessage(CoalitionService.join(joiner, CoalitionService.byName(rest(args, 1))).message());
+		CoalitionService.join(joiner, CoalitionService.byName(rest(args, 1))).message().send(p);
 	}
 
 	private interface LeaderAction {
@@ -125,7 +125,7 @@ public final class CoalitionCommandManager implements CommandExecutor {
 			p.sendMessage(NOT_A_LEADER);
 			return;
 		}
-		p.sendMessage(action.apply(leader).message());
+		action.apply(leader).message().send(p);
 	}
 
 	private void withFaction(Player p, String[] args, String sub, FactionAction action) {
@@ -185,7 +185,7 @@ public final class CoalitionCommandManager implements CommandExecutor {
 					case "kick" -> CoalitionService.adminKick(coalition, faction);
 					default -> CoalitionService.adminSetLeader(coalition, faction);
 				};
-				sender.sendMessage(result.message());
+				result.message().send(sender);
 			}
 			default -> sender.sendMessage("§cUsage: /coalition admin <disband|offensive|add|kick|setleader|cost>");
 		}
@@ -197,7 +197,7 @@ public final class CoalitionCommandManager implements CommandExecutor {
 			return null;
 		}
 		Coalition coalition = CoalitionService.byName(rest(args, from));
-		if (coalition == null) sender.sendMessage(CoalitionService.NO_COALITION);
+		if (coalition == null) CoalitionService.NO_COALITION.send(sender);
 		return coalition;
 	}
 

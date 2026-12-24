@@ -15,6 +15,7 @@ import net.tfminecraft.simplefactions.managers.TitleManager;
 import net.tfminecraft.simplefactions.map.provinces.Province;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.testsupport.FactionDomainFixture;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -59,7 +60,7 @@ class ProvinceClaimsCoverageTest {
     ProvinceHandler claims = faction.getProvinceHandler();
     Guild guild = fixture.guild(faction, "merchants", "Bob");
     assertFalse(relocating ? claims.canClaim(999, false, guild) : claims.canClaim(999, false));
-    assertEquals("§cThis location has no province.", claims.getClaimDeniedReason(999, false));
+    Said.refusal("This location has no province.", claims.getClaimDeniedReason(999, false));
     assertTrue(faction.getProvinces().isEmpty());
   }
 
@@ -68,7 +69,7 @@ class ProvinceClaimsCoverageTest {
     Faction faction = fixture.saved("home", "Alice");
     province(1, Terrain.PLAINS);
     assertTrue(faction.getProvinceHandler().canClaim(1, false));
-    assertEquals("Success", faction.getProvinceHandler().getClaimDeniedReason(1, false));
+    assertNull(faction.getProvinceHandler().getClaimDeniedReason(1, false));
     assertTrue(faction.getProvinces().isEmpty());
   }
 
@@ -235,15 +236,13 @@ class ProvinceClaimsCoverageTest {
     assertFalse(home.getProvinceHandler().canClaim(5, true, departing));
     assertTrue(home.getProvinceHandler().canClaim(4, true));
     assertFalse(home.getProvinceHandler().canClaim(5, true));
-    assertEquals("Success", home.getProvinceHandler().getClaimDeniedReason(4, true));
-    assertEquals(
-        "Success",
-        home.getProvinceHandler().getClaimDeniedReason(4, false));
-    assertEquals(
-        "§cThis province must be connected to your realm by land or by sea.",
+    assertNull(home.getProvinceHandler().getClaimDeniedReason(4, true));
+    assertNull(home.getProvinceHandler().getClaimDeniedReason(4, false));
+    Said.refusal(
+        "This province must be connected to your realm by land or by sea.",
         home.getProvinceHandler().getClaimDeniedReason(5, true));
-    assertEquals(
-        "§cThis province is already part of your realm.",
+    Said.refusal(
+        "This province is already part of your realm.",
         home.getProvinceHandler().getClaimDeniedReason(1, true));
     assertFalse(home.getProvinceHandler().canClaim(1, true, departing));
   }
@@ -259,7 +258,7 @@ class ProvinceClaimsCoverageTest {
     home.addProvince(1);
     home.setCapital(1, true);
     assertTrue(home.getProvinceHandler().canClaim(2, false, main));
-    assertEquals("Success", home.getProvinceHandler().getClaimDeniedReason(2, false));
+    assertNull(home.getProvinceHandler().getClaimDeniedReason(2, false));
     assertFalse(home.getProvinceHandler().canClaim(1, false));
   }
 

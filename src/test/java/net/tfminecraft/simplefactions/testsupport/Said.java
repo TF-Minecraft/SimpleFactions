@@ -3,7 +3,9 @@ package net.tfminecraft.simplefactions.testsupport;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.verify;
 
 import java.time.Duration;
@@ -122,6 +124,11 @@ public final class Said implements BeforeEachCallback, AfterEachCallback {
 
 	public static void nothing(CommandSender to) {
 		assertEquals(List.of(), all(to));
+	}
+
+	/** Anything at all, through {@code messages.yml} or sent to the mock by code that does not use it yet. */
+	public static void something(CommandSender to) {
+		if (all(to).isEmpty()) verify(to, atLeastOnce()).sendMessage(anyString());
 	}
 
 	/** How many messages there were. */

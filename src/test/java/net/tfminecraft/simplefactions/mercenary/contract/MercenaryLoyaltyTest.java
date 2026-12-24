@@ -24,6 +24,7 @@ import net.tfminecraft.simplefactions.war.core.Side;
 import net.tfminecraft.simplefactions.war.core.War;
 import net.tfminecraft.simplefactions.government.Government;
 import net.tfminecraft.simplefactions.mercenary.MercenaryResult;
+import net.tfminecraft.simplefactions.testsupport.Said;
 
 /**
  * The loyalty rules. A contract names no war, so every check is asked against all
@@ -110,8 +111,8 @@ class MercenaryLoyaltyTest {
         MercenaryResult result =
                 MercenaryLoyalty.canServe(fixture.company, fixture.hirer, List.of(war));
         assertFalse(result.ok());
-        assertTrue(result.message().contains("will not take arms against"));
-        assertTrue(result.message().contains(host.getName()));
+        assertTrue(Said.text(result.message()).contains("will not take arms against"));
+        assertTrue(Said.text(result.message()).contains(host.getName()));
     }
 
     /**
@@ -152,7 +153,7 @@ class MercenaryLoyaltyTest {
         MercenaryResult result =
                 MercenaryLoyalty.canServe(fixture.company, fixture.hirer, List.of(war));
         assertFalse(result.ok());
-        assertTrue(result.message().contains("bound to"));
+        assertTrue(Said.text(result.message()).contains("bound to"));
     }
 
     @Test

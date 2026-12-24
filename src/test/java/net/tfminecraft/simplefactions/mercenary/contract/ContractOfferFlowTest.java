@@ -18,6 +18,7 @@ import org.junit.jupiter.api.Test;
 
 import net.tfminecraft.simplefactions.mercenary.MercenaryResult;
 import net.tfminecraft.simplefactions.government.Government;
+import net.tfminecraft.simplefactions.testsupport.Said;
 
 /** The offer flow: who may sign, what a hold costs, and how a hold is released. */
 class ContractOfferFlowTest {
@@ -49,7 +50,7 @@ class ContractOfferFlowTest {
 
     private MercenaryContract offered(int slots) {
         ContractHandler.Offer offer = handler.offer(fixture.hirer, ContractFixture.validTerms(slots));
-        assertTrue(offer.ok(), offer.message());
+        assertTrue(offer.ok(), Said.text(offer.message()));
         return offer.contract();
     }
 
@@ -74,7 +75,7 @@ class ContractOfferFlowTest {
         assertFalse(offer.ok());
         assertNull(offer.contract());
         assertTrue(handler.getAll().isEmpty());
-        assertTrue(offer.message().contains("per battle"));
+        assertTrue(Said.text(offer.message()).contains("per battle"));
     }
 
     @Test
@@ -82,7 +83,7 @@ class ContractOfferFlowTest {
         offered(4);
         ContractHandler.Offer second = handler.offer(fixture.hirer, ContractFixture.validTerms(1));
         assertFalse(second.ok());
-        assertTrue(second.message().contains("free for those dates"));
+        assertTrue(Said.text(second.message()).contains("free for those dates"));
         assertEquals(1, handler.getAll().size());
     }
 
@@ -96,7 +97,7 @@ class ContractOfferFlowTest {
         long now = contract.getIssueDate();
 
         MercenaryResult result = handler.accept(contract.getId(), fixture.hirer, "Chancellor");
-        assertTrue(result.ok(), result.message());
+        assertTrue(result.ok(), Said.text(result.message()));
         assertEquals(ContractStatus.ACTIVE, contract.getStatus());
         assertEquals(2, SlotReservations.promised(fixture.company, now, now + 7 * DAY));
         assertEquals(List.of(contract), handler.getActive());
@@ -107,7 +108,7 @@ class ContractOfferFlowTest {
         MercenaryContract contract = offered(1);
         MercenaryResult result = handler.accept(contract.getId(), fixture.hirer, "Farmhand");
         assertFalse(result.ok());
-        assertTrue(result.message().contains("government"));
+        assertTrue(Said.text(result.message()).contains("government"));
         assertEquals(ContractStatus.OFFERED, contract.getStatus());
     }
 
@@ -117,7 +118,7 @@ class ContractOfferFlowTest {
         net.tfminecraft.simplefactions.objects.Faction other = ContractFixture.faction("other");
         MercenaryResult result = handler.accept(contract.getId(), other, "Chancellor");
         assertFalse(result.ok());
-        assertTrue(result.message().contains("not made to your faction"));
+        assertTrue(Said.text(result.message()).contains("not made to your faction"));
     }
 
     @Test
@@ -126,7 +127,7 @@ class ContractOfferFlowTest {
         assertTrue(handler.accept(contract.getId(), fixture.hirer, "Chancellor").ok());
         MercenaryResult again = handler.accept(contract.getId(), fixture.hirer, "Chancellor");
         assertFalse(again.ok());
-        assertTrue(again.message().contains("no longer open"));
+        assertTrue(Said.text(again.message()).contains("no longer open"));
     }
 
     @Test
@@ -162,7 +163,7 @@ class ContractOfferFlowTest {
         long yesterday = System.currentTimeMillis() - 2 * DAY;
         ContractHandler.Offer offer = handler.offer(
                 fixture.hirer, ContractKind.MERCENARY, ContractFixture.validTerms(4), yesterday);
-        assertTrue(offer.ok(), offer.message());
+        assertTrue(offer.ok(), Said.text(offer.message()));
         MercenaryContract stale = offer.contract();
         assertTrue(stale.isOfferExpired());
 
@@ -181,7 +182,7 @@ class ContractOfferFlowTest {
 
         MercenaryResult result = handler.accept(stale.getId(), fixture.hirer, "Chancellor");
         assertFalse(result.ok());
-        assertTrue(result.message().contains("lapsed"));
+        assertTrue(Said.text(result.message()).contains("lapsed"));
         assertEquals(ContractStatus.TERMINATED, stale.getStatus());
     }
 

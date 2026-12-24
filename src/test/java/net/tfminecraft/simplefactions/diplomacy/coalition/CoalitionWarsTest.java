@@ -188,10 +188,9 @@ class CoalitionWarsTest extends CoalitionTestBase {
 		War war = war(85, raider, thalendor);
 		Coalition league = league();
 		WarManager.addWar(war);
-		assertEquals("§cCalling holy §cwill let the Grand League §ccoalition (thalendor§c, bog§c, fig§c) join this war against you.",
-				CoalitionWars.allyCallWarning(war, raider, holy));
-		assertEquals("§cAccepting will let the Grand League §ccoalition, which targets you, join this war.",
-				CoalitionWars.acceptWarning(war, raider, holy));
+		assertEquals("Calling holy will let the Grand League coalition (thalendor, bog, fig) join this war against you.", Said.text(CoalitionWars.allyCallWarning(war, raider, holy)));
+		assertEquals("Accepting will let the Grand League coalition, which targets you, join this war.",
+				Said.text(CoalitionWars.acceptWarning(war, raider, holy)));
 		assertNull(CoalitionWars.allyCallWarning(war, raider, bog));
 		assertNull(CoalitionWars.allyCallWarning(war, thalendor, holy));
 
@@ -199,7 +198,7 @@ class CoalitionWarsTest extends CoalitionTestBase {
 		assertNull(CoalitionWars.allyCallWarning(attack, raider, holy));
 		league.setOffensive(true);
 		assertNull(CoalitionWars.acceptWarning(attack, thalendor, holy));
-		assertTrue(CoalitionWars.allyCallWarning(attack, raider, holy).startsWith("§cCalling holy"));
+		assertTrue(Said.text(CoalitionWars.allyCallWarning(attack, raider, holy)).startsWith("Calling holy"));
 		league.setTargetLostAt(CoalitionRegistry.now());
 		assertNull(CoalitionWars.allyCallWarning(attack, raider, holy));
 	}
@@ -215,7 +214,7 @@ class CoalitionWarsTest extends CoalitionTestBase {
 		CoalitionWars.announce(war);
 		CoalitionWars.announce(war);
 
-		verify(bea, times(1)).sendMessage(contains("can now be called into"));
+		Said.part(bea, "can now be called into");
 	}
 
 	@Test
@@ -265,14 +264,14 @@ class CoalitionWarsTest extends CoalitionTestBase {
 		ArgumentCaptor<StabilityModifier> captor = ArgumentCaptor.forClass(StabilityModifier.class);
 		verify(government).addStabilityModifier(captor.capture());
 		assertEquals(Cache.warDeclinedCoalitionStabilityPenalty, captor.getValue().getModifier());
-		verify(tom).sendMessage("bog §cdeclined a coalition call to arms from fig§c.");
+		Said.told(tom, "bog declined a coalition call to arms from fig.");
 		Said.told(finn, "bog declined your call to arms: " + war.getName() + ".");
 
 		// The leader calling needs no second notice.
 		War second = war(90, holy, thalendor);
 		CallToArmsService.send(tom, thalendor, bog, second);
 		CallToArmsService.decline(bea, second);
-		verify(tom, never()).sendMessage("bog §cdeclined a coalition call to arms from thalendor§c.");
+		Said.times(0, tom, "bog declined a coalition call to arms from thalendor.");
 		verify(government, times(2)).addStabilityModifier(any());
 	}
 
@@ -289,7 +288,7 @@ class CoalitionWarsTest extends CoalitionTestBase {
 
 		CallToArmsService.accept(hana, war);
 
-		verify(tom).sendMessage(contains("can now be called into"));
+		Said.part(tom, "can now be called into");
 	}
 
 	@Test

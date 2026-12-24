@@ -1,5 +1,7 @@
 package net.tfminecraft.simplefactions.objects.handler;
 
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
@@ -67,7 +69,7 @@ class ProvinceHandlerSeaClaimTest {
 		ProvinceHandler handler = handler(1, 1, 2);
 
 		assertTrue(handler.canClaim(4, false));
-		assertTrue(handler.getClaimDeniedReason(4, false).contains("Success"));
+		assertNull(handler.getClaimDeniedReason(4, false));
 	}
 
 	@Test
@@ -86,7 +88,7 @@ class ProvinceHandlerSeaClaimTest {
 		ProvinceHandler handler = handler(1, 1, 2);
 
 		assertTrue(handler.canClaim(5, false));
-		assertTrue(handler.getClaimDeniedReason(5, false).contains("Success"));
+		assertNull(handler.getClaimDeniedReason(5, false));
 	}
 
 	@Test
@@ -151,7 +153,7 @@ class ProvinceHandlerSeaClaimTest {
 
 		ProvinceHandler handler = handler(1, 1);
 		assertFalse(handler.canClaim(5, false));
-		assertFalse(handler.getClaimDeniedReason(5, false).contains("Success"));
+		assertNotNull(handler.getClaimDeniedReason(5, false));
 	}
 
 	@Test
@@ -272,7 +274,7 @@ class ProvinceHandlerSeaClaimTest {
 
 		assertFalse(handler.canClaim(4, false));
 		assertTrue(handler.canClaim(4, true));
-		assertTrue(handler.getClaimDeniedReason(4, true).contains("Success"));
+		assertNull(handler.getClaimDeniedReason(4, true));
 	}
 
 	@Test

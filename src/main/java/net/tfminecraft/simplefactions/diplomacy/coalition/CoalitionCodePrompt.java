@@ -14,6 +14,7 @@ import org.bukkit.scheduler.BukkitRunnable;
 
 import net.tfminecraft.simplefactions.SimpleFactions;
 import net.tfminecraft.simplefactions.managers.LogManager;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.war.declare.WarDeclareCodeService;
 
@@ -42,31 +43,31 @@ public class CoalitionCodePrompt implements Listener {
 
 	public static void begin(Player player, Faction leader) {
 		if (!CoalitionSettings.enabled) {
-			player.sendMessage(CoalitionService.DISABLED);
+			CoalitionService.DISABLED.send(player);
 			return;
 		}
 		Coalition coalition = CoalitionService.of(leader);
 		if (coalition == null || !coalition.isLeader(leader.getId())) {
-			player.sendMessage(CoalitionService.NOT_LEADER);
+			CoalitionService.NOT_LEADER.send(player);
 			return;
 		}
 		if (coalition.isOffensive()) {
-			player.sendMessage("§cThe coalition is already offensive.");
+			Texts.send(player, "coalition.code.already-offensive");
 			return;
 		}
 		if (CoalitionService.targetLost(coalition)) {
-			player.sendMessage("§cChoose a new target before asking for an offensive code.");
+			Texts.send(player, "coalition.code.no-target");
 			return;
 		}
 		Pending state = new Pending(coalition.getId(), leader.getId(), coalition.getTargetId());
 		pending.put(player, state);
-		player.sendMessage("§eEnter the offensive coalition code staff gave you in chat:");
-		player.sendMessage("§7Staff mint one in Discord. Type §fcancel §7to back out.");
+		Texts.send(player, "coalition.code.ask");
+		Texts.send(player, "coalition.code.ask-help");
 		new BukkitRunnable() {
 			@Override
 			public void run() {
 				if (!state.submitted.get() && pending.remove(player, state) && player.isOnline()) {
-					player.sendMessage("§cCode entry timed out.");
+					Texts.send(player, "coalition.code.timed-out");
 				}
 			}
 		}.runTaskLater(SimpleFactions.getInstance(), PROMPT_TIMEOUT_TICKS);
@@ -85,10 +86,10 @@ public class CoalitionCodePrompt implements Listener {
 		pending.remove(player, state);
 		String code = event.getMessage().trim();
 		if (code.isEmpty() || code.equalsIgnoreCase("cancel")) {
-			player.sendMessage("§7Cancelled. The coalition stays defensive.");
+			Texts.send(player, "coalition.code.cancelled");
 			return;
 		}
-		player.sendMessage("§7Checking your code...");
+		Texts.send(player, "coalition.code.checking");
 		SimpleFactions plugin = SimpleFactions.getInstance();
 		Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
 			// Check the kind before spending: a war code typed here must stay usable.
@@ -112,7 +113,7 @@ public class CoalitionCodePrompt implements Listener {
 			LogManager.war("COALITION_CODE_UNUSED coalition=%s leader=%s target=%s",
 					state.coalitionId, state.leaderId, state.targetId);
 			if (player.isOnline()) {
-				player.sendMessage("§cThe code was used, but the coalition changed meanwhile. Ask staff for help.");
+				Texts.send(player, "coalition.code.outdated");
 			}
 			return;
 		}

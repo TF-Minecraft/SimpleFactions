@@ -406,9 +406,9 @@ public class MovementView {
             if(!movement.quickJoinCheck(p)) return;
             Object joiningAs = movement.getJoiningAs(p);
             if(joiningAs == null) return;
-            String block = movement.joinBlockReason(joiningAs, null, false);
+            Reply block = movement.joinBlockReason(joiningAs, null, false);
             if(block != null) {
-                p.sendMessage(block);
+                block.send(p);
                 p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1, 1);
                 return;
             }
@@ -428,9 +428,9 @@ public class MovementView {
                     }
                     movement.leaveAsForeignBacker(playerFaction);
                 } else {
-                    String backerBlock = movement.foreignBackerBlockReason(playerFaction, false);
+                    Reply backerBlock = movement.foreignBackerBlockReason(playerFaction, false);
                     if(backerBlock != null) {
-                        p.sendMessage(backerBlock);
+                        backerBlock.send(p);
                         p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1, 1);
                         return;
                     }
@@ -600,9 +600,9 @@ public class MovementView {
                 return;
             }
             if(!movement.quickJoinCheck(p)) return;
-            String causeBlock = movement.joinBlockReason(joiningAs, cause, false);
+            Reply causeBlock = movement.joinBlockReason(joiningAs, cause, false);
             if(causeBlock != null) {
-                p.sendMessage(causeBlock);
+                causeBlock.send(p);
                 p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1, 1);
                 return;
             }

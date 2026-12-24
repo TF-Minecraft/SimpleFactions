@@ -12,6 +12,8 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.player.PlayerQuitEvent;
 
 import net.tfminecraft.simplefactions.Cache;
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.objects.Bank;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.settlement.handler.CapitalResult;
@@ -41,17 +43,16 @@ public class CapitalMovePrompt implements Listener {
     }
 
     /** Null when the faction bank covers {@code cost}, otherwise why it cannot. */
-    public static String checkFunds(Faction faction, double cost) {
+    public static Reply checkFunds(Faction faction, double cost) {
         if (cost <= 0) {
             return null;
         }
         Bank bank = faction.getBank();
         if (bank == null) {
-            return "§cYour faction needs a bank to pay the " + Formatter.formatMoney(cost)
-                    + "d capital move cost";
+            return Reply.of("settlement.capital.no-bank", "cost", Formatter.formatMoney(cost));
         }
         if (bank.getWealth() == null || bank.getWealth() < cost) {
-            return "§cYour faction bank needs " + Formatter.formatMoney(cost) + "d to move the capital";
+            return Reply.of("settlement.capital.too-poor", "cost", Formatter.formatMoney(cost));
         }
         return null;
     }
@@ -65,10 +66,10 @@ public class CapitalMovePrompt implements Listener {
             boolean rename) {
         double cost = costFor(faction);
         var session = Members.session(player).orElse(null);
-        if (session == null) { player.sendMessage("§cYour character is not ready."); return; }
-        String funds = checkFunds(faction, cost);
+        if (session == null) { Texts.send(player, "common.character-not-ready"); return; }
+        Reply funds = checkFunds(faction, cost);
         if (funds != null) {
-            player.sendMessage(funds);
+            funds.send(player);
             player.playSound(player, Sound.ENTITY_VILLAGER_NO, 1f, 1f);
             return;
         }
@@ -100,12 +101,12 @@ public class CapitalMovePrompt implements Listener {
     /** Applies a confirmed change and charges for it. Plays no sounds, so tests can run it without a server. */
     static Outcome confirm(Player player, CapitalMovePending state, boolean confirmed) {
         if (!confirmed) {
-            player.sendMessage("§7Capital change cancelled. Nothing was charged.");
+            Texts.send(player, "settlement.capital.cancelled");
             return Outcome.CANCELLED;
         }
         Faction faction = state.faction();
         if (state.session() != null && !Members.isCurrent(state.session())) {
-            player.sendMessage("§cYour character changed. Start the capital change again.");
+            Texts.send(player, "settlement.capital.character-changed");
             return Outcome.REFUSED;
         }
         Boolean resumed = net.tfminecraft.simplefactions.economy.TreasuryActions.resume(state.operationId(), player);
@@ -113,18 +114,18 @@ public class CapitalMovePrompt implements Listener {
         // The leader or the capital may have changed while the menu was open.
         if (FactionManager.getByLeader(Members.key(player)) != faction
                 || faction.getCapital() != state.fromCapital()) {
-            player.sendMessage("§cThe capital changed while you were deciding. Nothing was charged.");
+            Texts.send(player, "settlement.capital.outdated");
             return Outcome.REFUSED;
         }
         // Charge the price the menu showed, never a different one.
         double cost = state.cost();
         if (costFor(faction) != cost) {
-            player.sendMessage("§cThe capital change price changed. Run §e/faction setcapital §cagain.");
+            Texts.send(player, "settlement.capital.price-changed");
             return Outcome.REFUSED;
         }
-        String funds = checkFunds(faction, cost);
+        Reply funds = checkFunds(faction, cost);
         if (funds != null) {
-            player.sendMessage(funds);
+            funds.send(player);
             return Outcome.REFUSED;
         }
         boolean changed = net.tfminecraft.simplefactions.economy.TreasuryTopology.capital(player, faction,
@@ -133,10 +134,9 @@ public class CapitalMovePrompt implements Listener {
             return Outcome.REFUSED;
         }
         if (cost > 0) {
-            player.sendMessage("§7Paid §e" + Formatter.formatMoney(cost) + "d §7from the faction bank.");
+            Texts.send(player, "settlement.capital.paid", "cost", Formatter.formatMoney(cost));
         } else {
-            player.sendMessage("§7That was your free capital change. Later moves and renames cost §e"
-                    + Formatter.formatMoney(Cache.capitalMoveCost) + "d§7.");
+            Texts.send(player, "settlement.capital.was-free", "cost", Formatter.formatMoney(Cache.capitalMoveCost));
         }
         return Outcome.CHANGED;
     }
@@ -149,7 +149,7 @@ public class CapitalMovePrompt implements Listener {
 
     private static boolean applyMove(Player player, Faction faction, int claim, String name) {
         CapitalResult result = faction.getSettlementHandler().applyFactionCapital(player, claim, name);
-        player.sendMessage(result.getMessage());
+        result.getMessage().send(player);
         if (!result.isSuccess()) {
             return false;
         }

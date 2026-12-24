@@ -11,14 +11,11 @@ import java.util.logging.Logger;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.event.ClickEvent;
-import net.kyori.adventure.text.event.HoverEvent;
-import net.kyori.adventure.text.format.NamedTextColor;
-import net.kyori.adventure.text.format.TextDecoration;
 import net.tfminecraft.simplefactions.database.Database;
 import net.tfminecraft.simplefactions.identity.Members;
 import net.tfminecraft.simplefactions.managers.FactionManager;
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.tlibs.character.CharacterInfo;
 
@@ -31,8 +28,8 @@ import net.tfminecraft.tlibs.character.CharacterInfo;
 public final class LeaderlessGuilds {
     public static final Duration CLOSE_AFTER = Duration.ofDays(30);
     private static final String GUILD = "guild";
-    private static final String NOT_SAVED = "§cThe guild could not be saved. Nothing changed; try again shortly.";
-    static final String UNCERTAIN = "§cThe guild could not be saved and may need staff to check it.";
+    private static final Reply NOT_SAVED = Reply.of("guild.appoint.not-saved");
+    static final Reply UNCERTAIN = Reply.of("guild.appoint.uncertain");
     /** Guilds closed in memory whose realm has not been saved yet, by incarnation, with their realm's id. */
     private static final Map<UUID, String> unsavedClosures = new ConcurrentHashMap<>();
 
@@ -48,7 +45,7 @@ public final class LeaderlessGuilds {
         if (args[0].equalsIgnoreCase("lead")) {
             accept(p, args[1]);
         } else if (args.length < 3) {
-            p.sendMessage("§cUse /guild appoint <guild> <character name>");
+            Texts.send(p, "guild.appoint.usage");
         } else {
             appoint(p, args[1], String.join(" ", java.util.Arrays.copyOfRange(args, 2, args.length)));
         }
@@ -90,40 +87,39 @@ public final class LeaderlessGuilds {
         String own = Members.key(p);
         Guild guild = FactionManager.getGuildByString(guildId);
         if (guild == null) {
-            p.sendMessage("§cNo guild by the id " + guildId);
+            Texts.send(p, "guild.unknown-id", "id", guildId);
             return;
         }
         Faction faction = guild.getFaction();
         if (!faction.isLeader(own)) {
-            p.sendMessage("§cOnly the leader of " + faction.getName() + " §ccan appoint its guild leaders");
+            Texts.send(p, "guild.appoint.not-leader", "faction", Texts.name(faction.getName()));
             return;
         }
         if (!guild.isLeaderless()) {
-            p.sendMessage("§c" + guild.getName() + " §calready has a leader");
+            Texts.send(p, "guild.appoint.has-leader", "guild", Texts.name(guild.getName()));
             return;
         }
         String target = Members.find(faction.getMembers(), name);
         if (target == null) {
-            p.sendMessage("§c" + name + " is not a member of " + faction.getName());
+            Texts.send(p, "guild.not-a-member", "player", name, "faction", Texts.name(faction.getName()));
             return;
         }
         if (!Members.info(target).map(CharacterInfo::alive).orElse(false)) {
-            p.sendMessage("§c" + Members.display(target) + " is not alive");
+            Texts.send(p, "guild.not-alive", "player", Members.display(target));
             return;
         }
         if (FactionManager.getGuildByLeader(target) != null) {
-            p.sendMessage("§c" + Members.display(target) + " already leads a guild");
+            Texts.send(p, "guild.appoint.leads-other", "player", Members.display(target));
             return;
         }
         String previousOffer = guild.getLeaderOffer();
         guild.offerLeadership(target);
         if (!save(faction)) {
             guild.offerLeadership(previousOffer);
-            p.sendMessage(undo(faction));
+            undo(faction).send(p);
             return;
         }
-        p.sendMessage("§aOffered the leadership of " + guild.getName() + " §ato " + Members.display(target)
-                + ". They become leader when they accept.");
+        Texts.send(p, "guild.appoint.offered", "guild", Texts.name(guild.getName()), "player", Members.display(target));
         Members.online(target).ifPresent(online -> sendOffer(online, guild));
     }
 
@@ -131,27 +127,27 @@ public final class LeaderlessGuilds {
         String own = Members.key(p);
         Guild guild = FactionManager.getGuildByString(guildId);
         if (guild == null || !guild.isLeaderless() || own == null || !own.equals(guild.getLeaderOffer())) {
-            p.sendMessage("§cYou have no leadership offer from that guild");
+            Texts.send(p, "guild.appoint.no-offer");
             return;
         }
         Faction faction = guild.getFaction();
         if (Members.find(faction.getMembers(), own) == null) {
-            p.sendMessage("§cYou are no longer a member of " + faction.getName());
+            Texts.send(p, "guild.appoint.left-faction", "faction", Texts.name(faction.getName()));
             return;
         }
         if (FactionManager.getGuildByLeader(own) != null) {
-            p.sendMessage("§cYou already lead a guild");
+            Texts.send(p, "guild.appoint.you-lead-other");
             return;
         }
-        String failure = fill(guild, own);
+        Reply failure = fill(guild, own);
         if (failure != null) {
-            p.sendMessage(failure);
+            failure.send(p);
             return;
         }
-        p.sendMessage("§aYou now lead " + guild.getName());
-        String announcement = "§a" + Members.name(p) + " now leads " + guild.getName() + "§a!";
+        Texts.send(p, "guild.appoint.accepted-yours", "guild", Texts.name(guild.getName()));
+        Reply announcement = Reply.of("guild.appoint.announced", "player", Members.name(p), "guild", Texts.name(guild.getName()));
         for (Player online : Bukkit.getOnlinePlayers()) {
-            if (online != p && faction.isMember(online)) online.sendMessage(announcement);
+            if (online != p && faction.isMember(online)) announcement.send(online);
         }
     }
 
@@ -162,12 +158,12 @@ public final class LeaderlessGuilds {
         guild.withdrawLeaderOffer();
         if (!save(guild.getFaction())) {
             guild.offerLeadership(own);
-            p.sendMessage(undo(guild.getFaction()));
+            undo(guild.getFaction()).send(p);
             return true;
         }
-        p.sendMessage("§aDeclined the leadership of " + guild.getName());
-        Members.online(guild.getFaction().getLeader()).ifPresent(leader -> leader.sendMessage(
-                "§c" + Members.name(p) + " declined the leadership of " + guild.getName()));
+        Texts.send(p, "guild.appoint.declined-yours", "guild", Texts.name(guild.getName()));
+        Members.online(guild.getFaction().getLeader()).ifPresent(leader -> Texts.send(leader,
+                "guild.appoint.declined", "player", Members.name(p), "guild", Texts.name(guild.getName())));
         return true;
     }
 
@@ -177,8 +173,8 @@ public final class LeaderlessGuilds {
         Guild offered = offeredTo(own);
         if (offered != null) sendOffer(p, offered);
         for (Guild guild : appointable(own)) {
-            p.sendMessage("§e" + guild.getName() + " §ehas no leader since " + deadLeaderLabel(guild)
-                    + "§e died. Appoint one with §f/guild appoint " + guild.getId() + " <name>");
+            Texts.send(p, "guild.appoint.reminder", "guild", Texts.name(guild.getName()),
+                    "dead", Texts.name(deadLeaderLabel(guild)), "id", guild.getId());
         }
     }
 
@@ -186,7 +182,7 @@ public final class LeaderlessGuilds {
      * Makes {@code member}, a living member of the guild's realm, its leader and saves the realm.
      * Null when saved; otherwise the change is undone and the message to show is returned.
      */
-    public static String fill(Guild guild, String member) {
+    public static Reply fill(Guild guild, String member) {
         Faction faction = guild.getFaction();
         String deadLeader = guild.getDeadLeader();
         long since = guild.getLeaderlessSince();
@@ -267,26 +263,15 @@ public final class LeaderlessGuilds {
     }
 
     private static void sendOffer(Player p, Guild guild) {
-        p.sendMessage("§a" + guild.getFaction().getName() + " §aoffers you the leadership of " + guild.getName()
-                + "§a. You would leave your current guild.");
-        p.sendMessage(Component.text()
-                .append(button("[Accept]", NamedTextColor.GREEN, "/guild lead " + guild.getId(), "Lead this guild"))
-                .append(Component.text("  "))
-                .append(button("[Decline]", NamedTextColor.RED, "/guild decline " + guild.getId(), "Turn down this offer"))
-                .build());
-    }
-
-    private static Component button(String label, NamedTextColor colour, String command, String hover) {
-        return Component.text(label, colour, TextDecoration.BOLD)
-                .clickEvent(ClickEvent.runCommand(command))
-                .hoverEvent(HoverEvent.showText(Component.text(hover)));
+        Texts.send(p, "guild.appoint.offer", "faction", Texts.name(guild.getFaction().getName()), "guild", Texts.name(guild.getName()));
+        Texts.send(p, "guild.appoint.offer-buttons", "id", guild.getId());
     }
 
     /**
      * A failed save may still have replaced the file before its directory sync failed, so the
      * undone state is saved again; the message says whether that worked.
      */
-    private static String undo(Faction faction) {
+    private static Reply undo(Faction faction) {
         if (save(faction)) return NOT_SAVED;
         Logger.getLogger("SimpleFactions").severe("Could not save " + faction.getId()
                 + " after undoing a guild leadership change; its file may hold the change. Check it before restarting.");

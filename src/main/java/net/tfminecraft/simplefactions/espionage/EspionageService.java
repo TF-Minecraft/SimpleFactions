@@ -19,6 +19,7 @@ import net.tfminecraft.simplefactions.government.stability.StabilityMemo;
 import net.tfminecraft.simplefactions.guild.Guild;
 import net.tfminecraft.simplefactions.managers.FactionManager;
 import net.tfminecraft.simplefactions.managers.RelationManager;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.objects.Faction;
 
 public final class EspionageService {
@@ -103,12 +104,11 @@ public final class EspionageService {
                         if (!new Database().saveFactionChecked(faction)) faction.getEspionage().restoreOffices(previous);
                     } else saveOrMark(faction, dirty);
                 }
-                if (founder != null) founder.sendMessage("\u00a7cYour founding office could not be initialized. It will be retried when the office is checked.");
+                if (founder != null) Texts.send(founder, "espionage.office.founding-failed");
                 continue;
             }
             faction.getEspionage().assignFounder(office, assignment, aptitude);
-            if (founder != null) founder.sendMessage("\u00a78\u00a7oUntil a trusted hand is appointed, you hold the keys to the "
-                    + office.label() + "'s office. Visit Special Positions in your faction menu.");
+            if (founder != null) Texts.send(founder, "espionage.office.founder", "office", office.label());
         }
     }
 
@@ -263,8 +263,7 @@ public final class EspionageService {
                 state.restoreOffices(previous);
                 continue;
             }
-            if (owner != null) owner.sendMessage("\u00a78\u00a7oWith the passing of " + characterName
-                    + ", the keys to the Spymaster's office return to the faction leader until a successor is appointed.");
+            if (owner != null) Texts.send(owner, "espionage.office.died", "player", characterName);
         }
     }
 
@@ -282,28 +281,28 @@ public final class EspionageService {
 
     public static boolean appoint(Player actor, Faction faction, Player candidate) {
         if (!isOwn(actor, faction) || !faction.isLeader(Members.key(actor))) {
-            actor.sendMessage("§cOnly your faction leader can appoint a Spymaster.");
+            Texts.send(actor, "espionage.appoint.not-leader");
             return false;
         }
         if (candidate == null || !candidate.isOnline() || !isOwn(candidate, faction)) {
-            actor.sendMessage("§cChoose an online member of your own faction.");
+            Texts.send(actor, "espionage.appoint.not-a-member");
             return false;
         }
         var session = OfficeCharacters.currentSession(candidate);
         String characterId = session == null ? null : session.ref().characterId().toString();
         if (session == null) {
-            actor.sendMessage("§cThat member needs an active roleplay character.");
+            Texts.send(actor, "espionage.appoint.no-character");
             return false;
         }
         SpecialPositionAssignment current = spymaster(faction);
         if (current != null && current.isHolder(candidate.getUniqueId())
                 && session.ref().characterId().equals(OfficeCharacters.characterUuid(current.characterId))) {
-            actor.sendMessage("§7That member is already your Spymaster.");
+            Texts.send(actor, "espionage.appoint.already");
             return false;
         }
         long now = System.currentTimeMillis();
         if (now < nextAppointmentAt(faction)) {
-            actor.sendMessage("\u00a7cA new Spymaster can be appointed in " + duration(nextAppointmentAt(faction) - now) + ".");
+            Texts.send(actor, "espionage.appoint.wait", "time", duration(nextAppointmentAt(faction) - now));
             return false;
         }
         boolean repeat = faction.getEspionage().appointmentCount(SpecialPosition.SPYMASTER) > 0;
@@ -315,33 +314,32 @@ public final class EspionageService {
             if (characterAptitudes == null) throw new java.io.IOException("Character aptitude registry is unavailable");
             int aptitude = characterAptitude(candidate, session);
             if (!completeAndSaveAppointment(faction, assignment, aptitude, now)) {
-                actor.sendMessage("\u00a7cThe appointment could not be saved. The office is unchanged.");
+                Texts.send(actor, "espionage.appoint.not-saved");
                 return false;
             }
         } catch (OfficeCharacters.StaleCharacterSession stale) {
             return false;
         } catch (java.io.IOException exception) {
-            actor.sendMessage("§cThe aptitude could not be saved. The appointment has not been made.");
+            Texts.send(actor, "espionage.appoint.aptitude-not-saved");
             net.tfminecraft.simplefactions.SimpleFactions.plugin.getLogger().log(java.util.logging.Level.SEVERE,
                     "Could not save character aptitude", exception);
             return false;
         }
         if (!OfficeCharacters.isCurrent(candidate, session)) return true;
         // Address only the appointee. Sabotage preferences are never broadcast.
-        candidate.sendMessage("§8§oA sealed letter reaches your hands. The keys to " + faction.getName()
-                + "§8§o's unseen network are now yours. You have been appointed Spymaster.");
-        candidate.sendMessage("§7Your aptitude for this office is §e" + effectiveAptitude(faction, assignment, now)
-                + "/100§7. Inspect Special Positions in the faction menu, or use §a/faction espionage§7.");
+        Texts.send(candidate, "espionage.appoint.letter", "faction", Texts.name(faction.getName()));
+        Texts.send(candidate, "espionage.appoint.aptitude",
+                "aptitude", effectiveAptitude(faction, assignment, now));
         if (buildUpRemaining(assignment, now) > 0)
-            candidate.sendMessage("§7Your network is still taking shape. Full aptitude (§e" + assignment.aptitude
-                    + "§7) in §e" + duration(buildUpRemaining(assignment, now)) + "§7.");
+            Texts.send(candidate, "espionage.appoint.building-up",
+                    "aptitude", assignment.aptitude, "time", duration(buildUpRemaining(assignment, now)));
         int held = positionsHeld(faction, assignment);
-        if (held > 1) candidate.sendMessage("§7Holding " + held + " offices leaves you " + Math.round(positionMultiplier(held) * 100)
-                + "% of your aptitude in each (base: " + assignment.aptitude + ").");
-        if (!actor.getUniqueId().equals(candidate.getUniqueId())) actor.sendMessage("§aSpymaster appointed.");
+        if (held > 1) Texts.send(candidate, "espionage.appoint.several-offices", "count", held,
+                "percent", Math.round(positionMultiplier(held) * 100), "aptitude", assignment.aptitude);
+        if (!actor.getUniqueId().equals(candidate.getUniqueId())) Texts.send(actor, "espionage.appoint.done");
         if (repeat && EspionageConfig.stabilityPenalty() > 0 && EspionageConfig.penaltyDays() > 0)
-            actor.sendMessage("\u00a77The change of office brings " + EspionageConfig.stabilityPenalty()
-                    + " points of unrest, fading over " + EspionageConfig.penaltyDays() + " days.");
+            Texts.send(actor, "espionage.appoint.unrest",
+                    "points", EspionageConfig.stabilityPenalty(), "days", EspionageConfig.penaltyDays());
         return true;
     }
 
@@ -360,22 +358,22 @@ public final class EspionageService {
 
     public static boolean remove(Player actor, Faction faction) {
         if (!isOwn(actor, faction) || !faction.isLeader(Members.key(actor))) {
-            actor.sendMessage("§cOnly your faction leader can remove the Spymaster.");
+            Texts.send(actor, "espionage.remove.not-leader");
             return false;
         }
         var current = spymaster(faction);
         if (current == null || current.automatic) {
-            actor.sendMessage("§7No Spymaster has been appointed. The office already rests with you as faction leader.");
+            Texts.send(actor, "espionage.remove.none");
             return false;
         }
         var previous = faction.getEspionage().snapshotOffices();
         faction.getEspionage().removeSpymaster();
         if (!new Database().saveFactionChecked(faction)) {
             faction.getEspionage().restoreOffices(previous);
-            actor.sendMessage("\u00a7cThe office removal could not be saved. The Spymaster remains appointed.");
+            Texts.send(actor, "espionage.remove.not-saved");
             return false;
         }
-        actor.sendMessage("§aThe Spymaster has been dismissed. The office returns to you as faction leader.");
+        Texts.send(actor, "espionage.remove.done");
         spymaster(faction);
         return true;
     }
@@ -383,11 +381,11 @@ public final class EspionageService {
     public static boolean setSabotage(Player actor, Faction faction, boolean offense, int reduction) {
         SpecialPositionAssignment holder = spymaster(faction);
         if (!isOwn(actor, faction) || holder == null || !holder.isHolder(actor.getUniqueId())) {
-            actor.sendMessage("§cOnly the appointed Spymaster can change their private conduct.");
+            Texts.send(actor, "espionage.conduct.not-spymaster");
             return false;
         }
         if (reduction < 0 || reduction > 100 || reduction % 25 != 0) {
-            actor.sendMessage("§cChoose a reduction of 0, 25, 50, 75, or 100. Zero disables sabotage.");
+            Texts.send(actor, "espionage.conduct.bad-amount");
             return false;
         }
         int previous = offense ? holder.offenseReduction : holder.defenseReduction;
@@ -396,7 +394,7 @@ public final class EspionageService {
         if (!new Database().saveFactionChecked(faction)) {
             if (offense) holder.offenseReduction = previous;
             else holder.defenseReduction = previous;
-            actor.sendMessage("\u00a7cYour private conduct could not be saved. Your previous choice remains in effect.");
+            Texts.send(actor, "espionage.conduct.not-saved");
             return false;
         }
         actor.sendMessage(StringFormatter.formatHex(SabotageText.level(offense, reduction).message()));
@@ -409,11 +407,11 @@ public final class EspionageService {
     public static boolean setSharing(Player actor, Faction faction, SharingPartner partner, IntelligenceTier tier) {
         SpecialPositionAssignment holder = spymaster(faction);
         if (!isOwn(actor, faction) || holder == null || !holder.isHolder(actor.getUniqueId())) {
-            actor.sendMessage("§cOnly the Spymaster can choose what to share with allied courts.");
+            Texts.send(actor, "espionage.share.not-spymaster");
             return false;
         }
         if (!EspionageConfig.sharingAllowed()) {
-            actor.sendMessage("§cSharing intelligence with overlords, vassals and allies is disabled.");
+            Texts.send(actor, "espionage.share.disabled");
             return false;
         }
         var state = faction.getEspionage();
@@ -423,19 +421,18 @@ public final class EspionageService {
         for (Faction other : partners(faction, partner)) {
             if (other.getEspionage() != null && other.getEspionage().forgetReport(faction.getId())
                     && !new Database().saveFactionChecked(other)) {
-                actor.sendMessage("§cYour choice could not be saved. Your previous sharing remains in effect.");
+                Texts.send(actor, "espionage.share.not-saved");
                 return false;
             }
         }
         state.share(partner, tier);
         if (!new Database().saveFactionChecked(faction)) {
             state.share(partner, previous);
-            actor.sendMessage("§cYour choice could not be saved. Your previous sharing remains in effect.");
+            Texts.send(actor, "espionage.share.not-saved");
             return false;
         }
-        actor.sendMessage(tier == IntelligenceTier.UNKNOWN ? "§7Your court no longer shares information with " + partner.label() + "."
-                : "§7Your court now shares everything up to §e" + tier.label() + "§7 with " + partner.label()
-                        + ". Those details reach them exactly.");
+        if (tier == IntelligenceTier.UNKNOWN) Texts.send(actor, "espionage.share.stopped", "partner", partner.label());
+        else Texts.send(actor, "espionage.share.set", "tier", tier.label(), "partner", partner.label());
         return true;
     }
 
@@ -507,7 +504,7 @@ public final class EspionageService {
             if (cached == null && generateReport(observer, target, dirty) != null) updated = true;
         }
         for (Faction faction : dirty) new Database().saveFaction(faction);
-        if (updated) viewer.sendMessage("§8§oYour faction's unseen network delivers today's sealed intelligence reports.");
+        if (updated) Texts.send(viewer, "espionage.reports-delivered");
     }
 
     private static IntelligenceReport generateReport(Faction observer, Faction target, java.util.Set<Faction> dirty) {

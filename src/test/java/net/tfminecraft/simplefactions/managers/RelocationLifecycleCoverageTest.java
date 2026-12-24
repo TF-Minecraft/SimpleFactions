@@ -10,6 +10,7 @@ import net.tfminecraft.simplefactions.map.provinces.Province;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.objects.request.RelocateRequest;
 import net.tfminecraft.simplefactions.testsupport.FactionDomainFixture;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.testsupport.TestTreasuries;
 import net.tfminecraft.simplefactions.utils.DisplayNameGate;
 import org.bukkit.entity.Player;
@@ -104,7 +105,7 @@ class RelocationLifecycleCoverageTest {
     fixture.ui.runTasks();
     assertEquals(3, guild.getCapital());
     assertEquals(80.0, guild.getBank().getWealth());
-    verify(player, never()).sendMessage("§cRelocation timed out");
+    Said.times(0, player, "Relocation timed out");
   }
 
   @Test
@@ -179,7 +180,7 @@ class RelocationLifecycleCoverageTest {
     begin(2);
     assertTrue(chat("  ").isCancelled());
     fixture.ui.runTasks();
-    verify(player).sendMessage("§cA city name is required to relocate here");
+    Said.refused(player, "A city name is required to relocate here");
     assertTrue(chat("New_City").isCancelled());
     fixture.ui.runTasks();
     assertEquals(2, guild.getCapital());
@@ -203,7 +204,7 @@ class RelocationLifecycleCoverageTest {
     when(player.isOnline()).thenReturn(online);
     deadlines.getFirst().run();
     assertFalse(chat("New_City").isCancelled());
-    verify(player, times(online ? 1 : 0)).sendMessage("§cRelocation timed out");
+    Said.times(online ? 1 : 0, player, "Relocation timed out");
     assertEquals(1, guild.getCapital());
   }
 

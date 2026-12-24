@@ -19,6 +19,7 @@ import net.tfminecraft.simplefactions.managers.RelationManager;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.utils.Represents;
 import net.tfminecraft.simplefactions.identity.Members;
+import net.tfminecraft.simplefactions.testsupport.Said;
 
 class VassalIntelligenceTest {
     @AfterEach void restoreDefaults() { EspionageConfig.load(new YamlConfiguration()); }
@@ -270,7 +271,7 @@ class VassalIntelligenceTest {
             assertFalse(EspionageService.setSharing(spy, faction, SharingPartner.VASSALS, IntelligenceTier.DETAILED));
             assertEquals(IntelligenceTier.UNKNOWN, state.sharing(SharingPartner.VASSALS));
             assertEquals(1, databases.constructed().size(), "The faction is not saved once a partner save fails");
-            verify(spy).sendMessage(contains("could not be saved"));
+            Said.part(spy, "could not be saved");
         }
     }
 

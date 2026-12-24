@@ -244,7 +244,7 @@ class WarManagerCoverageTest {
       leadershipId = "elected";
     } else if (goal == WarGoalType.PILLAGE) {
       var city = defender.getSettlementHandler().found("Defender city", 3, 30, 0);
-      assertTrue(city.isSuccess(), city.getMessage());
+      assertTrue(city.isSuccess(), Said.text(city.getMessage()));
       settlementId = city.getSettlement().getId();
     }
     War war =

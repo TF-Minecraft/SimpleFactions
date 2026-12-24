@@ -199,22 +199,22 @@ public class TierTitleView {
 				if(tier.getId().equalsIgnoreCase("county")) {
 					current = CountyLand.countyAt(f, RestServer.getProvince(p)).size();
 					if(current == 0) {
-						p.sendMessage(TitleManager.STAND_IN_COUNTY_LAND);
+						TitleManager.STAND_IN_COUNTY_LAND.send(p);
 						return;
 					}
 					if(current < needed) {
-						p.sendMessage(TitleManager.tooSmallForCounty(current, tier));
+						TitleManager.tooSmallForCounty(current, tier).send(p);
 						return;
 					}
 				} else {
 					if(lower == null) return;
 					current = TitleLand.pieceAt(f, lower, RestServer.getProvince(p)).titles().size();
 					if(current == 0) {
-						p.sendMessage(TitleManager.standInTitles(lower, tier));
+						TitleManager.standInTitles(lower, tier).send(p);
 						return;
 					}
 					if(current < needed) {
-						p.sendMessage(TitleManager.tooFewConnectedTitles(current, lower, tier));
+						TitleManager.tooFewConnectedTitles(current, lower, tier).send(p);
 						return;
 					}
 				}

@@ -49,6 +49,7 @@ import net.tfminecraft.simplefactions.enums.SFGUI;
 import net.tfminecraft.simplefactions.keys.Keys;
 import net.tfminecraft.simplefactions.mercenary.contract.MercenaryEngagements;
 import net.tfminecraft.simplefactions.mercenary.contract.MercenaryEngagements.Engagement;
+import net.tfminecraft.simplefactions.messages.Texts;
 
 public class WarView {
 	private static final long ALLY_CALL_CONFIRM_MILLIS = 30_000L;
@@ -806,10 +807,10 @@ public class WarView {
 			if(par.getAllies().containsKey(f)) {
 				if(par.getAllies().get(f)) return;
 				if(!w.canBeCalled(pf, f)) return;
-				String warning = CoalitionWars.allyCallWarning(w, pf, f);
+				Reply warning = CoalitionWars.allyCallWarning(w, pf, f);
 				if(warning != null && !confirmedAllyCall(p, w, f)) {
-					p.sendMessage(warning);
-					p.sendMessage("§7Click again to call them anyway.");
+					warning.send(p);
+					Texts.send(p, "war.call.click-again");
 					return;
 				}
 				net.tfminecraft.simplefactions.war.core.CallToArmsService.send(p, pf, f, w);

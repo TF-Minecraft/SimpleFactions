@@ -14,6 +14,7 @@ import net.tfminecraft.simplefactions.database.JsonUtil;
 import net.tfminecraft.simplefactions.enums.RankType;
 import net.tfminecraft.simplefactions.managers.FactionManager;
 import net.tfminecraft.simplefactions.objects.Faction;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.utils.FactionRanker;
 
 class IntelligenceBrowsingTest {
@@ -68,8 +69,9 @@ class IntelligenceBrowsingTest {
             EspionageService.refreshReports(second);
             assertSame(report, EspionageService.report(second, target));
             assertEquals(2, databases.constructed().size(), "A second member cannot reroll the faction's day");
-            verify(first, times(1)).sendMessage(anyString());
+            Said.total(1, first);
             verify(second, never()).sendMessage(anyString());
+            Said.nothing(second);
         }
     }
 

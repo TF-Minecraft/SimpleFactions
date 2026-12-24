@@ -35,6 +35,7 @@ import net.tfminecraft.simplefactions.loaders.VehiclesConfigLoader;
 import net.tfminecraft.simplefactions.managers.FactionManager;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.testsupport.NameKeyedMembers;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.vehicles.owners.FakeOwnerApi;
 import net.tfminecraft.simplefactions.vehicles.registry.OwnershipMode;
 import net.tfminecraft.simplefactions.vehicles.registry.PlayerVehicleRecord;
@@ -308,7 +309,7 @@ class UpkeepVehicleListenerTest {
         try {
             arm(lea, Mode.GIVE, "Alice");
             click(lea, "boat", "char_none");
-            verify(lea).sendMessage(contains("already considering another request"));
+            Said.part(lea, "already considering another request");
             assertNotNull(UpkeepClickSessions.get(lea.getUniqueId()));
         } finally {
             net.tfminecraft.simplefactions.managers.RequestManager.remove(alice);

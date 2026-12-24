@@ -21,6 +21,7 @@ import net.tfminecraft.simplefactions.guild.upgrade.Upgrade;
 import net.tfminecraft.simplefactions.managers.InventoryManager;
 import net.tfminecraft.simplefactions.managers.inventory.CompanyCreator;
 import net.tfminecraft.simplefactions.managers.inventory.CompanyView;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.utils.Formatter;
 
 /** The company screens, checked through the lore builders as the ledger screen is. */
@@ -197,8 +198,7 @@ class CompanyGuiTest {
         assertTrue(taken.stream().anyMatch(line -> line.contains("Bjorn")));
         assertFalse(taken.stream().anyMatch(line -> line.contains("Empty")));
 
-        assertEquals("Fill every slot before adding another.",
-                company.getExpansionBlockedReason());
+        Said.refusal("Fill every slot before adding another.", company.getExpansionBlockedReason());
         List<String> lore = creator.buildCompanyLore(fixture.guild, company);
         assertTrue(lore.stream().anyMatch(line -> line.contains("Cannot expand")));
         assertTrue(lore.stream().anyMatch(line ->

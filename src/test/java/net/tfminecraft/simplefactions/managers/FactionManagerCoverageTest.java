@@ -43,6 +43,7 @@ import net.tfminecraft.simplefactions.loaders.GuildLoader;
 import net.tfminecraft.simplefactions.loaders.RankLoader;
 import net.tfminecraft.simplefactions.loaders.RelationLoader;
 import net.tfminecraft.simplefactions.loaders.TitleLoader;
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.objects.Modifier;
 import net.tfminecraft.simplefactions.objects.PrestigeRank;
@@ -52,6 +53,7 @@ import net.tfminecraft.simplefactions.objects.request.MovementJoinRequest;
 import net.tfminecraft.simplefactions.objects.request.MovementLeaderTargetRequest;
 import net.tfminecraft.simplefactions.objects.request.RelocateRequest;
 import net.tfminecraft.simplefactions.testsupport.FactionDomainFixture;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.tiers.Title;
 import net.tfminecraft.simplefactions.utils.DailyGuildTransfers;
 import net.tfminecraft.simplefactions.utils.FactionCleanup;
@@ -219,7 +221,7 @@ class FactionManagerCoverageTest {
     assertDoesNotThrow(() -> FactionManager.acceptMovementJoinRequest(leader));
 
     verify(movement, never()).join(any(), any());
-    verify(leader).sendMessage("§cSpecified cause no longer exists");
+    Said.refused(leader, "Specified cause no longer exists");
     assertEquals(List.of(survivor), movement.getCauses());
   }
 
@@ -257,7 +259,7 @@ class FactionManagerCoverageTest {
     FactionManager.acceptMovementLeaderTargetRequest(target);
 
     assertNull(survivor.getProposal().getTarget());
-    verify(target).sendMessage("§cSpecified cause no longer exists");
+    Said.refused(target, "Specified cause no longer exists");
     assertTrue(databases.constructed().isEmpty());
   }
 
@@ -607,7 +609,7 @@ class FactionManagerCoverageTest {
     when(loser.getHighestTitle()).thenReturn(null);
     assertNull(FactionManager.usurp(actor, winner, loser));
     assertNull(FactionManager.usurp(null, winner, loser));
-    verify(actor).sendMessage("§ctarget has no titles");
+    Said.refused(actor, "The target has no titles");
   }
 
   @Test
@@ -617,14 +619,14 @@ class FactionManagerCoverageTest {
     Faction target = faction("target", "Bob");
     Guild guild = guild(home, "Artisans", "Alice");
     FactionManager.requestRelocation(sender, guild, target, 7, "Riverside");
-    verify(sender).sendMessage("§cTarget faction leader is not online");
+    Said.refused(sender, "Target faction leader is not online");
     Player leader = fixture.player("Bob");
     FactionManager.requestRelocation(sender, guild, target, 7, "Riverside");
     RelocateRequest request = assertInstanceOf(RelocateRequest.class, RequestManager.getRequest(leader));
     assertSame(guild, request.getSender());
     assertEquals(7, request.getNewCapital());
     assertEquals("Riverside", request.getSettlementName());
-    verify(leader).sendMessage("Artisans §7is requesting to relocate to your faction");
+    Said.told(leader, "Artisans is requesting to relocate to your faction");
   }
 
   @Test
@@ -635,24 +637,24 @@ class FactionManagerCoverageTest {
     Faction target = faction("target", "Bob");
     when(target.hasProvince(7)).thenReturn(true);
     when(target.getSettlementHandler().validateRelocationCapital(any(), eq(7), nullable(String.class)))
-        .thenReturn(net.tfminecraft.simplefactions.settlement.handler.CapitalResult.ok("Ready"));
+        .thenReturn(net.tfminecraft.simplefactions.settlement.handler.CapitalResult.ok(Reply.finished("Ready")));
     Guild guild = guild(home, "Artisans", "Alice");
     RequestManager.addRequest(sender, leader, new RelocateRequest(guild, 7, null));
     FactionManager.factions.remove(target);
     FactionManager.acceptRelocateRequest(leader);
-    verify(leader).sendMessage("§cYou do not have a faction");
+    Said.refused(leader, "You do not have a faction");
     FactionManager.factions.add(target);
     when(target.getSettlementHandler().requiresFoundingName(7)).thenReturn(true);
     FactionManager.acceptRelocateRequest(leader);
-    verify(leader).sendMessage("§cA city name is required to relocate here");
-    verify(sender).sendMessage("§cRelocation failed - a city name is required at the destination");
+    Said.refused(leader, "A city name is required to relocate here");
+    Said.refused(sender, "Relocation failed - a city name is required at the destination");
     RequestManager.remove(leader);
     RequestManager.addRequest(sender, leader, new RelocateRequest(guild, 7, "Riverside"));
     when(guild.getRelocationCost(7)).thenReturn(25.5);
     when(guild.getBank().getWealth()).thenReturn(25.0);
     FactionManager.acceptRelocateRequest(leader);
     verify(guild, never()).relocate(any(), anyInt(), any(), any());
-    verify(sender).sendMessage(contains("does not have enough funds"));
+    Said.part(sender, "does not have enough funds");
     when(guild.getBank().getWealth()).thenReturn(25.5);
     var request = (RelocateRequest) RequestManager.getRequest(leader);
     try (var topology = mockStatic(net.tfminecraft.simplefactions.economy.TreasuryTopology.class)) {
@@ -662,7 +664,7 @@ class FactionManagerCoverageTest {
       topology.verify(() -> net.tfminecraft.simplefactions.economy.TreasuryTopology.relocate(
           leader, guild, target, 7, "Riverside", 25.5, request.getOperationId(), sender));
     }
-    verify(leader).sendMessage("Artisans§a has been relocated to your faction");
+    Said.worked(leader, "Artisans has been relocated to your faction");
   }
 
   @Test
@@ -672,7 +674,7 @@ class FactionManagerCoverageTest {
     Faction target = faction("target", "Bob");
     when(target.hasProvince(7)).thenReturn(true);
     when(target.getSettlementHandler().validateRelocationCapital(any(), eq(7), nullable(String.class)))
-        .thenReturn(net.tfminecraft.simplefactions.settlement.handler.CapitalResult.ok("Ready"));
+        .thenReturn(net.tfminecraft.simplefactions.settlement.handler.CapitalResult.ok(Reply.finished("Ready")));
     Guild guild = guild(home, "Artisans", "Alice");
     RequestManager.addRequest(leader, leader, new RelocateRequest(guild, 7, null));
     when(guild.getRelocationCost(7)).thenReturn(10.0);
@@ -693,11 +695,11 @@ class FactionManagerCoverageTest {
     Faction home = faction("home", "Alice");
     Guild guild = guild(home, "Artisans", "Bob");
     FactionManager.requestElevation(sender, guild);
-    verify(sender).sendMessage("§cTarget guild leader is not online");
+    Said.refused(sender, "Target guild leader is not online");
     Player leader = fixture.player("Bob");
     FactionManager.requestElevation(sender, guild);
     assertSame(guild, assertInstanceOf(ElevateRequest.class, RequestManager.getRequest(leader)).getSender());
-    verify(leader).sendMessage("home §7wants to elevate your guild to a faction");
+    Said.told(leader, "home wants to elevate your guild to a faction");
   }
 
   @Test
@@ -708,12 +710,12 @@ class FactionManagerCoverageTest {
     RequestManager.addRequest(leader, leader, new ElevateRequest(guild));
     home.getGuildHandler().getGuilds().clear();
     FactionManager.acceptElevationRequest(leader);
-    verify(leader).sendMessage("§cYou are not the leader of a guild");
+    Said.refused(leader, "You are not the leader of a guild");
     home.getGuildHandler().getGuilds().add(guild);
     when(guild.getElevationCost()).thenReturn(12.0);
     when(home.getGovernment().getPower()).thenReturn(11.0);
     FactionManager.acceptElevationRequest(leader);
-    verify(leader).sendMessage("§cCannot afford to elevate");
+    Said.refused(leader, "Cannot afford to elevate");
     verify(guild, never()).elevate(anyBoolean());
     when(home.getGovernment().getPower()).thenReturn(12.0);
     when(guild.elevate(true)).thenReturn(null);
@@ -727,7 +729,7 @@ class FactionManagerCoverageTest {
     FactionManager.acceptElevationRequest(leader);
     verify(home.getGovernment()).spendPower(12.0);
     verify(elevated.getGovernment(), never()).spendPower(anyDouble());
-    verify(leader).sendMessage("§aGuild elevated to Faction!");
+    Said.worked(leader, "Guild elevated to Faction!");
     verify(leader).playSound(leader, Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
   }
 
@@ -777,34 +779,34 @@ class FactionManagerCoverageTest {
     Faction home = faction("home", "Bob");
     Movement movement = movement(home, "Bob");
     FactionManager.requestMovementJoin(sender, movement, "supporter", null);
-    verify(sender).sendMessage("§cTarget movement leader is not online");
+    Said.refused(sender, "Target movement leader is not online");
     Player leader = fixture.player("Bob");
     FactionManager.requestMovementJoin(sender, movement, "supporter", null);
     assertInstanceOf(MovementJoinRequest.class, RequestManager.getRequest(leader));
     fixture.online.remove("Alice");
     FactionManager.acceptMovementJoinRequest(leader);
-    verify(leader).sendMessage("§cRequest sender is not online");
+    Said.refused(leader, "Request sender is not online");
     fixture.online.put("Alice", sender);
     FactionManager.factions.remove(home);
     FactionManager.acceptMovementJoinRequest(leader);
-    verify(leader).sendMessage("§cTarget faction no longer exists");
+    Said.refused(leader, "Target faction no longer exists");
     FactionManager.factions.add(home);
     when(home.getGovernment().getMovementByLeader("Bob")).thenReturn(null);
     FactionManager.acceptMovementJoinRequest(leader);
-    verify(leader).sendMessage("§cYou are not the leader of a movement");
+    Said.refused(leader, "You are not the leader of a movement");
     when(home.getGovernment().getMovementByLeader("Bob")).thenReturn(movement);
     FactionManager.acceptMovementJoinRequest(leader);
-    verify(leader).sendMessage("§cSender cannot join movement as a supporter");
+    Said.refused(leader, "Sender cannot join movement as a supporter");
     when(movement.getJoiningAs(sender)).thenReturn("Alice");
-    when(movement.joinBlockReason("Alice", null, true)).thenReturn("§cStaff block");
-    when(movement.joinBlockReason("Alice", null, false)).thenReturn("§cPlayer block");
+    when(movement.joinBlockReason("Alice", null, true)).thenReturn(Reply.finished("Staff block"));
+    when(movement.joinBlockReason("Alice", null, false)).thenReturn(Reply.finished("Player block"));
     FactionManager.acceptMovementJoinRequest(leader);
-    verify(leader).sendMessage("§cStaff block");
-    verify(sender).sendMessage("§cPlayer block");
+    Said.told(leader, "Staff block");
+    Said.told(sender, "Player block");
     when(movement.canJoin("Alice", null)).thenReturn(true);
     FactionManager.acceptMovementJoinRequest(leader);
     verify(movement).join("Alice", null);
-    verify(leader).sendMessage("§aAlice has joined your movement as a supporter!");
+    Said.worked(leader, "Alice has joined your movement as a supporter!");
   }
 
   @Test
@@ -815,13 +817,13 @@ class FactionManagerCoverageTest {
     Movement movement = movement(home, "Bob");
     FactionManager.requestMovementJoin(sender, movement, "foreign_backer", null);
     FactionManager.acceptMovementJoinRequest(leader);
-    verify(leader).sendMessage("§cSender has no faction.");
+    Said.refused(leader, "Sender has no faction.");
     Faction foreign = faction("foreign", "Alice");
-    when(movement.foreignBackerBlockReason(foreign, true)).thenReturn("§cStaff denial");
-    when(movement.foreignBackerBlockReason(foreign, false)).thenReturn("§cPlayer denial");
+    when(movement.foreignBackerBlockReason(foreign, true)).thenReturn(Reply.finished("Staff denial"));
+    when(movement.foreignBackerBlockReason(foreign, false)).thenReturn(Reply.finished("Player denial"));
     FactionManager.acceptMovementJoinRequest(leader);
-    verify(leader).sendMessage("§cStaff denial");
-    verify(sender).sendMessage("§cPlayer denial");
+    Said.told(leader, "Staff denial");
+    Said.told(sender, "Player denial");
     verify(movement, never()).joinAsForeignBacker(any());
     when(movement.foreignBackerBlockReason(foreign, true)).thenReturn(null);
     FactionManager.acceptMovementJoinRequest(leader);
@@ -839,11 +841,11 @@ class FactionManagerCoverageTest {
     FactionManager.requestMovementLeaderTarget(sender, movement, null, "Bob");
     FactionManager.requestMovementLeaderTarget(sender, movement, cause, null);
     FactionManager.requestMovementLeaderTarget(sender, movement, cause, "Bob");
-    verify(sender).sendMessage("§cThat player must be online to become the wanted leader.");
+    Said.refused(sender, "That player must be online to become the wanted leader.");
     Player target = fixture.player("Bob");
     FactionManager.requestMovementLeaderTarget(sender, movement, cause, "Bob");
     assertNull(RequestManager.getRequest(target));
-    verify(sender).sendMessage("§cBob cannot be the wanted leader.");
+    Said.refused(sender, "Bob cannot be the wanted leader.");
     when(home.canBecomeLeader("Bob")).thenReturn(true);
     FactionManager.requestMovementLeaderTarget(sender, movement, cause, "Bob");
     MovementLeaderTargetRequest request = assertInstanceOf(MovementLeaderTargetRequest.class, RequestManager.getRequest(target));
@@ -864,18 +866,18 @@ class FactionManagerCoverageTest {
     FactionManager.requestMovementLeaderTarget(sender, movement, cause, "Bob");
     when(movement.isFrozen()).thenReturn(true);
     FactionManager.acceptMovementLeaderTargetRequest(target);
-    verify(target).sendMessage("§cThat movement is no longer available.");
+    Said.refused(target, "That movement is no longer available.");
     when(movement.isFrozen()).thenReturn(false);
     when(home.canBecomeLeader("Bob")).thenReturn(false);
     FactionManager.acceptMovementLeaderTargetRequest(target);
-    verify(target).sendMessage("§cYou can no longer become the wanted leader.");
+    Said.refused(target, "You can no longer become the wanted leader.");
     assertNull(cause.getProposal().getTarget());
     when(home.canBecomeLeader("Bob")).thenReturn(true);
     FactionManager.acceptMovementLeaderTargetRequest(target);
     assertEquals("Bob", cause.getProposal().getTarget());
     verify(databases.constructed().getLast()).saveFaction(home);
-    verify(sender).sendMessage("§aBob accepted becoming the wanted leader.");
-    verify(target).sendMessage("§aYou are now the wanted leader of this movement.");
+    Said.worked(sender, "Bob accepted becoming the wanted leader.");
+    Said.worked(target, "You are now the wanted leader of this movement.");
   }
 
   @Test
@@ -944,7 +946,7 @@ class FactionManagerCoverageTest {
     MovementLeaderTargetRequest request = new MovementLeaderTargetRequest(null, "Alice", movement, cause, "Carol");
     RequestManager.addRequest(sender, target, request);
     FactionManager.acceptMovementLeaderTargetRequest(target);
-    verify(target).sendMessage("§cThat request is not for you.");
+    Said.refused(target, "That request is not for you.");
     assertNull(cause.getProposal().getTarget());
   }
 
@@ -1044,8 +1046,8 @@ class FactionManagerCoverageTest {
       assertEquals(82800, FactionManager.getSecondsUntilNewDay());
       verify(home.getGovernment()).powerTick();
       verify(guild).tickPillageHits();
-      verify(leader).sendMessage("§cYou are over your province cap! Other nations can steal your provinces from you!");
-      verify(leader).sendMessage("§cGet more prestige or unclaim provinces to counteract this!");
+      Said.told(leader, "You are over your province cap! Other nations can steal your provinces from you!");
+      Said.told(leader, "Get more prestige or unclaim provinces to counteract this!");
       titles.verify(() -> TitleManager.overProvinceCap(offline), never());
       titles.verify(() -> TitleManager.overProvinceCap(landless), never());
       verify(daily.upkeep).warnBankShortfalls(fixture.online.values(), 82800);
@@ -1162,7 +1164,7 @@ class FactionManagerCoverageTest {
     assertTrue(first.isCancelled());
     assertTrue(second.isCancelled());
     assertSame(home, manager.getByVotingBooth(block));
-    verify(player, times(1)).sendMessage("§cThis faction has no elections");
+    Said.refused(player, "This faction has no elections");
     verify(player, times(1)).playSound(playerLocation, Sound.ENTITY_VILLAGER_NO, 1f, 1f);
   }
 
@@ -1181,7 +1183,7 @@ class FactionManagerCoverageTest {
       manager.openBooth(refusal);
       assertTrue(refusal.isCancelled());
       assertTrue(menus.constructed().isEmpty());
-      verify(denied).sendMessage("§cYou have no voting rights in this faction");
+      Said.refused(denied, "You have no voting rights in this faction");
       verify(denied).playSound(deniedLocation, Sound.ENTITY_VILLAGER_NO, 1f, 1f);
       PlayerInteractEvent acceptance = interact(allowed, block, org.bukkit.event.block.Action.RIGHT_CLICK_BLOCK);
       manager.openBooth(acceptance);
@@ -1211,14 +1213,14 @@ class FactionManagerCoverageTest {
       FactionManager.factions.add(home);
       manager.placeVotingBooth(place);
       verify(home.getGovernment()).addVotingBooth(block.getLocation());
-      verify(player).sendMessage("§aVoting booth added!");
+      Said.worked(player, "Voting booth added!");
       verify(player).playSound(playerLocation, Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
       when(home.getGovernment().isVotingBooth(block.getLocation())).thenReturn(true);
       manager.placeVotingBooth(place);
       verify(home.getGovernment(), times(1)).addVotingBooth(any());
       manager.breakVotingBooth(broken);
       verify(home.getGovernment()).removeVotingBooth(block.getLocation());
-      verify(player).sendMessage("§cVoting booth removed!");
+      Said.told(player, "Voting booth removed!");
       verify(player).playSound(playerLocation, Sound.BLOCK_ANVIL_LAND, 1f, 1f);
       when(home.getGovernment().isVotingBooth(block.getLocation())).thenReturn(false);
       manager.breakVotingBooth(broken);
@@ -1239,7 +1241,7 @@ class FactionManagerCoverageTest {
     Block block = booth();
     manager.registerVotingBooth(member, block);
     verify(home.getGovernment(), never()).addVotingBooth(any());
-    verify(member).sendMessage("§cOnly the faction leader can set up a voting booth");
+    Said.refused(member, "Only the faction leader can set up a voting booth");
     manager.registerVotingBooth(staff, block);
     manager.registerVotingBooth(leader, block);
     verify(home.getGovernment(), times(2)).addVotingBooth(block.getLocation());
@@ -1250,7 +1252,7 @@ class FactionManagerCoverageTest {
         BlockBreakEvent broken = new BlockBreakEvent(block, refused);
         manager.breakVotingBooth(broken);
         assertTrue(broken.isCancelled());
-        verify(refused).sendMessage("§cOnly the faction leader can remove this voting booth");
+        Said.refused(refused, "Only the faction leader can remove this voting booth");
       }
       verify(home.getGovernment(), never()).removeVotingBooth(any());
       for (Player allowed : List.of(staff, leader)) {

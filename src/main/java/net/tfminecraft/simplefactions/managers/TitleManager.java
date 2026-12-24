@@ -18,6 +18,8 @@ import net.tfminecraft.simplefactions.SimpleFactions;
 import net.tfminecraft.simplefactions.Cache;
 import net.tfminecraft.simplefactions.loaders.TierLoader;
 import net.tfminecraft.simplefactions.loaders.TitleLoader;
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.rest.RestServer;
 import net.tfminecraft.simplefactions.tiers.CountyLand;
@@ -67,11 +69,11 @@ public class TitleManager implements Listener{
 			if (f.getTitles(tier).size() >= f.getMembers().size()) return;
 			countyLand = CountyLand.countyAt(f, RestServer.getProvince(p));
 			if (countyLand.isEmpty()) {
-				p.sendMessage(STAND_IN_COUNTY_LAND);
+				STAND_IN_COUNTY_LAND.send(p);
 				return;
 			}
 			if (countyLand.size() < tier.getFormCost()) {
-				p.sendMessage(tooSmallForCounty(countyLand.size(), tier));
+				tooSmallForCounty(countyLand.size(), tier).send(p);
 				return;
 			}
 			available = countyLand.size();
@@ -79,11 +81,11 @@ public class TitleManager implements Listener{
 			if (required == null) return;
 			piece = TitleLand.pieceAt(f, required, RestServer.getProvince(p));
 			if (piece.titles().isEmpty()) {
-				p.sendMessage(standInTitles(required, tier));
+				standInTitles(required, tier).send(p);
 				return;
 			}
 			if (piece.titles().size() < tier.getFormCost()) {
-				p.sendMessage(tooFewConnectedTitles(piece.titles().size(), required, tier));
+				tooFewConnectedTitles(piece.titles().size(), required, tier).send(p);
 				return;
 			}
 			available = piece.titles().size();
@@ -102,11 +104,11 @@ public class TitleManager implements Listener{
 		}
 		String id = format.formatId(message);
 		if (id.isBlank()) {
-			p.sendMessage("§cA title name must contain letters or numbers.");
+			Texts.send(p, "title.bad-name");
 			return;
 		}
 		if(TitleLoader.getById(id) != null) {
-			p.sendMessage("§cA title with that ID already exists!");
+			Texts.send(p, "title.id-taken");
 			return;
 		}
 		String name = WordUtils.capitalize(format.formatId(message).replace("_", " "));
@@ -114,27 +116,25 @@ public class TitleManager implements Listener{
 		if(newTitle == null) {
 			return;
 		}
-		p.sendMessage("§aFormed the "+tier.getName()+" §7"+name);
+		Texts.send(p, "title.formed", "tier", Texts.name(tier.getName()), "title", Texts.name(name));
 		f.addTitle(newTitle);
 		FactionManager.getMap().enqueue(tier.getId(), newTitle.getRgb());
 	}
 	
-	public static final String STAND_IN_COUNTY_LAND =
-			"§cStand in the untitled land you want to make into a county.";
+	public static final Reply STAND_IN_COUNTY_LAND = Reply.of("title.stand-in-county-land");
 
-	public static String tooSmallForCounty(int connected, Tier county) {
-		return "§cOnly §f" + connected + "§c connected untitled provinces here; a " + county.getName()
-				+ " §cneeds §f" + county.getFormCost() + "§c joined by land or a river.";
+	public static Reply tooSmallForCounty(int connected, Tier county) {
+		return Reply.of("title.too-small", "count", connected, "tier", Texts.name(county.getName()),
+				"needed", county.getFormCost());
 	}
 
-	public static String standInTitles(Tier lower, Tier tier) {
-		return "§cStand in the land the new " + tier.getName() + " §cshould take: a free " + lower.getName()
-				+ " §ctitle, or untitled land touching one.";
+	public static Reply standInTitles(Tier lower, Tier tier) {
+		return Reply.of("title.stand-in-titles", "tier", Texts.name(tier.getName()), "lower", Texts.name(lower.getName()));
 	}
 
-	public static String tooFewConnectedTitles(int connected, Tier lower, Tier tier) {
-		return "§cOnly §f" + connected + "§c connected free " + lower.getName() + " §ctitles here; a " + tier.getName()
-				+ " §cneeds §f" + tier.getFormCost() + "§c joined by land or a river.";
+	public static Reply tooFewConnectedTitles(int connected, Tier lower, Tier tier) {
+		return Reply.of("title.too-few-titles", "count", connected, "lower", Texts.name(lower.getName()),
+				"tier", Texts.name(tier.getName()), "needed", tier.getFormCost());
 	}
 
 	public static double getClaimCost(Faction f) {

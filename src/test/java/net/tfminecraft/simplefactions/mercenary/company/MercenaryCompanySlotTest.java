@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 
 import net.tfminecraft.simplefactions.Cache;
 import net.tfminecraft.simplefactions.mercenary.MercenaryResult;
+import net.tfminecraft.simplefactions.testsupport.Said;
 
 class MercenaryCompanySlotTest {
     private double oldSlotUpkeep;
@@ -35,8 +36,8 @@ class MercenaryCompanySlotTest {
         MercenaryResult result = company.canExpand();
 
         assertFalse(result.ok());
-        assertEquals("Fill every slot before adding another.", result.message());
-        assertEquals("Fill every slot before adding another.", company.getExpansionBlockedReason());
+        Said.refusal("Fill every slot before adding another.", result.message());
+        Said.refusal("Fill every slot before adding another.", company.getExpansionBlockedReason());
         assertTrue(company.getSlotQueue().isEmpty());
     }
 
@@ -60,7 +61,7 @@ class MercenaryCompanySlotTest {
         MercenaryResult second = company.enqueueExpansion();
 
         assertFalse(second.ok());
-        assertEquals("Fill every slot before adding another.", second.message());
+        Said.refusal("Fill every slot before adding another.", second.message());
         assertEquals(1, company.getSlotQueue().size());
     }
 
@@ -72,7 +73,7 @@ class MercenaryCompanySlotTest {
         MercenaryResult result = company.canExpand();
 
         assertFalse(result.ok());
-        assertEquals("Your company is still being founded.", result.message());
+        Said.refusal("Your company is still being founded.", result.message());
     }
 
     @Test

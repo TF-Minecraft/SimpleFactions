@@ -23,6 +23,7 @@ import net.tfminecraft.simplefactions.guild.loans.Loan;
 import net.tfminecraft.simplefactions.identity.Members;
 import net.tfminecraft.simplefactions.managers.FactionManager;
 import net.tfminecraft.simplefactions.mercenary.company.MercenaryCompany;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.tlibs.character.CharacterSession;
 import org.bukkit.entity.Player;
@@ -96,7 +97,7 @@ public final class TreasuryActions {
             if (!EconomyRuntime.ready() || session != null && !Members.isCurrent(session)) return unavailable(actor);
             for (JsonElement element : guilds) {
                 if (!currentGuild(element.getAsJsonObject())) {
-                    if (actor != null) actor.sendMessage("§cThis guild changed. Start the action again.");
+                    if (actor != null) Texts.send(actor, "treasury.guild-changed");
                     return false;
                 }
             }
@@ -106,13 +107,13 @@ public final class TreasuryActions {
                 });
                 if (result == Result.APPLIED) return true;
                 if (result == Result.REFUSED) {
-                    if (actor != null) actor.sendMessage("§cThe treasury could not fund this action.");
+                    if (actor != null) Texts.send(actor, "treasury.refused");
                     return false;
                 }
                 throw new IOException("Treasury intent " + id + " remains " + result);
             } catch (IOException | RuntimeException error) {
                 EconomyRuntime.failClosed(error);
-                if (actor != null) actor.sendMessage("§cTreasury action pending recovery: " + id);
+                if (actor != null) Texts.send(actor, "treasury.pending", "id", id);
                 return false;
             }
         }
@@ -128,7 +129,7 @@ public final class TreasuryActions {
             throw new IOException("Treasury intent " + id + " remains " + result.get());
         } catch (IOException | RuntimeException error) {
             EconomyRuntime.failClosed(error);
-            if (actor != null) actor.sendMessage("§cTreasury action pending recovery: " + id);
+            if (actor != null) Texts.send(actor, "treasury.pending", "id", id);
             return false;
         }
     }
@@ -136,7 +137,7 @@ public final class TreasuryActions {
     public static String newId() { return "sf:treasury:" + UUID.randomUUID(); }
     public static String account(Guild guild) { return Denars.guild(guild.getIncarnationId()); }
     private static boolean unavailable(Player actor) {
-        if (actor != null) actor.sendMessage("§cThe treasury is not ready. Please try again later.");
+        if (actor != null) Texts.send(actor, "treasury.not-ready");
         return false;
     }
     public static double pouch(Player actor) {
@@ -206,7 +207,7 @@ public final class TreasuryActions {
         if (!upgrade && branch.getLevel() == 0) return false;
         double amount = upgrade ? guild.getExpansionCost() : guild.getRefund();
         if (!Double.isFinite(amount) || amount < 0 || upgrade && guild.getBank().getWealth() < amount) {
-            actor.sendMessage("§cCannot afford to upgrade");
+            Texts.send(actor, "guild.upgrade-too-poor");
             return false;
         }
         return new Plan(id, "Guild branch level", actor, guild)

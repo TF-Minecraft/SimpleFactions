@@ -30,6 +30,7 @@ import net.tfminecraft.simplefactions.managers.ProvinceManager;
 import net.tfminecraft.simplefactions.map.provinces.Province;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.objects.handler.ProvinceHandler;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.war.civilwar.CivilWarCopy;
 import net.tfminecraft.simplefactions.war.civilwar.wartime.CivilWarBorderLock;
 
@@ -78,8 +79,8 @@ class AdminLandServiceTest {
 
 	@Test
 	void forceClaimRefusesNoProvinceOrSea() {
-		assertTrue(AdminLandService.forceClaim(village, 0).get(0).contains("no province"));
-		assertTrue(AdminLandService.forceClaim(village, 6).get(0).contains("no province"));
+		assertTrue(Said.text(AdminLandService.forceClaim(village, 0).get(0)).contains("no province"));
+		assertTrue(Said.text(AdminLandService.forceClaim(village, 6).get(0)).contains("no province"));
 		verify(village, never()).addProvince(anyInt());
 	}
 
@@ -87,19 +88,19 @@ class AdminLandServiceTest {
 	void forceClaimRefusesAProvinceTheRealmAlreadyOwns() {
 		when(village.ownsProvince(5)).thenReturn(true);
 
-		assertTrue(AdminLandService.forceClaim(village, 5).get(0).contains("already owns"));
+		assertTrue(Said.text(AdminLandService.forceClaim(village, 5).get(0)).contains("already owns"));
 	}
 
 	@Test
 	void forceClaimRespectsCivilWarLocks() {
 		lockStatic.when(() -> CivilWarBorderLock.isLocked(village)).thenReturn(true);
-		assertEquals(List.of(CivilWarCopy.CANNOT_CLAIM.legacy()), AdminLandService.forceClaim(village, 5));
+		assertEquals(List.of(CivilWarCopy.CANNOT_CLAIM), AdminLandService.forceClaim(village, 5));
 
 		lockStatic.when(() -> CivilWarBorderLock.isLocked(village)).thenReturn(false);
 		Faction owner = mock(Faction.class);
 		factionsStatic.when(() -> FactionManager.getByProvince(5)).thenReturn(owner);
 		lockStatic.when(() -> CivilWarBorderLock.isLocked(owner)).thenReturn(true);
-		assertEquals(List.of(CivilWarCopy.CANNOT_STEAL.legacy()), AdminLandService.forceClaim(village, 5));
+		assertEquals(List.of(CivilWarCopy.CANNOT_STEAL), AdminLandService.forceClaim(village, 5));
 		verify(village, never()).addProvince(anyInt());
 	}
 
@@ -109,7 +110,7 @@ class AdminLandServiceTest {
 		when(owner.getCapital()).thenReturn(5);
 		factionsStatic.when(() -> FactionManager.getByProvince(5)).thenReturn(owner);
 
-		assertTrue(AdminLandService.forceClaim(village, 5).get(0).contains("is the capital"));
+		assertTrue(Said.text(AdminLandService.forceClaim(village, 5).get(0)).contains("is the capital"));
 		verify(map, never()).unclaim(any(), any(), anyInt());
 	}
 
@@ -119,7 +120,7 @@ class AdminLandServiceTest {
 		when(owner.getName()).thenReturn("Sunsora");
 		factionsStatic.when(() -> FactionManager.getByProvince(5)).thenReturn(owner);
 
-		List<String> lines = AdminLandService.forceClaim(village, 5);
+		List<String> lines = Said.texts(AdminLandService.forceClaim(village, 5));
 
 		transferStatic.verify(() -> InstallationTransferService.transfer(owner, village, 5));
 		verify(map).unclaim(null, owner, 5);
@@ -132,7 +133,7 @@ class AdminLandServiceTest {
 	void forceClaimWarnsWhenTheGiftIsNotConnected() {
 		when(villageLand.previewLegalProvinces(any())).thenReturn(Set.of());
 
-		List<String> lines = AdminLandService.forceClaim(village, 5);
+		List<String> lines = Said.texts(AdminLandService.forceClaim(village, 5));
 
 		verify(village).addProvince(5);
 		assertTrue(lines.get(lines.size() - 1).contains("not connected"));
@@ -141,11 +142,11 @@ class AdminLandServiceTest {
 	@Test
 	void forceRemoveCapitalRefusesWithoutACapitalOrOnTheFactionCapital() {
 		Guild guild = guild(-1);
-		assertTrue(AdminLandService.forceRemoveCapital(guild).get(0).contains("has no capital"));
+		assertTrue(Said.text(AdminLandService.forceRemoveCapital(guild).get(0)).contains("has no capital"));
 
 		Guild main = guild(1);
 		when(village.getCapital()).thenReturn(1);
-		assertTrue(AdminLandService.forceRemoveCapital(main).get(0).contains("faction capital"));
+		assertTrue(Said.text(AdminLandService.forceRemoveCapital(main).get(0)).contains("faction capital"));
 		verify(main, never()).setCapital(anyInt());
 	}
 
@@ -154,7 +155,7 @@ class AdminLandServiceTest {
 		Guild guild = guild(5);
 		lockStatic.when(() -> CivilWarBorderLock.isLocked(village)).thenReturn(true);
 
-		assertEquals(List.of(CivilWarCopy.CANNOT_UNCLAIM.legacy()), AdminLandService.forceRemoveCapital(guild));
+		assertEquals(List.of(CivilWarCopy.CANNOT_UNCLAIM), AdminLandService.forceRemoveCapital(guild));
 		verify(guild, never()).setCapital(anyInt());
 	}
 
@@ -164,7 +165,7 @@ class AdminLandServiceTest {
 		Guild guild = guild(5);
 		doAnswer(invocation -> villageProvinces.removeAll(List.of(5, 7))).when(villageLand).revalidateClaims();
 
-		List<String> lines = AdminLandService.forceRemoveCapital(guild);
+		List<String> lines = Said.texts(AdminLandService.forceRemoveCapital(guild));
 
 		verify(guild).setCapital(-1);
 		assertEquals(2, lines.size());

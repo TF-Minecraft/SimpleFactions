@@ -21,6 +21,7 @@ import net.tfminecraft.simplefactions.managers.SessionManager;
 import net.tfminecraft.simplefactions.mercenary.company.MercenaryCompany;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.testsupport.FactionDomainFixture;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.war.battle.persistence.WarbandCharacters;
 import net.tfminecraft.simplefactions.war.battle.warband.*;
 import net.tfminecraft.tlibs.character.*;
@@ -309,9 +310,9 @@ class FactionDeathsTest {
         when(owner.getUniqueId()).thenReturn(dead.ownerId());
         store.record(capture());
         assertNull(faction.getEspionage().getSpymaster());
-        verify(owner).sendMessage(contains("passing of Character"));
+        Said.part(owner, "passing of Character");
         store.replayAll();
-        verify(owner).sendMessage(contains("passing of Character"));
+        Said.part(owner, "passing of Character");
     }
 
     @Test void politicalCleanupRemovesOnlyTheDeadCharactersRights() {

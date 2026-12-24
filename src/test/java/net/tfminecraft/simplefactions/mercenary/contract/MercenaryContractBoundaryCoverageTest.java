@@ -24,6 +24,7 @@ import net.tfminecraft.simplefactions.mercenary.company.MercenaryCompany;
 import net.tfminecraft.simplefactions.mercenary.company.WageSettings;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.testsupport.FactionDomainFixture;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.utils.PostSettlementPayouts.PlayerUuidLookup;
 import net.tfminecraft.simplefactions.war.battle.engine.core.Battle;
 import net.tfminecraft.simplefactions.war.battle.engine.core.BattleManager;
@@ -212,7 +213,7 @@ class MercenaryContractBoundaryCoverageTest {
               .acceptSlots(contract.getId(), rig.hirer, "HirerLeader", now);
 
       assertFalse(refused.ok());
-      assertTrue(refused.message().contains("battle"));
+      assertTrue(Said.text(refused.message()).contains("battle"));
       assertEquals(1, contract.getSlots());
       assertEquals(2, contract.getPendingSlots(now));
       assertFalse(ContractBattleGate.hirerIsFighting(rig.host));
