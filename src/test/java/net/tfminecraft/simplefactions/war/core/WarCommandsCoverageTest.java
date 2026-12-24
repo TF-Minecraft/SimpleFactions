@@ -1004,7 +1004,8 @@ class WarCommandsCoverageTest {
     assertTrue(run("admin", "factions", "group"));
     Said.told(alice, "Factions (41):");
     Said.part(alice, "1 more. Narrow the filter");
-    Said.times(0, alice, "group40 - group40");
+    Said.part(alice, "group39 - group39");
+    Said.parts(0, alice, "group40 - group40");
     FactionManager.factions.clear();
     assertTrue(run("admin", "factions"));
     Said.refused(alice, "No faction matches -");
