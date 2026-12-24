@@ -1,0 +1,533 @@
+# Every text SimpleFactions shows that has moved here. Menus and the parts not listed below still have theirs in the code.
+# A key holds text, or any of type, text, channel, sound, prefix and subtitle.
+# Colours come from TLibs' message-style.yml: <text>, <val>, <accent>, <hint>, <success>, <error>, <warning>...
+# Each text can use the {placeholders} it has here. Faction, war and region names keep their own colours.
+# type: denied is shown above the hotbar. A menu covers that, so refusals given while one is open are type: error.
+# sound: none means there is no sound, or the plugin plays its own.
+#
+# Sections: common (any part), war, raid.
+
+common:
+  no-permission: { type: error, sound: none, text: "You do not have access to this command" }
+  provinces-disabled: { type: error, sound: none, text: "Provinces are disabled on this server" }
+  # Carries texts of parts that are not in this file yet, with their own colours. Leave it as it is.
+  finished: { type: info, text: "<white>{text}" }
+  admin:
+    texts-problem: { type: staff, text: "<warning>Some texts in messages.yml could not be used. Check the server log." }
+
+war:
+  usage: { type: usage, text: "Usage: <accent>/war list</accent>, <accent>/war vote <war id></accent>, <accent>/war installations <war id></accent>, <accent>/war calls</accent>, <accent>/war call accept|decline <war id>" }
+  unknown-subcommand: { type: error, sound: none, text: "Unknown subcommand. Use <accent>/war list</accent>, <accent>/war vote <war id></accent>, <accent>/war installations <war id></accent> or <accent>/war calls" }
+  none-with-id: { type: error, sound: none, text: "No active war with id <val>{id}" }
+  installations-leader-only: { type: error, sound: none, text: "Only the leader of a faction in this war can choose its installations." }
+
+  # What both sides are told. Characters who are not online read it when they are next played.
+  news:
+    declared: { type: broadcast, text: "<val>{attacker}</val> declared war on <val>{defender}</val>: <val>{war}</val>." }
+    declared-buildup: { type: broadcast, text: "<val>{attacker}</val> declared war on <val>{defender}</val>: <val>{war}</val>. <text>The war is in its buildup until the first battle. Mark the days and times you can fight with <accent>/war vote {id}</accent>." }
+    declared-title: "<error>War Declared!"
+    declared-subtitle: "<accent>/war list</accent> to view"
+    ended: { type: broadcast, text: "The war has ended." }
+    ended-peace: { type: broadcast, text: "The war has ended in white peace." }
+    ended-attackers: { type: broadcast, text: "The war has ended. The attacking side wins." }
+    ended-defenders: { type: broadcast, text: "The war has ended. The defending side wins." }
+    goal-changed: { type: broadcast, text: "The goal of war <val>#{id}</val> (<val>{war}</val>) is now <val>{goal}</val>." }
+    earliest-day: { type: broadcast, text: "War <val>#{id}</val> can now be fought from <val>{day}</val>. <text>Mark the days and times you can fight with <accent>/war vote {id}</accent>." }
+    away-heading: { type: list, text: "<header>War news while you were away:" }
+
+  # Calls to arms.
+  call:
+    usage: { type: usage, text: "Usage: <accent>/war call accept|decline <war id>" }
+    none: { type: info, text: "Your faction has no open calls to arms." }
+    list: { type: list, text: "<header>Open calls to arms:" }
+    line: { type: list, text: "<bullet><accent>#{id}</accent> <val>{war}</val>: called by <val>{caller}</val>. <success>/war call accept {id}</success> or <error>/war call decline {id}" }
+    sent: { type: success, text: "Sent a call to arms to <val>{faction}</val>. <text>It stays open until their leader answers." }
+    already-sent: { type: error, sound: none, text: "<val>{faction}</val> already has a call to arms in this war." }
+    received: { type: broadcast, text: "<val>{caller}</val> calls on you to join their war against <val>{enemy}</val>." }
+    received-coalition: { type: info, text: "They call on you as a fellow member of the <val>{coalition}</val> coalition. Declining costs more stability than refusing an ally." }
+    how-to-answer: { type: info, text: "Answer with <success>/war call accept {id}</success> or <error>/war call decline {id}</error>. <accent>/war calls</accent> lists every open call." }
+    accepted: { type: success, text: "<val>{faction}</val> accepted your call to arms: <val>{war}</val>." }
+    joined: { type: success, text: "Your faction has joined the war: <val>{war}" }
+    declined: { type: info, text: "You declined the call to arms." }
+    was-declined: { type: info, text: "<val>{faction}</val> <error>declined your call to arms: <val>{war}</val>." }
+    battle-underway: { type: error, sound: none, text: "A battle of this war is being fought. Answer the call once it ends." }
+    not-a-leader: { type: error, sound: none, text: "Only a faction leader can answer a call to arms." }
+    no-call: { type: error, sound: none, text: "Your faction has no call to arms in that war." }
+    could-not-join: { type: error, sound: none, text: "Could not join the war." }
+    not-allied: { type: error, sound: none, text: "Only factions allied when the war was declared can be called to arms." }
+    already-in-war: { type: error, sound: none, text: "Target faction is already part of the war" }
+    cannot-call: { type: error, sound: none, text: "You cannot call that faction to arms." }
+    overlord: { type: error, sound: none, text: "You cannot call the overlord into this war." }
+    bound-to-enemy: { type: error, sound: none, text: "That faction is bound to the enemy." }
+    liege-in-war: { type: error, sound: none, text: "You cannot call a vassal of a nation already in this war." }
+    truce: { type: error, sound: none, text: "<val>{faction}</val> has a truce with <val>{enemy}</val> for another <val>{time}</val>." }
+
+  # Why a war cannot be declared, or a demand made.
+  declare:
+    failed: { type: error, sound: none, text: "Could not declare war." }
+    no-route: { type: error, sound: none, text: "Could not declare war: no campaign route could be generated." }
+    no-regiment: { type: error, sound: none, text: "You need at least one offensive regiment to declare war." }
+    navy-blockade: { type: error, sound: none, text: "You need an operational port for a naval path. Source ships before the battle." }
+    not-yet: { type: error, sound: none, text: "This war goal cannot be declared yet." }
+    status: { type: error, sound: none, text: "A <val>{status}</val> cannot declare war." }
+    own-faction: { type: error, sound: none, text: "You cannot declare war on your own faction." }
+    own-coalition: { type: error, sound: none, text: "You cannot declare war on a member of your coalition." }
+    held-realm: { type: error, sound: none, text: "<val>{faction}</val> has no living members and cannot be attacked." }
+    already-allied: { type: error, sound: none, text: "You are already allied with that faction in an active war." }
+    already-at-war: { type: error, sound: none, text: "You are already at war with that faction." }
+    usurp-overlord: { type: error, sound: none, text: "To usurp your overlord, start a Usurp movement in their government." }
+    same-realm: { type: error, sound: none, text: "You cannot declare war on a faction in the same realm." }
+    ally: { type: error, sound: none, text: "You cannot declare war on an ally." }
+    pact: { type: error, sound: none, text: "You cannot declare war while a non-aggression pact is in effect." }
+    pact-ending: { type: error, sound: none, text: "You cannot declare war while a non-aggression pact is in effect. It ends in <val>{time}</val>." }
+    tributary: { type: error, sound: none, text: "You cannot declare war on your tributary." }
+    truce: { type: error, sound: none, text: "You have a truce with <val>{faction}</val> for another <val>{time}</val>." }
+    truce-between: { type: error, sound: none, text: "<val>{faction}</val> has a truce with <val>{enemy}</val> for another <val>{time}</val>." }
+    usurp-direct: { type: error, sound: none, text: "Usurp can only target your direct overlord." }
+    title-missing: { type: error, sound: none, text: "Specify a de jure title to annex." }
+    title-unknown: { type: error, sound: none, text: "That title does not exist." }
+    title-no-land: { type: error, sound: none, text: "That faction holds no land in this title." }
+    title-rank: { type: error, sound: none, text: "You cannot de jure annex a title above your rank." }
+    title-held-elsewhere: { type: error, sound: none, text: "This title is held by <val>{faction}</val>, outside the realm you are declaring on." }
+    title-unowned-out-of-reach: { type: error, sound: none, text: "You must hold a province in this unowned title, or border it by land or sea." }
+    title-out-of-reach: { type: error, sound: none, text: "You must hold a province in this title, or border it by land or sea." }
+    title-all-settled: { type: error, sound: none, text: "Nothing in this title can be taken: it is all settlements or the road to them." }
+    title-prestige: { type: error, sound: none, text: "You do not have enough prestige for the incoming provinces." }
+    usurp-no-title: { type: error, sound: none, text: "That faction has no title to usurp." }
+    usurp-rank: { type: error, sound: none, text: "You cannot usurp a faction of lower rank." }
+    usurp-no-vassals: { type: error, sound: none, text: "Your laws do not allow vassals, so you cannot usurp." }
+    market-not-set-up: { type: error, sound: none, text: "Open Market is not configured." }
+    market-already-open: { type: error, sound: none, text: "They already have an open market." }
+    market-own-law: { type: error, sound: none, text: "You cannot force open markets with your current trade law." }
+    government-not-set-up: { type: error, sound: none, text: "Change Government is not configured." }
+    leadership-unavailable: { type: error, sound: none, text: "That leadership law is not available." }
+    government-same: { type: error, sound: none, text: "They already have that government." }
+    settlement-missing: { type: error, sound: none, text: "Specify a settlement to pillage." }
+    settlement-ambiguous: { type: error, sound: none, text: "That settlement does not exist or its id is ambiguous in their realm." }
+    settlement-same-id: { type: error, sound: none, text: "More than one settlement in their realm uses this id." }
+    settlement-unknown: { type: error, sound: none, text: "That settlement does not exist." }
+    settlement-own: { type: error, sound: none, text: "You cannot pillage your own settlement." }
+    settlement-other-realm: { type: error, sound: none, text: "That settlement is not in their realm." }
+    settlement-no-sea: { type: error, sound: none, text: "No sea connection to that settlement." }
+    settlement-out-of-range: { type: error, sound: none, text: "That settlement is out of pillage range." }
+    tributary-not-set-up: { type: error, sound: none, text: "Tributary diplomacy is not configured." }
+    tributary-not-independent: { type: error, sound: none, text: "You can only make independent factions tributary." }
+    no-vassals: { type: error, sound: none, text: "Your faction cannot have vassals!" }
+    invalid-target: { type: error, sound: none, text: "Invalid war target." }
+    subject-of-other: { type: error, sound: none, text: "That faction is already a subject of someone else." }
+    subject-type-missing: { type: error, sound: none, text: "Specify a subject type." }
+    subject-type-unavailable: { type: error, sound: none, text: "That subject type cannot be chosen for war." }
+    relation-limit: { type: error, sound: none, text: "You have reached the limit for this relation type." }
+    subject-missing: { type: error, sound: none, text: "Specify a valid subject faction." }
+    subject-self: { type: error, sound: none, text: "You cannot transfer your own faction as a subject." }
+    subject-not-theirs: { type: error, sound: none, text: "That faction is not a subject of the defender." }
+    subject-already-yours: { type: error, sound: none, text: "That faction is already your subject." }
+    goal-retired: { type: error, sound: none, text: "War is no longer a war goal. The loser of every war now pays war reparations." }
+
+  # Second demands, and a ruler's goal in a civil war.
+  demand:
+    locked: { type: error, sound: none, text: "War demands are locked once the first battle begins." }
+    not-leader: { type: error, sound: none, text: "Only the side's leading nation can set its war demands." }
+    no-first: { type: error, sound: none, text: "Set a counter goal before adding a second demand." }
+    not-available: { type: error, sound: none, text: "This war cannot carry a second demand." }
+    rebels: { type: error, sound: none, text: "In a civil war the rebels' demands are the movement's causes." }
+    no-rebel-vassals: { type: error, sound: none, text: "No vassal backed the rebellion, so there is no one to make demands of." }
+    wrong-goal: { type: error, sound: none, text: "That goal cannot be a second demand." }
+    not-on-side: { type: error, sound: none, text: "<val>{faction}</val> is not fighting on your side." }
+    only-rebel-vassals: { type: error, sound: none, text: "Demands can only be made of a vassal that backed the rebellion." }
+    only-defenders: { type: error, sound: none, text: "Demands can only be made of the defending side." }
+    only-attackers: { type: error, sound: none, text: "Demands can only be made of the attackers." }
+    clashes: { type: error, sound: none, text: "That clashes with your first demand on <val>{faction}</val>." }
+    not-of-vassal: { type: error, sound: none, text: "That goal cannot be made of your own vassal." }
+    not-direct-vassal: { type: error, sound: none, text: "Only your direct vassals can be given a new subject type." }
+    same-type: { type: error, sound: none, text: "They are already your <val>{type}</val>." }
+    not-their-subject: { type: error, sound: none, text: "That faction is not a subject of <val>{faction}</val>." }
+
+  # The staff code a leader types to declare.
+  code:
+    ask: { type: prompt, text: "Enter your war declaration code in chat:" }
+    ask-help: { type: info, text: "Staff mint one in Discord. Type <accent>cancel</accent> to back out." }
+    timed-out: { type: error, sound: none, text: "War declaration timed out" }
+    required: { type: error, sound: none, text: "A war code is required to declare here" }
+    cancelled: { type: info, text: "War declaration cancelled" }
+    checking: { type: info, text: "Checking your code..." }
+    no-answer: { type: error, sound: none, text: "The war code service did not answer in time." }
+    faction-gone: { type: error, sound: none, text: "That faction no longer exists." }
+    accepted: { type: success, text: "Code accepted. Confirm to declare the war." }
+    invalid: { type: error, sound: none, text: "That is not a valid war code." }
+    unreadable: { type: error, sound: none, text: "The war code service gave an answer this server cannot read." }
+    is-coalition: { type: error, sound: none, text: "That code is a coalition code, not a war declaration code." }
+    is-declaration: { type: error, sound: none, text: "That code is a war declaration code, not a coalition code." }
+    unreachable: { type: error, sound: none, text: "Could not reach the war code service." }
+    unchecked: { type: error, sound: none, text: "Could not check the code" }
+    refused: { type: error, sound: none, text: "{reason}" }
+
+  civil:
+    could-not-start: { type: error, sound: none, text: "Could not start a civil war." }
+    unmappable-cause: { type: error, sound: none, text: "This movement's first cause cannot start a civil war." }
+    land-split-failed: { type: error, sound: none, text: "Could not start a civil war: not enough land to split." }
+    no-port: { type: error, sound: none, text: "The rebels would have no operational port on the required sea." }
+    one-province-guild: { type: error, sound: none, text: "Host guilds cannot start or join a movement in a one-province faction." }
+    already: { type: error, sound: none, text: "A civil war is already underway involving this faction." }
+    host-is-payload: { type: error, sound: none, text: "Cannot start a civil war while this faction is the target of a de jure annex or transfer subject war." }
+    cannot-claim: { type: error, sound: none, text: "Cannot claim land during a civil war." }
+    cannot-unclaim: { type: error, sound: none, text: "Cannot unclaim land during a civil war." }
+    cannot-steal: { type: error, sound: none, text: "Cannot take land from a faction during a civil war." }
+    declare-against: { type: error, sound: none, text: "Cannot pick this war goal against a faction in a civil war." }
+    law-missing: { type: error, sound: none, text: "Civil war vassalage law is missing or invalid in war.yml." }
+    too-recent: { type: error, sound: none, text: "This faction fought a civil war too recently. It can start another in <val>{time}</val>." }
+
+  # Battle days, decided from the days and times players mark.
+  days:
+    locked: { type: broadcast, text: "⚔ <val>{date}</val> is a battle day in <val>{war}</val>." }
+    locked-time-open: { type: broadcast, text: "⚔ <val>{date}</val> is a battle day in <val>{war}</val>. Its start time is decided <val>{time}</val>." }
+    too-late: { type: broadcast, text: "⚔ No battle of <val>{war}</val> on <val>{date}</val>: its start time could not be decided in time." }
+    autoresolved: { type: broadcast, text: "⚔ One side of <val>{war}</val> marked no time on <val>{date}</val>, so that battle is autoresolved." }
+    time-set: { type: broadcast, text: "⚔ The battle of <val>{war}</val> on <val>{date}</val> starts at <val>{time}</val>." }
+
+  # Chat reminders with buttons, for players who have not marked their times or leaders who have not chosen.
+  vote:
+    mark-availability: { type: info, text: "<accent>⚔</accent> <val>{war}</val>: <val>mark the days and times you can fight.</val> The next day is decided in <val>{left}</val> ({time}). {buttons}" }
+    battle-day: { type: info, text: "<accent>⚔</accent> <val>{war}</val>: <val>{date} is a battle day. Mark the times you can make.</val> The time is decided in <val>{left}</val> ({time}). {buttons}" }
+    time-soon: { type: info, text: "<accent>⚔</accent> <val>{war}</val>: <val>the battle time for {date} is decided in {left}</val> ({time})<val>. Mark the times you can make.</val> {buttons}" }
+    button: "<click:run_command:'/war vote {id}'><hover:show_text:'<text>Open the availability grid'><success><bold>[Vote in game]</bold></success></hover></click>"
+    button-website: "<click:open_url:'{url}'><hover:show_text:'<text>{url}'><working><bold>[Vote on the website]</bold></working></hover></click>"
+
+  # Reminders to choose the installations for a battle.
+  picks:
+    time-set: { type: info, text: "<accent>⚔</accent> <val>{war}</val>: <val>choose the installations you commit to the battle on {date}; your choices lock in {left}</val> ({time})<val>.</val> {chosen} {button}" }
+    locking: { type: info, text: "<accent>⚔</accent> <val>{war}</val>: <val>your installation choices for the battle on {date} lock in {left}</val> ({time})<val>.</val> {chosen} {button}" }
+    none-chosen: "<error>You have not chosen any yet."
+    chosen: "You have chosen <val>{count}</val>; you can still change them."
+    button: "<click:run_command:'/war installations {id}'><hover:show_text:'<text>Open the installation choices'><success><bold>[Choose installations]</bold></success></hover></click>"
+
+  # Autoresolving the next battle.
+  autoresolve:
+    sent: { type: success, text: "Sent autoresolve request to <val>{faction}" }
+    request: { type: broadcast, text: "<val>{faction}</val> requests autoresolving the next battle" }
+    request-accept: { type: info, text: "Type <accent>/faction accept</accent> to accept" }
+    request-timeout: { type: info, text: "Request will time out in <val>60</val> seconds" }
+    war-over: { type: error, sound: none, text: "That war is no longer active." }
+    not-yours: { type: error, sound: none, text: "You cannot accept this request." }
+    too-late: { type: error, sound: none, text: "Autoresolve is only possible until the battle is set on its province." }
+    no-battle: { type: error, sound: none, text: "Autoresolve could not find a battle to resolve." }
+    accepted-yours: { type: success, text: "<val>{faction}</val> accepted autoresolve" }
+    accepted: { type: success, text: "Autoresolve accepted." }
+    result: { type: broadcast, text: "Autoresolved <val>{battle}</val>: <val>{winner}</val> won. <text>Losses: attacker <val>{attacker}</val>, defender <val>{defender}</val> regiments." }
+
+  # Battles that are decided without a fight.
+  forfeit:
+    attacker: { type: broadcast, text: "Attacker side could not field an offensive army at province <val>{province}</val>. <text>defender wins by forfeit." }
+    defender: { type: broadcast, text: "Defender side could not field an offensive army at province <val>{province}</val>. <text>attacker wins by forfeit." }
+    naval: { type: broadcast, text: "The side on the offensive had no berthed navy at a committed port. <text>The other side wins the naval slot." }
+
+  # Staff: /war admin.
+  admin:
+    usage-hint: { type: staff, text: "<text>Staff: <accent>/war admin declare|demand|goal|end|win|status|path|time|schedule|buildup|devmode|raid|reparations|truce|history|factions|forceinstallation ..." }
+    usage-console: { type: staff, text: "<error>From the console: /war admin declare|demand|goal|buildup ..." }
+    usage: { type: usage, text: "Usage: <accent>/war admin declare|demand|goal|end|win|status|path|time|schedule|buildup|devmode|raid|reparations|truce|history|factions|forceinstallation|losses|army|wounds ..." }
+    unknown-subcommand: { type: staff, text: "<error>Unknown admin subcommand. Use: declare, demand, goal, end, win, status, path, time, schedule, devmode, raid, reparations, truce, history, factions, forceinstallation, losses, army, wounds" }
+    none: { type: staff, text: "<error>No war by that id" }
+    none-active: { type: staff, text: "<error>No active war by that id" }
+    none-active-id: { type: staff, text: "<error>No active war with id {id}" }
+    not-active: { type: staff, text: "<error>War is not active" }
+    bad-id: { type: staff, text: "<error>War id must be a number" }
+    bad-winner: { type: staff, text: "<error>Winner must be attacker or defender." }
+    bad-side: { type: staff, text: "<error>Side must be attacker or defender." }
+    unknown-faction: { type: staff, text: "<error>Unknown faction: {id}" }
+    status: { type: list, text: "{json}" }
+
+    # declare, demand and goal.
+    declare-usage: { type: usage, text: "Usage: <accent>/war admin declare <attacker> <defender> [goal] [goal args]</accent> — goals needing args: de_jure_annex <titleId>, subjugate <relationType>, transfer_subject <subjectFaction>, pillage <settlementId>, change_government <governmentLaw> <leadershipLaw>" }
+    goal-usage: { type: usage, text: "Usage: <accent>/war admin goal <warId> <goal> [goal args]</accent> — goals needing args: de_jure_annex <titleId>, subjugate <relationType>, transfer_subject <subjectFaction>, pillage <settlementId>, change_government <governmentLaw> <leadershipLaw>" }
+    demand-usage: { type: usage, text: "Usage: <accent>/war admin demand <warId> attacker|defender <goal> [goal args]</accent> — goals needing args: de_jure_annex <titleId>, subjugate <relationType>, transfer_subject <subjectFaction>, pillage <settlementId>, change_government <governmentLaw> <leadershipLaw>" }
+    unknown-goal: { type: staff, text: "<error>Unknown war goal: {goal}" }
+    movement-goal: { type: staff, text: "<error>{goal} wars start from movements, not from a declaration." }
+    unknown-subject: { type: staff, text: "<error>Unknown subject faction: {id}" }
+    declared: { type: staff, text: "Declared war <val>#{id}</val>: <val>{attacker}</val> vs <val>{defender}</val> ({goal})." }
+    declared-buildup: { type: staff, text: "Declared war <val>#{id}</val>: <val>{attacker}</val> vs <val>{defender}</val> ({goal}). In its buildup; the first battle can be on <val>{day}</val> at the earliest." }
+    declared-battle-day: { type: staff, text: "Declared war <val>#{id}</val>: <val>{attacker}</val> vs <val>{defender}</val> ({goal}). Battle day: <val>{day}" }
+    no-leaders: { type: staff, text: "<error>That war has no leading nation on both sides." }
+    demand-set: { type: staff, text: "Second demand set: <val>{goal}</val> of <val>{target}</val> for <val>{faction}</val>." }
+    # The faction's leader is told this one.
+    demand-set-for-you: { type: info, text: "Staff set your second demand in war <val>#{id}</val>: <val>{goal}</val> of <val>{target}</val>." }
+    goal-fixed: { type: staff, text: "<error>This war's goal cannot be changed: raids and civil wars keep theirs." }
+    goal-locked: { type: staff, text: "<error>A war's goal is locked once its first battle begins." }
+    goal-battle-day: { type: staff, text: "<error>This war already has a battle day. Unlock it before changing the goal." }
+    goal-is-second: { type: staff, text: "<error>That is already the attacker's second demand. Change the second demand first." }
+    goal-no-route: { type: staff, text: "<error>No campaign route fits that goal, so the war keeps its goal." }
+    goal-set: { type: staff, text: "War <val>#{id}</val> now has the goal <val>{goal}</val>. Its campaign route was rebuilt." }
+
+    # end, win, factions and path.
+    end-usage: { type: usage, text: "Usage: <accent>/war admin end <warId>" }
+    ended: { type: staff, text: "Ended war <val>{war}" }
+    win-usage: { type: usage, text: "Usage: <accent>/war admin win <warId> attacker|defender" }
+    won: { type: staff, text: "Ended war <val>{id}</val> ({side} victory)." }
+    factions-usage: { type: usage, text: "Usage: <accent>/war admin factions [filter]" }
+    factions-none: { type: staff, text: "<error>No faction matches <val>{filter}" }
+    factions-list: { type: list, text: "<header>Factions ({count}):" }
+    factions-line: { type: list, text: "<bullet><val>{id}</val> - {faction}" }
+    factions-more: { type: list, text: "... {count} more. Narrow the filter: <accent>/war admin factions <filter>" }
+    status-usage: { type: usage, text: "Usage: <accent>/war admin status <warId>" }
+    path-usage: { type: usage, text: "Usage: <accent>/war admin path <warId>" }
+    path-failed: { type: staff, text: "<error>Could not regenerate campaign route" }
+    path-done: { type: staff, text: "Regenerated campaign for war {id}: objective {objective}, start {start}, path length {length}, cursor {cursor}, phase {phase}, initiative {attacker}/{defender}. Progression and occupation reset." }
+
+    time:
+      usage: { type: usage, text: "Usage: <accent>/war admin time status|reset|add|remove|skip-to-battle-day ..." }
+      usage-add: { type: usage, text: "Usage: <accent>/war admin time add <duration...>" }
+      usage-remove: { type: usage, text: "Usage: <accent>/war admin time remove <duration...>" }
+      usage-skip: { type: usage, text: "Usage: <accent>/war admin time skip-to-battle-day <warId>" }
+      unknown-subcommand: { type: staff, text: "<error>Unknown subcommand. Use: status, reset, add, remove, skip-to-battle-day" }
+      offset: { type: list, text: "Offset: <val>{offset}" }
+      paris: { type: list, text: "Schedule time (Paris): <val>{time}" }
+      hour: { type: list, text: "Paris battle-day hour: <val>{hour}" }
+      real: { type: list, text: "Real time (UTC): <val>{time}" }
+      spoofed: { type: list, text: "Spoofed: <val>{spoofed}" }
+      wars: { type: list, text: "Active wars: <val>{count}" }
+      bad-add: { type: staff, text: "<error>Invalid duration. Example: <accent>/war admin time add 1h 31m" }
+      bad-remove: { type: staff, text: "<error>Invalid duration. Example: <accent>/war admin time remove 1h 31m" }
+      added: { type: staff, text: "Campaign time advanced by <val>{duration}</val>. Paris: <val>{time}</val>. <text>This clock is shared by every active war; use <accent>/war admin time remove</accent> or <accent>reset</accent> to move it back.{updated}" }
+      removed: { type: staff, text: "Campaign time moved back by <val>{duration}</val>. Offset now <val>{offset}</val>. Paris: <val>{time}</val>. <text>Anything that already happened while the clock was ahead stays done.{updated}" }
+      removed-behind: { type: staff, text: "Campaign time moved back by <val>{duration}</val>. Offset now <val>{offset}</val>. Paris: <val>{time}</val>. <text>Anything that already happened while the clock was ahead stays done. <warning>The campaign clock is now behind real time.</warning>{updated}" }
+      # Put behind the texts above when wars moved on.
+      updated: { type: info, text: " ({count} war(s) updated)" }
+      reset: { type: staff, text: "Campaign time reset to real time." }
+      no-war: { type: staff, text: "<error>Unknown war id." }
+      no-battle-day: { type: staff, text: "<error>War has no battle day set." }
+      not-aligned: { type: staff, text: "<error>Could not align campaign clock to war battle day." }
+      skipped: { type: staff, text: "Campaign time set to battle day <val>{day}</val> (war <val>{id}</val>). Paris: <val>{time}</val>.{updated}" }
+
+    devmode:
+      usage: { type: usage, text: "Usage: <accent>/war admin devmode on|off|status" }
+      enabled: { type: staff, text: "War devmode enabled." }
+      enabled-filled: { type: staff, text: "War devmode enabled. Filled {count} campaign side warbands." }
+      disabled: { type: staff, text: "War devmode disabled." }
+      disabled-cleared: { type: staff, text: "War devmode disabled. Cleared dummies from {count} warbands." }
+      status-enabled: { type: staff, text: "War devmode: <success>enabled</success>, roster fill: <val>{count}" }
+      status-disabled: { type: staff, text: "War devmode: <error>disabled</error>, roster fill: <val>{count}" }
+      reminder: { type: info, text: "War devmode: <error>disabled</error>. Use <accent>/war admin devmode on</accent> for solo staging (capture min, roster fill)." }
+
+    raid:
+      usage: { type: usage, text: "Usage: <accent>/war admin raid resetquota <warId> [aggressor|defender|both]" }
+      bad-side: { type: staff, text: "<error>Side must be aggressor, defender, or both" }
+      reset: { type: staff, text: "Reset raid quota for war {id} ({side}): cleared {count} entries." }
+      reset-one: { type: staff, text: "Reset raid quota for war {id} ({side}): cleared 1 entry." }
+
+    reparations:
+      usage: { type: usage, text: "Usage: <accent>/war admin reparations <fromFaction> <toFaction> [percent] [days]" }
+      bad-percent: { type: staff, text: "<error>Percent must be a number greater than 0." }
+      bad-days: { type: staff, text: "<error>Days must be a whole number greater than 0." }
+      not-positive: { type: staff, text: "<error>Percent and days must be greater than 0." }
+      failed: { type: staff, text: "<error>Could not add reparations (same faction or invalid)." }
+      added: { type: staff, text: "Added reparations: {payer} pays {payee} {percent}% of main-guild income for {days} days." }
+
+    truce:
+      usage: { type: usage, text: "Usage: <accent>/war admin truce list [faction] | clear <factionA> <factionB> | cooldowns | clearcooldown <faction>" }
+      none: { type: staff, text: "No active truces." }
+      none-for: { type: staff, text: "No active truces for <val>{faction}</val>." }
+      list: { type: list, text: "<header>Truces ({count}):" }
+      line: { type: list, text: "<bullet><val>{first}</val> - <val>{second}</val> ({time} left, war {id})" }
+      cleared: { type: staff, text: "Cleared the truce between <val>{first}</val> and <val>{second}</val>." }
+      not-found: { type: staff, text: "<error>No truce between <val>{first}</val> and <val>{second}</val>." }
+      cooldowns-none: { type: staff, text: "No active civil war cooldowns." }
+      cooldowns: { type: list, text: "<header>Civil war cooldowns ({count}):" }
+      cooldown-line: { type: list, text: "<bullet><val>{faction}</val> ({time} left, war {id})" }
+      cooldown-cleared: { type: staff, text: "Cleared the civil war cooldown of <val>{faction}</val>." }
+      cooldown-not-found: { type: staff, text: "<error><val>{faction}</val> has no civil war cooldown." }
+
+    buildup:
+      usage: { type: usage, text: "Usage: <accent>/war admin buildup <warId> status|end|setday <yyyy-MM-dd>|earliest <yyyy-MM-dd>" }
+      frozen: { type: staff, text: "War {id} buildup: <error>frozen until the first battle" }
+      not-frozen: { type: staff, text: "War {id} buildup: <success>not frozen by a buildup" }
+      days: { type: list, text: "Earliest battle day: <val>{earliest}</val>. Next battle day: <val>{next}" }
+      ended: { type: staff, text: "Ended the buildup of war {id}. Its factions can build again." }
+
+    history:
+      usage: { type: usage, text: "Usage: <accent>/war admin history status|upload-battles" }
+      not-recording: { type: staff, text: "<error>War history is off (war.history.enabled), so nothing can be queued." }
+      queueing: { type: staff, text: "Queueing every archived war battle..." }
+      queued: { type: staff, text: "Queued <val>{count}</val> battle records for the website. Ones already waiting are not queued twice." }
+      status-on: { type: list, text: "<header>War history:</header> <success>on" }
+      status-off: { type: list, text: "<header>War history:</header> <error>off (war.history.enabled)" }
+      not-started: { type: list, text: "Not started." }
+      waiting: { type: list, text: "Waiting to send: <val>{events}</val> events, <val>{battles}</val> battle records." }
+      last-sent: { type: list, text: "Last sent: <val>{time}" }
+      last-error: { type: list, text: "Last error: <error>{error}</error> at <val>{time}" }
+      actions-on: { type: list, text: "<header>Website actions:</header> <success>on" }
+      actions-off: { type: list, text: "<header>Website actions:</header> <error>off (war.history.actions_enabled)" }
+      not-polling: { type: list, text: "Not polling the website." }
+      applied: { type: list, text: "Applied this run: <val>{applied}</val> ({remembered} results remembered). Last fetch: <val>{time}" }
+
+    installation:
+      usage: { type: usage, text: "Usage: <accent>/war admin forceinstallation <battle> <faction> <installation>" }
+      no-battle: { type: staff, text: "<error>There is no battle with the id {id}" }
+      is-raid: { type: staff, text: "<error>{battle} is a raid; only its source and target installations take part." }
+      no-war: { type: staff, text: "<error>{battle} is not a battle of an active war." }
+      not-on-side: { type: staff, text: "<error><val>{faction}</val> is not on a side of war #{id}." }
+      unknown: { type: staff, text: "<error><val>{faction}</val> has no installation with the id {id}." }
+      done: { type: staff, text: "Committed <val>{installation}</val> ({faction}) to <val>{battle}</val> until the battle day ends." }
+
+    # losses, army and wounds.
+    army:
+      usage-losses: { type: usage, text: "Usage: <accent>/war admin losses <war> [<battle#> attacker|defender set|add|remove <deaths> [reason]]" }
+      usage: { type: usage, text: "Usage: <accent>/war admin army <faction>" }
+      usage-wounds: { type: usage, text: "Usage: <accent>/war admin wounds <war> <faction> <regiment> add|remove <lives> [reason]</accent> or <accent>/war admin wounds company <guild> [set <lives>]" }
+      heading: { type: list, text: "<header>{faction}</header> ({id}) army" }
+      regiment: { type: list, text: "<bullet><accent>{regiment}</accent>: {slots} slots ({law} law, {paid} paid), {wounded} wounded, <success>{available} can fight" }
+      regiment-war: { type: list, text: "<muted>  war {id}: {lives} wounded lives" }
+      company: { type: list, text: "<bullet>Company <accent>{company}</accent> (guild {guild}): {lives} wounded lives, {wounded} of {slots} slots wounded" }
+      no-company: { type: staff, text: "<error>No mercenary company in guild {id}" }
+      unknown-regiment: { type: staff, text: "<error>Unknown faction regiment: {faction} {regiment}" }
+      ledger: { type: list, text: "<header>War {id}: {count} recorded battles" }
+      ledger-battle: { type: list, text: "<bullet><accent>#{number}</accent> {resolution}, province {province}: attacker {attacker}; defender {defender}" }
+      ledger-side: { type: info, text: "{deaths} deaths of {lives} lives" }
+      ledger-side-mercenary: { type: info, text: "{deaths} deaths of {lives} lives ({mercenary} mercenary)" }
+      ledger-adjusted: { type: list, text: "<muted>Adjusted {faction} {regiment} by {lives} lives ({by})" }
+      end-none: { type: list, text: "At war end: no regiment slots are lost." }
+      end: { type: list, text: "<header>At war end:" }
+      end-line: { type: list, text: "<bullet>{line}" }
+      no-battle: { type: staff, text: "<error>War {id} has no battle {number}. See /war admin losses {id}." }
+      settled: { type: staff, text: "<error>That war's wounds are already settled." }
+      negative: { type: staff, text: "<error>The amount must be 0 or more." }
+      bad-operation: { type: staff, text: "<error>Use set, add or remove." }
+      edited: { type: staff, text: "War {id}: {change}." }
+      company-changed: { type: list, text: "<bullet>Company {company}: {lives} wounded lives" }
+      slots-changed: { type: list, text: "<bullet>{faction} {regiment}: {before} -> {after} wounded slots" }
+      slots-same: { type: list, text: "No wounded slots changed." }
+      company-set: { type: staff, text: "Company <val>{company}</val>: wounded lives {before} -> {after} ({wounded} of {slots} slots wounded)." }
+
+    schedule:
+      usage: { type: usage, text: "Usage: <accent>/war admin schedule <warId> <subcommand> ..." }
+      usage-lockday: { type: usage, text: "Usage: <accent>/war admin schedule <id> {subcommand} <yyyy-MM-dd>" }
+      usage-castvote: { type: usage, text: "Usage: <accent>/war admin schedule <id> castvote <yyyy-MM-dd> <hour> [attacker|defender|both]" }
+      usage-sethour: { type: usage, text: "Usage: <accent>/war admin schedule <id> sethour <hour> [yyyy-MM-dd]</accent> (0 and 1 mean after midnight CET)" }
+      usage-setscheduled: { type: usage, text: "Usage: <accent>/war admin schedule <id> setscheduled <iso-instant>" }
+      usage-winbattle: { type: usage, text: "Usage: <accent>/war admin schedule <id> winbattle attacker|defender" }
+      usage-choice: { type: usage, text: "Usage: <accent>/war admin schedule <id> choice push|hold|attack|accept" }
+      usage-battlehold: { type: usage, text: "Usage: <accent>/war admin schedule <id> battlehold on|off" }
+      unknown-subcommand: { type: staff, text: "<error>Unknown subcommand. Use: availability, lockday, unlockday, sethour, skipday, castvote, setscheduled, battlecreate, battledelete, battlestart, battlerestart, battleabort, battleend, battlehold, winbattle, choice" }
+      no-day-yet: { type: staff, text: "<error>War {id} has no battle day yet. Lock one with <accent>/war admin schedule {id} lockday <yyyy-MM-dd></accent> first." }
+      # What a battle itself answers, for as long as those texts are not in this file.
+      battle-done: { type: staff, text: "{result}" }
+      battle-refused: { type: staff, text: "<error>{reason}" }
+      bad-hour: { type: staff, text: "<error>Hour must be a number." }
+      bad-start-hour: { type: staff, text: "<error>Hour must be a start hour in the battle window: {hours}." }
+      bad-vote-hour: { type: staff, text: "<error>Hour must be within the battle window: {hours}." }
+      bad-day: { type: staff, text: "<error>Day must be yyyy-MM-dd (e.g. 2026-11-07)." }
+      bad-side: { type: staff, text: "<error>Side must be attacker, defender, or both." }
+      not-found: { type: staff, text: "<error>War not found." }
+      not-active: { type: staff, text: "<error>War is not active." }
+      no-schedule: { type: staff, text: "<error>War has no battle schedule." }
+      nothing-to-skip: { type: staff, text: "<error>War has no battle day to skip." }
+      skip-running: { type: staff, text: "<error>Cannot skip the battle day while its battle is running." }
+      skipped: { type: staff, text: "Skipped battle day <val>{day}</val>. Next battle day: <val>{next}</val>. <text>Installation commitments were cleared (a naval defender's port is recommitted automatically), any running raid was ended and each side's raid for the day is available again. Leaders must commit their installations again." }
+      day-past: { type: staff, text: "<error>That day is in the past." }
+      day-already: { type: staff, text: "<error>That day is already a battle day." }
+      day-closed: { type: staff, text: "<error>That day's battle window has closed." }
+      day-not-battle: { type: staff, text: "<error>That day is not a battle day." }
+      time-passed: { type: staff, text: "<error>That time has already passed." }
+      day-fighting: { type: staff, text: "<error>That day's battle is being fought." }
+      day-autoresolving: { type: staff, text: "<error>That day's battle is being autoresolved." }
+      locked: { type: staff, text: "Battle day <val>{day}</val> locked. Its start time is decided <val>{time}</val> unless you set it with sethour." }
+      unlocked: { type: staff, text: "Battle day <val>{day}</val> unlocked." }
+      not-in-buildup: { type: staff, text: "<error>War {id} is not in its buildup." }
+      vote-closed: { type: staff, text: "<error>That day's vote has already closed." }
+      earlier-day-locked: { type: staff, text: "<error>Battle day {day} is before that. Unlock it first with /war admin schedule {id} unlockday {day}." }
+      earliest-set: { type: staff, text: "War {id} can now be fought from <val>{day}</val>." }
+      no-day-for-hour: { type: staff, text: "<error>War has no battle day. Use lockday first." }
+      hour-set: { type: staff, text: "Battle day <val>{day}</val> starts at <val>{hour}</val>. It is set on its province from <val>{close}</val> that day." }
+      hour-set-province: { type: staff, text: "Battle day <val>{day}</val> starts at <val>{hour}</val> (province {province})." }
+      marked: { type: staff, text: "Marked <val>{day} {hour}</val> for {count} test accounts." }
+      bad-instant: { type: staff, text: "<error>Instant must be ISO-8601 (e.g. 2026-08-21T21:00:00Z)." }
+      unreadable-instant: { type: staff, text: "<error>Could not parse instant: {instant}" }
+      not-scheduled: { type: staff, text: "<error>Could not set scheduled battle (invalid hour or no battle province)." }
+      scheduled: { type: staff, text: "Set scheduled battle at <val>{time}</val> (province {province})." }
+      battle-exists: { type: staff, text: "Campaign battle already exists: <val>{battle}</val> (province {province})." }
+      no-battle: { type: staff, text: "<error>No campaign battle for this war." }
+      reset-running: { type: staff, text: "<error>Cannot reset while the battle is running. End it first (/battle edit -> End Battle)." }
+      no-province: { type: staff, text: "<error>Need a single next battle province (green on campaign map)." }
+      reset-failed: { type: staff, text: "<error>Cannot reset campaign battle: {reason}" }
+      battle-created: { type: staff, text: "Created campaign battle <val>{battle}</val> at province {province} with fresh warband shells on both sides." }
+      battle-reset: { type: staff, text: "Reset campaign battle: removed <val>{removed}</val>, recreated <val>{battle}</val> at province {province} with fresh warband shells on both sides." }
+      battle-started: { type: staff, text: "Started battle <val>{battle}</val>." }
+      choice-pending: { type: staff, text: "<error>Post-battle choice pending (push/hold or attack/peace on campaign view)." }
+      no-battle-province: { type: staff, text: "<error>Could not resolve battle province. Need a single next battle node." }
+      won: { type: staff, text: "Applied {side} win at province {province}. Voting reopened." }
+      won-choice: { type: staff, text: "Applied {side} win at province {province}. Voting reopened. Post-battle choice pending." }
+      won-war: { type: staff, text: "Applied {side} win at province {province}. {ending}" }
+      cannot-attack: { type: staff, text: "<error>The losing side cannot attack: it has no initiative left or no battle to fight. Use accept." }
+      no-choice: { type: staff, text: "<error>Post-battle choice not available. Use push, hold, attack, or accept." }
+      choice-war-over: { type: staff, text: "Post-battle choice applied. {ending}" }
+      choice-push: { type: staff, text: "Winner pushes. Voting reopened." }
+      choice-hold: { type: staff, text: "Winner holds. White peace proposed." }
+      choice-attack: { type: staff, text: "Loser attacks at the held front. Voting reopened." }
+      choice-accept: { type: staff, text: "Loser accepted white peace." }
+      ending: "War ended."
+      ending-peace: "War ended (white peace)."
+      ending-attackers: "War ended (attacker victory)."
+      ending-defenders: "War ended (defender victory)."
+      ending-admin: "War ended (admin)."
+      # The lines under an answer.
+      info-days: { type: list, text: "Battle days: <val>{days}</val> <sep>·</sep> Phase: <val>{phase}" }
+      info-scheduled: { type: list, text: "Scheduled: <val>{time}</val> <sep>·</sep> Province: <val>{province}</val> <sep>·</sep> Phase: <val>{phase}" }
+      info-created: { type: list, text: "Province: <val>{province}</val> <sep>·</sep> Phase: <val>{phase}" }
+      info-created-battle: { type: list, text: "Province: <val>{province}</val> <sep>·</sep> Phase: <val>{phase}</val> <sep>·</sep> Battle: <val>{battle}" }
+      info-no-battle: { type: list, text: "No campaign battle" }
+      info-battle: { type: list, text: "Battle: <val>{battle}</val> <sep>·</sep> Started: <val>{started}" }
+      info-won: { type: list, text: "Initiative: <val>{holder}</val> <sep>·</sep> Campaign phase: <val>{phase}" }
+      info-won-choice: { type: list, text: "Initiative: <val>{holder}</val> <sep>·</sep> Campaign phase: <val>{phase}</val> <sep>·</sep> <warning>Post-battle choice pending" }
+      info-choice: { type: list, text: "Initiative: <val>{holder}</val> <sep>·</sep> Push target: <val>{target}" }
+      info-campaign-battle: { type: list, text: "Campaign battle: <val>{battle}" }
+      info-invasion: { type: list, text: "<header>Invasion schedule:" }
+      info-counter: { type: list, text: "<header>Counter schedule:" }
+      info-slot: { type: list, text: "[<val>{index}</val>] province <val>{province}</val> <sep>·</sep> kind <val>{kind}</val> <sep>·</sep> required <val>{required}</val> <sep>·</sep> fort <val>{fort}</val> <sep>·</sep> port <val>{port}" }
+      info-slot-current: { type: list, text: "<success>></success> [<val>{index}</val>] province <val>{province}</val> <sep>·</sep> kind <val>{kind}</val> <sep>·</sep> required <val>{required}</val> <sep>·</sep> fort <val>{fort}</val> <sep>·</sep> port <val>{port}</val> (current)" }
+      marks: { type: staff, text: "Availability of war {id} <text>(need {attackers} attackers and {defenders} defenders at one time; {streak} days in a row without a battle)" }
+      marks-battle-day: { type: list, text: "<accent>Battle day {day}</accent>: {details}" }
+      marks-time-open: "time open"
+      marks-forced: ", forced"
+      marks-autoresolved: ", autoresolved"
+      marks-date: { type: list, text: "<bullet><val>{day}</val> {state}:{marks}" }
+      marks-next-lock: { type: list, text: "Next lock: <val>{time}" }
+
+raid:
+  usage: { type: usage, text: "Usage: <accent>/raid join <raid>" }
+  muster-started: { type: success, text: "Campaign raid muster started." }
+  joined: { type: success, text: "Joined the campaign raid muster." }
+  already-joined: { type: denied, text: "<text>You are <denied>already</denied> in this campaign raid muster" }
+  not-leader: { type: error, sound: none, text: "Only your faction leader can launch a campaign raid." }
+  outside-window: { type: error, sound: none, text: "Campaign raids can only be called between 19:00 and 20:00 on battle day." }
+  side-quota: { type: error, sound: none, text: "Your side has already launched its raid for this battle day." }
+  in-progress: { type: error, sound: none, text: "Another campaign raid is already in progress." }
+  invalid-source: { type: error, sound: none, text: "That installation cannot be used as a raid source." }
+  invalid-target: { type: error, sound: none, text: "That installation cannot be targeted." }
+  kind-mismatch: { type: error, sound: none, text: "Source and target installation types do not match for a campaign raid." }
+  no-war: { type: error, sound: none, text: "War not found." }
+  not-participant: { type: error, sound: none, text: "You are not a belligerent in this war." }
+  not-launched: { type: error, sound: none, text: "Could not launch campaign raid." }
+  in-warband: { type: error, sound: none, text: "Leave your warband before joining a campaign raid." }
+  other-side: { type: error, sound: none, text: "You already fight for the other side of this war. You can change sides when the war ends." }
+  muster-over: { type: error, sound: none, text: "Campaign raid muster has ended." }
+  attackers-only: { type: error, sound: none, text: "Only the attacking side can join this raid." }
+  unknown: { type: error, sound: none, text: "No active campaign raid with that id." }
+  on-vehicle: { type: error, sound: none, text: "You cannot join a raid while mounted on a vehicle." }
+  # Repeated while a player who is not in the raid takes damage there, so it is never held back as a repeat.
+  intruder: { type: warning, text: "<error>You are not part of this raid. Leave the area!" }
+
+  # What the sides are told.
+  called: { type: broadcast, text: "<val>{faction}</val> raid called on <error>{target}</error>! <accent>/raid join {id}</accent> <text>({seconds}s)" }
+  called-by-nobody: "A faction"
+  called-on-nothing: "an installation"
+  starting: { type: broadcast, text: "<val>{raid}</val> starts in <val>{time}</val>. <text>Attackers: <accent>/raid join {id}" }
+  started: { type: broadcast, text: "<error>{raid} is underway!" }
+  ended: { type: broadcast, text: "<text>{raid} has ended." }
+  name: "Campaign raid"
+  name-started: "{target} Raid"
+  name-ended: "Campaign raid at {target}"
+  incoming-title: "<error>RAID INCOMING"
+  incoming-subtitle: "<text>Defend <val>{target}"
+
+  # The two bars during a raid. Their colours and progress are fixed.
+  bar-time: "<val>{raid}</val> - <val>{time}"
+  bar-raiders: "Raiders remaining: <val>{count}"

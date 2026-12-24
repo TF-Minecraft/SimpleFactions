@@ -2,9 +2,7 @@ package net.tfminecraft.simplefactions.managers;
 
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.startsWith;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockConstruction;
 import static org.mockito.Mockito.mockStatic;
@@ -12,6 +10,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import net.tfminecraft.simplefactions.testsupport.Said;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -92,22 +91,22 @@ class WarNoticeTest {
 
 			verifyDeclared(online.get("AtkLead"));
 			verifyDeclared(online.get("DefLead"));
-			String news = "§cAttackers §cdeclared war on Defenders§c: " + war.getName() + "§c.";
-			verify(online.get("AtkLead")).sendMessage(news);
-			verify(online.get("DefLead")).sendMessage(news);
-			verify(online.get("JoinedMember"), never()).sendMessage(news);
+			String news = "Attackers declared war on Defenders: " + war.getName() + ".";
+			Said.told(online.get("AtkLead"), news);
+			Said.told(online.get("DefLead"), news);
+			Said.times(0, online.get("JoinedMember"), news);
 			verifyDeclared(online.get("SubjectMember"));
-			verify(online.get("JoinedMember"), never()).sendTitle(anyString(), anyString(), anyInt(), anyInt(), anyInt());
-			verify(online.get("PendingMember"), never()).sendTitle(anyString(), anyString(), anyInt(), anyInt(), anyInt());
+			verify(online.get("JoinedMember"), never()).showTitle(org.mockito.ArgumentMatchers.any(net.kyori.adventure.title.Title.class));
+			verify(online.get("PendingMember"), never()).showTitle(org.mockito.ArgumentMatchers.any(net.kyori.adventure.title.Title.class));
 
 			war.getAttackers().getMainParticipants().get(0).getAllies().put(joined, true);
 			WarManager.endWar(war, WarEndReason.ADMIN_END);
 
-			verify(online.get("AtkLead")).sendMessage("§7The war has ended.");
-			verify(online.get("DefLead")).sendMessage("§7The war has ended.");
-			verify(online.get("SubjectMember")).sendMessage("§7The war has ended.");
-			verify(online.get("JoinedMember")).sendMessage("§7The war has ended.");
-			verify(online.get("PendingMember"), never()).sendMessage("§7The war has ended.");
+			Said.told(online.get("AtkLead"), "The war has ended.");
+			Said.told(online.get("DefLead"), "The war has ended.");
+			Said.told(online.get("SubjectMember"), "The war has ended.");
+			Said.told(online.get("JoinedMember"), "The war has ended.");
+			Said.times(0, online.get("PendingMember"), "The war has ended.");
 			assertFalse(war.isActive());
 		}
 	}
@@ -150,23 +149,23 @@ class WarNoticeTest {
 			org.mockito.Mockito.clearInvocations(sender, allyLeader, allyGrunt);
 			CallToArmsService.send(sender, attacker, ally, war);
 
-			verify(allyLeader).sendMessage("§7Answer with §a/war call accept 42 §7or §c/war call decline 42§7."
-					+ " §e/war calls §7lists every open call.");
+			Said.told(allyLeader, "Answer with /war call accept 42 or /war call decline 42."
+					+ " /war calls lists every open call.");
 			assertTrue(war.getCallsToArms().containsKey("ally"));
 
 			CallToArmsService.accept(allyLeader, war);
 
-			verify(allyLeader).sendMessage(startsWith("§aYour faction has joined the war: "));
+			Said.part(allyLeader, "Your faction has joined the war: ");
 			verifyDeclared(allyLeader);
 			verifyDeclared(allyGrunt);
-			verify(sender, never()).sendTitle(anyString(), anyString(), anyInt(), anyInt(), anyInt());
-			verify(sender).sendMessage("Allies §aaccepted your call to arms: " + war.getName() + "§a.");
+			verify(sender, never()).showTitle(org.mockito.ArgumentMatchers.any(net.kyori.adventure.title.Title.class));
+			Said.worked(sender, "Allies accepted your call to arms: " + war.getName() + ".");
 			assertTrue(war.getCallsToArms().isEmpty());
 		}
 	}
 
 	private void verifyDeclared(Player player) {
-		verify(player).sendTitle("§cWar Declared!", "§e/war list §7to view", 10, 120, 10);
+		Said.title(player, "War Declared!", "/war list to view", 10, 120, 10);
 		assertTrue(horns.contains(player));
 	}
 

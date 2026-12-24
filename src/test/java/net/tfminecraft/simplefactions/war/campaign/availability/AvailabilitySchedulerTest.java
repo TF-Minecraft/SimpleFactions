@@ -7,8 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.mock;
@@ -17,6 +15,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.when;
 
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -175,10 +175,10 @@ class AvailabilitySchedulerTest {
 		history.verify(() -> WarHistoryEvents.battleDayLocked(war, FRI, AvailabilityCalendar.timeLockAt(FRI), false));
 		history.verify(() -> WarHistoryEvents.votesChanged(war));
 		reminders.verify(() -> BattleVoteReminders.battleDayLocked(war, FRI, dayLock));
-		String announced = "§6⚔ Fri 20/11 §eis a battle day in " + war.getName() + "§e. Its start time is decided "
-				+ "19/11/2026 21:00 CET / 15:00 EST§e.";
-		notices.verify(() -> WarNotices.send("A1", announced));
-		notices.verify(() -> WarNotices.send(eq("D3"), anyString()));
+		String announced = "⚔ Fri 20/11 is a battle day in " + war.getName() + ". Its start time is decided "
+				+ "19/11/2026 21:00 CET / 15:00 EST.";
+		notices.verify(() -> WarNotices.send(eq("A1"), Said.saying(announced)));
+		notices.verify(() -> WarNotices.send(eq("D3"), any(Reply.class)));
 	}
 
 	@Test
@@ -392,7 +392,7 @@ class AvailabilitySchedulerTest {
 			assertTrue(AvailabilityScheduler.process(war, at(FRI, 16)));
 			schedule.verify(() -> BattleScheduleService.scheduleBattleAtProvince(war, 20, at(FRI, 22)));
 		}
-		notices.verify(() -> WarNotices.send(eq("A1"), contains("starts at 22:00 CET / 16:00 EST")));
+		notices.verify(() -> WarNotices.send(eq("A1"), Said.holding("starts at 22:00 CET / 16:00 EST")));
 	}
 
 	@Test
@@ -428,7 +428,7 @@ class AvailabilitySchedulerTest {
 		assertEquals(1, war.getAvailability().getNoBattleStreak(), "A dropped day is not a day without a battle");
 		assertEquals(BattleAvailability.NoBattleReason.TOO_LATE, war.getAvailability().noBattleReason(FRI));
 		schedule.verify(() -> BattleScheduleService.scheduleBattleAtProvince(any(), anyInt(), any()), never());
-		notices.verify(() -> WarNotices.send(eq("A1"), contains("could not be decided in time")));
+		notices.verify(() -> WarNotices.send(eq("A1"), Said.holding("could not be decided in time")));
 	}
 
 	@Test
@@ -443,7 +443,8 @@ class AvailabilitySchedulerTest {
 
 		assertEquals(22, day(THU).hour());
 		reminders.verify(() -> BattleVoteReminders.battleDayLocked(any(), any(), any()), never());
-		notices.verify(() -> WarNotices.send("A1", "§6⚔ Thu 19/11 §eis a battle day in " + war.getName() + "§e."));
+		String announced = "⚔ Thu 19/11 is a battle day in " + war.getName() + ".";
+		notices.verify(() -> WarNotices.send(eq("A1"), Said.saying(announced)));
 		history.verify(() -> WarHistoryEvents.battleDayLocked(war, THU, AvailabilityCalendar.timeLockAt(THU), false));
 		schedule.verify(() -> BattleScheduleService.scheduleBattleAtProvince(war, 20, at(THU, 22)));
 	}
@@ -479,7 +480,7 @@ class AvailabilitySchedulerTest {
 			autoresolve.verifyNoInteractions();
 			schedule.verify(() -> BattleScheduleService.scheduleBattleAtProvince(war, 20, at(FRI, 25)));
 		}
-		notices.verify(() -> WarNotices.send(eq("A1"), contains("marked no time on Sat 21/11§e, so that battle is autoresolved.")));
+		notices.verify(() -> WarNotices.send(eq("A1"), Said.holding("marked no time on Sat 21/11§e, so that battle is autoresolved.")));
 	}
 
 	@Test
@@ -617,10 +618,10 @@ class AvailabilitySchedulerTest {
 		assertNull(AvailabilityScheduler.lockDay(war, SAT, now));
 		assertEquals(SAT, war.getBattleDay());
 		reminders.verify(() -> BattleVoteReminders.battleDayLocked(war, SAT, now));
-		assertEquals("That day is already a battle day.", AvailabilityScheduler.lockDay(war, SAT, now));
-		assertEquals("That day is in the past.", AvailabilityScheduler.lockDay(war, LocalDate.of(2026, 11, 16), now));
+		Said.refusal("That day is already a battle day.", AvailabilityScheduler.lockDay(war, SAT, now));
+		Said.refusal("That day is in the past.", AvailabilityScheduler.lockDay(war, LocalDate.of(2026, 11, 16), now));
 
-		assertEquals("That day is not a battle day.", AvailabilityScheduler.unlockDay(war, FRI));
+		Said.refusal("That day is not a battle day.", AvailabilityScheduler.unlockDay(war, FRI));
 		assertNull(AvailabilityScheduler.unlockDay(war, SAT));
 		assertNull(war.getBattleDay());
 	}
@@ -635,9 +636,9 @@ class AvailabilitySchedulerTest {
 
 		assertNull(AvailabilityScheduler.setHour(war, SAT, 23, now));
 		assertEquals(23, day(SAT).hour());
-		assertEquals("That day's battle is being autoresolved.", AvailabilityScheduler.setHour(war, FRI, 23, now));
-		assertEquals("That time has already passed.", AvailabilityScheduler.setHour(war, SAT, 21, at(SAT, 22)));
-		assertEquals("That day is not a battle day.", AvailabilityScheduler.setHour(war, THU, 21, now));
+		Said.refusal("That day's battle is being autoresolved.", AvailabilityScheduler.setHour(war, FRI, 23, now));
+		Said.refusal("That time has already passed.", AvailabilityScheduler.setHour(war, SAT, 21, at(SAT, 22)));
+		Said.refusal("That day is not a battle day.", AvailabilityScheduler.setHour(war, THU, 21, now));
 		assertTrue(AvailabilityScheduler.skip(war));
 		assertEquals(SAT, war.getBattleDay());
 		assertEquals(BattleSchedulePhase.VOTING, war.getBattleSchedulePhase());
@@ -651,12 +652,13 @@ class AvailabilitySchedulerTest {
 		engagements.when(() -> MercenaryEngagements.on(war, war.getDefenders()))
 				.thenReturn(List.of(new MercenaryEngagements.Engagement(company, null)));
 
-		AvailabilityScheduler.tellEveryone(war, "news");
+		Reply news = Reply.finished("news");
+		AvailabilityScheduler.tellEveryone(war, news);
 
 		for (String member : List.of("A1", "A2", "A3", "A4", "D1", "D2", "D3", "Merc")) {
-			notices.verify(() -> WarNotices.send(member, "news"));
+			notices.verify(() -> WarNotices.send(member, news));
 		}
-		notices.verify(() -> WarNotices.send("A1", "news"), times(1));
+		notices.verify(() -> WarNotices.send("A1", news), times(1));
 	}
 
 	@Test
@@ -668,12 +670,12 @@ class AvailabilitySchedulerTest {
 		war.getAvailability().putBattleDay(LockedBattleDay.open(FRI, true).withHour(25, true));
 		war.getAvailability().setNoBattleStreak(1);
 
-		List<String> lines = AvailabilityScheduler.describe(war, at(LocalDate.of(2026, 11, 17), 12));
+		List<String> lines = Said.texts(AvailabilityScheduler.describe(war, at(LocalDate.of(2026, 11, 17), 12)));
 
-		assertEquals("§eAvailability of war 12 §7(need 3 attackers and 3 defenders at one time; 1 days in a row without"
+		assertEquals("Availability of war 12 (need 3 attackers and 3 defenders at one time; 1 days in a row without"
 				+ " a battle)", lines.get(0));
-		assertEquals("§6Battle day 2026-11-20§7: 01:00 CET, forced, autoresolved", lines.get(1));
-		assertEquals("§f2026-11-20 §7battle: 21:00 0/0 22:00 4/3 23:00 0/0 00:00 0/0 01:00 0/0", lines.get(2));
-		assertTrue(lines.get(lines.size() - 1).startsWith("§7Next lock: §f"));
+		assertEquals("Battle day 2026-11-20: 01:00 CET, forced, autoresolved", lines.get(1));
+		assertEquals("■ 2026-11-20 battle: 21:00 0/0 22:00 4/3 23:00 0/0 00:00 0/0 01:00 0/0", lines.get(2));
+		assertTrue(lines.get(lines.size() - 1).startsWith("Next lock: "));
 	}
 }

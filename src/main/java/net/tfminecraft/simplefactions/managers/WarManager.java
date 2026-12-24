@@ -1,5 +1,8 @@
 package net.tfminecraft.simplefactions.managers;
 
+import net.tfminecraft.tlibs.feedback.Message;
+import net.tfminecraft.simplefactions.messages.Texts;
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.war.wounds.WarWounds;
 import net.tfminecraft.simplefactions.identity.Members;
 
@@ -55,11 +58,12 @@ import net.tfminecraft.simplefactions.war.history.WarHistoryEvents;
 public class WarManager {
 	private WarManager() {}
 	private static List<War> wars = new ArrayList<>();
-	private static String lastDeclareError;
+	private static final Reply PROVINCES_DISABLED = Reply.of("common.provinces-disabled");
+	private static Reply lastDeclareError;
 	// The goat-horn enum needs a live registry, so tests can substitute this.
 	static Consumer<Player> declaredHorn = WarManager::playDeclaredHorn;
 	
-	public static String getLastDeclareError() {
+	public static Reply getLastDeclareError() {
 		return lastDeclareError;
 	}
 	
@@ -107,7 +111,7 @@ public class WarManager {
 			String leadershipLawId,
 			String targetSettlementId) {
 		if (!Cache.provincesEnabled) {
-			lastDeclareError = Cache.PROVINCES_DISABLED_MESSAGE;
+			lastDeclareError = PROVINCES_DISABLED;
 			return null;
 		}
 		WarDeclareRequest request = new WarDeclareRequest(
@@ -152,7 +156,7 @@ public class WarManager {
 			war.setTargetSettlementId(targetSettlementId);
 		}
 		if (!populateCampaignIfNeeded(war)) {
-			lastDeclareError = "§cCould not declare war: no campaign route could be generated.";
+			lastDeclareError = Reply.of("war.declare.no-route");
 			return null;
 		}
 		WarValidationResult navy = CampaignNavyGate.validateDeclareAfterPopulate(war);
@@ -176,7 +180,7 @@ public class WarManager {
 			CivilWarSnapshot snapshot) {
 		lastDeclareError = null;
 		if (!Cache.provincesEnabled) {
-			lastDeclareError = Cache.PROVINCES_DISABLED_MESSAGE;
+			lastDeclareError = PROVINCES_DISABLED;
 			return null;
 		}
 		if (attacker == null || defender == null || goal == null) {
@@ -245,7 +249,7 @@ public class WarManager {
 			war.setCivilWarSnapshot(snapshot);
 		}
 		if (!populateCampaignIfNeeded(war)) {
-			lastDeclareError = "§cCould not declare war: no campaign route could be generated.";
+			lastDeclareError = Reply.of("war.declare.no-route");
 			return null;
 		}
 		WarValidationResult navy = CampaignNavyGate.validateDeclareAfterPopulate(war);
@@ -331,7 +335,7 @@ public class WarManager {
 		CallToArmsService.snapshotCallable(w);
 		notifyWarDeclared(BattleSideMembers.collectEligibleMemberNames(w.getAttackers()));
 		notifyWarDeclared(BattleSideMembers.collectEligibleMemberNames(w.getDefenders()));
-		String news = declaredNews(w);
+		Reply news = declaredNews(w);
 		for (String member : BattleSideMembers.collectEligibleMemberNames(w.getAttackers())) {
 			WarNotices.send(member, news);
 		}
@@ -343,24 +347,21 @@ public class WarManager {
 	}
 
 	/** One line for every member of both sides, online now or reading it at their next login. */
-	static String declaredNews(War w) {
-		String line = "§c" + w.getAttackers().getLeader().getName() + " §cdeclared war on "
-				+ w.getDefenders().getLeader().getName() + "§c: " + w.getName() + "§c.";
-		if (w.isBuildupFrozen()) {
-			line += " §7The war is in its buildup until the first battle. Mark the days and times you can fight with §e/war vote "
-					+ w.getId() + "§7.";
-		}
-		return line;
+	static Reply declaredNews(War w) {
+		return Reply.of(w.isBuildupFrozen() ? "war.news.declared-buildup" : "war.news.declared",
+				"attacker", Texts.name(w.getAttackers().getLeader().getName()),
+				"defender", Texts.name(w.getDefenders().getLeader().getName()),
+				"war", Texts.name(w.getName()),
+				"id", w.getId());
 	}
 
-	@SuppressWarnings("deprecation")
 	public static void notifyWarDeclared(Iterable<String> members) {
 		if (members == null) return;
 		for (String member : members) {
 			if (member == null || member.isBlank()) continue;
 			Player p = Members.player(member);
 			if (p != null && p.isOnline()) {
-				p.sendTitle("§cWar Declared!", "§e/war list §7to view", 10, 120, 10);
+				Texts.title(p, Texts.part("war.news.declared-title"), Texts.part("war.news.declared-subtitle"), 10, 120, 10);
 				declaredHorn.accept(p);
 			}
 		}
@@ -467,19 +468,19 @@ public class WarManager {
 	}
 
 	private static void notifyWarEnded(War w, WarEndReason reason) {
-		String message = switch (reason) {
-			case WHITE_PEACE -> "§7The war has ended in white peace.";
-			case ATTACKER_VICTORY -> "§7The war has ended. The attacking side wins.";
-			case DEFENDER_VICTORY -> "§7The war has ended. The defending side wins.";
-			default -> "§7The war has ended.";
-		};
+		Message message = Texts.get(switch (reason) {
+			case WHITE_PEACE -> "war.news.ended-peace";
+			case ATTACKER_VICTORY -> "war.news.ended-attackers";
+			case DEFENDER_VICTORY -> "war.news.ended-defenders";
+			default -> "war.news.ended";
+		});
 		LinkedHashSet<String> members = new LinkedHashSet<>();
 		members.addAll(BattleSideMembers.collectEligibleMemberNames(w.getAttackers()));
 		members.addAll(BattleSideMembers.collectEligibleMemberNames(w.getDefenders()));
 		for (String member : members) {
 			Player p = Members.player(member);
 			if (p != null && p.isOnline()) {
-				p.sendMessage(message);
+				message.send(p);
 			}
 		}
 	}

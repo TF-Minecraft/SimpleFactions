@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import net.tfminecraft.simplefactions.testsupport.Said;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -111,7 +112,7 @@ class CallToArmsEligibilityTest {
 		TruceService.record("dukeC", "dukeB", Instant.now().plus(Duration.ofDays(2)).plusSeconds(60), 9);
 		CallToArmsEligibility.Result result = CallToArmsEligibility.canCall(internalWar, dukeA, dukeC);
 		assertFalse(result.allowed());
-		assertEquals("§cDuchy C §chas a truce with Duchy B §cfor another 2d 0h.", result.message());
+		Said.refusal("Duchy C has a truce with Duchy B for another 2d 0h.", result.message());
 	}
 
 	@Test

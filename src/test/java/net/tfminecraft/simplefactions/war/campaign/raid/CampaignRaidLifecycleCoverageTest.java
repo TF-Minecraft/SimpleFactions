@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import net.tfminecraft.simplefactions.testsupport.Said;
 import java.io.File;
 import java.lang.reflect.Field;
 import java.nio.ByteBuffer;
@@ -190,7 +191,7 @@ public class CampaignRaidLifecycleCoverageTest {
     assertTrue(CampaignRaidWarbandService.getAttackerWarband(raid).isPendingLeader());
     assertFalse(CampaignRaidService.isSideQuotaUsed(rig.war, CampaignSideRole.AGGRESSOR, rig.now()));
     assertTrue(rig.warWrites() > before);
-    verify(rig.alice).sendMessage("§aCampaign raid muster started.");
+    Said.worked(rig.alice, "Campaign raid muster started.");
     verify(rig.navigation.campaignView).campaignView(rig.alice, rig.war, true);
   }
 
@@ -228,9 +229,10 @@ public class CampaignRaidLifecycleCoverageTest {
     if (reason.equals("outsider")) faction = rig.domain.saved("lifecycle_outside", "Visitor");
     rig.raidView.openSourcePage(rig.alice, viewed, faction);
     rig.raidView.openTargetPage(rig.alice, viewed, faction, rig.source.getId());
-    verify(rig.alice, times(2))
-        .sendMessage(
-            reason.equals("missing") || reason.equals("ended")
+    Said.times(
+        2,
+        rig.alice,
+        reason.equals("missing") || reason.equals("ended")
                 ? CampaignRaidMessages.WAR_INACTIVE
                 : CampaignRaidMessages.NOT_PARTICIPANT);
     verify(rig.alice, never()).openInventory(any(Inventory.class));
@@ -332,7 +334,7 @@ public class CampaignRaidLifecycleCoverageTest {
     assertSame(previous, rig.war.getActiveCampaignRaid());
     assertEquals(bands, WarbandManager.get());
     assertEquals(before, rig.warWrites());
-    verify(rig.alice, never()).sendMessage("§aCampaign raid muster started.");
+    Said.times(0, rig.alice, "Campaign raid muster started.");
   }
 
   @Test
@@ -340,10 +342,10 @@ public class CampaignRaidLifecycleCoverageTest {
     rig.raidView.openSourcePage(rig.alice, rig.war, rig.attacker);
     rig.time(BattleWindowService.atScheduleHour(Fixture.DAY, 18));
     click(12);
-    verify(rig.alice)
-        .sendMessage(
-            CampaignRaidMessages.messageForLaunchResult(
-                CampaignRaidResults.LaunchResult.REJECTED_OUTSIDE_WINDOW));
+    Said.told(
+        rig.alice,
+        CampaignRaidMessages.messageForLaunchResult(
+            CampaignRaidResults.LaunchResult.REJECTED_OUTSIDE_WINDOW));
     Inventory unrelated = rig.domain.ui.inventory(null, 9, "Unrelated");
     InventoryClickEvent event = rig.domain.ui.click(rig.alice, 12);
     rig.raidView.click(event, unrelated, rig.alice);
@@ -539,16 +541,16 @@ public class CampaignRaidLifecycleCoverageTest {
     PlayerProvinceEnterEvent entry =
         new PlayerProvinceEnterEvent(rogue, rig.target.getProvince(), null);
     listener.onProvinceEnter(entry);
-    verify(rogue, never()).sendMessage(CampaignRaidMessages.INTRUDER);
+    Said.never(rogue, CampaignRaidMessages.INTRUDER);
     CampaignRaidWarbandService.signupAttacker(rig.war, raid, rig.alice.getUniqueId(), "Alice");
     CampaignRaidLaunchService.startFight(rig.war, raid.getMusterEndsAt());
 
     listener.onProvinceEnter(entry);
     listener.onProvinceEnter(entry);
-    verify(rogue, times(1)).sendMessage(CampaignRaidMessages.INTRUDER);
+    Said.times(1, rogue, CampaignRaidMessages.INTRUDER);
     CampaignRaidIntruderService.clearForRaid(raid);
     listener.onProvinceEnter(entry);
-    verify(rogue, times(2)).sendMessage(CampaignRaidMessages.INTRUDER);
+    Said.times(2, rogue, CampaignRaidMessages.INTRUDER);
     CampaignRaidIntruderService.onProvinceEnter(rogue, rig.source.getProvince());
     CampaignRaidIntruderService.onProvinceEnter(rig.alice, rig.target.getProvince());
     CampaignRaidIntruderService.onProvinceEnter(rig.bob, rig.target.getProvince());
@@ -558,10 +560,10 @@ public class CampaignRaidLifecycleCoverageTest {
     CampaignRaidIntruderService.onProvinceEnter(null, rig.target.getProvince());
     CampaignRaidIntruderService.clearForRaid(null);
     CampaignRaidIntruderService.clearForRaid(new CampaignRaid());
-    verify(rogue, times(2)).sendMessage(CampaignRaidMessages.INTRUDER);
-    verify(rig.alice, never()).sendMessage(CampaignRaidMessages.INTRUDER);
-    verify(rig.bob, never()).sendMessage(CampaignRaidMessages.INTRUDER);
-    verify(visitor, never()).sendMessage(CampaignRaidMessages.INTRUDER);
+    Said.times(2, rogue, CampaignRaidMessages.INTRUDER);
+    Said.never(rig.alice, CampaignRaidMessages.INTRUDER);
+    Said.never(rig.bob, CampaignRaidMessages.INTRUDER);
+    Said.never(visitor, CampaignRaidMessages.INTRUDER);
   }
 
   @Test
@@ -631,8 +633,8 @@ public class CampaignRaidLifecycleCoverageTest {
     callbacks.getFirst().run();
     assertEquals(Set.of(30), raid.getMusterRemindersSent());
     assertEquals(writes + 1, rig.warWrites());
-    verify(rig.alice).sendMessage(contains("starts in"));
-    verify(rig.bob, never()).sendMessage(contains("starts in"));
+    Said.part(rig.alice, "starts in");
+    Said.parts(0, rig.bob, "starts in");
     CampaignRaidMusterReminderService.processReminders(rig.war, rig.now());
     assertEquals(writes + 1, rig.warWrites());
 
@@ -990,12 +992,12 @@ public class CampaignRaidLifecycleCoverageTest {
     assertTrue(time.isVisible());
     assertTrue(time.getProgress() > 0.49 && time.getProgress() <= 0.51);
     assertEquals(1.0, raiders.getProgress());
-    assertEquals("Raiders remaining: 1", raiders.getTitle());
+    assertEquals("Raiders remaining: 1", Said.plain(raiders.getTitle()));
 
     RaidAttackerEliminationService.markOut(battle, rig.alice.getUniqueId());
     CampaignRaidBossBarService.tickCampaignRaid(battle);
     assertEquals(0.0, raiders.getProgress());
-    assertEquals("Raiders remaining: 0", raiders.getTitle());
+    assertEquals("Raiders remaining: 0", Said.plain(raiders.getTitle()));
     CampaignRaidWarbandService.getAttackerWarband(raid).removeMember(rig.alice.getUniqueId());
     CampaignRaidBossBarService.tickCampaignRaid(battle);
     assertEquals(List.of(rig.bob), time.getPlayers());
@@ -1004,7 +1006,7 @@ public class CampaignRaidLifecycleCoverageTest {
     rig.time(raid.getFightEndsAt().plusSeconds(2));
     CampaignRaidBossBarService.update(battle, raid);
     assertEquals(0.0, time.getProgress());
-    assertEquals(battle.getId() + " - 0s", time.getTitle());
+    assertEquals(battle.getId() + " - 0s", Said.plain(time.getTitle()));
 
     CampaignRaidBossBarService.clear(battle);
     assertTrue(time.getPlayers().isEmpty());
@@ -1222,11 +1224,12 @@ public class CampaignRaidLifecycleCoverageTest {
     long writes = rig.warWrites();
     Set<Integer> reminders = Set.copyOf(raid.getMusterRemindersSent());
     clearInvocations(rig.alice, rig.bob);
+    Said.clear();
     reminder.run();
     assertEquals(writes, rig.warWrites());
     assertEquals(reminders, raid.getMusterRemindersSent());
-    verify(rig.alice, never()).sendMessage(contains("starts in"));
-    verify(rig.bob, never()).sendMessage(contains("starts in"));
+    Said.parts(0, rig.alice, "starts in");
+    Said.parts(0, rig.bob, "starts in");
   }
 
   @Test
@@ -1243,7 +1246,7 @@ public class CampaignRaidLifecycleCoverageTest {
     rig.domain.ui.tasks.clear();
     CampaignRaidMusterScheduler.onMusterStarted(rig.war, raid.getMusterEndsAt().minusSeconds(20));
     assertEquals(1, rig.domain.ui.tasks.size(), "Only the muster timer remains due");
-    verify(rig.alice, times(1)).sendMessage(contains("starts in"));
+    Said.parts(1, rig.alice, "starts in");
   }
 
   @Test
@@ -1534,9 +1537,8 @@ public class CampaignRaidLifecycleCoverageTest {
           assertTrue(RaidAttackerEliminationService.isAttackerSideEliminated(battle));
           assertEquals(
               "attacker", CampaignRaidWarbandService.getDefenderWarband(raid).getCampaignSideId());
-          verify(rig.alice)
-              .sendTitle(
-                  eq("§cRAID INCOMING"), contains(rig.source.getName()), eq(10), eq(120), eq(10));
+          Said.title(
+              rig.alice, "RAID INCOMING", "Defend " + rig.source.getName(), 10, 120, 10);
         });
   }
 

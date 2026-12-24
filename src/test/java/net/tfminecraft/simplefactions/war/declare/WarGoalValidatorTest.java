@@ -7,6 +7,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
+import net.tfminecraft.simplefactions.testsupport.Said;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -169,7 +170,7 @@ class WarGoalValidatorTest {
 
 			WarValidationResult result = validator.validate(request);
 			assertFalse(result.isValid());
-			assertEquals("§cYou must hold a province in this title, or border it by land or sea.", result.getMessage());
+			Said.refusal("You must hold a province in this title, or border it by land or sea.", result.getMessage());
 		}
 	}
 
@@ -197,7 +198,7 @@ class WarGoalValidatorTest {
 
 			WarValidationResult result = validator.validate(request);
 			assertFalse(result.isValid());
-			assertEquals("§cThis title is held by Bystander§c, outside the realm you are declaring on.",
+			Said.refusal("This title is held by Bystander, outside the realm you are declaring on.",
 					result.getMessage());
 		}
 	}
@@ -222,7 +223,7 @@ class WarGoalValidatorTest {
 
 			WarValidationResult result = validator.validate(request);
 			assertFalse(result.isValid());
-			assertEquals("§cYou must hold a province in this unowned title, or border it by land or sea.", result.getMessage());
+			Said.refusal("You must hold a province in this unowned title, or border it by land or sea.", result.getMessage());
 		}
 	}
 
@@ -248,7 +249,7 @@ class WarGoalValidatorTest {
 
 			WarValidationResult result = validator.validate(request);
 			assertFalse(result.isValid());
-			assertEquals("§cNothing in this title can be taken: it is all settlements or the road to them.",
+			Said.refusal("Nothing in this title can be taken: it is all settlements or the road to them.",
 					result.getMessage());
 		}
 	}
@@ -302,7 +303,7 @@ class WarGoalValidatorTest {
 
 				WarValidationResult result = validator.validate(request);
 				assertFalse(result.isValid());
-				assertEquals("§cYou do not have enough prestige for the incoming provinces.", result.getMessage());
+				Said.refusal("You do not have enough prestige for the incoming provinces.", result.getMessage());
 			}
 		} finally {
 			Cache.provinceCost = savedCost;
@@ -328,7 +329,7 @@ class WarGoalValidatorTest {
 
 			WarValidationResult result = validator.validate(request);
 			assertFalse(result.isValid());
-			assertEquals("§cYou cannot de jure annex a title above your rank.", result.getMessage());
+			Said.refusal("You cannot de jure annex a title above your rank.", result.getMessage());
 		}
 	}
 
@@ -341,7 +342,7 @@ class WarGoalValidatorTest {
 
 		WarValidationResult result = validator.validate(WarDeclareRequest.of(attacker, defender, WarGoalType.SUBJUGATE));
 		assertFalse(result.isValid());
-		assertEquals("§cYou cannot declare war on a faction in the same realm.", result.getMessage());
+		Said.refusal("You cannot declare war on a faction in the same realm.", result.getMessage());
 	}
 
 	@Test
@@ -353,7 +354,7 @@ class WarGoalValidatorTest {
 
 		WarValidationResult result = validator.validate(WarDeclareRequest.of(attacker, defender, WarGoalType.SUBJUGATE));
 		assertFalse(result.isValid());
-		assertEquals("§cYou cannot declare war on an ally.", result.getMessage());
+		Said.refusal("You cannot declare war on an ally.", result.getMessage());
 	}
 
 	@Test
@@ -366,7 +367,7 @@ class WarGoalValidatorTest {
 		WarValidationResult result = validator.validate(new WarDeclareRequest(
 				attacker, defender, WarGoalType.DE_JURE_ANNEX, "county_x", null));
 		assertFalse(result.isValid());
-		assertEquals("§cYou cannot declare war on your tributary.", result.getMessage());
+		Said.refusal("You cannot declare war on your tributary.", result.getMessage());
 	}
 
 	@Test
@@ -399,7 +400,7 @@ class WarGoalValidatorTest {
 
 		WarValidationResult result = validator.validate(WarDeclareRequest.of(attacker, defender, WarGoalType.WAR));
 		assertFalse(result.isValid());
-		assertEquals("§cYou cannot declare war while a non-aggression pact is in effect.", result.getMessage());
+		Said.refusal("You cannot declare war while a non-aggression pact is in effect.", result.getMessage());
 	}
 
 	@Test
@@ -413,8 +414,8 @@ class WarGoalValidatorTest {
 
 		WarValidationResult result = validator.validate(WarDeclareRequest.of(attacker, defender, WarGoalType.WAR));
 		assertFalse(result.isValid());
-		assertTrue(result.getMessage().matches("§cYou cannot declare war while a non-aggression pact is in effect\\. It ends in 3d [01]h\\."),
-				result.getMessage());
+		assertTrue(Said.text(result.getMessage()).matches("You cannot declare war while a non-aggression pact is in effect\\. It ends in 3d [01]h\\."),
+				Said.text(result.getMessage()));
 	}
 
 	@Test
@@ -428,7 +429,7 @@ class WarGoalValidatorTest {
 		addPickableVassalType("subject");
 		WarValidationResult result = validator.validate(subjugateRequest(attacker, defender, "subject"));
 		assertFalse(result.isValid());
-		assertEquals("§cYou cannot declare war while a non-aggression pact is in effect.", result.getMessage());
+		Said.refusal("You cannot declare war while a non-aggression pact is in effect.", result.getMessage());
 	}
 
 	@Test
@@ -454,7 +455,7 @@ class WarGoalValidatorTest {
 			}
 			WarValidationResult result = validator.validate(WarDeclareRequest.of(attacker, defender, goal));
 			assertFalse(result.isValid(), goal.name());
-			assertEquals("§cThis war goal cannot be declared yet.", result.getMessage());
+			Said.refusal("This war goal cannot be declared yet.", result.getMessage());
 		}
 	}
 
@@ -477,7 +478,7 @@ class WarGoalValidatorTest {
 
 		WarValidationResult result = validator.validate(WarDeclareRequest.of(attacker, defender, WarGoalType.WAR));
 		assertFalse(result.isValid());
-		assertEquals("§cYou have a truce with Riverland §cfor another 3h 13m.", result.getMessage());
+		Said.refusal("You have a truce with Riverland for another 3h 13m.", result.getMessage());
 
 		TruceService.clear("attacker", "defender");
 		assertTrue(validator.validate(WarDeclareRequest.of(attacker, defender, WarGoalType.WAR)).isValid());
@@ -500,12 +501,12 @@ class WarGoalValidatorTest {
 
 		TruceService.record("northvassal", "south", until, 1);
 		WarValidationResult result = validator.validate(WarDeclareRequest.of(north, south, WarGoalType.WAR));
-		assertEquals("§cNorth March §chas a truce with South §cfor another 2d 0h.", result.getMessage());
+		Said.refusal("North March has a truce with South for another 2d 0h.", result.getMessage());
 
 		TruceService.clear("northvassal", "south");
 		TruceService.record("north", "southvassal", until, 1);
 		result = validator.validate(WarDeclareRequest.of(north, south, WarGoalType.WAR));
-		assertEquals("§cNorth §chas a truce with South March §cfor another 2d 0h.", result.getMessage());
+		Said.refusal("North has a truce with South March for another 2d 0h.", result.getMessage());
 
 		TruceService.clear("north", "southvassal");
 		assertTrue(validator.validate(WarDeclareRequest.of(north, south, WarGoalType.WAR)).isValid());
@@ -555,7 +556,7 @@ class WarGoalValidatorTest {
 		TruceService.record("defender", "attacker", Instant.now().plus(Duration.ofDays(1)), 1);
 
 		WarValidationResult result = validator.validate(WarDeclareRequest.of(attacker, defender, WarGoalType.WAR));
-		assertEquals("§cYou cannot declare war on a faction in the same realm.", result.getMessage());
+		Said.refusal("You cannot declare war on a faction in the same realm.", result.getMessage());
 	}
 
 	@Test
@@ -567,7 +568,7 @@ class WarGoalValidatorTest {
 
 		WarValidationResult result = validator.validate(WarDeclareRequest.of(attacker, defender, WarGoalType.WAR));
 		assertFalse(result.isValid());
-		assertEquals("§cYou cannot declare war on a faction in the same realm.", result.getMessage());
+		Said.refusal("You cannot declare war on a faction in the same realm.", result.getMessage());
 	}
 
 	@Test
@@ -594,7 +595,7 @@ class WarGoalValidatorTest {
 
 		WarValidationResult result = validator.validate(WarDeclareRequest.of(duke, king, WarGoalType.WAR));
 		assertFalse(result.isValid());
-		assertEquals("§cYou cannot declare war on a faction in the same realm.", result.getMessage());
+		Said.refusal("You cannot declare war on a faction in the same realm.", result.getMessage());
 	}
 
 	@Test
@@ -611,7 +612,7 @@ class WarGoalValidatorTest {
 
 		WarValidationResult result = validator.validate(WarDeclareRequest.of(dukeA, dukeB, WarGoalType.USURP));
 		assertFalse(result.isValid());
-		assertEquals("§cUsurp can only target your direct overlord.", result.getMessage());
+		Said.refusal("Usurp can only target your direct overlord.", result.getMessage());
 	}
 
 	@Test
@@ -649,7 +650,7 @@ class WarGoalValidatorTest {
 
 		WarValidationResult result = validator.validate(WarDeclareRequest.of(attacker, defender, WarGoalType.TRIBUTARY));
 		assertFalse(result.isValid());
-		assertEquals("§cYou cannot declare war on your tributary.", result.getMessage());
+		Said.refusal("You cannot declare war on your tributary.", result.getMessage());
 	}
 
 	@Test
@@ -662,7 +663,7 @@ class WarGoalValidatorTest {
 
 		WarValidationResult result = validator.validate(WarDeclareRequest.of(attacker, defender, WarGoalType.TRIBUTARY));
 		assertFalse(result.isValid());
-		assertEquals("§cYou cannot declare war on a faction in the same realm.", result.getMessage());
+		Said.refusal("You cannot declare war on a faction in the same realm.", result.getMessage());
 	}
 
 	@Test
@@ -675,7 +676,7 @@ class WarGoalValidatorTest {
 		WarValidationResult result = validator.validate(
 				WarDeclareRequest.of(attacker, defender, WarGoalType.TRIBUTARY));
 		assertFalse(result.isValid());
-		assertEquals("§cYou can only make independent factions tributary.", result.getMessage());
+		Said.refusal("You can only make independent factions tributary.", result.getMessage());
 	}
 
 	@Test
@@ -686,7 +687,7 @@ class WarGoalValidatorTest {
 
 		WarValidationResult result = validator.validate(WarDeclareRequest.of(attacker, defender, WarGoalType.TRIBUTARY));
 		assertFalse(result.isValid());
-		assertEquals("§cTributary diplomacy is not configured.", result.getMessage());
+		Said.refusal("Tributary diplomacy is not configured.", result.getMessage());
 	}
 
 	@Test
@@ -707,7 +708,7 @@ class WarGoalValidatorTest {
 
 		WarValidationResult result = validator.validate(WarDeclareRequest.of(attacker, defender, WarGoalType.SUBJUGATE));
 		assertFalse(result.isValid());
-		assertEquals("§cSpecify a subject type.", result.getMessage());
+		Said.refusal("Specify a subject type.", result.getMessage());
 	}
 
 	@Test
@@ -719,7 +720,7 @@ class WarGoalValidatorTest {
 
 		WarValidationResult result = validator.validate(subjugateRequest(attacker, defender, "integrated_subject"));
 		assertFalse(result.isValid());
-		assertEquals("§cThat subject type cannot be chosen for war.", result.getMessage());
+		Said.refusal("That subject type cannot be chosen for war.", result.getMessage());
 	}
 
 	@Test
@@ -735,7 +736,7 @@ class WarGoalValidatorTest {
 
 		WarValidationResult result = validator.validate(subjugateRequest(attacker, defender, "ally"));
 		assertFalse(result.isValid());
-		assertEquals("§cThat subject type cannot be chosen for war.", result.getMessage());
+		Said.refusal("That subject type cannot be chosen for war.", result.getMessage());
 	}
 
 	@Test
@@ -747,7 +748,7 @@ class WarGoalValidatorTest {
 
 		WarValidationResult result = validator.validate(subjugateRequest(attacker, defender, "subject"));
 		assertFalse(result.isValid());
-		assertEquals("§cThat faction is already a subject of someone else.", result.getMessage());
+		Said.refusal("That faction is already a subject of someone else.", result.getMessage());
 	}
 
 	@Test
@@ -766,7 +767,7 @@ class WarGoalValidatorTest {
 
 		WarValidationResult result = validator.validate(subjugateRequest(attacker, defender, "march"));
 		assertFalse(result.isValid());
-		assertEquals("§cYou have reached the limit for this relation type.", result.getMessage());
+		Said.refusal("You have reached the limit for this relation type.", result.getMessage());
 	}
 
 	@Test
@@ -778,7 +779,7 @@ class WarGoalValidatorTest {
 
 		WarValidationResult result = validator.validate(WarDeclareRequest.of(attacker, defender, WarGoalType.SUBJUGATE));
 		assertFalse(result.isValid());
-		assertEquals("§cYou cannot declare war on a faction in the same realm.", result.getMessage());
+		Said.refusal("You cannot declare war on a faction in the same realm.", result.getMessage());
 	}
 
 	@Test
@@ -791,7 +792,7 @@ class WarGoalValidatorTest {
 		addPickableVassalType("subject");
 		WarValidationResult result = validator.validate(subjugateRequest(attacker, defender, "subject"));
 		assertFalse(result.isValid());
-		assertEquals("§cYour faction cannot have vassals!", result.getMessage());
+		Said.refusal("Your faction cannot have vassals!", result.getMessage());
 	}
 
 	@Test
@@ -808,7 +809,7 @@ class WarGoalValidatorTest {
 
 		WarValidationResult result = validator.validate(request);
 		assertFalse(result.isValid());
-		assertEquals("§cYour faction cannot have vassals!", result.getMessage());
+		Said.refusal("Your faction cannot have vassals!", result.getMessage());
 	}
 
 	@Test
@@ -823,7 +824,7 @@ class WarGoalValidatorTest {
 
 		WarValidationResult result = validator.validate(request);
 		assertFalse(result.isValid());
-		assertTrue(result.getMessage().contains("not a subject of the defender"));
+		assertTrue(Said.text(result.getMessage()).contains("not a subject of the defender"));
 	}
 
 	@Test
@@ -883,7 +884,7 @@ class WarGoalValidatorTest {
 
 		WarValidationResult result = validator.validate(request);
 		assertFalse(result.isValid());
-		assertEquals("§cYou have reached the limit for this relation type.", result.getMessage());
+		Said.refusal("You have reached the limit for this relation type.", result.getMessage());
 	}
 
 	@Test
@@ -894,7 +895,7 @@ class WarGoalValidatorTest {
 		FactionManager.factions.add(defender);
 
 		when(attacker.canHaveVassals()).thenReturn(false);
-		assertEquals("§cYour laws do not allow vassals, so you cannot usurp.",
+		Said.refusal("Your laws do not allow vassals, so you cannot usurp.",
 				validator.validate(WarDeclareRequest.of(attacker, defender, WarGoalType.USURP)).getMessage());
 		when(attacker.canHaveVassals()).thenReturn(true);
 		assertTrue(validator.validate(WarDeclareRequest.of(attacker, defender, WarGoalType.USURP)).isValid());
@@ -923,7 +924,7 @@ class WarGoalValidatorTest {
 
 		WarValidationResult result = validator.validate(WarDeclareRequest.of(attacker, defender, WarGoalType.USURP));
 		assertFalse(result.isValid());
-		assertEquals("§cYou cannot declare war on a faction in the same realm.", result.getMessage());
+		Said.refusal("You cannot declare war on a faction in the same realm.", result.getMessage());
 	}
 
 	@Test
@@ -935,7 +936,7 @@ class WarGoalValidatorTest {
 
 		WarValidationResult result = validator.validate(WarDeclareRequest.of(attacker, defender, WarGoalType.USURP));
 		assertFalse(result.isValid());
-		assertEquals("§cYou cannot usurp a faction of lower rank.", result.getMessage());
+		Said.refusal("You cannot usurp a faction of lower rank.", result.getMessage());
 	}
 
 	@Test
@@ -947,7 +948,7 @@ class WarGoalValidatorTest {
 
 		WarValidationResult result = validator.validate(WarDeclareRequest.of(attacker, defender, WarGoalType.USURP));
 		assertFalse(result.isValid());
-		assertEquals("§cThat faction has no title to usurp.", result.getMessage());
+		Said.refusal("That faction has no title to usurp.", result.getMessage());
 	}
 
 	@Test
@@ -979,7 +980,7 @@ class WarGoalValidatorTest {
 
 		WarValidationResult result = validator.validate(changeGovRequest(attacker, defender, "autocracy", "fixed"));
 		assertFalse(result.isValid());
-		assertEquals("§cThey already have that government.", result.getMessage());
+		Said.refusal("They already have that government.", result.getMessage());
 	}
 
 	@Test
@@ -993,7 +994,7 @@ class WarGoalValidatorTest {
 
 		WarValidationResult result = validator.validate(changeGovRequest(attacker, defender, "democracy", null));
 		assertFalse(result.isValid());
-		assertEquals("§cChange Government is not configured.", result.getMessage());
+		Said.refusal("Change Government is not configured.", result.getMessage());
 	}
 
 	@Test
@@ -1005,7 +1006,7 @@ class WarGoalValidatorTest {
 
 		WarValidationResult result = validator.validate(changeGovRequest(attacker, defender, "democracy", "not_a_law"));
 		assertFalse(result.isValid());
-		assertEquals("§cThat leadership law is not available.", result.getMessage());
+		Said.refusal("That leadership law is not available.", result.getMessage());
 	}
 
 	@Test
@@ -1037,7 +1038,7 @@ class WarGoalValidatorTest {
 			WarValidationResult result =
 					validator.validate(WarDeclareRequest.of(attacker, defender, WarGoalType.OPEN_MARKET));
 			assertFalse(result.isValid());
-			assertEquals("§cThey already have an open market.", result.getMessage());
+			Said.refusal("They already have an open market.", result.getMessage());
 		} finally {
 			clearOpenMarketCache();
 		}
@@ -1056,7 +1057,7 @@ class WarGoalValidatorTest {
 			WarValidationResult result =
 					validator.validate(WarDeclareRequest.of(attacker, defender, WarGoalType.OPEN_MARKET));
 			assertFalse(result.isValid());
-			assertEquals("§cYou cannot force open markets with your current trade law.", result.getMessage());
+			Said.refusal("You cannot force open markets with your current trade law.", result.getMessage());
 		} finally {
 			clearOpenMarketCache();
 		}
@@ -1075,7 +1076,7 @@ class WarGoalValidatorTest {
 			WarValidationResult result =
 					validator.validate(WarDeclareRequest.of(attacker, defender, WarGoalType.OPEN_MARKET));
 			assertFalse(result.isValid());
-			assertEquals("§cOpen Market is not configured.", result.getMessage());
+			Said.refusal("Open Market is not configured.", result.getMessage());
 		} finally {
 			clearOpenMarketCache();
 		}
@@ -1089,7 +1090,7 @@ class WarGoalValidatorTest {
 
 		WarValidationResult result = validator.validate(pillageRequest(attacker, defender, null));
 		assertFalse(result.isValid());
-		assertEquals("§cSpecify a settlement to pillage.", result.getMessage());
+		Said.refusal("Specify a settlement to pillage.", result.getMessage());
 	}
 
 	@Test
@@ -1100,7 +1101,7 @@ class WarGoalValidatorTest {
 
 		WarValidationResult result = validator.validate(pillageRequest(attacker, defender, "missing"));
 		assertFalse(result.isValid());
-		assertEquals("§cThat settlement does not exist or its id is ambiguous in their realm.", result.getMessage());
+		Said.refusal("That settlement does not exist or its id is ambiguous in their realm.", result.getMessage());
 	}
 
 	@Test
@@ -1139,7 +1140,7 @@ class WarGoalValidatorTest {
 
 			WarValidationResult result = validator.validate(pillageRequest(attacker, defender, "town"));
 			assertFalse(result.isValid());
-			assertEquals("§cThat settlement is out of pillage range.", result.getMessage());
+			Said.refusal("That settlement is out of pillage range.", result.getMessage());
 		} finally {
 			Cache.pillageRangeProvinces = 3;
 		}

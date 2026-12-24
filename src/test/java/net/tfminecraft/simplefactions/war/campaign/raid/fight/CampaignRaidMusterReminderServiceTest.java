@@ -2,6 +2,7 @@ package net.tfminecraft.simplefactions.war.campaign.raid.fight;
 
 
 
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.war.campaign.raid.CampaignRaid;
 import net.tfminecraft.simplefactions.war.campaign.raid.CampaignRaidState;
 import net.tfminecraft.simplefactions.war.campaign.raid.fight.CampaignRaidMusterReminderService;
@@ -68,7 +69,7 @@ class CampaignRaidMusterReminderServiceTest {
 
 			CampaignRaidMusterReminderService.processReminders(war, now);
 
-			verify(player).sendMessage(org.mockito.ArgumentMatchers.contains("starts in"));
+			Said.part(player, "starts in");
 			assertEquals(1, raid.getMusterRemindersSent().size());
 			assertTrue(raid.getMusterRemindersSent().contains(10));
 		}
@@ -90,7 +91,7 @@ class CampaignRaidMusterReminderServiceTest {
 
 			CampaignRaidMusterReminderService.processReminders(war, now);
 
-			verify(player).sendMessage(org.mockito.ArgumentMatchers.contains("starts in"));
+			Said.part(player, "starts in");
 			assertTrue(raid.getMusterRemindersSent().contains(45));
 			warManager.verify(() -> WarManager.persist(war));
 		}

@@ -13,6 +13,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import net.tfminecraft.simplefactions.testsupport.Said;
 import java.lang.reflect.Field;
 import java.time.Duration;
 import java.util.ArrayList;
@@ -358,7 +359,7 @@ class CoalitionViewTest extends CoalitionTestBase {
 		assertNull(war.getCallsToArms().get("holy"));
 		warView.click(fixture.ui.click(rex, 9), menu, rex);
 		assertNotNull(war.getCallsToArms().get("holy"));
-		verify(hana).sendMessage("§cAccepting will let the Grand League §ccoalition, which targets you, join this war.");
+		Said.told(hana, "Accepting will let the Grand League coalition, which targets you, join this war.");
 	}
 
 	@Test

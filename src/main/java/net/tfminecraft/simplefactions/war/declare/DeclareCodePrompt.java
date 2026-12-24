@@ -13,6 +13,7 @@ import org.bukkit.event.player.AsyncPlayerChatEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.scheduler.BukkitRunnable;
 
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.Cache;
 import net.tfminecraft.simplefactions.managers.FactionManager;
 import net.tfminecraft.simplefactions.objects.Faction;
@@ -52,13 +53,13 @@ public class DeclareCodePrompt implements Listener {
 		Pending state = new Pending(request);
 		pending.put(player, state);
 		WarDeclareCodeService.clearSession(player);
-		player.sendMessage("§eEnter your war declaration code in chat:");
-		player.sendMessage("§7Staff mint one in Discord. Type §fcancel §7to back out.");
+		Texts.send(player, "war.code.ask");
+		Texts.send(player, "war.code.ask-help");
 		new BukkitRunnable() {
 			@Override
 			public void run() {
 				if (!state.submitted.get() && pending.remove(player, state) && player.isOnline()) {
-					player.sendMessage("§cWar declaration timed out");
+					Texts.send(player, "war.code.timed-out");
 				}
 			}
 		}.runTaskLater(SimpleFactions.getInstance(), PROMPT_TIMEOUT_TICKS);
@@ -78,18 +79,18 @@ public class DeclareCodePrompt implements Listener {
 		String code = event.getMessage().trim();
 		if (code.isBlank()) {
 			if (pending.remove(player, state)) {
-				player.sendMessage("§cA war code is required to declare here");
+				Texts.send(player, "war.code.required");
 			}
 			return;
 		}
 		if (code.equalsIgnoreCase("cancel")) {
 			if (pending.remove(player, state)) {
-				player.sendMessage("§7War declaration cancelled");
+				Texts.send(player, "war.code.cancelled");
 			}
 			return;
 		}
 
-		player.sendMessage("§7Checking your code...");
+		Texts.send(player, "war.code.checking");
 		check(player, state, code);
 	}
 
@@ -108,7 +109,7 @@ public class DeclareCodePrompt implements Listener {
 					return;
 				}
 				if (player.isOnline()) {
-					player.sendMessage("§cThe war code service did not answer in time.");
+					Texts.send(player, "war.code.no-answer");
 				}
 			}
 		}.runTaskLater(plugin, 20L * Math.max(1, Cache.warDeclareCodeTimeoutSeconds));
@@ -134,7 +135,7 @@ public class DeclareCodePrompt implements Listener {
 			return;
 		}
 		if (!result.ok) {
-			player.sendMessage(result.error);
+			result.error.send(player);
 			player.playSound(player, Sound.ENTITY_VILLAGER_NO, 1f, 1f);
 			return;
 		}
@@ -142,13 +143,13 @@ public class DeclareCodePrompt implements Listener {
 		Faction attacker = FactionManager.getByString(state.attackerId);
 		Faction defender = FactionManager.getByString(state.defenderId);
 		if (attacker == null || defender == null) {
-			player.sendMessage("§cThat faction no longer exists.");
+			Texts.send(player, "war.code.faction-gone");
 			return;
 		}
 
 		WarDeclareCodeService.openSession(player, new WarDeclareCodeService.Session(
 				code, state.attackerId, state.defenderId));
-		player.sendMessage("§aCode accepted. Confirm to declare the war.");
+		Texts.send(player, "war.code.accepted");
 		player.playSound(player, Sound.BLOCK_NOTE_BLOCK_BIT, 1f, 1f);
 		FactionManager.getInv().confirmWarDeclareView(player, state.request);
 	}

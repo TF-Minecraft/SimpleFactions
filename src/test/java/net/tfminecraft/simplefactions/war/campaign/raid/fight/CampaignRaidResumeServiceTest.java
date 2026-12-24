@@ -156,11 +156,11 @@ class CampaignRaidResumeServiceTest {
 		Player attackerPlayer = mock(Player.class);
 		when(attackerPlayer.isOnline()).thenReturn(true);
 		bukkit.when(() -> Bukkit.createBossBar(
-				eq("Def Port Raid"),
+				anyString(),
 				eq(BarColor.BLUE),
 				eq(BarStyle.SOLID))).thenReturn(timeBar);
 		bukkit.when(() -> Bukkit.createBossBar(
-				contains("Raiders remaining"),
+				anyString(),
 				eq(BarColor.RED),
 				eq(BarStyle.SOLID))).thenReturn(raidersBar);
 		bukkit.when(() -> Bukkit.getPlayer(ATTACKER)).thenReturn(attackerPlayer);
@@ -169,7 +169,7 @@ class CampaignRaidResumeServiceTest {
 
 		assertTrue(battle.isCampaignRaid());
 		verify(timeBar).setTitle(contains("Def Port Raid"));
-		verify(raidersBar).setTitle(eq("Raiders remaining: 1"));
+		verify(raidersBar).setTitle("§7Raiders remaining: §f1");
 	}
 
 	@Test

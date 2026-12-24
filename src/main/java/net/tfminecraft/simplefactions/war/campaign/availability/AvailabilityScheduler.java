@@ -11,6 +11,8 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.UUID;
 
+import net.tfminecraft.simplefactions.messages.Texts;
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.Cache;
 import net.tfminecraft.simplefactions.mercenary.contract.MercenaryEngagements;
 import net.tfminecraft.simplefactions.war.battle.engine.core.Battle;
@@ -191,8 +193,9 @@ public final class AvailabilityScheduler {
 		Instant timeLock = AvailabilityCalendar.timeLockAt(date);
 		WarHistoryEvents.battleDayLocked(war, date, timeLock, forced);
 		boolean timeOpen = timeLock.isAfter(now);
-		tellEveryone(war, "§6⚔ " + AvailabilityCalendar.label(date) + " §eis a battle day in " + war.getName() + "§e."
-				+ (timeOpen ? " Its start time is decided " + CampaignUiTimeFormatter.formatDateTime(timeLock) + "§e." : ""));
+		tellEveryone(war, Reply.of(timeOpen ? "war.days.locked-time-open" : "war.days.locked",
+				"date", Texts.name(AvailabilityCalendar.label(date)), "war", Texts.name(war.getName()),
+				"time", Texts.name(CampaignUiTimeFormatter.formatDateTime(timeLock))));
 		if (timeOpen) {
 			BattleVoteReminders.battleDayLocked(war, date, now);
 		}
@@ -219,19 +222,18 @@ public final class AvailabilityScheduler {
 				// Too late for any start time: no battle that day, and the streak goes on as it was.
 				availability.removeBattleDay(day.date());
 				availability.setNoBattleReason(day.date(), NoBattleReason.TOO_LATE);
-				tellEveryone(war, "§6⚔ §eNo battle of " + war.getName() + " §eon " + AvailabilityCalendar.label(day.date())
-						+ "§e: its start time could not be decided in time.");
+				tellEveryone(war, Reply.of("war.days.too-late", "war", Texts.name(war.getName()),
+						"date", Texts.name(AvailabilityCalendar.label(day.date()))));
 				changed = true;
 				continue;
 			}
 			boolean resolve = day.forced() && AvailabilityTally.oneSideAbsent(counts);
 			int hour = day.forced() ? AvailabilityTally.pickForcedHour(ahead) : AvailabilityTally.pickHour(ahead);
 			availability.putBattleDay(day.withHour(hour, resolve));
-			tellEveryone(war, resolve
-					? "§6⚔ §eOne side of " + war.getName() + " §emarked no time on " + AvailabilityCalendar.label(day.date())
-							+ "§e, so that battle is autoresolved."
-					: "§6⚔ §eThe battle of " + war.getName() + " §eon " + AvailabilityCalendar.label(day.date())
-							+ " §estarts at " + CampaignUiTimeFormatter.formatUtcHour(day.date(), hour) + "§e.");
+			tellEveryone(war, Reply.of(resolve ? "war.days.autoresolved" : "war.days.time-set",
+					"war", Texts.name(war.getName()),
+					"date", Texts.name(AvailabilityCalendar.label(day.date())),
+					"time", Texts.name(CampaignUiTimeFormatter.formatUtcHour(day.date(), hour))));
 			changed = true;
 		}
 		return changed;
@@ -314,15 +316,15 @@ public final class AvailabilityScheduler {
 	}
 
 	/** Staff: makes a date a battle day now. Null when done, otherwise why not. */
-	public static String lockDay(War war, LocalDate date, Instant now) {
+	public static Reply lockDay(War war, LocalDate date, Instant now) {
 		if (date.isBefore(BattleWindowService.scheduleDate(now))) {
-			return "That day is in the past.";
+			return Reply.of("war.admin.schedule.day-past");
 		}
 		if (war.getAvailability().battleDay(date) != null) {
-			return "That day is already a battle day.";
+			return Reply.of("war.admin.schedule.day-already");
 		}
 		if (!now.isBefore(AvailabilityCalendar.windowClosesAt(date))) {
-			return "That day's battle window has closed.";
+			return Reply.of("war.admin.schedule.day-closed");
 		}
 		lock(war, date, false, now);
 		sync(war);
@@ -331,12 +333,12 @@ public final class AvailabilityScheduler {
 	}
 
 	/** Staff: takes a battle day back. A day already decided stays "no battle"; a later one is decided at its day lock. */
-	public static String unlockDay(War war, LocalDate date) {
+	public static Reply unlockDay(War war, LocalDate date) {
 		if (war.getAvailability().battleDay(date) == null) {
-			return "That day is not a battle day.";
+			return Reply.of("war.admin.schedule.day-not-battle");
 		}
 		if (date.equals(war.getBattleDay())) {
-			String busy = busy(war);
+			Reply busy = busy(war);
 			if (busy != null) {
 				return busy;
 			}
@@ -352,16 +354,16 @@ public final class AvailabilityScheduler {
 	 * Staff: fixes a battle day's start hour (already normalised). When it is the next battle day, a
 	 * battle already set goes back to waiting and is set again at once when its picks have locked.
 	 */
-	public static String setHour(War war, LocalDate date, int hour, Instant now) {
+	public static Reply setHour(War war, LocalDate date, int hour, Instant now) {
 		LockedBattleDay day = war.getAvailability().battleDay(date);
 		if (day == null) {
-			return "That day is not a battle day.";
+			return Reply.of("war.admin.schedule.day-not-battle");
 		}
 		if (!BattleWindowService.atScheduleHour(date, hour).isAfter(now)) {
-			return "That time has already passed.";
+			return Reply.of("war.admin.schedule.time-passed");
 		}
 		boolean next = date.equals(war.getBattleDay());
-		String busy = next ? busy(war) : null;
+		Reply busy = next ? busy(war) : null;
 		if (busy != null) {
 			return busy;
 		}
@@ -389,13 +391,13 @@ public final class AvailabilityScheduler {
 	}
 
 	/** Why the war's current battle day cannot be changed now; null when it can. */
-	private static String busy(War war) {
+	private static Reply busy(War war) {
 		Battle battle = BattleManager.getByWarId(war.getId());
 		if (battle != null && battle.hasStarted()) {
-			return "That day's battle is being fought.";
+			return Reply.of("war.admin.schedule.day-fighting");
 		}
 		return war.getBattleSchedulePhase() == BattleSchedulePhase.AUTORESOLVE_PENDING
-				? "That day's battle is being autoresolved." : null;
+				? Reply.of("war.admin.schedule.day-autoresolving") : null;
 	}
 
 	/** A battle set on its province goes back to waiting for its day; the prepared battle is kept for reuse. */
@@ -425,32 +427,37 @@ public final class AvailabilityScheduler {
 	}
 
 	/** Staff summary: the battle days, then each visible date with its state and marks per hour. */
-	public static List<String> describe(War war, Instant now) {
+	public static List<Reply> describe(War war, Instant now) {
 		BattleAvailability availability = war.getAvailability();
-		List<String> lines = new ArrayList<>();
-		lines.add("§eAvailability of war " + war.getId() + " §7(need " + AvailabilityTally.need(war, BelligerentRole.ATTACKER)
-				+ " attackers and " + AvailabilityTally.need(war, BelligerentRole.DEFENDER) + " defenders at one time;"
-				+ " " + availability.getNoBattleStreak() + " days in a row without a battle)");
+		List<Reply> lines = new ArrayList<>();
+		lines.add(Reply.of("war.admin.schedule.marks", "id", war.getId(),
+				"attackers", AvailabilityTally.need(war, BelligerentRole.ATTACKER),
+				"defenders", AvailabilityTally.need(war, BelligerentRole.DEFENDER),
+				"streak", availability.getNoBattleStreak()));
 		for (LockedBattleDay day : availability.battleDays()) {
-			lines.add("§6Battle day " + day.date() + "§7: "
-					+ (day.hour() == null ? "time open" : BattleWindowService.formatHourLabel(day.hour()))
-					+ (day.forced() ? ", forced" : "") + (day.autoresolve() ? ", autoresolved" : ""));
+			lines.add(Reply.of("war.admin.schedule.marks-battle-day", "day", day.date(), "details",
+					(day.hour() == null ? Texts.word("war.admin.schedule.marks-time-open")
+							: BattleWindowService.formatHourLabel(day.hour()))
+							+ (day.forced() ? Texts.word("war.admin.schedule.marks-forced") : "")
+							+ (day.autoresolve() ? Texts.word("war.admin.schedule.marks-autoresolved") : "")));
 		}
 		for (LocalDate date : AvailabilityCalendar.visibleDates(war, now)) {
-			StringBuilder line = new StringBuilder("§f" + date + " §7" + AvailabilityCalendar.state(war, date).toJson() + ":");
+			StringBuilder marks = new StringBuilder();
 			for (HourCount count : AvailabilityTally.count(war, date)) {
-				line.append(" ").append(BattleWindowService.formatHourLabel(count.hour()).replace(" CET", ""))
+				marks.append(" ").append(BattleWindowService.formatHourLabel(count.hour()).replace(" CET", ""))
 						.append(" ").append(count.attackers()).append("/").append(count.defenders());
 			}
-			lines.add(line.toString());
+			lines.add(Reply.of("war.admin.schedule.marks-date", "day", date,
+					"state", AvailabilityCalendar.state(war, date).toJson(), "marks", marks));
 		}
 		Instant next = AvailabilityCalendar.nextLockAt(war, now);
-		lines.add("§7Next lock: §f" + (next == null ? "-" : CampaignUiTimeFormatter.formatDateTime(next)));
+		lines.add(Reply.of("war.admin.schedule.marks-next-lock",
+				"time", next == null ? "-" : Texts.name(CampaignUiTimeFormatter.formatDateTime(next))));
 		return lines;
 	}
 
 	/** A line for every member of both sides and every mercenary they hired, now or at their next login. */
-	static void tellEveryone(War war, String text) {
+	static void tellEveryone(War war, Reply news) {
 		Set<String> members = new LinkedHashSet<>();
 		for (Side side : new Side[] {war.getAttackers(), war.getDefenders()}) {
 			members.addAll(BattleSideMembers.collectEligibleMemberNames(side));
@@ -459,7 +466,7 @@ public final class AvailabilityScheduler {
 			}
 		}
 		for (String member : members) {
-			WarNotices.send(member, text);
+			WarNotices.send(member, news);
 		}
 	}
 }

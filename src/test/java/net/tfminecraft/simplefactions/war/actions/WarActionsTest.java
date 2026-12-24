@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import net.tfminecraft.simplefactions.testsupport.Said;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -144,7 +145,7 @@ class WarActionsTest {
 		Player staff = mock(Player.class);
 		Cache.warActionsEnabled = false;
 		WarHistoryAdmin.handle(staff, new String[] {"admin", "history", "status"});
-		verify(staff).sendMessage("§6Website actions: §coff (war.history.actions_enabled)");
+		Said.told(staff, "Website actions: off (war.history.actions_enabled)");
 
 		Cache.warActionsEnabled = true;
 		WarActions.startForTests(new WarActionPoller((method, path, json) -> null, () -> null,
@@ -152,10 +153,10 @@ class WarActionsTest {
 				Runnable::run, Runnable::run, () -> {}, message -> {}, java.time.Clock.fixed(java.time.Instant.EPOCH,
 						java.time.ZoneOffset.UTC)), logger);
 		WarHistoryAdmin.handle(staff, new String[] {"admin", "history", "status"});
-		verify(staff).sendMessage("§7Applied this run: §f0 §7(0 results remembered). Last fetch: §fnever this run");
+		Said.told(staff, "Applied this run: 0 (0 results remembered). Last fetch: never this run");
 
 		WarActions.poll();
 		WarHistoryAdmin.handle(staff, new String[] {"admin", "history", "status"});
-		verify(staff).sendMessage(startsWith("§7Last error: §cTFMCWeb reports no realm"));
+		Said.part(staff, "Last error: TFMCWeb reports no realm");
 	}
 }

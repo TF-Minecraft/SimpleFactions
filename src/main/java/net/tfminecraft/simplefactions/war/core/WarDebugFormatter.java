@@ -69,7 +69,7 @@ public final class WarDebugFormatter {
 		summary.put("startedAt", war.getStartedAt() != null ? war.getStartedAt().toString() : null);
 		summary.put("ledgerBattles", war.getLedger().battles().size());
 		summary.put("factionWoundLives", war.getLedger().factionWoundLives());
-		return List.of("§7" + GSON.toJson(summary));
+		return List.of(GSON.toJson(summary));
 	}
 
 	private static List<Map<String, Object>> serializeCampaignSchedule(

@@ -3,6 +3,7 @@ package net.tfminecraft.simplefactions.war.campaign.admin;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import net.tfminecraft.simplefactions.testsupport.Said;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
@@ -69,7 +70,7 @@ class CampaignAdministrationBoundaryCoverageTest {
     assertTrue(rig.war.getAvailability().marks().isEmpty());
     WarScheduleAdminResult result = WarScheduleAdminService.castVote(rig.war, day, 21, "defender");
     assertTrue(result.success());
-    assertTrue(result.message().contains("for 1 test accounts"), result.message());
+    assertTrue(Said.text(result.message()).contains("for 1 test accounts"), Said.text(result.message()));
     assertEquals(1, rig.war.getAvailability().marks().size());
     assertEquals(
         java.util.Set.of(21),
@@ -80,7 +81,7 @@ class CampaignAdministrationBoundaryCoverageTest {
                     .spoofMemberNameToUuid()
                     .apply("Bob"),
                 Fixture.DAY.plusDays(3)));
-    assertTrue(WarScheduleAdminService.castVote(rig.war, day, 21, "defender").message().contains("for 0 test"));
+    assertTrue(Said.text(WarScheduleAdminService.castVote(rig.war, day, 21, "defender").message()).contains("for 0 test"));
   }
 
   @ParameterizedTest

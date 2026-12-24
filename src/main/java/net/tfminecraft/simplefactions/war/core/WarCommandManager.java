@@ -1,5 +1,8 @@
 package net.tfminecraft.simplefactions.war.core;
 
+import net.kyori.adventure.text.Component;
+import net.tfminecraft.simplefactions.messages.Texts;
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.war.wounds.WarArmyAdmin;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -55,9 +58,9 @@ public class WarCommandManager implements CommandExecutor {
 			return handleConsole(sender, args);
 		}
 		if (args.length < 1) {
-			player.sendMessage("§eUsage: §a/war list§e, §a/war vote <war id>§e, §a/war installations <war id>§e, §a/war calls§e, §a/war call accept|decline <war id>");
+			Texts.send(player, "war.usage");
 			if (Permissions.isAdmin(sender)) {
-				player.sendMessage("§7Staff: §e/war admin declare|demand|goal|end|win|status|path|time|schedule|buildup|devmode|raid|reparations|truce|history|factions|forceinstallation §7...");
+				Texts.send(player, "war.admin.usage-hint");
 			}
 			return true;
 		}
@@ -74,7 +77,7 @@ public class WarCommandManager implements CommandExecutor {
 			case "goal" -> handleGoal(sender, args);
 			case "buildup" -> handleBuildup(sender, args);
 			default -> {
-				sender.sendMessage("§cFrom the console: /war admin declare|demand|goal|buildup ...");
+				Texts.send(sender, "war.admin.usage-console");
 				yield true;
 			}
 		};
@@ -93,7 +96,7 @@ public class WarCommandManager implements CommandExecutor {
 			// The reminders' [Click to vote] runs this.
 			War war = WarCommandHelper.parseWarId(args[1]).map(WarManager::getById).orElse(null);
 			if (war == null || !war.isActive()) {
-				player.sendMessage("§cNo active war with id §f" + args[1]);
+				Texts.send(player, "war.none-with-id", "id", args[1]);
 				return true;
 			}
 			new InventoryManager().openAvailability(player, war);
@@ -103,12 +106,12 @@ public class WarCommandManager implements CommandExecutor {
 			// The installation warnings' [Choose installations] runs this.
 			War war = WarCommandHelper.parseWarId(args[1]).map(WarManager::getById).orElse(null);
 			if (war == null || !war.isActive()) {
-				player.sendMessage("§cNo active war with id §f" + args[1]);
+				Texts.send(player, "war.none-with-id", "id", args[1]);
 				return true;
 			}
 			Faction led = InstallationPickReminders.factionLedBy(war, Members.key(player));
 			if (led == null) {
-				player.sendMessage("§cOnly the leader of a faction in this war can choose its installations.");
+				Texts.send(player, "war.installations-leader-only");
 				return true;
 			}
 			new InventoryManager().openInstallationPicks(player, war, led);
@@ -121,7 +124,7 @@ public class WarCommandManager implements CommandExecutor {
 		if (args[0].equalsIgnoreCase("call")) {
 			return handleCall(player, args);
 		}
-		player.sendMessage("§cUnknown subcommand. Use §e/war list§c, §e/war vote <war id>§c, §e/war installations <war id>§c or §e/war calls");
+		Texts.send(player, "war.unknown-subcommand");
 		return true;
 	}
 
@@ -129,12 +132,12 @@ public class WarCommandManager implements CommandExecutor {
 		boolean accept = args.length == 3 && args[1].equalsIgnoreCase("accept");
 		boolean decline = args.length == 3 && args[1].equalsIgnoreCase("decline");
 		if (!accept && !decline) {
-			player.sendMessage("§eUsage: §a/war call accept|decline <war id>");
+			Texts.send(player, "war.call.usage");
 			return true;
 		}
 		War war = WarCommandHelper.parseWarId(args[2]).map(WarManager::getById).orElse(null);
 		if (war == null || !war.isActive()) {
-			player.sendMessage("§cNo active war with id §f" + args[2]);
+			Texts.send(player, "war.none-with-id", "id", args[2]);
 			return true;
 		}
 		if (accept) {
@@ -147,7 +150,7 @@ public class WarCommandManager implements CommandExecutor {
 
 	private boolean handleAdmin(Player player, String[] rawArgs) {
 		if (!Permissions.isAdmin(player)) {
-			player.sendMessage("§a[SimpleFactions]§c You do not have access to this command");
+			Texts.send(player, "common.no-permission");
 			return true;
 		}
 		String[] args = StaffConfirm.gate(player, CMD, rawArgs, WarAdminRisks.describe(StaffConfirm.strip(rawArgs)));
@@ -155,7 +158,7 @@ public class WarCommandManager implements CommandExecutor {
 			return true;
 		}
 		if (args.length < 2) {
-			player.sendMessage("§cUsage: /war admin declare|demand|goal|end|win|status|path|time|schedule|buildup|devmode|raid|reparations|truce|history|factions|forceinstallation|losses|army|wounds ...");
+			Texts.send(player, "war.admin.usage");
 			return true;
 		}
 		String subcommand = args[1].toLowerCase(java.util.Locale.ROOT);
@@ -180,54 +183,48 @@ public class WarCommandManager implements CommandExecutor {
 			}
 			case "factions" -> handleFactions(player, args);
 			case "forceinstallation" -> {
-				player.sendMessage(WarForceInstallation.run(args, player.getName()));
+				WarForceInstallation.run(args, player.getName()).send(player);
 				yield true;
 			}
 			case "losses" -> {
-				WarArmyAdmin.losses(args, player.getName()).forEach(player::sendMessage);
+				WarArmyAdmin.losses(args, player.getName()).forEach(line -> line.send(player));
 				yield true;
 			}
 			case "army" -> {
-				WarArmyAdmin.army(args).forEach(player::sendMessage);
+				WarArmyAdmin.army(args).forEach(line -> line.send(player));
 				yield true;
 			}
 			case "wounds" -> {
-				WarArmyAdmin.wounds(args, player.getName()).forEach(player::sendMessage);
+				WarArmyAdmin.wounds(args, player.getName()).forEach(line -> line.send(player));
 				yield true;
 			}
 			default -> {
-				player.sendMessage("§cUnknown admin subcommand. Use: declare, demand, goal, end, win, status, path, time, schedule, devmode, raid, reparations, truce, history, factions, forceinstallation, losses, army, wounds");
+				Texts.send(player, "war.admin.unknown-subcommand");
 				yield true;
 			}
 		};
 	}
 
-	private static final String GOAL_ARGS = "§7— goals needing args: "
-			+ "de_jure_annex <titleId>, subjugate <relationType>, transfer_subject <subjectFaction>, "
-			+ "pillage <settlementId>, change_government <governmentLaw> <leadershipLaw>";
-	private static final String DECLARE_USAGE =
-			"§cUsage: /war admin declare <attacker> <defender> [goal] [goal args] " + GOAL_ARGS;
-	static final String GOAL_USAGE =
-			"§cUsage: /war admin goal <warId> <goal> [goal args] " + GOAL_ARGS;
-	static final String DEMAND_USAGE =
-			"§cUsage: /war admin demand <warId> attacker|defender <goal> [goal args] " + GOAL_ARGS;
+	private static final Reply DECLARE_USAGE = Reply.of("war.admin.declare-usage");
+	static final Reply GOAL_USAGE = Reply.of("war.admin.goal-usage");
+	static final Reply DEMAND_USAGE = Reply.of("war.admin.demand-usage");
 
 	/**
 	 * A goal and its arguments read from {@code args[from]} on, as a declare request between
 	 * {@code attacker} and {@code defender}. Null after telling the sender what is wrong.
 	 */
 	private static WarDeclareRequest parseGoal(CommandSender sender, String[] args, int from,
-			Faction attacker, Faction defender, WarGoalType fallback, String usage) {
+			Faction attacker, Faction defender, WarGoalType fallback, Reply usage) {
 		WarGoalType goal = args.length > from ? WarGoalType.fromJson(args[from]) : fallback;
 		if (goal == null) {
 			if (args.length > from) {
-				sender.sendMessage("§cUnknown war goal: " + args[from]);
+				Texts.send(sender, "war.admin.unknown-goal", "goal", args[from]);
 			}
-			sender.sendMessage(usage);
+			usage.send(sender);
 			return null;
 		}
 		if (goal.isMovementOrigin()) {
-			sender.sendMessage("§c" + goal.getDisplayName() + " wars start from movements, not from a declaration.");
+			Texts.send(sender, "war.admin.movement-goal", "goal", goal.getDisplayName());
 			return null;
 		}
 		int goalArgs = switch (goal) {
@@ -236,7 +233,7 @@ public class WarCommandManager implements CommandExecutor {
 			default -> 0;
 		};
 		if (args.length > from + 1 + goalArgs) {
-			sender.sendMessage(usage);
+			usage.send(sender);
 			return null;
 		}
 		String arg1 = args.length > from + 1 ? args[from + 1] : null;
@@ -245,7 +242,7 @@ public class WarCommandManager implements CommandExecutor {
 		if (goal == WarGoalType.TRANSFER_SUBJECT && arg1 != null) {
 			Faction subject = FactionManager.getByString(arg1);
 			if (subject == null) {
-				sender.sendMessage("§cUnknown subject faction: " + arg1);
+				Texts.send(sender, "war.admin.unknown-subject", "id", arg1);
 				return null;
 			}
 			subjectFactionId = subject.getId();
@@ -268,13 +265,13 @@ public class WarCommandManager implements CommandExecutor {
 	 */
 	private boolean handleDeclare(CommandSender player, String[] args) {
 		if (args.length < 4) {
-			player.sendMessage(DECLARE_USAGE);
+			DECLARE_USAGE.send(player);
 			return true;
 		}
 		Faction attacker = FactionManager.getByString(args[2]);
 		Faction defender = FactionManager.getByString(args[3]);
 		if (attacker == null || defender == null) {
-			player.sendMessage("§cUnknown faction: " + (attacker == null ? args[2] : args[3]));
+			Texts.send(player, "war.admin.unknown-faction", "id", attacker == null ? args[2] : args[3]);
 			return true;
 		}
 		WarDeclareRequest request = parseGoal(player, args, 4, attacker, defender, WarGoalType.WAR, DECLARE_USAGE);
@@ -293,8 +290,8 @@ public class WarCommandManager implements CommandExecutor {
 				request.getLeadershipLawId(),
 				request.getTargetSettlementId());
 		if (war == null) {
-			String error = WarManager.getLastDeclareError();
-			player.sendMessage(error != null ? error : "§cCould not declare war.");
+			Reply error = WarManager.getLastDeclareError();
+			(error != null ? error : Reply.of("war.declare.failed")).send(player);
 			return true;
 		}
 		LogManager.war(
@@ -304,12 +301,13 @@ public class WarCommandManager implements CommandExecutor {
 				attacker.getId(),
 				defender.getId(),
 				goal.toJson());
-		player.sendMessage("§aDeclared war §e#" + war.getId() + "§a: " + attacker.getName() + " §avs "
-				+ defender.getName() + " §a(" + goal.getDisplayName() + ")."
-				+ (war.isBuildupFrozen()
-						? " In its buildup; the first battle can be on §e"
-								+ war.getAvailability().getEarliestBattleDay() + " §aat the earliest."
-						: war.getBattleDay() == null ? "" : " Battle day: §e" + war.getBattleDay()));
+		Texts.send(player, war.isBuildupFrozen() ? "war.admin.declared-buildup"
+						: war.getBattleDay() == null ? "war.admin.declared" : "war.admin.declared-battle-day",
+				"id", war.getId(),
+				"attacker", Texts.name(attacker.getName()),
+				"defender", Texts.name(defender.getName()),
+				"goal", goal.getDisplayName(),
+				"day", war.isBuildupFrozen() ? war.getAvailability().getEarliestBattleDay() : war.getBattleDay());
 		return true;
 	}
 
@@ -319,29 +317,29 @@ public class WarCommandManager implements CommandExecutor {
 	 */
 	private boolean handleDemand(CommandSender sender, String[] args) {
 		if (args.length < 5) {
-			sender.sendMessage(DEMAND_USAGE);
+			DEMAND_USAGE.send(sender);
 			return true;
 		}
 		War war = WarCommandHelper.parseWarId(args[2]).map(WarManager::getById).orElse(null);
 		if (war == null || !war.isActive()) {
-			sender.sendMessage("§cNo active war by that id");
+			Texts.send(sender, "war.admin.none-active");
 			return true;
 		}
 		BelligerentRole role = WarCommandHelper.parseBelligerentRoleArg(args[3]);
 		if (role == null) {
-			sender.sendMessage("§cSide must be attacker or defender.");
+			Texts.send(sender, "war.admin.bad-side");
 			return true;
 		}
 		boolean attackerSide = role == BelligerentRole.ATTACKER;
 		Faction beneficiary = FactionManager.getByString(attackerSide ? war.getAttackerLeaderId() : war.getDefenderLeaderId());
 		Faction target = FactionManager.getByString(attackerSide ? war.getDefenderLeaderId() : war.getAttackerLeaderId());
 		if (beneficiary == null || target == null) {
-			sender.sendMessage("§cThat war has no leading nation on both sides.");
+			Texts.send(sender, "war.admin.no-leaders");
 			return true;
 		}
-		String block = WarDemandRules.editBlock(war, beneficiary, attackerSide);
+		Reply block = WarDemandRules.editBlock(war, beneficiary, attackerSide);
 		if (block != null) {
-			sender.sendMessage(block);
+			block.send(sender);
 			return true;
 		}
 		WarDeclareRequest request = parseGoal(sender, args, 4, beneficiary, target, null, DEMAND_USAGE);
@@ -351,7 +349,7 @@ public class WarCommandManager implements CommandExecutor {
 		request = request.asDemand();
 		WarValidationResult validation = WarDemandRules.validate(war, attackerSide, request);
 		if (!validation.isValid()) {
-			sender.sendMessage(validation.getMessage());
+			validation.getMessage().send(sender);
 			return true;
 		}
 		WarDemand demand = WarDemand.fromRequest(request);
@@ -359,12 +357,12 @@ public class WarCommandManager implements CommandExecutor {
 		WarManager.persist(war);
 		LogManager.war("ADMIN_DEMAND warId=%d by=%s side=%s goal=%s target=%s", war.getId(), sender.getName(),
 				attackerSide ? "attacker" : "defender", demand.getGoal().toJson(), target.getId());
-		sender.sendMessage("§aSecond demand set: §f" + demand.describeGoal() + " §aof " + target.getName()
-				+ " §afor " + beneficiary.getName() + "§a.");
+		Texts.send(sender, "war.admin.demand-set", "goal", Texts.name(demand.describeGoal()),
+				"target", Texts.name(target.getName()), "faction", Texts.name(beneficiary.getName()));
 		Player leader = Members.player(beneficiary.getLeader());
 		if (leader != null && leader.isOnline()) {
-			leader.sendMessage("§7Staff set your second demand in war §e#" + war.getId() + "§7: §f"
-					+ demand.describeGoal() + " §7of " + target.getName() + "§7.");
+			Texts.send(leader, "war.admin.demand-set-for-you", "id", war.getId(),
+					"goal", Texts.name(demand.describeGoal()), "target", Texts.name(target.getName()));
 		}
 		return true;
 	}
@@ -375,84 +373,85 @@ public class WarCommandManager implements CommandExecutor {
 	 */
 	private boolean handleGoal(CommandSender sender, String[] args) {
 		if (args.length < 4) {
-			sender.sendMessage(GOAL_USAGE);
+			GOAL_USAGE.send(sender);
 			return true;
 		}
 		War war = WarCommandHelper.parseWarId(args[2]).map(WarManager::getById).orElse(null);
 		if (war == null || !war.isActive()) {
-			sender.sendMessage("§cNo active war by that id");
+			Texts.send(sender, "war.admin.none-active");
 			return true;
 		}
 		Faction attacker = FactionManager.getByString(war.getAttackerLeaderId());
 		Faction defender = FactionManager.getByString(war.getDefenderLeaderId());
 		if (attacker == null || defender == null) {
-			sender.sendMessage("§cThat war has no leading nation on both sides.");
+			Texts.send(sender, "war.admin.no-leaders");
 			return true;
 		}
 		WarDeclareRequest request = parseGoal(sender, args, 3, attacker, defender, null, GOAL_USAGE);
 		if (request == null) {
 			return true;
 		}
-		String refusal = WarGoalChangeService.change(war, request);
+		Reply refusal = WarGoalChangeService.change(war, request);
 		if (refusal != null) {
-			sender.sendMessage(refusal);
+			refusal.send(sender);
 			return true;
 		}
 		LogManager.war("ADMIN_GOAL warId=%d by=%s goal=%s", war.getId(), sender.getName(), request.getGoal().toJson());
-		sender.sendMessage("§aWar §e#" + war.getId() + "§a now has the goal §f"
-				+ WarDemand.fromRequest(request).describeGoal() + "§a. Its campaign route was rebuilt.");
+		Texts.send(sender, "war.admin.goal-set", "id", war.getId(),
+				"goal", Texts.name(WarDemand.fromRequest(request).describeGoal()));
 		return true;
 	}
 
 	private boolean handleEnd(Player player, String[] args) {
 		if (args.length != 3) {
-			player.sendMessage("§cUsage: /war admin end <warId>");
+			Texts.send(player, "war.admin.end-usage");
 			return true;
 		}
 		var warId = WarCommandHelper.parseWarId(args[2]);
 		if (warId.isEmpty()) {
-			player.sendMessage("§cWar id must be a number");
+			Texts.send(player, "war.admin.bad-id");
 			return true;
 		}
 		War w = WarManager.getById(warId.get());
 		if (w == null) {
-			player.sendMessage("§cNo war by that id");
+			Texts.send(player, "war.admin.none");
 			return true;
 		}
 		WarManager.endWar(w);
-		player.sendMessage("§aEnded war " + w.getName());
+		Texts.send(player, "war.admin.ended", "war", Texts.name(w.getName()));
 		return true;
 	}
 
 	private boolean handleWin(Player player, String[] args) {
 		if (args.length != 4) {
-			player.sendMessage("§cUsage: /war admin win <warId> attacker|defender");
+			Texts.send(player, "war.admin.win-usage");
 			return true;
 		}
 		var warId = WarCommandHelper.parseWarId(args[2]);
 		if (warId.isEmpty()) {
-			player.sendMessage("§cWar id must be a number");
+			Texts.send(player, "war.admin.bad-id");
 			return true;
 		}
 		BelligerentRole winner = WarCommandHelper.parseBelligerentRoleArg(args[3]);
 		if (winner == null) {
-			player.sendMessage("§cWinner must be attacker or defender.");
+			Texts.send(player, "war.admin.bad-winner");
 			return true;
 		}
 		War w = WarManager.getById(warId.get());
 		if (w == null) {
-			player.sendMessage("§cNo war by that id");
+			Texts.send(player, "war.admin.none");
 			return true;
 		}
 		if (!w.isActive()) {
-			player.sendMessage("§cWar is not active");
+			Texts.send(player, "war.admin.not-active");
 			return true;
 		}
 		WarEndReason reason = winner == BelligerentRole.ATTACKER
 				? WarEndReason.ATTACKER_VICTORY
 				: WarEndReason.DEFENDER_VICTORY;
 		WarManager.endWar(w, reason);
-		player.sendMessage("§aEnded war " + w.getId() + " (" + winner.name().toLowerCase(java.util.Locale.ROOT) + " victory).");
+		Texts.send(player, "war.admin.won", "id", w.getId(),
+				"side", winner.name().toLowerCase(java.util.Locale.ROOT));
 		return true;
 	}
 
@@ -462,7 +461,7 @@ public class WarCommandManager implements CommandExecutor {
 	 */
 	private boolean handleFactions(Player player, String[] args) {
 		if (args.length > 3) {
-			player.sendMessage("§cUsage: /war admin factions [filter]");
+			Texts.send(player, "war.admin.factions-usage");
 			return true;
 		}
 		String filter = args.length == 3 ? args[2].toLowerCase(java.util.Locale.ROOT) : "";
@@ -481,20 +480,19 @@ public class WarCommandManager implements CommandExecutor {
 			}
 		}
 		if (matches.isEmpty()) {
-			player.sendMessage("§cNo faction matches §f" + (filter.isEmpty() ? "-" : filter));
+			Texts.send(player, "war.admin.factions-none", "filter", filter.isEmpty() ? "-" : filter);
 			return true;
 		}
-		player.sendMessage("§7Factions (" + matches.size() + "):");
+		Texts.send(player, "war.admin.factions-list", "count", matches.size());
 		int shown = 0;
 		for (Faction faction : matches) {
 			if (shown >= FACTION_LIST_LIMIT) {
 				// There is no chat pager anywhere in the plugin, so the honest answer is to
 				// stop and tell staff to narrow the filter.
-				player.sendMessage("§7... " + (matches.size() - shown)
-						+ " more. Narrow the filter: §e/war admin factions <filter>");
+				Texts.send(player, "war.admin.factions-more", "count", matches.size() - shown);
 				break;
 			}
-			player.sendMessage("§f" + faction.getId() + " §7- " + faction.getName());
+			Texts.send(player, "war.admin.factions-line", "id", faction.getId(), "faction", Texts.name(faction.getName()));
 			shown++;
 		}
 		return true;
@@ -502,46 +500,46 @@ public class WarCommandManager implements CommandExecutor {
 
 	private boolean handleStatus(Player player, String[] args) {
 		if (args.length != 3) {
-			player.sendMessage("§cUsage: /war admin status <warId>");
+			Texts.send(player, "war.admin.status-usage");
 			return true;
 		}
 		var warId = WarCommandHelper.parseWarId(args[2]);
 		if (warId.isEmpty()) {
-			player.sendMessage("§cWar id must be a number");
+			Texts.send(player, "war.admin.bad-id");
 			return true;
 		}
 		War w = WarManager.getById(warId.get());
 		if (w == null) {
-			player.sendMessage("§cNo war by that id");
+			Texts.send(player, "war.admin.none");
 			return true;
 		}
-		for (String line : WarDebugFormatter.formatStatusLines(w)) {
-			player.sendMessage(line);
+		for (String json : WarDebugFormatter.formatStatusLines(w)) {
+			Texts.send(player, "war.admin.status", "json", json);
 		}
 		return true;
 	}
 
 	private boolean handlePath(Player player, String[] args) {
 		if (args.length != 3) {
-			player.sendMessage("§cUsage: /war admin path <warId>");
+			Texts.send(player, "war.admin.path-usage");
 			return true;
 		}
 		var warId = WarCommandHelper.parseWarId(args[2]);
 		if (warId.isEmpty()) {
-			player.sendMessage("§cWar id must be a number");
+			Texts.send(player, "war.admin.bad-id");
 			return true;
 		}
 		War w = WarManager.getById(warId.get());
 		if (w == null) {
-			player.sendMessage("§cNo war by that id");
+			Texts.send(player, "war.admin.none");
 			return true;
 		}
 		if (!w.isActive()) {
-			player.sendMessage("§cWar is not active");
+			Texts.send(player, "war.admin.not-active");
 			return true;
 		}
 		if (!WarManager.regenerateCampaign(w)) {
-			player.sendMessage("§cCould not regenerate campaign route");
+			Texts.send(player, "war.admin.path-failed");
 			return true;
 		}
 		List<Integer> axis = w.getCampaignProvinces();
@@ -550,123 +548,120 @@ public class WarCommandManager implements CommandExecutor {
 			cursorProvince = axis.get(w.getCursorIndex());
 		}
 		String phase = w.getCampaignPhase() != null ? w.getCampaignPhase().toJson() : "invasion";
-		player.sendMessage("§aRegenerated campaign for war " + w.getId()
-				+ ": objective " + w.getObjectiveProvinceId()
-				+ ", start " + w.getCampaignStartProvinceId()
-				+ ", path length " + (axis == null ? 0 : axis.size())
-				+ ", cursor " + w.getCursorIndex()
-				+ (cursorProvince != null ? " (province " + cursorProvince + ")" : "")
-				+ ", phase " + phase
-				+ ", initiative " + w.getInitiativeAttacker() + "/" + w.getInitiativeDefender()
-				+ ". Progression and occupation reset.");
-		for (String line : WarDebugFormatter.formatStatusLines(w)) {
-			player.sendMessage(line);
+		Texts.send(player, "war.admin.path-done",
+				"id", w.getId(),
+				"objective", w.getObjectiveProvinceId(),
+				"start", w.getCampaignStartProvinceId(),
+				"length", axis == null ? 0 : axis.size(),
+				"cursor", w.getCursorIndex() + (cursorProvince != null ? " (province " + cursorProvince + ")" : ""),
+				"phase", phase,
+				"attacker", w.getInitiativeAttacker(),
+				"defender", w.getInitiativeDefender());
+		for (String json : WarDebugFormatter.formatStatusLines(w)) {
+			Texts.send(player, "war.admin.status", "json", json);
 		}
 		return true;
 	}
 
 	private boolean handleTime(Player player, String[] args) {
 		if (args.length < 3) {
-			player.sendMessage("§cUsage: /war admin time status|reset|add|remove|skip-to-battle-day ...");
+			Texts.send(player, "war.admin.time.usage");
 			return true;
 		}
 		String subcommand = args[2].toLowerCase(java.util.Locale.ROOT);
 		switch (subcommand) {
 			case "status" -> {
-				for (String line : CampaignTimeCommandService.statusLines()) {
-					player.sendMessage(line);
-				}
+				CampaignTimeCommandService.statusLines().forEach(line -> line.send(player));
 			}
 			case "reset" -> {
 				CampaignTimeResult result = CampaignTimeCommandService.reset();
-				player.sendMessage(result.success() ? result.message() : "§c" + result.message());
+				result.message().send(player);
 			}
 			case "add" -> {
 				if (args.length < 4) {
-					player.sendMessage("§cUsage: /war admin time add <duration...>");
+					Texts.send(player, "war.admin.time.usage-add");
 					return true;
 				}
 				CampaignTimeResult result = CampaignTimeCommandService.add(
 						Arrays.copyOfRange(args, 3, args.length));
-				player.sendMessage(result.message());
+				result.message().send(player);
 			}
 			case "remove" -> {
 				if (args.length < 4) {
-					player.sendMessage("§cUsage: /war admin time remove <duration...>");
+					Texts.send(player, "war.admin.time.usage-remove");
 					return true;
 				}
 				CampaignTimeResult result = CampaignTimeCommandService.remove(
 						Arrays.copyOfRange(args, 3, args.length));
-				player.sendMessage(result.message());
+				result.message().send(player);
 			}
 			case "skip-to-battle-day" -> {
 				if (args.length < 4) {
-					player.sendMessage("§cUsage: /war admin time skip-to-battle-day <warId>");
+					Texts.send(player, "war.admin.time.usage-skip");
 					return true;
 				}
 				var warId = WarCommandHelper.parseWarId(args[3]);
 				if (warId.isEmpty()) {
-					player.sendMessage("§cWar id must be a number");
+					Texts.send(player, "war.admin.bad-id");
 					return true;
 				}
 				War war = WarManager.getById(warId.get());
 				CampaignTimeResult result = CampaignTimeCommandService.skipToBattleDay(war);
-				player.sendMessage(result.success() ? result.message() : result.message());
+				result.message().send(player);
 			}
-			default -> player.sendMessage(
-					"§cUnknown subcommand. Use: status, reset, add, remove, skip-to-battle-day");
+			default -> Texts.send(player, "war.admin.time.unknown-subcommand");
 		}
 		return true;
 	}
 
 	private boolean handleDevmode(Player player, String[] args) {
 		if (args.length != 3) {
-			player.sendMessage("§cUsage: /war admin devmode on|off|status");
+			Texts.send(player, "war.admin.devmode.usage");
 			return true;
 		}
 		switch (args[2].toLowerCase(java.util.Locale.ROOT)) {
 			case "on" -> {
 				int filled = WarDevMode.setEnabled(true);
 				if (filled > 0) {
-					player.sendMessage("§aWar devmode enabled. Filled " + filled + " campaign side warbands.");
+					Texts.send(player, "war.admin.devmode.enabled-filled", "count", filled);
 				} else {
-					player.sendMessage("§aWar devmode enabled.");
+					Texts.send(player, "war.admin.devmode.enabled");
 				}
 			}
 			case "off" -> {
 				int cleared = WarDevMode.setEnabled(false);
 				if (cleared > 0) {
-					player.sendMessage("§aWar devmode disabled. Cleared dummies from " + cleared + " warbands.");
+					Texts.send(player, "war.admin.devmode.disabled-cleared", "count", cleared);
 				} else {
-					player.sendMessage("§aWar devmode disabled.");
+					Texts.send(player, "war.admin.devmode.disabled");
 				}
 			}
-			case "status" -> player.sendMessage("§aWar devmode: "
-					+ (WarDevMode.isEnabled() ? "§aenabled" : "§cdisabled")
-					+ "§a, roster fill: §e" + Cache.warDevmodePhantomCount);
-			default -> player.sendMessage("§cUsage: /war admin devmode on|off|status");
+			case "status" -> Texts.send(player,
+					WarDevMode.isEnabled() ? "war.admin.devmode.status-enabled" : "war.admin.devmode.status-disabled",
+					"count", Cache.warDevmodePhantomCount);
+			default -> Texts.send(player, "war.admin.devmode.usage");
 		}
 		return true;
 	}
 
 	private boolean handleRaid(Player player, String[] args) {
 		if (args.length < 4 || !args[2].equalsIgnoreCase("resetquota")) {
-			player.sendMessage("§cUsage: /war admin raid resetquota <warId> [aggressor|defender|both]");
+			Texts.send(player, "war.admin.raid.usage");
 			return true;
 		}
 		var warId = WarCommandHelper.parseWarId(args[3]);
 		if (warId.isEmpty()) {
-			player.sendMessage("§cWar id must be a number");
+			Texts.send(player, "war.admin.bad-id");
 			return true;
 		}
 		War war = WarManager.getById(warId.get());
 		if (war == null) {
-			player.sendMessage("§cNo war by that id");
+			Texts.send(player, "war.admin.none");
 			return true;
 		}
 		String sideArg = args.length >= 5 ? args[4] : "both";
 		if (!WarCommandHelper.isValidCoalitionScope(sideArg)) {
-			player.sendMessage("§cSide must be aggressor, defender, or both");
+			Texts.send(player, "war.admin.raid.bad-side");
 			return true;
 		}
 		CampaignSideRole coalition = WarCommandHelper.parseCoalitionScope(sideArg);
@@ -674,85 +669,86 @@ public class WarCommandManager implements CommandExecutor {
 		String scope = coalition == null
 				? "both sides"
 				: (coalition == CampaignSideRole.AGGRESSOR ? "aggressor" : "defender");
-		player.sendMessage("§aReset raid quota for war " + war.getId()
-				+ " (" + scope + "): cleared " + cleared + " entr" + (cleared == 1 ? "y" : "ies") + ".");
+		Texts.send(player, cleared == 1 ? "war.admin.raid.reset-one" : "war.admin.raid.reset",
+				"id", war.getId(), "side", scope, "count", cleared);
 		return true;
 	}
 
 	private boolean handleReparations(Player player, String[] args) {
 		if (args.length < 4 || args.length > 6) {
-			player.sendMessage(WarReparationsAdminService.USAGE);
+			WarReparationsAdminService.USAGE.send(player);
 			return true;
 		}
 		String percentArg = args.length >= 5 ? args[4] : null;
 		String daysArg = args.length >= 6 ? args[5] : null;
 		WarReparationsAdminService.ApplyResult result =
 				WarReparationsAdminService.apply(args[2], args[3], percentArg, daysArg);
-		player.sendMessage(result.message());
+		result.message().send(player);
 		return true;
 	}
 
 	private boolean handleTruce(Player player, String[] args) {
-		String usage = "§cUsage: /war admin truce list [faction] | clear <factionA> <factionB>"
-				+ " | cooldowns | clearcooldown <faction>";
 		String subcommand = args.length >= 3 ? args[2].toLowerCase(java.util.Locale.ROOT) : "";
 		if (subcommand.equals("list") && args.length <= 4) {
 			String factionId = args.length == 4 ? args[3] : null;
 			List<TruceService.Truce> truces = TruceService.list(factionId);
 			if (truces.isEmpty()) {
-				player.sendMessage(factionId == null
-						? "§7No active truces."
-						: "§7No active truces for §f" + factionName(factionId) + "§7.");
+				if (factionId == null) {
+					Texts.send(player, "war.admin.truce.none");
+				} else {
+					Texts.send(player, "war.admin.truce.none-for", "faction", factionName(factionId));
+				}
 				return true;
 			}
-			player.sendMessage("§7Truces (" + truces.size() + "):");
+			Texts.send(player, "war.admin.truce.list", "count", truces.size());
 			for (TruceService.Truce truce : truces) {
-				player.sendMessage("§f" + factionName(truce.firstId()) + " §7- §f" + factionName(truce.secondId())
-						+ " §7(" + TruceService.formatRemaining(TruceService.remainingUntil(truce.until()))
-						+ " left, war " + truce.warId() + ")");
+				Texts.send(player, "war.admin.truce.line",
+						"first", factionName(truce.firstId()), "second", factionName(truce.secondId()),
+						"time", TruceService.formatRemaining(TruceService.remainingUntil(truce.until())),
+						"id", truce.warId());
 			}
 			return true;
 		}
 		if (subcommand.equals("clear") && args.length == 5) {
-			String first = factionName(args[3]);
-			String second = factionName(args[4]);
+			Component first = factionName(args[3]);
+			Component second = factionName(args[4]);
 			if (TruceService.clear(args[3], args[4])) {
-				player.sendMessage("§aCleared the truce between §f" + first + " §aand §f" + second + "§a.");
+				Texts.send(player, "war.admin.truce.cleared", "first", first, "second", second);
 			} else {
-				player.sendMessage("§cNo truce between §f" + first + " §cand §f" + second + "§c.");
+				Texts.send(player, "war.admin.truce.not-found", "first", first, "second", second);
 			}
 			return true;
 		}
 		if (subcommand.equals("cooldowns") && args.length == 3) {
 			List<TruceService.Cooldown> cooldowns = TruceService.listCooldowns();
 			if (cooldowns.isEmpty()) {
-				player.sendMessage("§7No active civil war cooldowns.");
+				Texts.send(player, "war.admin.truce.cooldowns-none");
 				return true;
 			}
-			player.sendMessage("§7Civil war cooldowns (" + cooldowns.size() + "):");
+			Texts.send(player, "war.admin.truce.cooldowns", "count", cooldowns.size());
 			for (TruceService.Cooldown cooldown : cooldowns) {
-				player.sendMessage("§f" + factionName(cooldown.factionId()) + " §7("
-						+ TruceService.formatRemaining(TruceService.remainingUntil(cooldown.until()))
-						+ " left, war " + cooldown.warId() + ")");
+				Texts.send(player, "war.admin.truce.cooldown-line", "faction", factionName(cooldown.factionId()),
+						"time", TruceService.formatRemaining(TruceService.remainingUntil(cooldown.until())),
+						"id", cooldown.warId());
 			}
 			return true;
 		}
 		if (subcommand.equals("clearcooldown") && args.length == 4) {
-			String name = factionName(args[3]);
+			Component name = factionName(args[3]);
 			if (TruceService.clearCivilWarCooldown(args[3])) {
-				player.sendMessage("§aCleared the civil war cooldown of §f" + name + "§a.");
+				Texts.send(player, "war.admin.truce.cooldown-cleared", "faction", name);
 			} else {
-				player.sendMessage("§c" + name + " §chas no civil war cooldown.");
+				Texts.send(player, "war.admin.truce.cooldown-not-found", "faction", name);
 			}
 			return true;
 		}
-		player.sendMessage(usage);
+		Texts.send(player, "war.admin.truce.usage");
 		return true;
 	}
 
-	private static String factionName(String factionId) {
+	private static Component factionName(String factionId) {
 		Faction faction = FactionManager.getByString(factionId);
-		return faction != null && faction.getName() != null ? faction.getName() : factionId;
+		return Texts.name(faction != null && faction.getName() != null ? faction.getName() : factionId);
 	}
 
 	/** Battle tools that need a battle day, refused while a buildup war has none yet. */
@@ -760,55 +756,53 @@ public class WarCommandManager implements CommandExecutor {
 			"skipday", "sethour", "setscheduled", "battlecreate", "battlestart", "winbattle", "choice", "battlechoice",
 			"defenderchoice", "pushchoice", "holdchoice");
 
-	private static final String BUILDUP_USAGE =
-			"§cUsage: /war admin buildup <warId> status|end|setday <yyyy-MM-dd>|earliest <yyyy-MM-dd>";
+	private static final Reply BUILDUP_USAGE = Reply.of("war.admin.buildup.usage");
 
 	private boolean handleBuildup(CommandSender player, String[] args) {
 		if (args.length < 4) {
-			player.sendMessage(BUILDUP_USAGE);
+			BUILDUP_USAGE.send(player);
 			return true;
 		}
 		War w = WarCommandHelper.parseWarId(args[2]).map(WarManager::getById).orElse(null);
 		if (w == null || !w.isActive()) {
-			player.sendMessage("§cNo active war by that id");
+			Texts.send(player, "war.admin.none-active");
 			return true;
 		}
 		java.time.Instant now = CampaignClock.now();
 		switch (args[3].toLowerCase(java.util.Locale.ROOT)) {
 			case "status" -> {
-				player.sendMessage("§eWar " + w.getId() + " buildup: " + (w.isBuildupFrozen()
-						? "§cfrozen until the first battle" : "§anot frozen by a buildup"));
-				player.sendMessage("§7Earliest battle day: " + w.getAvailability().getEarliestBattleDay()
-						+ "§7. Next battle day: " + (w.getBattleDay() == null ? "none yet" : w.getBattleDay()));
+				Texts.send(player, w.isBuildupFrozen() ? "war.admin.buildup.frozen" : "war.admin.buildup.not-frozen",
+						"id", w.getId());
+				Texts.send(player, "war.admin.buildup.days", "earliest", w.getAvailability().getEarliestBattleDay(),
+						"next", w.getBattleDay() == null ? "none yet" : w.getBattleDay());
 				return true;
 			}
 			case "end" -> {
 				BuildupService.end(w, now);
-				player.sendMessage("§aEnded the buildup of war " + w.getId() + ". Its factions can build again.");
+				Texts.send(player, "war.admin.buildup.ended", "id", w.getId());
 			}
 			case "setday" -> {
 				if (args.length < 5) {
-					player.sendMessage(BUILDUP_USAGE);
+					BUILDUP_USAGE.send(player);
 					return true;
 				}
 				WarScheduleAdminResult result = WarScheduleAdminService.lockDay(w, args[4], now);
-				player.sendMessage((result.success() ? "§a" : "§c") + result.message());
+				result.message().send(player);
 				if (!result.success()) {
 					return true;
 				}
 			}
 			case "earliest" -> {
 				if (args.length < 5) {
-					player.sendMessage(BUILDUP_USAGE);
+					BUILDUP_USAGE.send(player);
 					return true;
 				}
 				WarScheduleAdminResult result = WarScheduleAdminService.setEarliestDay(w, args[4], now);
-				player.sendMessage((result.success() ? "§a" : "§c") + result.message());
+				result.message().send(player);
 				if (!result.success()) {
 					return true;
 				}
-				String news = "§eWar §f#" + w.getId() + " §ecan now be fought from §f" + args[4].trim()
-						+ "§e. Mark the days and times you can fight with §f/war vote " + w.getId() + "§e.";
+				Reply news = Reply.of("war.news.earliest-day", "id", w.getId(), "day", args[4].trim());
 				for (String member : BattleSideMembers.collectEligibleMemberNames(w.getAttackers())) {
 					WarNotices.send(member, news);
 				}
@@ -817,7 +811,7 @@ public class WarCommandManager implements CommandExecutor {
 				}
 			}
 			default -> {
-				player.sendMessage(BUILDUP_USAGE);
+				BUILDUP_USAGE.send(player);
 				return true;
 			}
 		}
@@ -827,23 +821,22 @@ public class WarCommandManager implements CommandExecutor {
 
 	private boolean handleSchedule(Player player, String[] args) {
 		if (args.length < 4) {
-			player.sendMessage("§cUsage: /war admin schedule <warId> <subcommand> ...");
+			Texts.send(player, "war.admin.schedule.usage");
 			return true;
 		}
 		var warId = WarCommandHelper.parseWarId(args[2]);
 		if (warId.isEmpty()) {
-			player.sendMessage("§cWar id must be a number");
+			Texts.send(player, "war.admin.bad-id");
 			return true;
 		}
 		War w = WarManager.getById(warId.get());
 		if (w == null) {
-			player.sendMessage("§cNo war by that id");
+			Texts.send(player, "war.admin.none");
 			return true;
 		}
 		String subcommand = args[3].toLowerCase(java.util.Locale.ROOT);
 		if (w.getBattleSchedulePhase() == BattleSchedulePhase.BUILDUP && BUILDUP_REFUSED.contains(subcommand)) {
-			player.sendMessage("§cWar " + w.getId() + " has no battle day yet. Lock one with §e/war admin schedule "
-					+ w.getId() + " lockday <yyyy-MM-dd>§c first.");
+			Texts.send(player, "war.admin.schedule.no-day-yet", "id", w.getId());
 			return true;
 		}
 		WarScheduleAdminResult result = switch (subcommand) {
@@ -851,7 +844,7 @@ public class WarCommandManager implements CommandExecutor {
 			case "skipday" -> WarScheduleAdminService.skipDay(w);
 			case "lockday", "unlockday" -> {
 				if (args.length < 5) {
-					yield WarScheduleAdminResult.error("Usage: /war admin schedule <id> " + subcommand + " <yyyy-MM-dd>");
+					yield WarScheduleAdminResult.error(Reply.of("war.admin.schedule.usage-lockday", "subcommand", subcommand));
 				}
 				yield subcommand.equals("lockday")
 						? WarScheduleAdminService.lockDay(w, args[4], CampaignClock.now())
@@ -859,34 +852,31 @@ public class WarCommandManager implements CommandExecutor {
 			}
 			case "castvote" -> {
 				if (args.length < 6) {
-					yield WarScheduleAdminResult.error(
-							"Usage: /war admin schedule <id> castvote <yyyy-MM-dd> <hour> [attacker|defender|both]");
+					yield WarScheduleAdminResult.error(Reply.of("war.admin.schedule.usage-castvote"));
 				}
 				int hour;
 				try {
 					hour = Integer.parseInt(args[5]);
 				} catch (NumberFormatException e) {
-					yield WarScheduleAdminResult.error("Hour must be a number.");
+					yield WarScheduleAdminResult.error(Reply.of("war.admin.schedule.bad-hour"));
 				}
 				yield WarScheduleAdminService.castVote(w, args[4], hour, args.length >= 7 ? args[6] : "both");
 			}
 			case "sethour" -> {
 				if (args.length < 5) {
-					yield WarScheduleAdminResult.error(
-							"Usage: /war admin schedule <id> sethour <hour> [yyyy-MM-dd] (0 and 1 mean after midnight CET)");
+					yield WarScheduleAdminResult.error(Reply.of("war.admin.schedule.usage-sethour"));
 				}
 				int hour;
 				try {
 					hour = Integer.parseInt(args[4]);
 				} catch (NumberFormatException e) {
-					yield WarScheduleAdminResult.error("Hour must be a number.");
+					yield WarScheduleAdminResult.error(Reply.of("war.admin.schedule.bad-hour"));
 				}
 				yield WarScheduleAdminService.setHour(w, hour, args.length >= 6 ? args[5] : null, CampaignClock.now());
 			}
 			case "setscheduled" -> {
 				if (args.length < 5) {
-					yield WarScheduleAdminResult.error(
-							"Usage: /war admin schedule <id> setscheduled <iso-instant>");
+					yield WarScheduleAdminResult.error(Reply.of("war.admin.schedule.usage-setscheduled"));
 				}
 				yield WarScheduleAdminService.setScheduled(w, args[4]);
 			}
@@ -897,42 +887,34 @@ public class WarCommandManager implements CommandExecutor {
 					w, subcommand, args.length >= 5 ? args[4] : null, player.getName());
 			case "winbattle" -> {
 				if (args.length < 5) {
-					yield WarScheduleAdminResult.error(
-							"Usage: /war admin schedule <id> winbattle attacker|defender");
+					yield WarScheduleAdminResult.error(Reply.of("war.admin.schedule.usage-winbattle"));
 				}
 				BelligerentRole winner = WarCommandHelper.parseBelligerentRoleArg(args[4]);
 				if (winner == null) {
-					yield WarScheduleAdminResult.error("Winner must be attacker or defender.");
+					yield WarScheduleAdminResult.error(Reply.of("war.admin.bad-winner"));
 				}
 				yield WarScheduleAdminService.winBattle(w, winner);
 			}
 			case "choice", "battlechoice", "defenderchoice", "pushchoice", "holdchoice" -> {
 				if (args.length < 5) {
-					yield WarScheduleAdminResult.error(
-							"Usage: /war admin schedule <id> choice push|hold|attack|accept");
+					yield WarScheduleAdminResult.error(Reply.of("war.admin.schedule.usage-choice"));
 				}
 				yield WarScheduleAdminService.battleChoice(w, args[4]);
 			}
-			default -> WarScheduleAdminResult.error(
-					"Unknown subcommand. Use: availability, lockday, unlockday, sethour, skipday, castvote, "
-							+ "setscheduled, battlecreate, battledelete, battlestart, battlerestart, "
-							+ "battleabort, battleend, battlehold, winbattle, choice");
+			default -> WarScheduleAdminResult.error(Reply.of("war.admin.schedule.unknown-subcommand"));
 		};
 		if (result.success()) {
 			// A command that ended the war already deleted its file; saving it would bring it back.
 			if (w.isActive()) {
 				WarManager.persist(w);
 			}
-			player.sendMessage("§a" + result.message());
-			for (String line : WarScheduleFeedbackFormatter.format(subcommand, w)) {
-				player.sendMessage(line);
-			}
+			result.message().send(player);
+			result.details().forEach(line -> line.send(player));
+			WarScheduleFeedbackFormatter.format(subcommand, w).forEach(line -> line.send(player));
 		} else {
-			player.sendMessage("§c" + result.message());
+			result.message().send(player);
 		}
-		for (String line : WarScheduleAdminService.devModeReminderLines()) {
-			player.sendMessage(line);
-		}
+		WarScheduleAdminService.devModeReminderLines().forEach(line -> line.send(player));
 		return true;
 	}
 }

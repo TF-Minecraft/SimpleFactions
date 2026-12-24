@@ -3,6 +3,8 @@ package net.tfminecraft.simplefactions.war.resolution;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import net.tfminecraft.tlibs.feedback.MessageType;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import java.util.*;
 import java.util.stream.Collectors;
 import net.tfminecraft.simplefactions.Cache;
@@ -331,7 +333,7 @@ class WarResolutionLifecycleCoverageTest {
       rig.writes.clear();
       var result = WarReparationsAdminService.apply(from, to, percent, days);
       assertFalse(result.ok());
-      assertTrue(result.message().startsWith("§c"));
+      assertNotEquals(MessageType.SUCCESS, result.message().message().type());
       assertTrue(rig.attacker.getWarReparationsObligations().isEmpty());
       assertTrue(rig.defender.getWarReparationsObligations().isEmpty());
       assertTrue(rig.writes.isEmpty());
@@ -380,7 +382,7 @@ class WarResolutionLifecycleCoverageTest {
       var result =
           WarReparationsAdminService.apply(rig.attacker.getId(), rig.defender.getId(), "12.5", "3");
 
-      assertTrue(result.ok(), result.message());
+      assertTrue(result.ok(), Said.text(result.message()));
       for (Faction payer : Set.of(rig.attacker, subject, subsubject)) {
         var obligation = WarReparationsService.findObligation(payer, rig.defender);
         assertNotNull(obligation);

@@ -1,6 +1,7 @@
 package net.tfminecraft.simplefactions.war.civilwar;
 
 
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.war.civilwar.split.CivilWarLandSplitService;
 import net.tfminecraft.simplefactions.war.civilwar.split.CivilWarRegimentSplitService;
 import net.tfminecraft.simplefactions.war.civilwar.split.CivilWarTitleMove;
@@ -46,7 +47,7 @@ import net.tfminecraft.simplefactions.laws.LawGroup;
 public final class CivilWarStartService {
 	private CivilWarStartService() {}
 
-	public static String start(Movement movement) {
+	public static Reply start(Movement movement) {
 		return start(movement, false);
 	}
 
@@ -54,7 +55,7 @@ public final class CivilWarStartService {
 	 * Players are stopped at sending demands or demanding a disband during the host's
 	 * cooldown; the check here is a backstop. Staff resolving demands may skip it.
 	 */
-	public static String start(Movement movement, boolean ignoreCooldown) {
+	public static Reply start(Movement movement, boolean ignoreCooldown) {
 		if (movement == null || movement.isFrozen()) {
 			return CivilWarCopy.COULD_NOT_START;
 		}
@@ -62,7 +63,7 @@ public final class CivilWarStartService {
 		if (host == null) {
 			return CivilWarCopy.COULD_NOT_START;
 		}
-		String cooldown = ignoreCooldown ? null : cooldownError(host);
+		Reply cooldown = ignoreCooldown ? null : cooldownError(host);
 		if (cooldown != null) {
 			return cooldown;
 		}
@@ -70,7 +71,7 @@ public final class CivilWarStartService {
 		if (goal == null) {
 			return CivilWarCopy.UNMAPPABLE_CAUSE;
 		}
-		String lockError = CivilWarBorderLock.refuseStart(movement, host);
+		Reply lockError = CivilWarBorderLock.refuseStart(movement, host);
 		if (lockError != null) {
 			return lockError;
 		}
@@ -117,8 +118,8 @@ public final class CivilWarStartService {
 				applied.snapshot);
 		if (war == null) {
 			rollback(applied);
-			String last = WarManager.getLastDeclareError();
-			return last != null && !last.isBlank() ? last : CivilWarCopy.COULD_NOT_START;
+			Reply last = WarManager.getLastDeclareError();
+			return last != null ? last : CivilWarCopy.COULD_NOT_START;
 		}
 
 		movement.setFrozen(true);
@@ -131,7 +132,7 @@ public final class CivilWarStartService {
 	}
 
 	/** @return the cooldown refusal while the host may not start another civil war, else null */
-	public static String cooldownError(Faction host) {
+	public static Reply cooldownError(Faction host) {
 		java.time.Duration cooldown = TruceService.civilWarCooldownRemaining(host);
 		return cooldown.isZero() ? null : CivilWarCopy.cooldown(TruceService.formatRemaining(cooldown));
 	}
@@ -262,7 +263,7 @@ public final class CivilWarStartService {
 				CivilWarTitleMove.transfer(host, rebels, moved);
 				applied.movedTitleId = moved.getId();
 			}
-			String lawError = applyConfiguredVassalage(rebels);
+			Reply lawError = applyConfiguredVassalage(rebels);
 			if (lawError != null) {
 				applied.error = lawError;
 				rollback(applied);
@@ -509,7 +510,7 @@ public final class CivilWarStartService {
 	}
 
 	private static final class AppliedStart {
-		String error;
+		Reply error;
 		Faction host;
 		Faction tempRebels;
 		Faction warLeader;
@@ -606,7 +607,7 @@ public final class CivilWarStartService {
 				|| Cache.civilWarVassalageLaw.isBlank();
 	}
 
-	static String applyConfiguredVassalage(Faction rebels) {
+	static Reply applyConfiguredVassalage(Faction rebels) {
 		if (vassalageConfigMissing()) {
 			return CivilWarCopy.VASSALAGE_LAW_MISSING;
 		}

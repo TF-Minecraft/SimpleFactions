@@ -1,5 +1,7 @@
 package net.tfminecraft.simplefactions.war.declare;
 
+import net.tfminecraft.simplefactions.messages.Texts;
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.managers.LogManager;
 import net.tfminecraft.simplefactions.managers.WarManager;
 import net.tfminecraft.simplefactions.war.battle.engine.core.BattleManager;
@@ -18,12 +20,12 @@ import net.tfminecraft.simplefactions.war.notice.WarNotices;
  * told. The buildup and the players' availability marks stay.
  */
 public final class WarGoalChangeService {
-	static final String NOT_ACTIVE = "§cNo active war by that id";
-	static final String NOT_CHANGEABLE = "§cThis war's goal cannot be changed: raids and civil wars keep theirs.";
-	static final String LOCKED = "§cA war's goal is locked once its first battle begins.";
-	static final String HAS_BATTLE_DAY = "§cThis war already has a battle day. Unlock it before changing the goal.";
-	static final String SAME_AS_SECOND = "§cThat is already the attacker's second demand. Change the second demand first.";
-	static final String NO_ROUTE = "§cNo campaign route fits that goal, so the war keeps its goal.";
+	static final Reply NOT_ACTIVE = Reply.of("war.admin.none-active");
+	static final Reply NOT_CHANGEABLE = Reply.of("war.admin.goal-fixed");
+	static final Reply LOCKED = Reply.of("war.admin.goal-locked");
+	static final Reply HAS_BATTLE_DAY = Reply.of("war.admin.goal-battle-day");
+	static final Reply SAME_AS_SECOND = Reply.of("war.admin.goal-is-second");
+	static final Reply NO_ROUTE = Reply.of("war.admin.goal-no-route");
 
 	private WarGoalChangeService() {}
 
@@ -31,7 +33,7 @@ public final class WarGoalChangeService {
 	 * Gives {@code war} the goal in {@code request}, whose attacker and defender are the war's side
 	 * leaders. Returns why it cannot, or null once the goal is changed.
 	 */
-	public static String change(War war, WarDeclareRequest request) {
+	public static Reply change(War war, WarDeclareRequest request) {
 		if (war == null || !war.isActive()) {
 			return NOT_ACTIVE;
 		}
@@ -63,8 +65,8 @@ public final class WarGoalChangeService {
 		}
 		LogManager.war("GOAL_CHANGE warId=%d from=%s to=%s", war.getId(), before.goal().toJson(),
 				goal.getGoal().toJson());
-		String news = "§eThe goal of war §f#" + war.getId() + " §e(" + war.getName() + "§e) is now §f"
-				+ goal.describeGoal() + "§e.";
+		Reply news = Reply.of("war.news.goal-changed", "id", war.getId(), "war", Texts.name(war.getName()),
+				"goal", Texts.name(goal.describeGoal()));
 		for (String member : BattleSideMembers.collectEligibleMemberNames(war.getAttackers())) {
 			WarNotices.send(member, news);
 		}

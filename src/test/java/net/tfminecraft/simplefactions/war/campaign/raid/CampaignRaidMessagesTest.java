@@ -8,6 +8,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import net.tfminecraft.simplefactions.testsupport.Said;
 import org.junit.jupiter.api.Test;
 
 import net.tfminecraft.simplefactions.objects.Faction;
@@ -65,7 +66,7 @@ class CampaignRaidMessagesTest {
 		when(launcher.getName()).thenReturn("Attackers");
 		Installation target = new Installation("port-def", "Harbor", InstallationKind.PORT, 20, 0, 0, 0L);
 
-		String message = CampaignRaidMessages.buildRaidCalledMessage(launcher, target, "harbor_raid");
+		String message = Said.text(CampaignRaidMessages.buildRaidCalledMessage(launcher, target, "harbor_raid"));
 
 		assertNotNull(message);
 		assertTrue(message.contains("Harbor"));
@@ -76,6 +77,6 @@ class CampaignRaidMessagesTest {
 	@Test
 	void buildRaidStartedMessage_containsDisplayName() {
 		Installation target = new Installation("port-def", "Harbor", InstallationKind.PORT, 20, 0, 0, 0L);
-		assertTrue(CampaignRaidMessages.buildRaidStartedMessage(target, "Harbor Raid").contains("Harbor Raid"));
+		assertTrue(Said.text(CampaignRaidMessages.buildRaidStartedMessage(target, "Harbor Raid")).contains("Harbor Raid"));
 	}
 }

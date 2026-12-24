@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import net.tfminecraft.simplefactions.testsupport.Said;
+import net.tfminecraft.simplefactions.messages.Texts;
 import java.util.ArrayList;
 import java.util.Optional;
 import java.util.UUID;
@@ -728,6 +730,12 @@ class CommandManagerCoverageTest {
       plugin.verify(SimpleFactions::reloadTitles);
       assertTrue(run("faction", "reloadconfigs"));
       plugin.verify(SimpleFactions::reloadConfigs);
+      Said.nothing(player);
+      try (MockedStatic<Texts> texts = mockStatic(Texts.class, CALLS_REAL_METHODS)) {
+        texts.when(Texts::hasProblems).thenReturn(true);
+        assertTrue(run("faction", "reloadconfigs"));
+      }
+      Said.part(player, "Some texts in messages.yml could not be used. Check the server log.");
     }
   }
 

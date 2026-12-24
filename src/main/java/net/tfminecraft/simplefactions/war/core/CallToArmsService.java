@@ -9,6 +9,8 @@ import java.util.Set;
 
 import org.bukkit.entity.Player;
 
+import net.tfminecraft.simplefactions.messages.Texts;
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.Cache;
 import net.tfminecraft.simplefactions.diplomacy.coalition.Coalition;
 import net.tfminecraft.simplefactions.diplomacy.coalition.CoalitionRegistry;
@@ -34,8 +36,7 @@ import net.tfminecraft.simplefactions.war.notice.WarNotices;
  * that were allies or coalition partners of a participant when the war was declared can be called.
  */
 public final class CallToArmsService {
-	public static final String NOT_ALLIED_AT_DECLARATION =
-			"§cOnly factions allied when the war was declared can be called to arms.";
+	public static final Reply NOT_ALLIED_AT_DECLARATION = Reply.of("war.call.not-allied");
 	/** Why an answer was refused, as plain sentences: they also go to the website and Discord. */
 	public static final String BATTLE_UNDERWAY = "A battle of this war is being fought. Answer the call once it ends.";
 	public static final String NOT_A_LEADER = "Only a faction leader can answer a call to arms.";
@@ -73,7 +74,7 @@ public final class CallToArmsService {
 	}
 
 	/** Null when the target could have been called at declaration; wars from before the snapshot allow anyone. */
-	public static String notCallableReason(War war, Faction target) {
+	public static Reply notCallableReason(War war, Faction target) {
 		Set<String> callable = war.getCallableFactionIds();
 		if (callable == null || target == null || target.getId() == null) {
 			return null;
@@ -84,11 +85,11 @@ public final class CallToArmsService {
 	public static void send(Player sender, Faction origin, Faction target, War war) {
 		CallToArmsEligibility.Result result = CallToArmsEligibility.canCall(war, origin, target);
 		if (!result.allowed()) {
-			sender.sendMessage(result.message());
+			result.message().send(sender);
 			return;
 		}
 		if (war.getCallsToArms().containsKey(key(target))) {
-			sender.sendMessage("§c" + target.getName() + " §calready has a call to arms in this war.");
+			Texts.send(sender, "war.call.already-sent", "faction", Texts.name(target.getName()));
 			return;
 		}
 		// An ally is always called as an ally; only a non-ally answers as a coalition member.
@@ -98,22 +99,19 @@ public final class CallToArmsService {
 				coalition == null ? null : coalition.getId(), Instant.now()));
 		WarManager.persist(war);
 		WarHistoryEvents.callToArmsSent(war, origin, target, coalition != null);
-		sender.sendMessage("§aSent a call to arms to " + target.getName()
-				+ "§a. It stays open until their leader answers.");
+		Texts.send(sender, "war.call.sent", "faction", Texts.name(target.getName()));
 		String leader = target.getLeader();
-		WarNotices.send(leader, origin.getName() + " §7calls on you to join their war against "
-				+ war.getEnemy(origin).getName() + "§7.");
+		WarNotices.send(leader, Reply.of("war.call.received", "caller", Texts.name(origin.getName()),
+				"enemy", Texts.name(war.getEnemy(origin).getName())));
 		if (coalition != null) {
-			WarNotices.send(leader, "§7They call on you as a fellow member of the "
-					+ CoalitionService.displayName(coalition)
-					+ " §7coalition. Declining costs more stability than refusing an ally.");
+			WarNotices.send(leader, Reply.of("war.call.received-coalition",
+					"coalition", Texts.name(CoalitionService.displayName(coalition))));
 		}
 		String warning = CoalitionWars.acceptWarning(war, origin, target);
 		if (warning != null) {
-			WarNotices.send(leader, warning);
+			WarNotices.send(leader, Reply.finished(warning));
 		}
-		WarNotices.send(leader, "§7Answer with §a/war call accept " + war.getId()
-				+ " §7or §c/war call decline " + war.getId() + "§7. §e/war calls §7lists every open call.");
+		WarNotices.send(leader, Reply.of("war.call.how-to-answer", "id", war.getId()));
 	}
 
 	/** Open calls to the faction this player leads, oldest first. */
@@ -135,16 +133,15 @@ public final class CallToArmsService {
 	public static void list(Player player) {
 		List<Pending> pending = pendingFor(player);
 		if (pending.isEmpty()) {
-			player.sendMessage("§7Your faction has no open calls to arms.");
+			Texts.send(player, "war.call.none");
 			return;
 		}
-		player.sendMessage("§6Open calls to arms:");
+		Texts.send(player, "war.call.list");
 		for (Pending entry : pending) {
 			Faction caller = FactionManager.getByString(entry.call().callerFactionId());
 			String callerName = caller != null ? caller.getName() : entry.call().callerFactionId();
-			player.sendMessage("§e#" + entry.war().getId() + " §f" + entry.war().getName() + "§7: called by "
-					+ callerName + "§7. §a/war call accept " + entry.war().getId()
-					+ " §7or §c/war call decline " + entry.war().getId());
+			Texts.send(player, "war.call.line", "id", entry.war().getId(),
+					"war", Texts.name(entry.war().getName()), "caller", Texts.name(callerName));
 		}
 	}
 
@@ -167,14 +164,17 @@ public final class CallToArmsService {
 		return true;
 	}
 
-	/** How answering a call went: {@code reason} is a plain sentence for the leader when it was refused. */
-	public record Answer(boolean done, String reason) {
+	/**
+	 * How answering a call went. When it was refused, {@code reason} is a fixed sentence for the website and
+	 * {@code refusal} what the leader reads in game.
+	 */
+	public record Answer(boolean done, String reason, Reply refusal) {
 		static Answer ok() {
-			return new Answer(true, null);
+			return new Answer(true, null, null);
 		}
 
-		static Answer refused(String reason) {
-			return new Answer(false, reason);
+		static Answer refused(String reason, String key) {
+			return new Answer(false, reason, Reply.of(key));
 		}
 	}
 
@@ -190,7 +190,7 @@ public final class CallToArmsService {
 	public static Answer accept(War war, Faction receiver) {
 		if (battleUnderway(war)) {
 			// Allies join between battles, never into one already being fought.
-			return Answer.refused(BATTLE_UNDERWAY);
+			return Answer.refused(BATTLE_UNDERWAY, "war.call.battle-underway");
 		}
 		Answer missing = missingCall(receiver, war);
 		if (missing != null) {
@@ -210,15 +210,15 @@ public final class CallToArmsService {
 				// The call was used up, so the website must stop offering it.
 				WarHistoryEvents.callToArmsClosed(war, receiver, false);
 			}
-			return Answer.refused(COULD_NOT_JOIN);
+			return Answer.refused(COULD_NOT_JOIN, "war.call.could-not-join");
 		}
 		WarHistoryEvents.joined(war, receiver, CampaignClock.now());
 		WarHistoryEvents.callToArmsClosed(war, receiver, true);
 		// A secondary only counts as a participant once it has joined, so contracts are re-checked here.
 		MercenaryLoyaltyWatcher.onWarJoined(receiver);
-		WarNotices.send(origin.getLeader(), receiver.getName() + " §aaccepted your call to arms: "
-				+ war.getName() + "§a.");
-		WarNotices.send(receiver.getLeader(), "§aYour faction has joined the war: " + war.getName());
+		WarNotices.send(origin.getLeader(), Reply.of("war.call.accepted",
+				"faction", Texts.name(receiver.getName()), "war", Texts.name(war.getName())));
+		WarNotices.send(receiver.getLeader(), Reply.of("war.call.joined", "war", Texts.name(war.getName())));
 		WarManager.notifyWarDeclared(receiver.getMembers());
 		WarManager.persist(war);
 		// The joiner may be a coalition's target, which lets that coalition in.
@@ -240,7 +240,7 @@ public final class CallToArmsService {
 		CallToArms call = war.getCallsToArms().remove(key(receiver));
 		WarManager.persist(war);
 		WarHistoryEvents.callToArmsClosed(war, receiver, false);
-		WarNotices.send(receiver.getLeader(), "§7You declined the call to arms.");
+		WarNotices.send(receiver.getLeader(), Reply.of("war.call.declined"));
 		if (receiver.getGovernment() != null) {
 			receiver.getGovernment().addStabilityModifier(new StabilityModifier(
 					"Declined Call to Arms",
@@ -249,8 +249,8 @@ public final class CallToArmsService {
 		}
 		Faction origin = FactionManager.getByString(call.callerFactionId());
 		if (origin != null) {
-			WarNotices.send(origin.getLeader(), receiver.getName() + " §cdeclined your call to arms: "
-					+ war.getName() + "§c.");
+			WarNotices.send(origin.getLeader(), Reply.of("war.call.was-declined",
+					"faction", Texts.name(receiver.getName()), "war", Texts.name(war.getName())));
 		}
 		Coalition coalition = CoalitionRegistry.get(call.coalitionId());
 		Faction coalitionLeader = coalition == null ? null : CoalitionService.leader(coalition);
@@ -264,17 +264,17 @@ public final class CallToArmsService {
 
 	private static void tell(Player player, Answer answer) {
 		if (!answer.done()) {
-			player.sendMessage("§c" + answer.reason());
+			answer.refusal().send(player);
 		}
 	}
 
 	/** Null when {@code receiver} leads a faction with an open call in this war. */
 	private static Answer missingCall(Faction receiver, War war) {
 		if (receiver == null) {
-			return Answer.refused(NOT_A_LEADER);
+			return Answer.refused(NOT_A_LEADER, "war.call.not-a-leader");
 		}
 		if (war == null || !war.getCallsToArms().containsKey(key(receiver))) {
-			return Answer.refused(NO_CALL);
+			return Answer.refused(NO_CALL, "war.call.no-call");
 		}
 		return null;
 	}

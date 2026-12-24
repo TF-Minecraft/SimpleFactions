@@ -7,13 +7,13 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import net.tfminecraft.simplefactions.testsupport.Said;
 import java.util.List;
 import java.util.Map;
 import java.util.Random;
@@ -27,7 +27,6 @@ import org.bukkit.entity.Player;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 
 import net.tfminecraft.simplefactions.Cache;
@@ -294,9 +293,7 @@ class BattleAutoresolveServiceTest {
 	}
 
 	private void assertMessageContains(String... parts) {
-		ArgumentCaptor<String> messages = ArgumentCaptor.forClass(String.class);
-		verify(player, atLeastOnce()).sendMessage(messages.capture());
-		String combined = String.join("\n", messages.getAllValues());
+		String combined = String.join("\n", Said.all(player));
 		for (String part : parts) {
 			assertTrue(combined.contains(part), combined);
 		}

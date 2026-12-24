@@ -8,6 +8,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import net.tfminecraft.simplefactions.testsupport.Said;
 import java.util.List;
 
 import org.bukkit.entity.Player;
@@ -35,7 +36,7 @@ class MapSystemCivilWarLockTest {
 		try (MockedStatic<CivilWarBorderLock> lock = mockStatic(CivilWarBorderLock.class)) {
 			lock.when(() -> CivilWarBorderLock.isLocked(faction)).thenReturn(true);
 			new MapSystem().claim(player, faction, 5, false);
-			verify(player).sendMessage(CivilWarCopy.CANNOT_CLAIM);
+			Said.told(player, CivilWarCopy.CANNOT_CLAIM);
 			verify(faction, never()).addProvince(anyInt());
 		}
 	}
@@ -50,7 +51,7 @@ class MapSystemCivilWarLockTest {
 		try (MockedStatic<CivilWarBorderLock> lock = mockStatic(CivilWarBorderLock.class)) {
 			lock.when(() -> CivilWarBorderLock.isLocked(faction)).thenReturn(true);
 			new MapSystem().unclaim(player, faction, 8);
-			verify(player).sendMessage(CivilWarCopy.CANNOT_UNCLAIM);
+			Said.told(player, CivilWarCopy.CANNOT_UNCLAIM);
 			verify(faction, never()).removeProvince(anyInt(), org.mockito.ArgumentMatchers.anyBoolean());
 		}
 	}
@@ -120,7 +121,7 @@ class MapSystemCivilWarLockTest {
 
 			new MapSystem().claim(player, claimer, 5, false);
 
-			verify(player).sendMessage(CivilWarCopy.CANNOT_STEAL);
+			Said.told(player, CivilWarCopy.CANNOT_STEAL);
 			verify(claimer, never()).addProvince(anyInt());
 		}
 	}

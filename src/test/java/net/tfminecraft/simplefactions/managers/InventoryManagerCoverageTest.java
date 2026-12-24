@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import net.tfminecraft.simplefactions.testsupport.Said;
 import java.util.List;
 import java.util.Set;
 import java.util.concurrent.atomic.AtomicReference;
@@ -368,7 +369,7 @@ class InventoryManagerCoverageTest {
     manager.setChanging(faction, player, TaxTarget.CITIZENS, null);
     manager.taxChat(player, chat("20"));
     verify(government, never()).startMovement(anyString(), any());
-    verify(player).sendMessage(CivilWarCopy.ONE_PROVINCE_HOST_GUILD);
+    Said.told(player, CivilWarCopy.ONE_PROVINCE_HOST_GUILD);
     assertEquals(10, taxes.getCitizenTax());
     assertFalse(manager.chatTrigger(player));
   }

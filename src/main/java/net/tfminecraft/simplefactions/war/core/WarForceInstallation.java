@@ -1,5 +1,7 @@
 package net.tfminecraft.simplefactions.war.core;
 
+import net.tfminecraft.simplefactions.messages.Texts;
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.installation.Installation;
 import net.tfminecraft.simplefactions.managers.FactionManager;
 import net.tfminecraft.simplefactions.managers.LogManager;
@@ -15,12 +17,12 @@ import net.tfminecraft.simplefactions.war.campaign.runtime.pick.BattleInstallati
  * installations, other kinds).
  */
 final class WarForceInstallation {
-	static final String USAGE = "Usage: /war admin forceinstallation <battle> <faction> <installation>";
+	static final Reply USAGE = Reply.of("war.admin.installation.usage");
 
 	record Target(Battle battle, War war, Faction faction, Installation installation) {}
 
 	/** Either a target or the reason there is none. */
-	record Resolved(Target target, String error) {}
+	record Resolved(Target target, Reply error) {}
 
 	private WarForceInstallation() {}
 
@@ -31,25 +33,27 @@ final class WarForceInstallation {
 		}
 		Battle battle = BattleManager.getByString(args[2]);
 		if (battle == null) {
-			return new Resolved(null, "There is no battle with the id " + args[2]);
+			return new Resolved(null, Reply.of("war.admin.installation.no-battle", "id", args[2]));
 		}
 		if (battle.isCampaignRaid()) {
-			return new Resolved(null, battle.getDisplayName() + " is a raid; only its source and target installations take part.");
+			return new Resolved(null, Reply.of("war.admin.installation.is-raid", "battle", Texts.name(battle.getDisplayName())));
 		}
 		War war = battle.getWarId() == null ? null : WarManager.getById(battle.getWarId());
 		if (war == null || !war.isActive()) {
-			return new Resolved(null, battle.getDisplayName() + " is not a battle of an active war.");
+			return new Resolved(null, Reply.of("war.admin.installation.no-war", "battle", Texts.name(battle.getDisplayName())));
 		}
 		Faction faction = FactionManager.getByString(args[3]);
 		if (faction == null) {
-			return new Resolved(null, "Unknown faction: " + args[3]);
+			return new Resolved(null, Reply.of("war.admin.unknown-faction", "id", args[3]));
 		}
 		if (war.getSide(faction) == null) {
-			return new Resolved(null, faction.getName() + " is not on a side of war #" + war.getId() + ".");
+			return new Resolved(null, Reply.of("war.admin.installation.not-on-side",
+					"faction", Texts.name(faction.getName()), "id", war.getId()));
 		}
 		Installation installation = faction.getInstallationHandler().getById(args[4]);
 		if (installation == null) {
-			return new Resolved(null, faction.getName() + " has no installation with the id " + args[4] + ".");
+			return new Resolved(null, Reply.of("war.admin.installation.unknown",
+					"faction", Texts.name(faction.getName()), "id", args[4]));
 		}
 		return new Resolved(new Target(battle, war, faction, installation), null);
 	}
@@ -61,10 +65,10 @@ final class WarForceInstallation {
 				+ " berthed there can be used, it can't berth or unberth, and it's open to attack until the battle day ends.";
 	}
 
-	static String run(String[] args, String by) {
+	static Reply run(String[] args, String by) {
 		Resolved resolved = resolve(args);
 		if (resolved.error() != null) {
-			return "§c" + resolved.error();
+			return resolved.error();
 		}
 		Target target = resolved.target();
 		BattleInstallationPickService.forceAdd(target.war(), target.faction(), target.installation().getId());
@@ -72,7 +76,8 @@ final class WarForceInstallation {
 		LogManager.war("ADMIN_FORCE_INSTALLATION warId=%d battle=%s by=%s faction=%s installation=%s",
 				target.war().getId(), target.battle().getId(), by, target.faction().getId(),
 				target.installation().getId());
-		return "§aCommitted §e" + target.installation().getName() + " §a(" + target.faction().getName() + ") to "
-				+ target.battle().getDisplayName() + " until the battle day ends.";
+		return Reply.of("war.admin.installation.done", "installation", Texts.name(target.installation().getName()),
+				"faction", Texts.name(target.faction().getName()),
+				"battle", Texts.name(target.battle().getDisplayName()));
 	}
 }

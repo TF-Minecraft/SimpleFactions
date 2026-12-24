@@ -12,6 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import net.tfminecraft.simplefactions.testsupport.Said;
 import java.util.List;
 
 import org.junit.jupiter.api.AfterEach;
@@ -121,18 +122,18 @@ class WarWoundsTest {
 
 		WarWounds.Result raised = WarWounds.editDeaths(war, 1, WarLedger.ATTACKER, "add", 20, "staff", "glitch");
 		assertTrue(raised.ok());
-		assertEquals(List.of("§aWar 5: battle 1 attacker deaths 20 -> 40.", "§7atk professional: 3 -> 6 wounded slots",
-				"§7Company guild: +5 wounded lives"), raised.lines());
+		assertEquals(List.of("War 5: battle 1 attacker deaths 20 -> 40.", "■ atk professional: 3 -> 6 wounded slots",
+				"■ Company guild: +5 wounded lives"), Said.texts(raised.lines()));
 		assertEquals(10, company.getWounds().storedLives());
 		assertEquals("battle 1 attacker deaths 20 -> 40 (glitch)", war.getLedger().notes().get(0).text());
 
 		WarWounds.Result lowered = WarWounds.editDeaths(war, 1, WarLedger.ATTACKER, "remove", 100, "staff", null);
-		assertEquals("§aWar 5: battle 1 attacker deaths 40 -> 0.", lowered.lines().get(0));
+		assertEquals("War 5: battle 1 attacker deaths 40 -> 0.", Said.text(lowered.lines().get(0)));
 		assertEquals(0, company.getWounds().storedLives());
 		assertEquals(0, war.getLedger().factionWoundLives("atk", "professional"));
 
 		WarWounds.Result same = WarWounds.editDeaths(war, 1, WarLedger.DEFENDER, "set", 0, "staff", null);
-		assertEquals(List.of("§aWar 5: battle 1 defender deaths 0 -> 0.", "§7No wounded slots changed."), same.lines());
+		assertEquals(List.of("War 5: battle 1 defender deaths 0 -> 0.", "No wounded slots changed."), Said.texts(same.lines()));
 	}
 
 	@Test
@@ -142,13 +143,13 @@ class WarWoundsTest {
 				new WarLedger.SideRecord(0, List.of()));
 
 		assertFalse(WarWounds.editDeaths(war, 2, WarLedger.ATTACKER, "set", 1, "s", null).ok());
-		assertEquals(List.of("§cThe amount must be 0 or more."),
-				WarWounds.editDeaths(war, 1, WarLedger.ATTACKER, "set", -1, "s", null).lines());
-		assertEquals(List.of("§cUse set, add or remove."),
-				WarWounds.editDeaths(war, 1, WarLedger.ATTACKER, "double", 1, "s", null).lines());
+		assertEquals(List.of("The amount must be 0 or more."),
+				Said.texts(WarWounds.editDeaths(war, 1, WarLedger.ATTACKER, "set", -1, "s", null).lines()));
+		assertEquals(List.of("Use set, add or remove."),
+				Said.texts(WarWounds.editDeaths(war, 1, WarLedger.ATTACKER, "double", 1, "s", null).lines()));
 		war.getLedger().markSettled();
-		assertEquals(List.of("§cThat war's wounds are already settled."),
-				WarWounds.editDeaths(war, 1, WarLedger.ATTACKER, "set", 1, "s", null).lines());
+		assertEquals(List.of("That war's wounds are already settled."),
+				Said.texts(WarWounds.editDeaths(war, 1, WarLedger.ATTACKER, "set", 1, "s", null).lines()));
 		Faction atk = fixture.factions.get("atk");
 		assertFalse(WarWounds.adjust(war, atk, regiment("p", 1, 0), 5, "s", null).ok());
 	}
@@ -160,10 +161,10 @@ class WarWoundsTest {
 		War war = fixture.war(7, atk, fixture.faction("def"));
 
 		WarWounds.Result added = WarWounds.adjust(war, atk, professional, 10, "staff", "bug");
-		assertEquals(List.of("§aWar 7: added 10 wounded lives on atk professional.", "§7atk professional: 0 -> 2 wounded slots"),
-				added.lines());
+		assertEquals(List.of("War 7: added 10 wounded lives on atk professional.", "■ atk professional: 0 -> 2 wounded slots"),
+				Said.texts(added.lines()));
 		WarWounds.Result removed = WarWounds.adjust(war, atk, professional, -10, "staff", null);
-		assertEquals("§aWar 7: removed 10 wounded lives on atk professional.", removed.lines().get(0));
+		assertEquals("War 7: removed 10 wounded lives on atk professional.", Said.text(removed.lines().get(0)));
 		assertEquals(0, WarWounds.woundedSlots(atk, professional));
 	}
 
@@ -231,7 +232,7 @@ class WarWoundsTest {
 
 		WarWounds.Result result = WarWounds.setCompanyWounds(company, 12, "staff");
 
-		assertEquals(List.of("§aCompany Company guild: wounded lives 0 -> 12 (2 of 4 slots wounded)."), result.lines());
+		assertEquals(List.of("Company Company guild: wounded lives 0 -> 12 (2 of 4 slots wounded)."), Said.texts(result.lines()));
 		assertEquals(12, company.getWounds().lives(CampaignClock.now(), 4));
 	}
 

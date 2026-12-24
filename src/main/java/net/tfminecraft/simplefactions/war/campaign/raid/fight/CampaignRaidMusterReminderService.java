@@ -1,6 +1,8 @@
 package net.tfminecraft.simplefactions.war.campaign.raid.fight;
 
 
+import net.tfminecraft.simplefactions.messages.Texts;
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.identity.Members;
 import net.tfminecraft.simplefactions.war.campaign.raid.CampaignRaid;
 import net.tfminecraft.simplefactions.war.campaign.raid.CampaignRaidService;
@@ -175,21 +177,19 @@ public final class CampaignRaidMusterReminderService {
 
 	private static void broadcastReminder(War war, CampaignRaid raid, int offsetSeconds) {
 		String raidName = raid.getDisplayName() != null ? raid.getDisplayName() : raid.getId();
-		String timeLabel = TimeFormatter.formatTime(offsetSeconds);
-		String message = "§e" + raidName
-				+ " §estarts in " + timeLabel
-				+ ". Attackers: §a/raid join " + raid.getId();
+		Reply message = Reply.of("raid.starting", "raid", Texts.name(raidName),
+				"time", TimeFormatter.formatTime(offsetSeconds), "id", raid.getId());
 		broadcastToAttackerCoalition(war, raid, message);
 	}
 
-	private static void broadcastToAttackerCoalition(War war, CampaignRaid raid, String message) {
+	private static void broadcastToAttackerCoalition(War war, CampaignRaid raid, Reply message) {
 		Side side = raid.getAttackerCoalition() == CampaignSideRole.AGGRESSOR
 				? war.getAttackers()
 				: war.getDefenders();
 		for (String memberName : BattleSideMembers.collectEligibleMemberNames(side)) {
 			Player player = Members.player(memberName);
 			if (player != null && player.isOnline()) {
-				player.sendMessage(message);
+				message.send(player);
 			}
 		}
 	}

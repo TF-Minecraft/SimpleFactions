@@ -3,6 +3,7 @@ package net.tfminecraft.simplefactions.war.declare;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import net.tfminecraft.simplefactions.testsupport.Said;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.lang.reflect.Field;
@@ -153,7 +154,7 @@ class DeclareCodePromptCoverageTest {
     assertEquals("chosen-code", WarDeclareCodeService.session(player).code);
     assertEquals("war_declare", requests.getFirst().get("kind").getAsString());
     // The leader already chose the goal; the accepted code brings them back to confirm it.
-    verify(player).sendMessage("§aCode accepted. Confirm to declare the war.");
+    Said.worked(player, "Code accepted. Confirm to declare the war.");
     WarDeclareRequest pending = inventory.pendingWarDeclares.get(player);
     assertEquals(WarGoalType.TRIBUTARY, pending.getGoal());
     assertEquals(defender, pending.getDefender());
@@ -172,7 +173,7 @@ class DeclareCodePromptCoverageTest {
     assertAll(
         () -> assertTrue(next.isCancelled()),
         () -> assertEquals(1, fixture.ui.asyncTasks.size()),
-        () -> verify(player, never()).sendMessage("§cWar declaration timed out"));
+        () -> Said.times(0, player, "War declaration timed out"));
   }
 
   @Test
@@ -201,7 +202,7 @@ class DeclareCodePromptCoverageTest {
     Runnable oldRequest = fixture.ui.asyncTasks.removeFirst();
     DeclareCodePrompt.begin(player, request(attacker, alternative));
     assertTrue(submit("cancel").isCancelled());
-    verify(player).sendMessage("§7War declaration cancelled");
+    Said.told(player, "War declaration cancelled");
 
     oldRequest.run();
     fixture.ui.runTasks();
@@ -226,17 +227,17 @@ class DeclareCodePromptCoverageTest {
   void blankAndCancelConsumeOnlyThePromptWithoutContactingTheGateway(String input) {
     DeclareCodePrompt.begin(player, request(attacker, defender));
     assertTrue(submit(input).isCancelled());
-    verify(player)
-        .sendMessage(
-            input.isBlank()
-                ? "§cA war code is required to declare here"
-                : "§7War declaration cancelled");
+    Said.told(
+        player,
+        input.isBlank()
+            ? "A war code is required to declare here"
+            : "War declaration cancelled");
     assertFalse(submit("ordinary chat").isCancelled());
     timed.getFirst().callback().run();
     assertTrue(requests.isEmpty());
     assertTrue(fixture.ui.asyncTasks.isEmpty());
     assertNull(WarDeclareCodeService.session(player));
-    verify(player, never()).sendMessage("§cWar declaration timed out");
+    Said.times(0, player, "War declaration timed out");
   }
 
   @ParameterizedTest
@@ -249,7 +250,7 @@ class DeclareCodePromptCoverageTest {
     timed.getFirst().callback().run();
 
     assertFalse(submit("too late").isCancelled());
-    verify(player, times(online ? 1 : 0)).sendMessage("§cWar declaration timed out");
+    Said.times(online ? 1 : 0, player, "War declaration timed out");
     assertTrue(fixture.ui.asyncTasks.isEmpty());
   }
 
@@ -268,8 +269,8 @@ class DeclareCodePromptCoverageTest {
     assertEquals("valid-code", WarDeclareCodeService.session(player).code);
     assertEquals(defender.getId(), WarDeclareCodeService.session(player).defenderId);
     assertEquals(1, requests.size());
-    verify(player, never()).sendMessage("§cWar declaration timed out");
-    verify(player, never()).sendMessage("§cThe war code service did not answer in time.");
+    Said.times(0, player, "War declaration timed out");
+    Said.times(0, player, "The war code service did not answer in time.");
   }
 
   @ParameterizedTest
@@ -288,8 +289,7 @@ class DeclareCodePromptCoverageTest {
 
     assertNull(WarDeclareCodeService.session(player));
     assertFalse(inventory.pendingWarDeclares.containsKey(player));
-    verify(player, times(online ? 1 : 0))
-        .sendMessage("§cThe war code service did not answer in time.");
+    Said.times(online ? 1 : 0, player, "The war code service did not answer in time.");
     assertFalse(submit("ordinary chat").isCancelled());
   }
 
@@ -300,12 +300,13 @@ class DeclareCodePromptCoverageTest {
     fixture.ui.asyncTasks.removeFirst().run();
     when(player.isOnline()).thenReturn(false);
     clearInvocations(player);
+    Said.clear();
 
     fixture.ui.runTasks();
 
     assertNull(WarDeclareCodeService.session(player));
     assertFalse(inventory.pendingWarDeclares.containsKey(player));
-    verify(player, never()).sendMessage(anyString());
+    Said.nothing(player);
   }
 
   @Test
@@ -316,7 +317,7 @@ class DeclareCodePromptCoverageTest {
     fixture.ui.asyncTasks.removeFirst().run();
     fixture.ui.runTasks();
 
-    verify(player).sendMessage("§cThis code has expired");
+    Said.refused(player, "This code has expired");
     verify(player).playSound(player, Sound.ENTITY_VILLAGER_NO, 1f, 1f);
     assertNull(WarDeclareCodeService.session(player));
     assertFalse(inventory.pendingWarDeclares.containsKey(player));
@@ -331,7 +332,7 @@ class DeclareCodePromptCoverageTest {
     fixture.ui.asyncTasks.removeFirst().run();
     fixture.ui.runTasks();
 
-    verify(player).sendMessage("§cThat faction no longer exists.");
+    Said.refused(player, "That faction no longer exists.");
     assertNull(WarDeclareCodeService.session(player));
     assertFalse(inventory.pendingWarDeclares.containsKey(player));
   }

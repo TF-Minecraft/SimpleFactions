@@ -12,6 +12,9 @@ import java.util.List;
 
 
 
+import net.kyori.adventure.text.Component;
+import net.tfminecraft.simplefactions.messages.Texts;
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.war.history.WarHistoryEvents;
 import net.tfminecraft.simplefactions.Cache;
 import net.tfminecraft.simplefactions.managers.WarManager;
@@ -57,7 +60,7 @@ public final class WarScheduleAdminService {
 
 
 
-	public static List<String> devModeReminderLines() {
+	public static List<Reply> devModeReminderLines() {
 
 		if (WarDevMode.isEnabled()) {
 
@@ -67,17 +70,12 @@ public final class WarScheduleAdminService {
 
 		return List.of(
 
-				"§7War devmode: §cdisabled§7. Use §e/war admin devmode on §7for solo staging (capture min, roster fill).");
+				Reply.of("war.admin.devmode.reminder"));
 
 	}
 
 
 
-	/** What moving a war to another battle day resets, so staff are not surprised by it. */
-	static final String NEW_DAY_CLEARED =
-			"Installation commitments were cleared (a naval defender's port is recommitted automatically),"
-					+ " any running raid was ended and each side's raid for the day is available again."
-					+ " Leaders must commit their installations again.";
 
 	/** The war's battle days and, per date shown, its state and marks per hour. */
 	public static WarScheduleAdminResult availability(War war, Instant now) {
@@ -85,7 +83,8 @@ public final class WarScheduleAdminService {
 		if (invalid != null) {
 			return invalid;
 		}
-		return WarScheduleAdminResult.ok(String.join("\n", AvailabilityScheduler.describe(war, now)));
+		List<Reply> lines = AvailabilityScheduler.describe(war, now);
+		return new WarScheduleAdminResult(true, lines.getFirst(), lines.subList(1, lines.size()));
 	}
 
 	/** Drops the next battle day; the war waits for the next one the marks give. */
@@ -96,15 +95,15 @@ public final class WarScheduleAdminService {
 		}
 		LockedBattleDay next = war.getAvailability().head();
 		if (next == null) {
-			return WarScheduleAdminResult.error("War has no battle day to skip.");
+			return WarScheduleAdminResult.error(Reply.of("war.admin.schedule.nothing-to-skip"));
 		}
 		Battle battle = BattleManager.getByWarId(war.getId());
 		if (battle != null && battle.hasStarted()) {
-			return WarScheduleAdminResult.error("Cannot skip the battle day while its battle is running.");
+			return WarScheduleAdminResult.error(Reply.of("war.admin.schedule.skip-running"));
 		}
 		AvailabilityScheduler.skip(war);
-		return WarScheduleAdminResult.ok("Skipped battle day " + next.date() + ". Next battle day: "
-				+ (war.getBattleDay() == null ? "none yet" : war.getBattleDay().toString()) + ". " + NEW_DAY_CLEARED);
+		return WarScheduleAdminResult.ok(Reply.of("war.admin.schedule.skipped", "day", next.date(),
+				"next", war.getBattleDay() == null ? "none yet" : war.getBattleDay()));
 	}
 
 	/** Makes a date (yyyy-MM-dd) a battle day now, whatever the marks say. */
@@ -117,10 +116,10 @@ public final class WarScheduleAdminService {
 		if (day == null) {
 			return WarScheduleAdminResult.error(DAY_FORMAT);
 		}
-		String refusal = AvailabilityScheduler.lockDay(war, day, now);
+		Reply refusal = AvailabilityScheduler.lockDay(war, day, now);
 		return refusal != null ? WarScheduleAdminResult.error(refusal)
-				: WarScheduleAdminResult.ok("Battle day " + day + " locked. Its start time is decided "
-						+ AvailabilityCalendar.timeLockAt(day) + " unless you set it with sethour.");
+				: WarScheduleAdminResult.ok(Reply.of("war.admin.schedule.locked", "day", day,
+						"time", AvailabilityCalendar.timeLockAt(day)));
 	}
 
 	/**
@@ -133,24 +132,24 @@ public final class WarScheduleAdminService {
 			return invalid;
 		}
 		if (!war.isBuildupFrozen()) {
-			return WarScheduleAdminResult.error("War " + war.getId() + " is not in its buildup.");
+			return WarScheduleAdminResult.error(Reply.of("war.admin.schedule.not-in-buildup", "id", war.getId()));
 		}
 		LocalDate day = parseDay(dayArg);
 		if (day == null) {
 			return WarScheduleAdminResult.error(DAY_FORMAT);
 		}
 		if (!now.isBefore(AvailabilityCalendar.dayLockAt(day))) {
-			return WarScheduleAdminResult.error("That day's vote has already closed.");
+			return WarScheduleAdminResult.error(Reply.of("war.admin.schedule.vote-closed"));
 		}
 		for (LockedBattleDay locked : war.getAvailability().battleDays()) {
 			if (locked.date().isBefore(day)) {
-				return WarScheduleAdminResult.error("Battle day " + locked.date() + " is before that. Unlock it first"
-						+ " with /war admin schedule " + war.getId() + " unlockday " + locked.date() + ".");
+				return WarScheduleAdminResult.error(Reply.of("war.admin.schedule.earlier-day-locked",
+						"day", locked.date(), "id", war.getId()));
 			}
 		}
 		war.getAvailability().setEarliestBattleDay(day);
 		WarHistoryEvents.votesChanged(war);
-		return WarScheduleAdminResult.ok("War " + war.getId() + " can now be fought from " + day + ".");
+		return WarScheduleAdminResult.ok(Reply.of("war.admin.schedule.earliest-set", "id", war.getId(), "day", day));
 	}
 
 	/** Takes a battle day (yyyy-MM-dd) back. */
@@ -163,9 +162,9 @@ public final class WarScheduleAdminService {
 		if (day == null) {
 			return WarScheduleAdminResult.error(DAY_FORMAT);
 		}
-		String refusal = AvailabilityScheduler.unlockDay(war, day);
+		Reply refusal = AvailabilityScheduler.unlockDay(war, day);
 		return refusal != null ? WarScheduleAdminResult.error(refusal)
-				: WarScheduleAdminResult.ok("Battle day " + day + " unlocked.");
+				: WarScheduleAdminResult.ok(Reply.of("war.admin.schedule.unlocked", "day", day));
 	}
 
 	/**
@@ -181,22 +180,23 @@ public final class WarScheduleAdminService {
 		Integer normalized = BattleWindowService.normalizeInputHour(hour);
 		if (normalized == null) {
 			return WarScheduleAdminResult.error(
-					"Hour must be a start hour in the battle window: " + BattleWindowService.describeValidHours() + ".");
+					Reply.of("war.admin.schedule.bad-start-hour", "hours", BattleWindowService.describeValidHours()));
 		}
 		LocalDate day = dayArg == null ? war.getBattleDay() : parseDay(dayArg);
 		if (day == null) {
 			return WarScheduleAdminResult.error(dayArg == null
-					? "War has no battle day. Use lockday first." : DAY_FORMAT);
+					? Reply.of("war.admin.schedule.no-day-for-hour") : DAY_FORMAT);
 		}
-		String refusal = AvailabilityScheduler.setHour(war, day, normalized, now);
+		Reply refusal = AvailabilityScheduler.setHour(war, day, normalized, now);
 		if (refusal != null) {
 			return WarScheduleAdminResult.error(refusal);
 		}
-		return WarScheduleAdminResult.ok("Battle day " + day + " starts at " + BattleWindowService.formatHourLabel(normalized)
-				+ (war.getScheduledBattleAt() != null && day.equals(war.getBattleDay())
-						? " (province " + war.getScheduledBattleProvinceId() + ")."
-						: ". It is set on its province from " + BattleWindowService.formatHourLabel(Cache.warVoteCloseHour)
-								+ " that day."));
+		String label = BattleWindowService.formatHourLabel(normalized);
+		return WarScheduleAdminResult.ok(war.getScheduledBattleAt() != null && day.equals(war.getBattleDay())
+				? Reply.of("war.admin.schedule.hour-set-province", "day", day, "hour", label,
+						"province", war.getScheduledBattleProvinceId())
+				: Reply.of("war.admin.schedule.hour-set", "day", day, "hour", label,
+						"close", BattleWindowService.formatHourLabel(Cache.warVoteCloseHour)));
 	}
 
 	/** Dev: marks an hour of a date for every member of the given sides, under test accounts. */
@@ -212,18 +212,18 @@ public final class WarScheduleAdminService {
 		Integer normalized = BattleWindowService.normalizeInputHour(hour);
 		if (normalized == null) {
 			return WarScheduleAdminResult.error(
-					"Hour must be within the battle window: " + BattleWindowService.describeValidHours() + ".");
+					Reply.of("war.admin.schedule.bad-vote-hour", "hours", BattleWindowService.describeValidHours()));
 		}
 		BelligerentRole[] sides = parseSideArg(sideArg);
 		if (sides.length == 0) {
-			return WarScheduleAdminResult.error("Side must be attacker, defender, or both.");
+			return WarScheduleAdminResult.error(Reply.of("war.admin.schedule.bad-side"));
 		}
 		int added = AvailabilityScheduler.castMarks(war, day, normalized, sides);
-		return WarScheduleAdminResult.ok("Marked " + day + " " + BattleWindowService.formatHourLabel(normalized)
-				+ " for " + added + " test accounts.");
+		return WarScheduleAdminResult.ok(Reply.of("war.admin.schedule.marked", "day", day,
+				"hour", BattleWindowService.formatHourLabel(normalized), "count", added));
 	}
 
-	static final String DAY_FORMAT = "Day must be yyyy-MM-dd (e.g. 2026-11-07).";
+	private static final Reply DAY_FORMAT = Reply.of("war.admin.schedule.bad-day");
 
 	private static LocalDate parseDay(String dayArg) {
 		try {
@@ -236,7 +236,7 @@ public final class WarScheduleAdminService {
 	private static WarScheduleAdminResult requireScheduling(War war) {
 		WarScheduleAdminResult invalid = requireActiveWar(war);
 		if (invalid == null && !AvailabilityScheduler.isScheduling(war)) {
-			return WarScheduleAdminResult.error("War has no battle schedule.");
+			return WarScheduleAdminResult.error(Reply.of("war.admin.schedule.no-schedule"));
 		}
 		return invalid;
 	}
@@ -245,19 +245,19 @@ public final class WarScheduleAdminService {
 
 		if (war == null) {
 
-			return WarScheduleAdminResult.error("War not found.");
+			return WarScheduleAdminResult.error(Reply.of("war.admin.schedule.not-found"));
 
 		}
 
 		if (!war.isActive()) {
 
-			return WarScheduleAdminResult.error("War is not active.");
+			return WarScheduleAdminResult.error(Reply.of("war.admin.schedule.not-active"));
 
 		}
 
 		if (isoInstant == null || isoInstant.isBlank()) {
 
-			return WarScheduleAdminResult.error("Instant must be ISO-8601 (e.g. 2026-08-21T21:00:00Z).");
+			return WarScheduleAdminResult.error(Reply.of("war.admin.schedule.bad-instant"));
 
 		}
 
@@ -271,7 +271,7 @@ public final class WarScheduleAdminService {
 
 		} catch (DateTimeParseException e) {
 
-			return WarScheduleAdminResult.error("Could not parse instant: " + isoInstant);
+			return WarScheduleAdminResult.error(Reply.of("war.admin.schedule.unreadable-instant", "instant", isoInstant));
 
 		}
 
@@ -279,9 +279,7 @@ public final class WarScheduleAdminService {
 
 		if (!BattleScheduleService.applyScheduledInstant(war, scheduledAt)) {
 
-			return WarScheduleAdminResult.error(
-
-					"Could not set scheduled battle (invalid hour or no battle province).");
+			return WarScheduleAdminResult.error(Reply.of("war.admin.schedule.not-scheduled"));
 
 		}
 
@@ -289,15 +287,8 @@ public final class WarScheduleAdminService {
 
 		return WarScheduleAdminResult.ok(
 
-				"Set scheduled battle at "
-
-						+ war.getScheduledBattleAt()
-
-						+ " (province "
-
-						+ war.getScheduledBattleProvinceId()
-
-						+ ").");
+				Reply.of("war.admin.schedule.scheduled", "time", war.getScheduledBattleAt(),
+						"province", war.getScheduledBattleProvinceId()));
 
 	}
 
@@ -307,13 +298,13 @@ public final class WarScheduleAdminService {
 
 		if (war == null) {
 
-			return WarScheduleAdminResult.error("War not found.");
+			return WarScheduleAdminResult.error(Reply.of("war.admin.schedule.not-found"));
 
 		}
 
 		if (!war.isActive()) {
 
-			return WarScheduleAdminResult.error("War is not active.");
+			return WarScheduleAdminResult.error(Reply.of("war.admin.schedule.not-active"));
 
 		}
 
@@ -327,19 +318,12 @@ public final class WarScheduleAdminService {
 
 			return WarScheduleAdminResult.ok(
 
-					"Campaign battle already exists: "
-
-							+ existing.getId()
-
-							+ " (province "
-
-							+ war.getScheduledBattleProvinceId()
-
-							+ ").");
+					Reply.of("war.admin.schedule.battle-exists", "battle", existing.getId(),
+							"province", String.valueOf(war.getScheduledBattleProvinceId())));
 
 		}
 
-		return createFreshCampaignBattle(war, "Created campaign battle ");
+		return createFreshCampaignBattle(war, null);
 
 	}
 
@@ -349,13 +333,13 @@ public final class WarScheduleAdminService {
 
 		if (war == null) {
 
-			return WarScheduleAdminResult.error("War not found.");
+			return WarScheduleAdminResult.error(Reply.of("war.admin.schedule.not-found"));
 
 		}
 
 		if (!war.isActive()) {
 
-			return WarScheduleAdminResult.error("War is not active.");
+			return WarScheduleAdminResult.error(Reply.of("war.admin.schedule.not-active"));
 
 		}
 
@@ -363,28 +347,26 @@ public final class WarScheduleAdminService {
 
 		if (battle == null) {
 
-			return WarScheduleAdminResult.error("No campaign battle for this war.");
+			return WarScheduleAdminResult.error(Reply.of("war.admin.schedule.no-battle"));
 
 		}
 
 		if (battle.hasStarted()) {
 
-			return WarScheduleAdminResult.error(
-
-					"Cannot reset while the battle is running. End it first (/battle edit -> End Battle).");
+			return WarScheduleAdminResult.error(Reply.of("war.admin.schedule.reset-running"));
 
 		}
 
 		Integer replacementProvince = BattleScheduleService.resolveScheduledProvinceId(war);
 		if (replacementProvince == null) {
-			return WarScheduleAdminResult.error("Need a single next battle province (green on campaign map).");
+			return WarScheduleAdminResult.error(Reply.of("war.admin.schedule.no-province"));
 		}
 		try {
 			var type = net.tfminecraft.simplefactions.war.battle.campaign.CampaignBattleTypeResolver.resolve(war, replacementProvince);
 			Battle replacement = net.tfminecraft.simplefactions.war.battle.engine.core.BattleFactory.createBlank(type, battle.getId());
 			net.tfminecraft.simplefactions.war.battle.engine.core.BattleFactory.applyCampaignDefault(replacement);
 		} catch (IllegalArgumentException | IllegalStateException error) {
-			return WarScheduleAdminResult.error("Cannot reset campaign battle: " + error.getMessage());
+			return WarScheduleAdminResult.error(Reply.of("war.admin.schedule.reset-failed", "reason", String.valueOf(error.getMessage())));
 		}
 
 		String removedBattleId = battle.getId();
@@ -393,8 +375,7 @@ public final class WarScheduleAdminService {
 
 		BattleManager.clearEditorSessions(battle);
 
-		return createFreshCampaignBattle(war, "Reset campaign battle: removed "
-				+ removedBattleId + ", recreated ");
+		return createFreshCampaignBattle(war, removedBattleId);
 
 	}
 
@@ -404,13 +385,13 @@ public final class WarScheduleAdminService {
 
 		if (war == null) {
 
-			return WarScheduleAdminResult.error("War not found.");
+			return WarScheduleAdminResult.error(Reply.of("war.admin.schedule.not-found"));
 
 		}
 
 		if (!war.isActive()) {
 
-			return WarScheduleAdminResult.error("War is not active.");
+			return WarScheduleAdminResult.error(Reply.of("war.admin.schedule.not-active"));
 
 		}
 
@@ -420,16 +401,16 @@ public final class WarScheduleAdminService {
 		}
 		String startError = CampaignBattleLaunchService.startPreparedBattle(war, battle);
 		if (startError != null) {
-			return WarScheduleAdminResult.error(startError);
+			return WarScheduleAdminResult.error(Reply.of("war.admin.schedule.battle-refused", "reason", startError));
 		}
-		return WarScheduleAdminResult.ok("Started battle " + battle.getDisplayName() + ".");
+		return WarScheduleAdminResult.ok(Reply.of("war.admin.schedule.battle-started", "battle", Texts.name(battle.getDisplayName())));
 	}
 
 	/** Restart, abort, end or hold this war's campaign battle; see {@link BattleStaffService}. */
 	public static WarScheduleAdminResult battleStaff(War war, String action, String arg, String by) {
 		Battle battle = war == null ? null : BattleManager.getByWarId(war.getId());
 		if (battle == null) {
-			return WarScheduleAdminResult.error("No campaign battle for this war.");
+			return WarScheduleAdminResult.error(Reply.of("war.admin.schedule.no-battle"));
 		}
 		BattleStaffService.Result result = switch (action) {
 			case "battlerestart" -> BattleStaffService.restart(battle, by);
@@ -437,10 +418,16 @@ public final class WarScheduleAdminService {
 			case "battleend" -> BattleStaffService.end(battle,
 					arg == null || arg.equalsIgnoreCase("nowinner") ? null : arg, by);
 			default -> "on".equalsIgnoreCase(arg) || "off".equalsIgnoreCase(arg)
-					? BattleStaffService.hold(battle, "on".equalsIgnoreCase(arg), by)
-					: new BattleStaffService.Result(false, "Usage: /war admin schedule <id> battlehold on|off");
+					? BattleStaffService.hold(battle, "on".equalsIgnoreCase(arg), by) : null;
 		};
-		return result.ok() ? WarScheduleAdminResult.ok(result.message()) : WarScheduleAdminResult.error(result.message());
+		if (result == null) {
+			return WarScheduleAdminResult.error(Reply.of("war.admin.schedule.usage-battlehold"));
+		}
+		return result.ok()
+				? WarScheduleAdminResult.ok(
+						Reply.of("war.admin.schedule.battle-done", "result", Texts.name(result.message())))
+				: WarScheduleAdminResult.error(
+						Reply.of("war.admin.schedule.battle-refused", "reason", Texts.name(result.message())));
 	}
 
 	public static WarScheduleAdminResult winBattle(War war, BelligerentRole winner) {
@@ -449,38 +436,26 @@ public final class WarScheduleAdminService {
 			return validation;
 		}
 		if (winner == null) {
-			return WarScheduleAdminResult.error("Winner must be attacker or defender.");
+			return WarScheduleAdminResult.error(Reply.of("war.admin.bad-winner"));
 		}
 		if (BattleScheduleService.needsPostBattleChoice(war) && !war.isPostBattleChoiceResolved()) {
-			return WarScheduleAdminResult.error(
-					"Post-battle choice pending (push/hold or attack/peace on campaign view).");
+			return WarScheduleAdminResult.error(Reply.of("war.admin.schedule.choice-pending"));
 		}
 		Integer provinceId = BattleScheduleService.resolveBattleProvinceId(war);
 		if (provinceId == null) {
-			return WarScheduleAdminResult.error(
-					"Could not resolve battle province. Need a single next battle node.");
+			return WarScheduleAdminResult.error(Reply.of("war.admin.schedule.no-battle-province"));
 		}
 		CampaignBattleOutcomeService.CampaignBattleApplyResult result =
 				CampaignBattleOutcomeService.applyCampaignBattleOutcome(war, winner, provinceId);
 		CampaignBattleOutcomeService.finalizeCampaignBattleAfterOutcome(war);
 		if (result.autoEndReason().isPresent()) {
-			return WarScheduleAdminResult.ok(
-					"Applied "
-							+ winner.name().toLowerCase()
-							+ " win at province "
-							+ provinceId
-							+ ". "
-							+ formatWarEndSummary(result.autoEndReason().get()));
+			return WarScheduleAdminResult.ok(Reply.of("war.admin.schedule.won-war",
+					"side", winner.name().toLowerCase(), "province", provinceId,
+					"ending", formatWarEndSummary(result.autoEndReason().get())));
 		}
-		String message = "Applied "
-				+ winner.name().toLowerCase()
-				+ " win at province "
-				+ provinceId
-				+ ". Voting reopened.";
-		if (result.postBattleChoicePending()) {
-			message += " Post-battle choice pending.";
-		}
-		return WarScheduleAdminResult.ok(message);
+		return WarScheduleAdminResult.ok(Reply.of(result.postBattleChoicePending()
+						? "war.admin.schedule.won-choice" : "war.admin.schedule.won",
+				"side", winner.name().toLowerCase(), "province", provinceId));
 	}
 
 	public static WarScheduleAdminResult battleChoice(War war, String choice) {
@@ -489,7 +464,7 @@ public final class WarScheduleAdminService {
 			return validation;
 		}
 		if (choice == null || choice.isBlank()) {
-			return WarScheduleAdminResult.error("Usage: /war admin schedule <id> choice push|hold|attack|accept");
+			return WarScheduleAdminResult.error(Reply.of("war.admin.schedule.usage-choice"));
 		}
 		boolean applied = switch (choice.toLowerCase()) {
 			case "push" -> CampaignChoiceService.applyPush(war);
@@ -499,33 +474,31 @@ public final class WarScheduleAdminService {
 			default -> false;
 		};
 		if (!applied && choice.equalsIgnoreCase("attack") && CampaignPostBattleChoiceService.needsLoserResponse(war)) {
-			return WarScheduleAdminResult.error(
-					"The losing side cannot attack: it has no initiative left or no battle to fight. Use accept.");
+			return WarScheduleAdminResult.error(Reply.of("war.admin.schedule.cannot-attack"));
 		}
 		if (!applied) {
-			return WarScheduleAdminResult.error("Post-battle choice not available. Use push, hold, attack, or accept.");
+			return WarScheduleAdminResult.error(Reply.of("war.admin.schedule.no-choice"));
 		}
 		if (WarManager.getById(war.getId()) == null) {
 			return WarScheduleAdminResult.ok(
-					"Post-battle choice applied. " + formatWarEndSummary(war.getEndReason()));
+					Reply.of("war.admin.schedule.choice-war-over", "ending", formatWarEndSummary(war.getEndReason())));
 		}
 		return appliedChoiceMessage(choice);
 	}
 
 	static WarScheduleAdminResult appliedChoiceMessage(String choice) {
 		return switch (choice.toLowerCase()) {
-			case "push" -> WarScheduleAdminResult.ok("Winner pushes. Voting reopened.");
-			case "hold" -> WarScheduleAdminResult.ok("Winner holds. White peace proposed.");
-			case "attack" -> WarScheduleAdminResult.ok("Loser attacks at the held front. Voting reopened.");
-			default -> WarScheduleAdminResult.ok("Loser accepted white peace.");
+			case "push" -> WarScheduleAdminResult.ok(Reply.of("war.admin.schedule.choice-push"));
+			case "hold" -> WarScheduleAdminResult.ok(Reply.of("war.admin.schedule.choice-hold"));
+			case "attack" -> WarScheduleAdminResult.ok(Reply.of("war.admin.schedule.choice-attack"));
+			default -> WarScheduleAdminResult.ok(Reply.of("war.admin.schedule.choice-accept"));
 		};
 	}
 
-	private static WarScheduleAdminResult createFreshCampaignBattle(War war, String successPrefix) {
+	private static WarScheduleAdminResult createFreshCampaignBattle(War war, String removedBattleId) {
 		Integer provinceId = BattleScheduleService.resolveScheduledProvinceId(war);
 		if (provinceId == null) {
-			return WarScheduleAdminResult.error(
-					"Need a single next battle province (green on campaign map).");
+			return WarScheduleAdminResult.error(Reply.of("war.admin.schedule.no-province"));
 		}
 
 		BattlePersistenceService.purgeCampaignWarbandsForWar(war.getId());
@@ -539,22 +512,21 @@ public final class WarScheduleAdminService {
 
 		BattlePersistenceService.persistBattle(battle);
 
-		return WarScheduleAdminResult.ok(
-				successPrefix
-						+ battle.getDisplayName()
-						+ " at province "
-						+ provinceId
-						+ " with fresh warband shells on both sides.");
+		Component name = Texts.name(battle.getDisplayName());
+		return WarScheduleAdminResult.ok(removedBattleId == null
+				? Reply.of("war.admin.schedule.battle-created", "battle", name, "province", provinceId)
+				: Reply.of("war.admin.schedule.battle-reset", "removed", removedBattleId, "battle", name,
+						"province", provinceId));
 	}
 
 
 
 	private static WarScheduleAdminResult requireActiveWar(War war) {
 		if (war == null) {
-			return WarScheduleAdminResult.error("War not found.");
+			return WarScheduleAdminResult.error(Reply.of("war.admin.schedule.not-found"));
 		}
 		if (!war.isActive()) {
-			return WarScheduleAdminResult.error("War is not active.");
+			return WarScheduleAdminResult.error(Reply.of("war.admin.schedule.not-active"));
 		}
 		return null;
 	}
@@ -610,15 +582,13 @@ public final class WarScheduleAdminService {
 
 	static String formatWarEndSummary(WarEndReason reason) {
 		if (reason == null) {
-			return "War ended.";
+			return Texts.word("war.admin.schedule.ending");
 		}
-		return switch (reason) {
-			case WHITE_PEACE -> "War ended (white peace).";
-			case ATTACKER_VICTORY -> "War ended (attacker victory).";
-			case DEFENDER_VICTORY -> "War ended (defender victory).";
-			case ADMIN_END -> "War ended (admin).";
-		};
+		return Texts.word(switch (reason) {
+			case WHITE_PEACE -> "war.admin.schedule.ending-peace";
+			case ATTACKER_VICTORY -> "war.admin.schedule.ending-attackers";
+			case DEFENDER_VICTORY -> "war.admin.schedule.ending-defenders";
+			case ADMIN_END -> "war.admin.schedule.ending-admin";
+		});
 	}
-
 }
-

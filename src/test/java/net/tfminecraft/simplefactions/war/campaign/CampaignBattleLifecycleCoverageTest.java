@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import java.time.Instant;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -573,7 +575,9 @@ class CampaignBattleLifecycleCoverageTest {
     if (ended) rig.war.end(WarEndReason.ADMIN_END);
     var war = ended ? rig.war : null;
     long writes = rig.warWrites();
-    String expected = ended ? "War is not active." : "War not found.";
+    Reply expected =
+        Reply.of(ended ? "war.admin.schedule.not-active" : "war.admin.schedule.not-found");
+    Said.refusal(ended ? "War is not active." : "War not found.", expected);
     assertEquals(
         WarScheduleAdminResult.error(expected), WarScheduleAdminService.availability(war, rig.now()));
     assertEquals(WarScheduleAdminResult.error(expected), WarScheduleAdminService.skipDay(war));
@@ -634,14 +638,14 @@ class CampaignBattleLifecycleCoverageTest {
     assertTrue(WarScheduleAdminService.castVote(rig.war, Fixture.DAY.toString(), 21, "both").success());
     // Before the picks lock at 16:00 the time is fixed, and the battle is set on its province later.
     WarScheduleAdminResult result = WarScheduleAdminService.setHour(rig.war, 21, null, rig.now());
-    assertTrue(result.success(), result.message());
-    assertTrue(result.message().endsWith("It is set on its province from 16:00 CET that day."), result.message());
+    assertTrue(result.success(), Said.text(result.message()));
+    assertTrue(Said.text(result.message()).endsWith("It is set on its province from 16:00 CET that day."), Said.text(result.message()));
     assertEquals(BattleSchedulePhase.VOTING, rig.war.getBattleSchedulePhase());
     assertTrue(BattleManager.get().isEmpty());
     rig.time(BattleWindowService.atScheduleHour(Fixture.DAY, 16));
     result = WarScheduleAdminService.setHour(rig.war, 21, null, rig.now());
-    assertTrue(result.success(), result.message());
-    assertTrue(result.message().contains("(province 20)"), result.message());
+    assertTrue(result.success(), Said.text(result.message()));
+    assertTrue(Said.text(result.message()).contains("(province 20)"), Said.text(result.message()));
     assertEquals(BattleSchedulePhase.SCHEDULED, rig.war.getBattleSchedulePhase());
     assertEquals(
         BattleWindowService.computeScheduledBattleAt(Fixture.DAY, 21),
@@ -650,8 +654,8 @@ class CampaignBattleLifecycleCoverageTest {
     Battle prepared = BattleManager.getByWarId(rig.war.getId());
     assertNotNull(prepared);
     result = WarScheduleAdminService.battleCreate(rig.war);
-    assertTrue(result.success(), result.message());
-    assertTrue(result.message().contains("already exists"));
+    assertTrue(result.success(), Said.text(result.message()));
+    assertTrue(Said.text(result.message()).contains("already exists"));
     var originalBands = List.copyOf(WarbandManager.get());
     assertEquals(2, originalBands.size());
     assertTrue(WarScheduleAdminService.battleCreate(rig.war).success());
@@ -706,7 +710,7 @@ class CampaignBattleLifecycleCoverageTest {
     assertFalse(WarScheduleAdminService.winBattle(rig.war, BelligerentRole.ATTACKER).success());
     WarScheduleAdminResult result = WarScheduleAdminService.battleStart(rig.war);
     assertFalse(result.success());
-    assertTrue(result.message().contains("No campaign battle"));
+    assertTrue(Said.text(result.message()).contains("No campaign battle"));
     assertTrue(BattleManager.get().isEmpty());
     assertTrue(WarbandManager.get().isEmpty());
     assertEquals(0, rig.war.getCampaignBattlesFought());
@@ -795,7 +799,7 @@ class CampaignBattleLifecycleCoverageTest {
     rig.war.setInitiativeDefender(0);
     WarScheduleAdminResult result = WarScheduleAdminService.battleChoice(rig.war, "attack");
     assertFalse(result.success());
-    assertTrue(result.message().contains("cannot attack"), result.message());
+    assertTrue(Said.text(result.message()).contains("cannot attack"), Said.text(result.message()));
     assertEquals(PostBattleChoicePhase.LOSER_ATTACK_PEACE, rig.war.getPostBattleChoicePhase());
     assertTrue(WarScheduleAdminService.battleChoice(rig.war, "accept").success());
     assertFalse(rig.war.isActive());
@@ -814,8 +818,8 @@ class CampaignBattleLifecycleCoverageTest {
     rig.defender.addProvince(30);
     WarScheduleAdminResult result =
         WarScheduleAdminService.winBattle(rig.war, BelligerentRole.ATTACKER);
-    assertTrue(result.success(), result.message());
-    assertTrue(result.message().contains("Applied attacker win at province 20"), result.message());
+    assertTrue(result.success(), Said.text(result.message()));
+    assertTrue(Said.text(result.message()).contains("Applied attacker win at province 20"), Said.text(result.message()));
     assertEquals(1, rig.war.getCampaignBattlesFought());
     assertTrue(rig.war.getOccupiedByAttacker().contains(20));
     assertEquals(CampaignSideRole.AGGRESSOR, rig.war.getPostBattleWinnerCoalition());
@@ -823,7 +827,7 @@ class CampaignBattleLifecycleCoverageTest {
     WarScheduleAdminResult repeated =
         WarScheduleAdminService.winBattle(rig.war, BelligerentRole.DEFENDER);
     assertFalse(repeated.success());
-    assertTrue(repeated.message().contains("choice pending"));
+    assertTrue(Said.text(repeated.message()).contains("choice pending"));
     assertEquals(1, rig.war.getCampaignBattlesFought());
   }
 
@@ -839,7 +843,7 @@ class CampaignBattleLifecycleCoverageTest {
       assertTrue(rig.war.isHoldPeaceProposalActive());
     }
     WarScheduleAdminResult result = WarScheduleAdminService.battleChoice(rig.war, choice);
-    assertTrue(result.success(), result.message());
+    assertTrue(result.success(), Said.text(result.message()));
     switch (choice) {
       case "push" -> {
         assertEquals(3, rig.war.getCursorIndex());
@@ -860,7 +864,7 @@ class CampaignBattleLifecycleCoverageTest {
         assertFalse(rig.war.isActive());
         assertEquals(WarEndReason.WHITE_PEACE, rig.war.getEndReason());
         assertNull(WarManager.getById(rig.war.getId()));
-        assertTrue(result.message().contains("white peace"));
+        assertTrue(Said.text(result.message()).contains("white peace"));
       }
       default -> fail("Unexpected case");
     }

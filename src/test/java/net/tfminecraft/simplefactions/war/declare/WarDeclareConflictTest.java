@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import net.tfminecraft.simplefactions.testsupport.Said;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -93,7 +94,7 @@ class WarDeclareConflictTest {
 				WarDeclareRequest.of(attacker, defender, WarGoalType.SUBJUGATE));
 
 		assertFalse(result.isValid());
-		assertTrue(result.getMessage().contains("already at war"));
+		assertTrue(Said.text(result.getMessage()).contains("already at war"));
 	}
 
 	@Test
@@ -109,7 +110,7 @@ class WarDeclareConflictTest {
 				WarDeclareRequest.of(leader, ally, WarGoalType.SUBJUGATE));
 
 		assertFalse(result.isValid());
-		assertTrue(result.getMessage().contains("already allied"));
+		assertTrue(Said.text(result.getMessage()).contains("already allied"));
 	}
 
 	@Test

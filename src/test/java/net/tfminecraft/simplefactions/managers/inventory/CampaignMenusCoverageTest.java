@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import net.tfminecraft.simplefactions.testsupport.Said;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -462,6 +463,7 @@ class CampaignMenusCoverageTest {
     Inventory before = top();
     view.campaignView(player, requested, false);
     verify(player, never()).sendMessage(anyString());
+    Said.nothing(player);
     view.campaignView(player, requested, true);
     verify(player)
         .sendMessage(
@@ -684,16 +686,16 @@ class CampaignMenusCoverageTest {
     inventory.setItem(0, creator.createStartRaidEntryButton(war, attacker, NOW));
     event = fixture.ui.click(member, 0);
     view.click(event, inventory, member);
-    verify(member).sendMessage(contains("leader"));
+    Said.part(member, "leader");
     verifyNoInteractions(navigation.campaignRaidLaunchView);
     attacker.getOrCreateMainGuild().kick("Member");
     event = fixture.ui.click(member, 0);
     view.click(event, inventory, member);
-    verify(member).sendMessage(contains("belligerent"));
+    Said.part(member, "belligerent");
     inventory.setItem(0, creator.createInstallationsEntryButton(war, attacker));
     event = fixture.ui.click(member, 0);
     view.click(event, inventory, member);
-    verify(member, times(2)).sendMessage(contains("belligerent"));
+    verify(member).sendMessage(contains("belligerent"));
   }
 
   @ParameterizedTest
@@ -710,7 +712,7 @@ class CampaignMenusCoverageTest {
       verify(navigation.campaignRaidLaunchView).openSourcePage(player, war, attacker);
     else {
       verifyNoInteractions(navigation.campaignRaidLaunchView);
-      verify(player).sendMessage(anyString());
+      Said.total(1, player);
     }
   }
 

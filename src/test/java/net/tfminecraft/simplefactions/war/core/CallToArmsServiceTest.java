@@ -3,6 +3,7 @@ package net.tfminecraft.simplefactions.war.core;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import net.tfminecraft.simplefactions.testsupport.Said;
 import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.time.Instant;
@@ -97,8 +98,7 @@ class CallToArmsServiceTest {
 
     CallToArmsService.send(sender, attacker, target, war);
 
-    verify(sender)
-        .sendMessage("§aSent a call to arms to target§a. It stays open until their leader answers.");
+    Said.worked(sender, "Sent a call to arms to target. It stays open until their leader answers.");
     CallToArms call = war.getCallsToArms().get("target");
     assertEquals("target", call.targetFactionId());
     assertEquals("attacker", call.callerFactionId());
@@ -108,7 +108,7 @@ class CallToArmsServiceTest {
 
     CallToArmsService.send(sender, attacker, target, war);
 
-    verify(sender).sendMessage("§ctarget §calready has a call to arms in this war.");
+    Said.refused(sender, "target already has a call to arms in this war.");
     assertEquals(1, war.getCallsToArms().size());
   }
 
@@ -119,7 +119,7 @@ class CallToArmsServiceTest {
 
     CallToArmsService.send(sender, attacker, defender, war);
 
-    verify(sender).sendMessage(CallToArmsEligibility.ALREADY_IN_WAR);
+    Said.told(sender, CallToArmsEligibility.ALREADY_IN_WAR);
     assertTrue(war.getCallsToArms().isEmpty());
   }
 
@@ -130,11 +130,9 @@ class CallToArmsServiceTest {
 
     CallToArmsService.send(fixture.player("Alice"), attacker, target, war);
 
-    verify(called).sendMessage(startsWith("attacker §7calls on you to join their war against defender"));
-    verify(called)
-        .sendMessage(
-            "§7Answer with §a/war call accept 33 §7or §c/war call decline 33§7."
-                + " §e/war calls §7lists every open call.");
+    Said.part(called, "attacker calls on you to join their war against defender");
+    Said.told(called, "Answer with /war call accept 33 or /war call decline 33."
+                + " /war calls lists every open call.");
   }
 
   @Test
@@ -148,8 +146,8 @@ class CallToArmsServiceTest {
 
     assertTrue(war.isParticipating(target));
     assertTrue(war.getCallsToArms().isEmpty());
-    verify(sender).sendMessage("target §aaccepted your call to arms: " + war.getName() + "§a.");
-    verify(called).sendMessage("§aYour faction has joined the war: " + war.getName());
+    Said.worked(sender, "target accepted your call to arms: " + war.getName() + ".");
+    Said.worked(called, "Your faction has joined the war: " + war.getName());
     War stored = saved(36);
     assertTrue(stored.isParticipating(target));
     assertTrue(stored.getCallsToArms().isEmpty());
@@ -169,7 +167,7 @@ class CallToArmsServiceTest {
       CallToArmsService.accept(called, war);
     }
 
-    verify(called).sendMessage("§cA battle of this war is being fought. Answer the call once it ends.");
+    Said.refused(called, "A battle of this war is being fought. Answer the call once it ends.");
     assertFalse(war.isParticipating(target));
     assertTrue(war.getCallsToArms().containsKey("target"));
     // Between battles the same call can be accepted.
@@ -189,7 +187,7 @@ class CallToArmsServiceTest {
 
     assertFalse(war.isParticipating(target));
     assertFalse(Files.exists(files.root.resolve("Wars/war_37.json")));
-    verify(called).sendMessage("§cCould not join the war.");
+    Said.refused(called, "Could not join the war.");
   }
 
   @Test
@@ -225,7 +223,7 @@ class CallToArmsServiceTest {
 
     CallToArmsService.accept(called, war);
 
-    verify(called).sendMessage("§cYour faction has no call to arms in that war.");
+    Said.refused(called, "Your faction has no call to arms in that war.");
     assertFalse(war.isParticipating(other));
     assertFalse(war.isParticipating(target));
 
@@ -245,11 +243,11 @@ class CallToArmsServiceTest {
     CallToArmsService.accept(called, war);
     CallToArmsService.decline(called, war);
 
-    verify(called, times(2)).sendMessage("§cOnly a faction leader can answer a call to arms.");
+    Said.times(2, called, "Only a faction leader can answer a call to arms.");
     assertTrue(war.getCallsToArms().containsKey("target"));
     Player dave = fixture.player("Dave");
     CallToArmsService.accept(dave, null);
-    verify(dave).sendMessage("§cYour faction has no call to arms in that war.");
+    Said.refused(dave, "Your faction has no call to arms in that war.");
   }
 
   @Test
@@ -262,7 +260,7 @@ class CallToArmsServiceTest {
     CallToArmsService.accept(called, war);
 
     assertFalse(war.isParticipating(target));
-    verify(called).sendMessage("§cCould not join the war.");
+    Said.refused(called, "Could not join the war.");
     assertTrue(saved(41).getCallsToArms().isEmpty(), "The spent call is saved as gone");
   }
 
@@ -280,7 +278,7 @@ class CallToArmsServiceTest {
     assertFalse(war.isParticipating(target));
     war.getCallsToArms().put("target", new CallToArms("target", "disbanded", null, null));
     CallToArmsService.accept(called, war);
-    verify(called, times(2)).sendMessage("§cCould not join the war.");
+    Said.times(2, called, "Could not join the war.");
   }
 
   @Test
@@ -292,8 +290,8 @@ class CallToArmsServiceTest {
 
     CallToArmsService.decline(called, war);
 
-    verify(called).sendMessage("§7You declined the call to arms.");
-    verify(sender).sendMessage("target §cdeclined your call to arms: " + war.getName() + "§c.");
+    Said.told(called, "You declined the call to arms.");
+    Said.told(sender, "target declined your call to arms: " + war.getName() + ".");
     StabilityModifier modifier = target.getGovernment().getByName("Declined Call to Arms");
     assertEquals(-30, modifier.getModifier());
     assertEquals(1, modifier.getDecay());
@@ -310,7 +308,7 @@ class CallToArmsServiceTest {
 
     CallToArmsService.decline(called, war);
 
-    verify(called).sendMessage("§7You declined the call to arms.");
+    Said.told(called, "You declined the call to arms.");
     assertTrue(war.getCallsToArms().isEmpty());
   }
 
@@ -321,7 +319,7 @@ class CallToArmsServiceTest {
     assertTrue(CallToArmsService.pendingFor(fixture.player("Nobody")).isEmpty());
     assertFalse(CallToArmsService.answerOnly(called, true));
     CallToArmsService.list(called);
-    verify(called).sendMessage("§7Your faction has no open calls to arms.");
+    Said.told(called, "Your faction has no open calls to arms.");
 
     War first = war(45);
     War second = war(46);
@@ -333,20 +331,16 @@ class CallToArmsServiceTest {
 
     assertTrue(CallToArmsService.answerOnly(called, true));
 
-    verify(called).sendMessage("§6Open calls to arms:");
-    verify(called)
-        .sendMessage(
-            "§e#45 §f" + first.getName() + "§7: called by attacker§7. §a/war call accept 45"
-                + " §7or §c/war call decline 45");
-    verify(called)
-        .sendMessage(
-            "§e#46 §f" + second.getName() + "§7: called by disbanded§7. §a/war call accept 46"
-                + " §7or §c/war call decline 46");
+    Said.told(called, "Open calls to arms:");
+    Said.told(called, "■ #45 " + first.getName() + ": called by attacker. /war call accept 45"
+                + " or /war call decline 45");
+    Said.told(called, "■ #46 " + second.getName() + ": called by disbanded. /war call accept 46"
+                + " or /war call decline 46");
     assertFalse(first.isParticipating(target));
 
     second.getCallsToArms().clear();
     assertTrue(CallToArmsService.answerOnly(called, false));
-    verify(called).sendMessage("§7You declined the call to arms.");
+    Said.told(called, "You declined the call to arms.");
     assertTrue(first.getCallsToArms().isEmpty());
 
     War third = war(47);

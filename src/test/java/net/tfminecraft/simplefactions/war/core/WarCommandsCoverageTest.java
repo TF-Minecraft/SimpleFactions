@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import java.lang.reflect.Field;
 import java.time.Duration;
 import java.time.LocalDate;
@@ -234,11 +236,11 @@ class WarCommandsCoverageTest {
     guild.setCompany(company);
 
     assertTrue(run("admin", "losses", "78"));
-    verify(alice).sendMessage("§6War 78: 1 recorded battles");
+    Said.told(alice, "War 78: 1 recorded battles");
     assertTrue(run("admin", "army", "iron"));
-    verify(alice).sendMessage(contains("§eguard§7: 4 slots"));
+    Said.part(alice, "guard: 4 slots");
     assertTrue(run("admin", "wounds", "78", "iron", "guard", "add", "5"));
-    verify(alice).sendMessage("§aWar 78: added 5 wounded lives on iron guard.");
+    Said.told(alice, "War 78: added 5 wounded lives on iron guard.");
 
     assertTrue(complete("admin", "lo").contains("losses"));
     assertTrue(complete("admin", "ar").contains("army"));
@@ -278,7 +280,7 @@ class WarCommandsCoverageTest {
   @Test
   void timeRemoveMovesTheClockBack() {
     assertTrue(run("admin", "time", "remove"));
-    verify(alice).sendMessage("§cUsage: /war admin time remove <duration...>");
+    Said.told(alice, "Usage: /war admin time remove <duration...>");
     assertTrue(run("admin", "time", "add", "2h", "confirm"));
     assertTrue(run("admin", "time", "remove", "30m"));
     assertEquals(Duration.ofMinutes(90), CampaignClock.getOffset());
@@ -290,7 +292,7 @@ class WarCommandsCoverageTest {
   void scheduleBattleStaffToolsReachTheWarsBattle() {
     War war = war(32);
     assertTrue(run("admin", "schedule", "32", "battlehold", "on"));
-    verify(alice).sendMessage("§cNo campaign battle for this war.");
+    Said.refused(alice, "No campaign battle for this war.");
     Battle battle = new Battle("campaign_w32_p20");
     battle.setWarId(32);
     BattleManager.addBattle(battle);
@@ -300,9 +302,9 @@ class WarCommandsCoverageTest {
     assertTrue(run("admin", "schedule", "32", "battleend", "confirm"));
     assertTrue(run("admin", "schedule", "32", "battleend", "nowinner", "confirm"));
     assertTrue(run("admin", "schedule", "32", "battleend", "attacker", "confirm"));
-    verify(alice, org.mockito.Mockito.times(5)).sendMessage("§cThat battle is not running.");
+    Said.times(5, alice, "That battle is not running.");
     assertTrue(run("admin", "schedule", "32", "battlehold", "maybe"));
-    verify(alice).sendMessage("§cUsage: /war admin schedule <id> battlehold on|off");
+    Said.told(alice, "Usage: /war admin schedule <id> battlehold on|off");
     assertTrue(run("admin", "schedule", "32", "battlehold", "on"));
     assertTrue(battle.isStaffHold());
     assertTrue(run("admin", "schedule", "32", "battlehold", "off"));
@@ -333,27 +335,27 @@ class WarCommandsCoverageTest {
     raid.setDisplayName("Harbour Raid");
     BattleManager.addBattle(raid);
     assertTrue(run("admin", "forceinstallation", "raid_w41", "iron", "fort-1"));
-    verify(alice).sendMessage("§cHarbour Raid is a raid; only its source and target installations take part.");
+    Said.refused(alice, "Harbour Raid is a raid; only its source and target installations take part.");
 
     assertTrue(run("admin", "forceinstallation", "campaign_w41"));
-    verify(alice).sendMessage("§cUsage: /war admin forceinstallation <battle> <faction> <installation>");
+    Said.told(alice, "Usage: /war admin forceinstallation <battle> <faction> <installation>");
     assertTrue(run("admin", "forceinstallation", "nope", "iron", "fort-1"));
-    verify(alice).sendMessage("§cThere is no battle with the id nope");
+    Said.refused(alice, "There is no battle with the id nope");
     assertTrue(run("admin", "forceinstallation", "manual", "iron", "fort-1"));
-    verify(alice).sendMessage("§cmanual is not a battle of an active war.");
+    Said.refused(alice, "manual is not a battle of an active war.");
     assertTrue(run("admin", "forceinstallation", "campaign_w41", "ghost", "fort-1"));
-    verify(alice).sendMessage("§cUnknown faction: ghost");
+    Said.refused(alice, "Unknown faction: ghost");
     assertTrue(run("admin", "forceinstallation", "campaign_w41", "plain", "fort-1"));
-    verify(alice).sendMessage("§c" + neutral.getName() + " is not on a side of war #41.");
+    Said.refused(alice, neutral.getName() + " is not on a side of war #41.");
     assertTrue(run("admin", "forceinstallation", "campaign_w41", "iron", "nope"));
-    verify(alice).sendMessage("§c" + attacker.getName() + " has no installation with the id nope.");
+    Said.refused(alice, attacker.getName() + " has no installation with the id nope.");
 
     assertTrue(runRaw("admin", "forceinstallation", "campaign_w41", "iron", "fort-1"));
     verify(alice).sendMessage("§6This cannot be undone: §ecommits Iron Fort to this battle: vehicles berthed there"
         + " can be used, it can't berth or unberth, and it's open to attack until the battle day ends.");
     assertTrue(war.getForcedBattleInstallationPicks().isEmpty());
     assertTrue(runRaw("admin", "forceinstallation", "campaign_w41", "iron", "fort-1", "confirm"));
-    verify(alice).sendMessage("§aCommitted §eIron Fort §a(" + attacker.getName() + ") to campaign_w41 until the battle day ends.");
+    Said.told(alice, "Committed Iron Fort (" + attacker.getName() + ") to campaign_w41 until the battle day ends.");
     assertEquals(java.util.Set.of("fort-1"),
         net.tfminecraft.simplefactions.war.campaign.runtime.pick.BattleInstallationPickService.getPicks(war, "iron"));
     assertTrue(writes(war) > 0);
@@ -376,7 +378,7 @@ class WarCommandsCoverageTest {
     try {
       Locale.setDefault(Locale.forLanguageTag("tr-TR"));
       assertTrue(run("admin", "TIME", "status"));
-      verify(alice).sendMessage("§7Offset: §ereal time");
+      Said.told(alice, "Offset: real time");
     } finally {
       Locale.setDefault(previous);
     }
@@ -391,7 +393,7 @@ class WarCommandsCoverageTest {
       assertEquals(List.of("win"), complete("admin", "WI"));
       assertEquals(List.of("iron"), complete("admin", "factions", "I"));
       assertTrue(run("admin", "factions", "IRON"));
-      verify(alice).sendMessage("§firon §7- iron");
+      Said.told(alice, "■ iron - iron");
     } finally {
       Locale.setDefault(previous);
     }
@@ -412,15 +414,15 @@ class WarCommandsCoverageTest {
     ConsoleCommandSender console = mock(ConsoleCommandSender.class);
     War running = war(1);
     assertTrue(commands.onCommand(console, command, "war", new String[] {"admin", "end", "1"}));
-    verify(console).sendMessage("§cFrom the console: /war admin declare|demand|goal|buildup ...");
+    Said.refused(console, "From the console: /war admin declare|demand|goal|buildup ...");
     assertTrue(running.isActive());
     assertTrue(run());
-    verify(alice).sendMessage("§eUsage: §a/war list§e, §a/war vote <war id>§e, §a/war installations <war id>§e, §a/war calls§e, §a/war call accept|decline <war id>");
-    verify(alice).sendMessage(contains("Staff:"));
+    Said.told(alice, "Usage: /war list, /war vote <war id>, /war installations <war id>, /war calls, /war call accept|decline <war id>");
+    Said.part(alice, "Staff:");
     when(alice.hasPermission("simplefactions.admin")).thenReturn(false);
     assertTrue(run("admin", "devmode", "on"));
     assertFalse(WarDevMode.isEnabled());
-    verify(alice).sendMessage(contains("You do not have access"));
+    Said.part(alice, "You do not have access");
     assertTrue(run("list"));
     assertNotEquals("Crafting", alice.getOpenInventory().getTitle());
     assertNotNull(alice.getOpenInventory().getTopInventory().getHolder());
@@ -452,7 +454,7 @@ class WarCommandsCoverageTest {
     WarManager.addWar(war);
     try (MockedConstruction<InventoryManager> views = mockConstruction(InventoryManager.class)) {
       assertTrue(run("installations", "44"));
-      verify(alice).sendMessage("§cOnly the leader of a faction in this war can choose its installations.");
+      Said.refused(alice, "Only the leader of a faction in this war can choose its installations.");
       assertTrue(views.constructed().isEmpty());
     }
   }
@@ -570,7 +572,7 @@ class WarCommandsCoverageTest {
     war.setBattleSchedulePhase(BattleSchedulePhase.VOTING);
     long before = writes(war);
     assertTrue(run(input.split(" ")));
-    verify(alice).sendMessage(contains(expectedMessage));
+    Said.part(alice, expectedMessage);
     assertTrue(war.isActive());
     assertEquals(LocalDate.of(2026, 10, 10), war.getBattleDay());
     assertTrue(war.getAvailability().marks().isEmpty());
@@ -591,7 +593,7 @@ class WarCommandsCoverageTest {
     fixture.saved("hill", "Carol");
     int before = WarManager.get().size();
     assertTrue(run(input.split(" ")));
-    verify(alice).sendMessage(startsWith("§cUsage: /war admin declare"));
+    Said.part(alice, "Usage: /war admin declare");
     assertEquals(before, WarManager.get().size());
   }
 
@@ -651,8 +653,8 @@ class WarCommandsCoverageTest {
                   goalArgs.get(4),
                   goalArgs.get(5)));
     }
-    verify(alice).sendMessage(contains("§aDeclared war §e#7"));
-    verify(alice).sendMessage(contains("Battle day: §e2026-10-10"));
+    Said.part(alice, "Declared war #7");
+    Said.part(alice, "Battle day: 2026-10-10");
   }
 
   @Test
@@ -679,7 +681,7 @@ class WarCommandsCoverageTest {
                   attacker, defender, WarGoalType.DE_JURE_ANNEX, "county_x", null, null, null, null,
                   null));
     }
-    verify(console).sendMessage(contains("§aDeclared war §e#7"));
+    Said.part(console, "Declared war #7");
   }
 
   @Test
@@ -714,8 +716,8 @@ class WarCommandsCoverageTest {
     assertEquals(WarGoalType.DE_JURE_ANNEX, demand.getGoal());
     assertEquals("county_y", demand.getTargetTitleId());
     assertEquals(defender, demand.getTarget());
-    verify(console).sendMessage(startsWith("§aSecond demand set: "));
-    verify(alice).sendMessage(startsWith("§7Staff set your second demand in war §e#9"));
+    Said.part(console, "Second demand set: ");
+    Said.part(alice, "Staff set your second demand in war #9");
   }
 
   @Test
@@ -723,7 +725,7 @@ class WarCommandsCoverageTest {
     War war = inBuildup(58);
     ConsoleCommandSender console = mock(ConsoleCommandSender.class);
     assertTrue(commands.onCommand(console, command, "war", new String[] {"admin", "buildup", "58", "status"}));
-    verify(console).sendMessage(startsWith("§eWar 58 buildup: "));
+    Said.part(console, "War 58 buildup: ");
     assertTrue(war.isBuildupFrozen());
   }
 
@@ -736,10 +738,10 @@ class WarCommandsCoverageTest {
         mockStatic(net.tfminecraft.simplefactions.war.declare.WarGoalChangeService.class)) {
       change
           .when(() -> net.tfminecraft.simplefactions.war.declare.WarGoalChangeService.change(eq(war), any()))
-          .thenReturn("§cA war's goal is locked once its first battle begins.", (String) null);
+          .thenReturn(Reply.of("war.admin.goal-locked"), (Reply) null);
       String[] args = {"admin", "goal", "12", "de_jure_annex", "county_x"};
       assertTrue(commands.onCommand(console, command, "war", args));
-      verify(console).sendMessage("§cA war's goal is locked once its first battle begins.");
+      Said.refused(console, "A war's goal is locked once its first battle begins.");
       assertTrue(commands.onCommand(console, command, "war", args));
       change.verify(
           () ->
@@ -753,7 +755,7 @@ class WarCommandsCoverageTest {
                               && request.getDefender() == defender)),
           times(2));
     }
-    verify(console).sendMessage(startsWith("§aWar §e#12§a now has the goal §f"));
+    Said.part(console, "War #12 now has the goal ");
   }
 
   @Test
@@ -765,7 +767,7 @@ class WarCommandsCoverageTest {
     } finally {
       FactionManager.factions.add(defender);
     }
-    verify(alice).sendMessage("§cThat war has no leading nation on both sides.");
+    Said.refused(alice, "That war has no leading nation on both sides.");
   }
 
   @Test
@@ -778,13 +780,13 @@ class WarCommandsCoverageTest {
       notices.verify(
           () ->
               net.tfminecraft.simplefactions.war.notice.WarNotices.send(
-                  anyString(), contains("can now be fought from §f" + day)),
+                  anyString(), Said.holding("can now be fought from " + day)),
           atLeastOnce());
     }
     assertEquals(day, war.getAvailability().getEarliestBattleDay());
-    verify(alice).sendMessage("§aWar 59 can now be fought from " + day + ".");
+    Said.told(alice, "War 59 can now be fought from " + day + ".");
     assertTrue(run("admin", "buildup", "59", "earliest", "never"));
-    verify(alice).sendMessage(startsWith("§cDay must be yyyy-MM-dd"));
+    Said.part(alice, "Day must be yyyy-MM-dd");
   }
 
   @Test
@@ -796,7 +798,7 @@ class WarCommandsCoverageTest {
     } finally {
       FactionManager.factions.add(defender);
     }
-    verify(alice).sendMessage("§cThat war has no leading nation on both sides.");
+    Said.refused(alice, "That war has no leading nation on both sides.");
     assertNull(war.getSecondDemand(true));
   }
 
@@ -805,14 +807,14 @@ class WarCommandsCoverageTest {
     War war = war(10);
     // A de jure annex without a title fails the goal's own rules, so nothing is set.
     assertTrue(run("admin", "demand", "10", "attacker", "de_jure_annex"));
-    verify(alice).sendMessage("§cSpecify a de jure title to annex.");
+    Said.refused(alice, "Specify a de jure title to annex.");
     assertNull(war.getSecondDemand(true));
     assertTrue(run("admin", "demand", "10", "sideways", "war"));
-    verify(alice).sendMessage("§cSide must be attacker or defender.");
+    Said.refused(alice, "Side must be attacker or defender.");
     assertTrue(run("admin", "demand", "404", "attacker", "war"));
-    verify(alice).sendMessage("§cNo active war by that id");
+    Said.refused(alice, "No active war by that id");
     assertTrue(run("admin", "demand", "10"));
-    verify(alice).sendMessage(WarCommandManager.DEMAND_USAGE);
+    Said.told(alice, WarCommandManager.DEMAND_USAGE);
   }
 
   @Test
@@ -824,11 +826,11 @@ class WarCommandsCoverageTest {
                   WarManager.declareWar(
                       any(), any(), any(), any(), any(), any(), any(), any(), any()))
           .thenReturn(null);
-      manager.when(WarManager::getLastDeclareError).thenReturn("§cAlready at war.", (String) null);
+      manager.when(WarManager::getLastDeclareError).thenReturn(Reply.finished("§cAlready at war."), (Reply) null);
       assertTrue(run("admin", "declare", "iron", "river"));
-      verify(alice).sendMessage("§cAlready at war.");
+      Said.told(alice, "Already at war.");
       assertTrue(run("admin", "declare", "iron", "river"));
-      verify(alice).sendMessage("§cCould not declare war.");
+      Said.refused(alice, "Could not declare war.");
     }
   }
 
@@ -838,17 +840,17 @@ class WarCommandsCoverageTest {
     try (MockedStatic<WarScheduleAdminService> admin = mockStatic(WarScheduleAdminService.class)) {
       admin
           .when(() -> WarScheduleAdminService.lockDay(eq(war), eq("2026-12-01"), any()))
-          .thenReturn(WarScheduleAdminResult.ok("day locked"));
+          .thenReturn(WarScheduleAdminResult.ok(Reply.finished("day locked")));
       admin
           .when(() -> WarScheduleAdminService.setHour(eq(war), eq(1), eq(null), any()))
-          .thenReturn(WarScheduleAdminResult.ok("hour moved"));
+          .thenReturn(WarScheduleAdminResult.ok(Reply.finished("hour moved")));
       assertTrue(run("admin", "schedule", "1", "lockday", "2026-12-01"));
       assertTrue(run("admin", "schedule", "1", "sethour", "1"));
       admin.verify(() -> WarScheduleAdminService.lockDay(eq(war), eq("2026-12-01"), any()));
       admin.verify(() -> WarScheduleAdminService.setHour(eq(war), eq(1), eq(null), any()));
     }
-    verify(alice).sendMessage(contains("day locked"));
-    verify(alice).sendMessage(contains("hour moved"));
+    Said.part(alice, "day locked");
+    Said.part(alice, "hour moved");
   }
 
   @Test
@@ -858,7 +860,7 @@ class WarCommandsCoverageTest {
     long before = writes(war);
     assertTrue(run("admin", "win", "1", "attacker"));
     assertTrue(run("admin", "path", "1"));
-    verify(alice, times(2)).sendMessage("§cWar is not active");
+    Said.times(2, alice, "War is not active");
     assertFalse(war.isActive());
     assertEquals(before, writes(war));
   }
@@ -880,7 +882,7 @@ class WarCommandsCoverageTest {
                             call ->
                                 call.getMethod().getName().equals("deleteWar")
                                     && call.getArgument(0) == war)));
-    verify(alice).sendMessage(contains("Ended war"));
+    Said.part(alice, "Ended war");
   }
 
   @ParameterizedTest
@@ -900,9 +902,9 @@ class WarCommandsCoverageTest {
   @Test
   void staffReachTheWarHistoryCommands() {
     assertTrue(run("admin", "history"));
-    verify(alice).sendMessage(net.tfminecraft.simplefactions.war.history.WarHistoryAdmin.USAGE);
+    Said.told(alice, net.tfminecraft.simplefactions.war.history.WarHistoryAdmin.USAGE);
     assertTrue(run("admin", "history", "status"));
-    verify(alice).sendMessage("§7Not started.");
+    Said.told(alice, "Not started.");
   }
 
   @Test
@@ -912,35 +914,35 @@ class WarCommandsCoverageTest {
     TruceService.record("iron", "river", until, 4);
     TruceService.record("hill", "river", until.plus(Duration.ofDays(1)), 5);
     assertTrue(run("admin", "truce", "list"));
-    verify(alice).sendMessage("§7Truces (2):");
-    verify(alice).sendMessage("§firon §7- §friver §7(3d 0h left, war 4)");
-    verify(alice).sendMessage("§fhill §7- §friver §7(4d 0h left, war 5)");
+    Said.told(alice, "Truces (2):");
+    Said.told(alice, "■ iron - river (3d 0h left, war 4)");
+    Said.told(alice, "■ hill - river (4d 0h left, war 5)");
     assertTrue(run("admin", "truce", "list", "hill"));
-    verify(alice).sendMessage("§7Truces (1):");
+    Said.told(alice, "Truces (1):");
     assertTrue(run("admin", "truce", "clear", "RIVER", "iron"));
-    verify(alice).sendMessage("§aCleared the truce between §friver §aand §firon§a.");
+    Said.told(alice, "Cleared the truce between river and iron.");
     assertFalse(TruceService.hasTruce(attacker, defender));
     assertTrue(TruceService.hasTruce(other, defender));
     assertTrue(run("admin", "truce", "list", "iron"));
-    verify(alice).sendMessage("§7No active truces for §firon§7.");
+    Said.told(alice, "No active truces for iron.");
     TruceService.clear("hill", "river");
     assertTrue(run("admin", "truce", "list"));
-    verify(alice).sendMessage("§7No active truces.");
+    Said.told(alice, "No active truces.");
   }
 
   @Test
   void staffListAndClearCivilWarCooldowns() {
     assertTrue(run("admin", "truce", "cooldowns"));
-    verify(alice).sendMessage("§7No active civil war cooldowns.");
+    Said.told(alice, "No active civil war cooldowns.");
     java.time.Instant until = java.time.Instant.now().plus(Duration.ofDays(2)).plusSeconds(60);
     TruceService.recordCivilWarCooldown("river", until, 6);
     TruceService.recordCivilWarCooldown("gone", until.plus(Duration.ofDays(1)), 7);
     assertTrue(run("admin", "truce", "cooldowns"));
-    verify(alice).sendMessage("§7Civil war cooldowns (2):");
-    verify(alice).sendMessage("§friver §7(2d 0h left, war 6)");
-    verify(alice).sendMessage("§fgone §7(3d 0h left, war 7)");
+    Said.told(alice, "Civil war cooldowns (2):");
+    Said.told(alice, "■ river (2d 0h left, war 6)");
+    Said.told(alice, "■ gone (3d 0h left, war 7)");
     assertTrue(run("admin", "truce", "clearcooldown", "RIVER"));
-    verify(alice).sendMessage("§aCleared the civil war cooldown of §friver§a.");
+    Said.told(alice, "Cleared the civil war cooldown of river.");
     assertNull(TruceService.civilWarCooldownUntil(defender));
   }
 
@@ -948,10 +950,10 @@ class WarCommandsCoverageTest {
   void statusPrintsTheCurrentWarAndUnavailablePathsDoNotAlterIt() {
     War war = war(1);
     assertTrue(run("admin", "status", "1"));
-    verify(alice).sendMessage(contains("\"id\":1"));
+    Said.part(alice, "\"id\":1");
     long before = writes(war);
     assertTrue(run("admin", "path", "1"));
-    verify(alice).sendMessage("§cCould not regenerate campaign route");
+    Said.refused(alice, "Could not regenerate campaign route");
     assertEquals(List.of(10, 20), war.getCampaignProvinces());
     assertEquals(before, writes(war));
   }
@@ -987,25 +989,26 @@ class WarCommandsCoverageTest {
       assertEquals(route, war.getCampaignProvinces());
       assertEquals(30, war.getObjectiveProvinceId());
       assertTrue(writes(war) > before);
-      verify(alice).sendMessage(contains("Regenerated campaign for war 1"));
-      verify(alice).sendMessage(contains("(province 20)"));
+      Said.part(alice, "Regenerated campaign for war 1");
+      Said.part(alice, "(province 20)");
     }
   }
 
   @Test
   void factionLookupReportsNoMatchesAndCapsLargeResultsWithAnExplicitRemainder() {
     assertTrue(run("admin", "factions", "none"));
-    verify(alice).sendMessage("§cNo faction matches §fnone");
+    Said.refused(alice, "No faction matches none");
     assertTrue(run("admin", "factions", "one", "extra"));
-    verify(alice).sendMessage(contains("Usage: /war admin factions"));
+    Said.part(alice, "Usage: /war admin factions");
     for (int index = 0; index < 41; index++) fixture.saved("group" + index, "Leader" + index);
     assertTrue(run("admin", "factions", "group"));
-    verify(alice).sendMessage("§7Factions (41):");
-    verify(alice).sendMessage(contains("1 more. Narrow the filter"));
-    verify(alice, never()).sendMessage("§fgroup40 §7- group40");
+    Said.told(alice, "Factions (41):");
+    Said.part(alice, "1 more. Narrow the filter");
+    Said.part(alice, "group39 - group39");
+    Said.parts(0, alice, "group40 - group40");
     FactionManager.factions.clear();
     assertTrue(run("admin", "factions"));
-    verify(alice).sendMessage("§cNo faction matches §f-");
+    Said.refused(alice, "No faction matches -");
   }
 
   @Test
@@ -1020,8 +1023,8 @@ class WarCommandsCoverageTest {
     FactionManager.factions.add(null);
     assertEquals(List.of("iron", "river", "unnamed"), complete("admin", "factions", ""));
     assertTrue(run("admin", "factions", "iron"));
-    verify(alice).sendMessage("§7Factions (1):");
-    verify(alice).sendMessage("§firon §7- iron");
+    Said.told(alice, "Factions (1):");
+    Said.told(alice, "■ iron - iron");
     assertNull(incomplete.getId());
   }
 
@@ -1032,7 +1035,7 @@ class WarCommandsCoverageTest {
       assertTrue(run("admin", "time", "add", "1h", "31m"));
       assertEquals(Duration.ofMinutes(91), CampaignClock.getOffset());
       assertTrue(run("admin", "time", "status"));
-      verify(alice).sendMessage("§7Spoofed: §eyes");
+      Said.told(alice, "Spoofed: yes");
       assertTrue(run("admin", "time", "reset"));
       assertEquals(Duration.ZERO, CampaignClock.getOffset());
       War war = war(1);
@@ -1047,9 +1050,9 @@ class WarCommandsCoverageTest {
   void devmodeTogglesAndClearsRealDummyRosterEntries() {
     assertTrue(run("admin", "devmode", "on"));
     assertTrue(WarDevMode.isEnabled());
-    verify(alice).sendMessage("§aWar devmode enabled.");
+    Said.told(alice, "War devmode enabled.");
     assertTrue(run("admin", "devmode", "status"));
-    verify(alice).sendMessage(contains("§aenabled"));
+    Said.part(alice, "War devmode: enabled");
     Warband band = new Warband("dummies", alice);
     WarbandManager.addWarband(band);
     WarDevMode.seedDummyMembers(band, 2);
@@ -1057,9 +1060,9 @@ class WarCommandsCoverageTest {
     assertTrue(run("admin", "devmode", "off"));
     assertFalse(WarDevMode.isEnabled());
     assertEquals(0, band.getDummyMemberCount());
-    verify(alice).sendMessage("§aWar devmode disabled. Cleared dummies from 1 warbands.");
+    Said.told(alice, "War devmode disabled. Cleared dummies from 1 warbands.");
     assertTrue(run("admin", "devmode", "off"));
-    verify(alice).sendMessage("§aWar devmode disabled.");
+    Said.told(alice, "War devmode disabled.");
   }
 
   @Test
@@ -1075,7 +1078,7 @@ class WarCommandsCoverageTest {
       assertEquals(1, side.getBands().size());
       assertEquals(2, side.getBands().getFirst().getDummyMemberCount());
     }
-    verify(alice).sendMessage("§aWar devmode enabled. Filled 2 campaign side warbands.");
+    Said.told(alice, "War devmode enabled. Filled 2 campaign side warbands.");
     assertTrue(run("admin", "devmode", "off"));
     assertTrue(WarbandManager.get().stream().allMatch(band -> band.getDummyMemberCount() == 0));
   }
@@ -1093,7 +1096,7 @@ class WarCommandsCoverageTest {
     assertEquals(both ? 0 : 1, war.getCampaignRaidsUsed().size());
     if (!both) assertFalse(war.getCampaignRaidsUsed().containsKey(scope));
     assertEquals(before + 1, writes(war));
-    verify(alice).sendMessage(contains(both ? "cleared 2 entries" : "cleared 1 entry"));
+    Said.part(alice, both ? "cleared 2 entries" : "cleared 1 entry");
   }
 
   @ParameterizedTest
@@ -1106,7 +1109,7 @@ class WarCommandsCoverageTest {
     assertEquals(explicit ? 12.5 : 5, obligation.getIncomePercent());
     assertEquals(explicit ? 3 : 7, obligation.getDaysRemaining());
     assertTrue(defender.getWarReparationsObligations().isEmpty());
-    verify(alice).sendMessage(contains("§aAdded reparations: iron pays river"));
+    Said.part(alice, "Added reparations: iron pays river");
   }
 
   @Test
@@ -1125,10 +1128,10 @@ class WarCommandsCoverageTest {
     assertTrue(run("admin", "schedule", "1", "castvote", day.toString(), "22", "attacker"));
     assertTrue(war.getAvailability().marks().values().stream().anyMatch(dates -> dates.get(day).contains(22)));
     assertTrue(run("admin", "schedule", "1", "availability"));
-    verify(alice).sendMessage(startsWith("§a§eAvailability of war 1"));
+    Said.part(alice, "Availability of war 1");
     assertTrue(run("admin", "schedule", "1", "lockday", day.toString()));
     assertEquals(day, war.getBattleDay());
-    verify(alice).sendMessage(startsWith("§7Battle days: §e" + day + " §7· Phase: §evoting"));
+    Said.part(alice, "Battle days: " + day + " · Phase: voting");
     assertTrue(run("admin", "schedule", "1", "sethour", "22", day.toString()));
     assertEquals(22, war.getAvailability().battleDay(day).hour());
     assertTrue(run("admin", "schedule", "1", "unlockday", day.toString()));
@@ -1144,8 +1147,8 @@ class WarCommandsCoverageTest {
     War war = inBuildup(57);
     long before = writes(war);
     assertTrue(run("admin", "schedule", "57", "battlecreate"));
-    verify(alice).sendMessage("§cWar 57 has no battle day yet. Lock one with §e/war admin schedule 57"
-        + " lockday <yyyy-MM-dd>§c first.");
+    Said.refused(alice, "War 57 has no battle day yet. Lock one with /war admin schedule 57"
+        + " lockday <yyyy-MM-dd> first.");
     assertEquals(before, writes(war));
     assertNull(WarAdminRisks.describe(new String[] {"admin", "schedule", "57", "battlestart"}));
   }
@@ -1171,7 +1174,7 @@ class WarCommandsCoverageTest {
     List<String> args = new ArrayList<>(List.of("admin", "schedule", "1"));
     args.addAll(Arrays.asList(subcommand.split(" ")));
     assertTrue(run(args.toArray(String[]::new)));
-    verify(alice).sendMessage("§cWar is not active.");
+    Said.refused(alice, "War is not active.");
     assertEquals(before, writes(war));
     assertTrue(BattleManager.get().isEmpty());
   }
@@ -1343,8 +1346,8 @@ class WarCommandsCoverageTest {
           .thenReturn(declared);
       assertTrue(run("admin", "declare", "iron", "river"));
     }
-    verify(alice).sendMessage(contains("In its buildup; the first battle can be on §e"
-        + declared.getAvailability().getEarliestBattleDay() + " §aat the earliest."));
+    Said.part(alice, "In its buildup; the first battle can be on "
+        + declared.getAvailability().getEarliestBattleDay() + " at the earliest.");
   }
 
   @Test
@@ -1352,25 +1355,25 @@ class WarCommandsCoverageTest {
     War war = inBuildup(51);
     LocalDate earliest = war.getAvailability().getEarliestBattleDay();
     assertTrue(run("admin", "buildup", "51", "status"));
-    verify(alice).sendMessage("§eWar 51 buildup: §cfrozen until the first battle");
-    verify(alice).sendMessage("§7Earliest battle day: " + earliest + "§7. Next battle day: none yet");
+    Said.told(alice, "War 51 buildup: frozen until the first battle");
+    Said.told(alice, "Earliest battle day: " + earliest + ". Next battle day: none yet");
 
     long before = writes(war);
     assertTrue(run("admin", "buildup", "51", "setday", earliest.toString()));
-    verify(alice).sendMessage(startsWith("§aBattle day " + earliest + " locked."));
+    Said.part(alice, "Battle day " + earliest + " locked.");
     assertEquals(BattleSchedulePhase.VOTING, war.getBattleSchedulePhase());
     assertEquals(earliest, war.getBattleDay());
     assertTrue(war.isBuildupFrozen());
     assertEquals(before + 1, writes(war));
     assertTrue(run("admin", "buildup", "51", "status"));
-    verify(alice).sendMessage("§7Earliest battle day: " + earliest + "§7. Next battle day: " + earliest);
+    Said.told(alice, "Earliest battle day: " + earliest + ". Next battle day: " + earliest);
 
     assertTrue(run("admin", "buildup", "51", "end"));
-    verify(alice).sendMessage("§aEnded the buildup of war 51. Its factions can build again.");
+    Said.told(alice, "Ended the buildup of war 51. Its factions can build again.");
     assertFalse(war.isBuildupFrozen());
     assertEquals(earliest, war.getBattleDay());
     assertTrue(run("admin", "buildup", "51", "status"));
-    verify(alice).sendMessage("§eWar 51 buildup: §anot frozen by a buildup");
+    Said.told(alice, "War 51 buildup: not frozen by a buildup");
   }
 
   @Test
@@ -1411,22 +1414,22 @@ class WarCommandsCoverageTest {
     other.getCallsToArms().put("iron", new CallToArms("iron", "river", null, null));
 
     assertTrue(run("calls"));
-    verify(alice).sendMessage("§6Open calls to arms:");
+    Said.told(alice, "Open calls to arms:");
     assertEquals(List.of("56"), complete("call", "accept", ""));
     assertEquals(List.of(), complete("call", "accept", "4"));
 
     assertTrue(run("call", "accept", "55"));
-    verify(alice).sendMessage("§cNo active war with id §f55");
+    Said.refused(alice, "No active war with id 55");
     assertTrue(run("call", "accept", "56"));
-    verify(alice).sendMessage("§cCould not join the war.");
+    Said.refused(alice, "Could not join the war.");
     assertFalse(called.isParticipating(attacker));
 
     called.getCallsToArms().put("iron", new CallToArms("iron", "river", null, null));
     assertTrue(run("call", "decline", "56"));
-    verify(alice).sendMessage("§7You declined the call to arms.");
+    Said.told(alice, "You declined the call to arms.");
     assertTrue(called.getCallsToArms().isEmpty());
     assertTrue(run("calls"));
-    verify(alice).sendMessage("§7Your faction has no open calls to arms.");
+    Said.told(alice, "Your faction has no open calls to arms.");
     assertTrue(war.isActive());
   }
 }

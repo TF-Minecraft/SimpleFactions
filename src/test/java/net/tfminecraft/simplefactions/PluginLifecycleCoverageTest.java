@@ -231,11 +231,40 @@ class PluginLifecycleCoverageTest {
     plugin.onEnable();
     plugin.onDisable();
     verify(plugins).disablePlugin(plugin);
-    verify(logger).severe(contains("TLibs 2.4.1"));
+    verify(logger).severe(contains("TLibs 2.9.0"));
     verify(plugin, never()).getConfig();
     scoped(BattlePersistenceService.class).verifyNoInteractions();
     scoped(InactivityService.class).verifyNoInteractions();
     assertTrue(listeners.isEmpty());
+  }
+
+  @Test
+  void aTLibsWithoutMessagesDisablesBeforeOpeningOrSavingState() throws Exception {
+    Map<Path, String> saved = unloadedSavedState();
+    scoped(net.tfminecraft.tlibs.feedback.MessageType.class)
+        .when(net.tfminecraft.tlibs.feedback.MessageType::values)
+        .thenThrow(new NoClassDefFoundError("net/tfminecraft/tlibs/feedback/MessageType"));
+    plugin.onEnable();
+    plugin.onDisable();
+    verify(plugins).disablePlugin(plugin);
+    verify(logger).severe(contains("TLibs 2.9.0"));
+    verify(plugin, never()).getConfig();
+    scoped(BattlePersistenceService.class).verifyNoInteractions();
+    assertTrue(listeners.isEmpty());
+    assertSavedStateUnchanged(saved);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"broken", "unwritable"})
+  void aMessagesFileThatCannotBeReadNeverStopsTheStart(String state) throws Exception {
+    if (state.equals("broken")) disk.write("messages.yml", "raid: [\"");
+    else Files.createDirectories(disk.root.resolve("messages.yml/folder"));
+    plugin.onEnable();
+    verify(plugins, never()).disablePlugin(plugin);
+    assertTrue(plugin.isStarted());
+    assertEquals(
+        "Joined the campaign raid muster.",
+        net.tfminecraft.simplefactions.messages.Texts.word("raid.joined"));
   }
 
   @AfterEach

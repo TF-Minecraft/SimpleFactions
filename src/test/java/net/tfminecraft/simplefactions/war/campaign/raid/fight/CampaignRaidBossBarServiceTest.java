@@ -77,11 +77,11 @@ class CampaignRaidBossBarServiceTest {
 		when(attackerTwo.isOnline()).thenReturn(true);
 		try (MockedStatic<Bukkit> bukkit = Mockito.mockStatic(Bukkit.class)) {
 			bukkit.when(() -> Bukkit.createBossBar(
-					Mockito.eq("Fort Raid"),
+					Mockito.anyString(),
 					Mockito.eq(BarColor.BLUE),
 					Mockito.eq(BarStyle.SOLID))).thenReturn(timeBar);
 			bukkit.when(() -> Bukkit.createBossBar(
-					Mockito.contains("Raiders remaining"),
+					Mockito.anyString(),
 					Mockito.eq(BarColor.RED),
 					Mockito.eq(BarStyle.SOLID))).thenReturn(raidersBar);
 			bukkit.when(() -> Bukkit.getPlayer(ATTACKER)).thenReturn(attackerOne);
@@ -94,6 +94,8 @@ class CampaignRaidBossBarServiceTest {
 
 			Mockito.verify(timeBar).setVisible(true);
 			Mockito.verify(raidersBar).setVisible(true);
+			Mockito.verify(timeBar).setTitle(Mockito.contains("Fort Raid"));
+			Mockito.verify(raidersBar).setTitle(Mockito.contains("Raiders remaining"));
 			Mockito.verify(timeBar).setProgress(Mockito.anyDouble());
 			Mockito.verify(raidersBar).setProgress(1.0);
 		}

@@ -3,6 +3,7 @@ package net.tfminecraft.simplefactions.war.battle.campaign;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import net.tfminecraft.simplefactions.testsupport.Said;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
@@ -999,8 +1000,8 @@ class CampaignBattleBoundaryCoverageTest {
     assertSame(manual, BattleManager.getByString(manual.getId()));
     assertSame(manualBand, WarbandManager.getByString(manualBand.getId()));
     assertEquals(1, manualBand.getRealMemberCount());
-    verify(rig.alice).sendMessage("§7The war has ended. The attacking side wins.");
-    verify(rig.bob).sendMessage("§7The war has ended. The attacking side wins.");
+    Said.told(rig.alice, "The war has ended. The attacking side wins.");
+    Said.told(rig.bob, "The war has ended. The attacking side wins.");
     verify(rig.alice, never()).sendMessage(contains("Choose"));
     verify(rig.bob, never()).sendMessage(contains("Choose"));
   }

@@ -43,7 +43,7 @@ public final class MovementJoinCopy {
 	public static String oneProvinceHostGuild(boolean staff, Guild guild) {
 		return pick(
 				staff,
-				CivilWarCopy.ONE_PROVINCE_HOST_GUILD,
+				CivilWarCopy.ONE_PROVINCE_HOST_GUILD.legacy(),
 				"§c" + guildId(guild) + " cannot join: host guilds cannot start or join a movement in a one-province faction.");
 	}
 

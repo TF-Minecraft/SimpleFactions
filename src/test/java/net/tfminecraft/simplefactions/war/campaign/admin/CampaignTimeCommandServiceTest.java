@@ -6,6 +6,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import net.tfminecraft.simplefactions.testsupport.Said;
 import java.time.Duration;
 import java.time.LocalDate;
 
@@ -59,7 +60,7 @@ class CampaignTimeCommandServiceTest {
 		CampaignTimeResult result = CampaignTimeCommandService.add("bad");
 
 		assertFalse(result.success());
-		assertTrue(result.message().contains("Invalid duration"));
+		assertTrue(Said.text(result.message()).contains("Invalid duration"));
 	}
 
 	@Test
@@ -69,11 +70,11 @@ class CampaignTimeCommandServiceTest {
 		CampaignTimeResult back = CampaignTimeCommandService.remove("30m");
 		assertTrue(back.success());
 		assertEquals(Duration.ofMinutes(90), CampaignClock.getOffset());
-		assertTrue(back.message().contains("moved back by §e30m"));
-		assertFalse(back.message().contains("behind real time"));
+		assertTrue(Said.text(back.message()).contains("moved back by 30m"));
+		assertFalse(Said.text(back.message()).contains("behind real time"));
 
 		CampaignTimeResult behind = CampaignTimeCommandService.remove("2h");
-		assertTrue(behind.message().contains("behind real time"));
+		assertTrue(Said.text(behind.message()).contains("behind real time"));
 		assertEquals(Duration.ofMinutes(-30), CampaignClock.getOffset());
 	}
 
@@ -82,7 +83,7 @@ class CampaignTimeCommandServiceTest {
 		CampaignTimeResult result = CampaignTimeCommandService.remove("soon");
 
 		assertFalse(result.success());
-		assertTrue(result.message().contains("/war admin time remove"));
+		assertTrue(Said.text(result.message()).contains("/war admin time remove"));
 	}
 
 	@Test
@@ -124,7 +125,7 @@ class CampaignTimeCommandServiceTest {
 		CampaignTimeResult result = CampaignTimeCommandService.skipToBattleDay(null);
 
 		assertFalse(result.success());
-		assertEquals("§cUnknown war id.", result.message());
+		Said.refusal("Unknown war id.", result.message());
 	}
 
 	@Test
@@ -132,7 +133,7 @@ class CampaignTimeCommandServiceTest {
 		CampaignClock.add(Duration.ofHours(1));
 
 		boolean hasParisHour = CampaignTimeCommandService.statusLines().stream()
-				.anyMatch(line -> line.contains("Paris battle-day hour"));
+				.anyMatch(line -> Said.text(line).contains("Paris battle-day hour"));
 
 		assertTrue(hasParisHour);
 	}

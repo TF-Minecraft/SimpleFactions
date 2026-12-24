@@ -5,6 +5,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
+import net.tfminecraft.simplefactions.messages.Texts;
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.war.core.War;
 import net.tfminecraft.simplefactions.war.battle.engine.core.Battle;
 import net.tfminecraft.simplefactions.war.battle.engine.core.BattleManager;
@@ -19,11 +21,11 @@ public final class WarScheduleFeedbackFormatter {
 	private WarScheduleFeedbackFormatter() {
 	}
 
-	public static List<String> format(String subcommand, War war) {
+	public static List<Reply> format(String subcommand, War war) {
 		if (war == null || subcommand == null) {
 			return List.of();
 		}
-		List<String> lines = new ArrayList<>();
+		List<Reply> lines = new ArrayList<>();
 		switch (subcommand.toLowerCase(Locale.ROOT)) {
 			case "skipday", "lockday", "unlockday", "sethour" -> lines.add(formatBattleDays(war));
 			case "setscheduled" -> lines.add(formatSetScheduled(war));
@@ -41,100 +43,96 @@ public final class WarScheduleFeedbackFormatter {
 		return lines;
 	}
 
-	private static String formatBattleDays(War war) {
+	private static Reply formatBattleDays(War war) {
 		List<String> days = new ArrayList<>();
 		for (LockedBattleDay day : war.getAvailability().battleDays()) {
 			days.add(day.date() + (day.hour() == null ? "" : " " + BattleWindowService.formatHourLabel(day.hour())));
 		}
-		return "§7Battle days: §e" + (days.isEmpty() ? "-" : String.join(", ", days))
-				+ " §7· Phase: §e" + formatPhase(war);
+		return Reply.of("war.admin.schedule.info-days", "days", days.isEmpty() ? "-" : String.join(", ", days),
+				"phase", formatPhase(war));
 	}
 
-	private static String formatSetScheduled(War war) {
-		return "§7Scheduled: §e" + formatInstant(war.getScheduledBattleAt())
-				+ " §7· Province: §e" + formatProvinceId(war.getScheduledBattleProvinceId())
-				+ " §7· Phase: §e" + formatPhase(war);
+	private static Reply formatSetScheduled(War war) {
+		return Reply.of("war.admin.schedule.info-scheduled", "time", formatInstant(war.getScheduledBattleAt()),
+				"province", formatProvinceId(war.getScheduledBattleProvinceId()), "phase", formatPhase(war));
 	}
 
-	private static String formatBattleCreate(War war) {
+	private static Reply formatBattleCreate(War war) {
 		Battle battle = BattleManager.getByWarId(war.getId());
-		return "§7Province: §e" + formatProvinceId(war.getScheduledBattleProvinceId())
-				+ " §7· Phase: §e" + formatPhase(war)
-				+ (battle != null ? " §7· Battle: §e" + battle.getId() : "");
+		String province = formatProvinceId(war.getScheduledBattleProvinceId());
+		return battle == null
+				? Reply.of("war.admin.schedule.info-created", "province", province, "phase", formatPhase(war))
+				: Reply.of("war.admin.schedule.info-created-battle", "province", province, "phase", formatPhase(war),
+						"battle", battle.getId());
 	}
 
-	private static String formatBattleDelete(War war) {
-		Battle battle = BattleManager.getByWarId(war.getId());
-		if (battle == null) {
-			return "§7No campaign battle";
-		}
-		return "§7Battle: §e" + battle.getId()
-				+ " §7· Started: §e" + battle.hasStarted();
-	}
-
-	private static String formatBattleStart(War war) {
+	private static Reply formatBattleDelete(War war) {
 		Battle battle = BattleManager.getByWarId(war.getId());
 		if (battle == null) {
-			return "§7No campaign battle";
+			return Reply.of("war.admin.schedule.info-no-battle");
 		}
-		return "§7Battle: §e" + battle.getDisplayName()
-				+ " §7· Started: §e" + battle.hasStarted();
+		return Reply.of("war.admin.schedule.info-battle", "battle", battle.getId(), "started", battle.hasStarted());
 	}
 
-	private static String formatWinBattle(War war) {
-		String line = "§7Initiative: §e"
-				+ (war.getInitiativeHolder() != null ? war.getInitiativeHolder().name().toLowerCase(Locale.ROOT) : "attacker")
-				+ " §7· Campaign phase: §e"
-				+ (war.getCampaignPhase() != null ? war.getCampaignPhase().toJson() : "invasion");
-		if (CampaignPostBattleChoiceService.needsAnyChoice(war)) {
-			line += " §7· §ePost-battle choice pending";
+	private static Reply formatBattleStart(War war) {
+		Battle battle = BattleManager.getByWarId(war.getId());
+		if (battle == null) {
+			return Reply.of("war.admin.schedule.info-no-battle");
 		}
-		return line;
+		return Reply.of("war.admin.schedule.info-battle", "battle", Texts.name(battle.getDisplayName()),
+				"started", battle.hasStarted());
 	}
 
-	private static String formatBattleChoice(War war) {
-		return "§7Initiative: §e"
-				+ CampaignSideService.getInitiativeHolderCoalition(war).toJson()
-				+ " §7· Push target: §e"
-				+ (war.getPushTarget() != null ? war.getPushTarget().toJson() : "toward_objective");
+	private static Reply formatWinBattle(War war) {
+		return Reply.of(CampaignPostBattleChoiceService.needsAnyChoice(war)
+						? "war.admin.schedule.info-won-choice" : "war.admin.schedule.info-won",
+				"holder", war.getInitiativeHolder() != null
+						? war.getInitiativeHolder().name().toLowerCase(Locale.ROOT) : "attacker",
+				"phase", war.getCampaignPhase() != null ? war.getCampaignPhase().toJson() : "invasion");
 	}
 
-	private static void appendCampaignBattleLine(War war, List<String> lines) {
+	private static Reply formatBattleChoice(War war) {
+		return Reply.of("war.admin.schedule.info-choice",
+				"holder", CampaignSideService.getInitiativeHolderCoalition(war).toJson(),
+				"target", war.getPushTarget() != null ? war.getPushTarget().toJson() : "toward_objective");
+	}
+
+	private static void appendCampaignBattleLine(War war, List<Reply> lines) {
 		Battle battle = BattleManager.getByWarId(war.getId());
 		if (battle != null) {
-			lines.add("§7Campaign battle: §e" + battle.getId());
+			lines.add(Reply.of("war.admin.schedule.info-campaign-battle", "battle", battle.getId()));
 		}
 	}
 
-	private static void appendScheduleLines(War war, List<String> lines) {
-		appendLegScheduleLines(war, lines, CampaignScheduleService.ScheduleLeg.INVASION, "Invasion schedule");
-		appendLegScheduleLines(war, lines, CampaignScheduleService.ScheduleLeg.COUNTER, "Counter schedule");
+	private static void appendScheduleLines(War war, List<Reply> lines) {
+		appendLegScheduleLines(war, lines, CampaignScheduleService.ScheduleLeg.INVASION, Reply.of("war.admin.schedule.info-invasion"));
+		appendLegScheduleLines(war, lines, CampaignScheduleService.ScheduleLeg.COUNTER, Reply.of("war.admin.schedule.info-counter"));
 	}
 
 	private static void appendLegScheduleLines(
 			War war,
-			List<String> lines,
+			List<Reply> lines,
 			CampaignScheduleService.ScheduleLeg leg,
-			String label) {
+			Reply label) {
 		if (!CampaignScheduleService.hasScheduleForLeg(war, leg)) {
 			return;
 		}
-		lines.add("§7" + label + ":");
+		lines.add(label);
 		List<ScheduledCampaignBattle> schedule = CampaignScheduleService.scheduleListForLeg(war, leg);
 		int currentIndex = CampaignScheduleService.scheduleIndexForLeg(war, leg);
 		boolean activeLeg = leg == CampaignScheduleService.activeLeg(war);
 		for (int index = 0; index < schedule.size(); index++) {
 			ScheduledCampaignBattle slot = schedule.get(index);
-			String prefix = activeLeg && index == currentIndex ? "§a> " : "§7";
 			String fortId = slot.fortInstallationId() != null ? slot.fortInstallationId() : "-";
 			String portId = slot.portInstallationId() != null ? slot.portInstallationId() : "-";
-			lines.add(prefix
-					+ "§7[§e" + index + "§7] province §e" + slot.provinceId()
-					+ " §7· kind §e" + slot.kind().toJson()
-					+ " §7· required §e" + slot.required()
-					+ " §7· fort §e" + fortId
-					+ " §7· port §e" + portId
-					+ (activeLeg && index == currentIndex ? " §7(current)" : ""));
+			lines.add(Reply.of(activeLeg && index == currentIndex
+							? "war.admin.schedule.info-slot-current" : "war.admin.schedule.info-slot",
+					"index", index,
+					"province", slot.provinceId(),
+					"kind", slot.kind().toJson(),
+					"required", slot.required(),
+					"fort", fortId,
+					"port", portId));
 		}
 	}
 

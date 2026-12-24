@@ -10,6 +10,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import net.tfminecraft.simplefactions.testsupport.Said;
 import java.lang.reflect.Field;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -164,8 +165,8 @@ class RequestManagerDeclineTest {
 		assertEquals("Declined Call to Arms", captor.getValue().getName());
 		assertEquals(-30, captor.getValue().getModifier());
 		assertEquals(1, captor.getValue().getDecay());
-		verify(caller).sendMessage("Allies §cdeclined your call to arms: " + war.getName() + "§c.");
-		verify(calledPlayer).sendMessage("§7You declined the call to arms.");
+		Said.told(caller, "Allies declined your call to arms: " + war.getName() + ".");
+		Said.told(calledPlayer, "You declined the call to arms.");
 		verify(calledPlayer, never()).sendMessage("§cYou have no requests to decline");
 	}
 
@@ -191,7 +192,7 @@ class RequestManagerDeclineTest {
 		assertTrue(new CommandManager().onCommand(
 				calledPlayer, factionCommand(), "faction", new String[] {"accept"}));
 
-		verify(calledPlayer).sendMessage("§6Open calls to arms:");
+		Said.told(calledPlayer, "Open calls to arms:");
 		verify(calledPlayer, never()).sendMessage("§cYou have no requests to accept");
 		assertEquals(1, first.getCallsToArms().size());
 		assertEquals(1, second.getCallsToArms().size());

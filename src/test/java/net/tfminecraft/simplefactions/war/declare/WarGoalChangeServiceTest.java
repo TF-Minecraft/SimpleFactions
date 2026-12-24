@@ -4,13 +4,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockConstruction;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.when;
 
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import java.util.Set;
 
 import org.junit.jupiter.api.AfterEach;
@@ -89,8 +90,8 @@ class WarGoalChangeServiceTest {
 		assertEquals(WarType.DE_JURE, war.getWarType());
 		assertEquals("COUNTY_21", war.getTargetTitleId());
 		assertNull(war.getTargetSettlementId());
-		notices.verify(() -> WarNotices.send(org.mockito.ArgumentMatchers.eq("Jing"), contains("is now")));
-		notices.verify(() -> WarNotices.send(org.mockito.ArgumentMatchers.eq("Sol"), contains("is now")));
+		notices.verify(() -> WarNotices.send(org.mockito.ArgumentMatchers.eq("Jing"), Said.holding("is now")));
+		notices.verify(() -> WarNotices.send(org.mockito.ArgumentMatchers.eq("Sol"), Said.holding("is now")));
 		history.verify(() -> WarHistoryEvents.votesChanged(war));
 	}
 
@@ -105,7 +106,7 @@ class WarGoalChangeServiceTest {
 		assertEquals("Neo_Nordbaum", war.getTargetSettlementId());
 		assertNull(war.getTargetTitleId());
 		wars.verify(() -> WarManager.regenerateCampaign(war), org.mockito.Mockito.times(1));
-		notices.verify(() -> WarNotices.send(anyString(), anyString()), never());
+		notices.verify(() -> WarNotices.send(anyString(), org.mockito.ArgumentMatchers.any()), never());
 	}
 
 	@Test
@@ -119,9 +120,9 @@ class WarGoalChangeServiceTest {
 
 	@Test
 	void theGoalMustPassItsOwnRules() {
-		verdict = WarValidationResult.fail("§cYou must hold a province in this title, or border it by land or sea.");
+		verdict = WarValidationResult.fail(Reply.of("war.declare.title-out-of-reach"));
 
-		assertEquals("§cYou must hold a province in this title, or border it by land or sea.",
+		Said.refusal("You must hold a province in this title, or border it by land or sea.",
 				WarGoalChangeService.change(war, annex("COUNTY_99")));
 		assertEquals(WarGoalType.PILLAGE, war.getGoal());
 	}

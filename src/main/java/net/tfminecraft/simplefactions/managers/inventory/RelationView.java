@@ -289,7 +289,7 @@ public class RelationView {
 				// Refuse a truce up front rather than after the goal is picked.
 				WarValidationResult truce = WarGoalValidator.validateTruce(attacker, f);
 				if (!truce.isValid()) {
-					p.sendMessage(truce.getMessage());
+					truce.getMessage().send(p);
 					return;
 				}
 				if(attacker.getRelation(f.getId()).getOpinion() > Cache.warDeclareOpinionThreshold) {

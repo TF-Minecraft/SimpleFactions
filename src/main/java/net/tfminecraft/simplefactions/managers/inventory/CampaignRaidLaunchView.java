@@ -1,5 +1,6 @@
 package net.tfminecraft.simplefactions.managers.inventory;
 
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.identity.Members;
 
 
@@ -166,13 +167,13 @@ public class CampaignRaidLaunchView {
 
 		War war = WarManager.getById(holder.getWarId());
 		if (war == null || !war.isActive()) {
-			player.sendMessage(CampaignRaidMessages.WAR_INACTIVE);
+			CampaignRaidMessages.WAR_INACTIVE.send(player);
 			return;
 		}
 
 		Faction viewerFaction = resolveViewerFaction(player, war);
 		if (viewerFaction == null) {
-			player.sendMessage(CampaignRaidMessages.NOT_PARTICIPANT);
+			CampaignRaidMessages.NOT_PARTICIPANT.send(player);
 			return;
 		}
 
@@ -198,7 +199,7 @@ public class CampaignRaidLaunchView {
 		}
 
 		if (!viewerFaction.isLeader(Members.key(player))) {
-			player.sendMessage(CampaignRaidMessages.NOT_LEADER);
+			CampaignRaidMessages.NOT_LEADER.send(player);
 			return;
 		}
 
@@ -233,9 +234,9 @@ public class CampaignRaidLaunchView {
 		ValidateLaunchOutcome outcome = CampaignRaidEligibilityService.validateLaunch(
 				war, viewerFaction.getId(), sourceId, installationId, now);
 		if (outcome.result() != ValidateLaunchResult.OK) {
-			String message = CampaignRaidMessages.messageForValidateResult(outcome.result());
+			Reply message = CampaignRaidMessages.messageForValidateResult(outcome.result());
 			if (message != null) {
-				player.sendMessage(message);
+				message.send(player);
 			}
 			return;
 		}
@@ -246,7 +247,7 @@ public class CampaignRaidLaunchView {
 		WarManager.persist(war);
 		Installation target = CampaignRaidEligibilityService.resolveTargetInstallation(war, viewerFaction.getId(), installationId);
 		broadcastRaidCalled(war, viewerFaction, target);
-		player.sendMessage("§aCampaign raid muster started.");
+		Reply.of("raid.muster-started").send(player);
 		player.playSound(player, Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
 		inv.campaignView.campaignView(player, war, true);
 	}
@@ -257,31 +258,31 @@ public class CampaignRaidLaunchView {
 			Faction faction,
 			Instant now) {
 		LaunchResult launch = CampaignRaidService.canLaunch(war, faction, now);
-		String message = CampaignRaidMessages.messageForLaunchResult(launch);
+		Reply message = CampaignRaidMessages.messageForLaunchResult(launch);
 		if (message != null) {
-			player.sendMessage(message);
+			message.send(player);
 		}
 	}
 
 	private void broadcastRaidCalled(War war, Faction launcher, Installation target) {
 		CampaignRaid raid = CampaignRaidService.getActive(war);
-		String message = CampaignRaidMessages.buildRaidCalledMessage(launcher, target, raid.getId());
+		Reply message = CampaignRaidMessages.buildRaidCalledMessage(launcher, target, raid.getId());
 		Side side = war.getSide(launcher);
 		for (String memberName : BattleSideMembers.collectEligibleMemberNames(side)) {
 			Player online = Members.player(memberName);
 			if (online != null && online.isOnline()) {
-				online.sendMessage(message);
+				message.send(online);
 			}
 		}
 	}
 
 	private boolean validateParticipation(Player player, War war, Faction viewerFaction) {
 		if (war == null || !war.isActive()) {
-			player.sendMessage(CampaignRaidMessages.WAR_INACTIVE);
+			CampaignRaidMessages.WAR_INACTIVE.send(player);
 			return false;
 		}
 		if (viewerFaction == null || !war.isParticipating(viewerFaction)) {
-			player.sendMessage(CampaignRaidMessages.NOT_PARTICIPANT);
+			CampaignRaidMessages.NOT_PARTICIPANT.send(player);
 			return false;
 		}
 		return true;

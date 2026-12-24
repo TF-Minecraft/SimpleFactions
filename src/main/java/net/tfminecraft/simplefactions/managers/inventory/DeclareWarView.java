@@ -1,5 +1,6 @@
 package net.tfminecraft.simplefactions.managers.inventory;
 
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.identity.Members;
 
 import java.util.ArrayList;
@@ -378,7 +379,7 @@ public class DeclareWarView {
 	private void routeGoal(Player player, Faction attacker, Faction defender, WarGoalType goal, WarDemandDraft demand) {
 		if (goal == null) return;
 		switch (goal) {
-			case WAR -> player.sendMessage(WarDeclareCodeService.RETIRED_WAR_GOAL);
+			case WAR -> WarDeclareCodeService.RETIRED_WAR_GOAL.send(player);
 			case TRIBUTARY, USURP, OPEN_MARKET ->
 					openConfirm(player, attacker, defender, goal, null, null, null, null, null, null, demand);
 			case CHANGE_GOVERNMENT -> openGovernmentPicker(player, attacker, defender, null, null, null, demand);
@@ -411,7 +412,7 @@ public class DeclareWarView {
 		}
 		WarValidationResult validation = new WarGoalValidator().validate(request);
 		if (!validation.isValid()) {
-			player.sendMessage(validation.getMessage());
+			validation.getMessage().send(player);
 			returnToPreviousPicker(player, request);
 			return;
 		}
@@ -483,7 +484,7 @@ public class DeclareWarView {
 		}
 		WarValidationResult validation = new WarGoalValidator().validate(request);
 		if (!validation.isValid()) {
-			player.sendMessage(validation.getMessage());
+			validation.getMessage().send(player);
 			return;
 		}
 		inv.confirmWarDeclareView(player, request);
@@ -502,15 +503,15 @@ public class DeclareWarView {
 			return;
 		}
 		Faction editor = FactionManager.getByLeader(Members.key(player));
-		String block = WarDemandRules.editBlock(war, editor, demand.attackerSide());
+		Reply block = WarDemandRules.editBlock(war, editor, demand.attackerSide());
 		if (block != null) {
-			player.sendMessage(block);
+			block.send(player);
 			returnToDemands(player, demand);
 			return;
 		}
 		WarValidationResult validation = WarDemandRules.validate(war, demand.attackerSide(), request);
 		if (!validation.isValid()) {
-			player.sendMessage(validation.getMessage());
+			validation.getMessage().send(player);
 			return;
 		}
 		WarDemand set = WarDemand.fromRequest(request);
@@ -557,8 +558,8 @@ public class DeclareWarView {
 		if (war == null) {
 			// The code stays unspent: a goal-validator or navy-gate refusal must not burn
 			// a staff-approved ticket, so the leader can fix the problem and try again.
-			String error = WarManager.getLastDeclareError();
-			player.sendMessage(error != null ? error : "§cCould not declare war.");
+			Reply error = WarManager.getLastDeclareError();
+			(error != null ? error : Reply.of("war.declare.failed")).send(player);
 			return;
 		}
 		player.playSound(player, Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
@@ -589,7 +590,7 @@ public class DeclareWarView {
 					"DECLARE_CODE_UNSPENT warId=%d code=%s reason=%s",
 					war.getId(),
 					session.code,
-					result.error));
+					"§c" + result.error.shipped()));
 		});
 	}
 

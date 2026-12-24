@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -628,11 +630,11 @@ class WarMenusCoverageTest {
     for (boolean eligible : List.of(true, false)) {
       ItemStack t =
           declaration.creator.createTitleItem(
-              new DeJureTitleOption(title, eligible, "Blocked title"));
+              new DeJureTitleOption(title, eligible, "Blocked title", null));
       ItemStack city =
           declaration.creator.createSettlementItem(
               new PillageEligibility.PillageSettlementOption(
-                  settlement, eligible, "Blocked settlement"));
+                  settlement, eligible, "Blocked settlement", null));
       assertEquals(title.getId(), id(t));
       assertEquals("town", id(city));
       assertEquals(eligible ? "true" : null, string(t, "eligible"));
@@ -645,7 +647,7 @@ class WarMenusCoverageTest {
             new DeJureTitleOption(
                 title,
                 true,
-                null,
+                null, null,
                 new DeJureAnnexEligibility.DeJureAnnexPreview(
                     7,
                     10,
@@ -664,7 +666,7 @@ class WarMenusCoverageTest {
     ItemStack roadless =
         declaration.creator.createTitleItem(
             new DeJureTitleOption(
-                title, true, null, new DeJureAnnexEligibility.DeJureAnnexPreview(1, 1, List.of(), 0, 0)));
+                title, true, null, null, new DeJureAnnexEligibility.DeJureAnnexPreview(1, 1, List.of(), 0, 0)));
     assertTrue(lore(roadless).contains("Annex 1 of 1 province"));
     assertFalse(lore(roadless).contains("Road to their capital"));
   }
@@ -688,18 +690,18 @@ class WarMenusCoverageTest {
   void theRetiredWarGoalIsRefusedWithoutAConfirmation() {
     declaration.routeGoal(player, attacker, defender, WarGoalType.WAR);
     verify(navigation, never()).confirmWarDeclareView(any(), any());
-    verify(player).sendMessage(WarDeclareCodeService.RETIRED_WAR_GOAL);
+    Said.told(player, WarDeclareCodeService.RETIRED_WAR_GOAL);
   }
 
   @Test
   void invalidDeclarationShowsItsReasonAndDoesNotOpenOrExecuteConfirmation() {
     try (MockedConstruction<WarGoalValidator> validators =
-        validating(WarValidationResult.fail("§cCannot attack this realm"))) {
+        validating(WarValidationResult.fail(Reply.finished("§cCannot attack this realm")))) {
       declaration.routeGoal(player, attacker, defender, WarGoalType.TRIBUTARY);
       verify(navigation, never()).confirmWarDeclareView(any(), any());
       declaration.handleConfirm(
           player, WarDeclareRequest.of(attacker, defender, WarGoalType.TRIBUTARY), true);
-      verify(player, times(2)).sendMessage("§cCannot attack this realm");
+      Said.times(2, player, "Cannot attack this realm");
       assertEquals(SFGUI.WAR_DECLARE_GOAL, ((DeclareWarHolder) top().getHolder()).getStep());
       wars.verify(
           () ->
@@ -723,11 +725,11 @@ class WarMenusCoverageTest {
         MockedStatic<WarDeclareCodeService> codes = mockStatic(WarDeclareCodeService.class)) {
       WarDeclareRequest request = WarDeclareRequest.of(attacker, defender, WarGoalType.WAR);
       declaration.handleConfirm(player, request, true);
-      verify(player).sendMessage("§cCould not declare war.");
+      Said.refused(player, "Could not declare war.");
       verify(navigation, never()).warList(player);
-      wars.when(WarManager::getLastDeclareError).thenReturn("§cNavy unavailable");
+      wars.when(WarManager::getLastDeclareError).thenReturn(Reply.finished("§cNavy unavailable"));
       declaration.handleConfirm(player, request, true);
-      verify(player).sendMessage("§cNavy unavailable");
+      Said.told(player, "Navy unavailable");
       wars.when(
               () ->
                   WarManager.declareWar(
@@ -755,7 +757,7 @@ class WarMenusCoverageTest {
           .thenReturn(
               redeemed
                   ? WarDeclareCodeService.Result.success()
-                  : WarDeclareCodeService.Result.fail("unavailable"));
+                  : WarDeclareCodeService.Result.fail(Reply.finished("unavailable")));
       wars.when(
               () ->
                   WarManager.declareWar(
@@ -804,7 +806,7 @@ class WarMenusCoverageTest {
       options.when(() -> WarDeclareHelper.canDeclareUsurp(attacker, defender)).thenReturn(true);
       options
           .when(() -> WarDeclareHelper.deJureTitleOptions(attacker, defender))
-          .thenReturn(List.of(new DeJureTitleOption(title, true, null)));
+          .thenReturn(List.of(new DeJureTitleOption(title, true, null, null)));
       options.when(() -> WarDeclareHelper.defenderSubjects(defender)).thenReturn(List.of(subject));
       declaration.openGoalPicker(player, attacker, defender);
       Inventory inventory = top();
@@ -847,11 +849,11 @@ class WarMenusCoverageTest {
         MockedConstruction<WarGoalValidator> validators = validating(WarValidationResult.ok())) {
       options
           .when(() -> WarDeclareHelper.deJureTitleOptions(attacker, defender))
-          .thenReturn(List.of(new DeJureTitleOption(title, true, null)));
+          .thenReturn(List.of(new DeJureTitleOption(title, true, null, null)));
       options.when(() -> WarDeclareHelper.defenderSubjects(defender)).thenReturn(List.of(subject));
       pillage
           .when(() -> PillageEligibility.options(attacker, defender))
-          .thenReturn(List.of(new PillageEligibility.PillageSettlementOption(town, true, null)));
+          .thenReturn(List.of(new PillageEligibility.PillageSettlementOption(town, true, null, null)));
       declaration.routeGoal(player, attacker, defender, goal);
       Inventory inventory = top();
       DeclareWarHolder holder = (DeclareWarHolder) inventory.getHolder();
@@ -895,12 +897,12 @@ class WarMenusCoverageTest {
     List<PillageEligibility.PillageSettlementOption> settlements = new ArrayList<>();
     for (int n = 0; n < 28; n++) {
       titleOptions.add(
-          new DeJureTitleOption(fixture.title("Title " + n, "county", 100 + n), true, null));
+          new DeJureTitleOption(fixture.title("Title " + n, "county", 100 + n), true, null, null));
       subjects.add(fixture.saved("subject" + n, "Subject" + n));
       Settlement town = mock(Settlement.class);
       when(town.getId()).thenReturn("town" + n);
       when(town.getName()).thenReturn("Town " + n);
-      settlements.add(new PillageEligibility.PillageSettlementOption(town, true, null));
+      settlements.add(new PillageEligibility.PillageSettlementOption(town, true, null, null));
       fixture.relationType("vassal" + n, Map.of("vassal", true));
     }
     try (MockedStatic<WarDeclareHelper> options = mockStatic(WarDeclareHelper.class);
@@ -1317,15 +1319,13 @@ class WarMenusCoverageTest {
     assertEquals(attacker, WarDemandRules.beneficiaries(war, true).get(0));
     assertTrue(WarDemandRules.beneficiaries(war, true).contains(ally));
     assertTrue(
-        WarDemandRules.validate(
+        Said.text(WarDemandRules.validate(
                 war, true, WarDeclareRequest.of(attacker, guard, WarGoalType.TRIBUTARY).asDemand())
-            .getMessage()
-            .contains("only be made of the defending side"));
+            .getMessage()).contains("only be made of the defending side"));
     assertTrue(
-        WarDemandRules.validate(
+        Said.text(WarDemandRules.validate(
                 war, true, WarDeclareRequest.of(guard, defender, WarGoalType.TRIBUTARY).asDemand())
-            .getMessage()
-            .contains("is not fighting on your side"));
+            .getMessage()).contains("is not fighting on your side"));
 
     assertEquals(WarDemandRules.NOT_LEADER, WarDemandRules.editBlock(war, attacker, false));
     assertEquals(WarDemandRules.NO_FIRST_DEMAND, WarDemandRules.editBlock(war, defender, false));
@@ -1445,7 +1445,7 @@ class WarMenusCoverageTest {
     assertTrue(lore(demands.getItem(16)).contains("Needs a counter goal first"));
     assertTrue(lore(demands.getItem(11)).contains("Set by the attacking nation"));
     view.click(fixture.ui.click(defending, 11), demands, defending);
-    verify(defending).sendMessage(WarDemandRules.NOT_LEADER);
+    Said.told(defending, WarDemandRules.NOT_LEADER);
     assertSame(demands, top(defending));
 
     war.setGoal(WarGoalType.TRIBUTARY);
@@ -1454,12 +1454,12 @@ class WarMenusCoverageTest {
     war.setFirstBattleStarted(true);
     Inventory goals = top(player);
     declaration.click(fixture.ui.click(player, goalSlot(goals, "tributary")), goals, player);
-    verify(player).sendMessage(WarDemandRules.LOCKED);
+    Said.told(player, WarDemandRules.LOCKED);
     assertEquals(SFGUI.WAR_DEMANDS, ((WarInventoryHolder) top(player).getHolder()).getType());
     assertTrue(lore(top(player).getItem(11)).contains("Locked after the first battle began"));
     view.demandsView(defending, war);
     view.click(fixture.ui.click(defending, 15), top(defending), defending);
-    verify(defending).sendMessage(WarDemandRules.LOCKED);
+    Said.told(defending, WarDemandRules.LOCKED);
   }
 
   @Test
@@ -1472,7 +1472,7 @@ class WarMenusCoverageTest {
     Inventory beneficiaries = top(player);
     war.setFirstBattleStarted(true);
     view.click(fixture.ui.click(player, 1), beneficiaries, player);
-    verify(player).sendMessage(WarDemandRules.LOCKED);
+    Said.told(player, WarDemandRules.LOCKED);
     assertEquals(SFGUI.WAR_DEMANDS, ((WarInventoryHolder) top(player).getHolder()).getType());
   }
 
@@ -1490,7 +1490,7 @@ class WarMenusCoverageTest {
     assertNotNull(((DeclareWarHolder) top(player).getHolder()).getDemand());
 
     declaration.click(fixture.ui.click(player, 10), top(player), player);
-    verify(player).sendMessage("§cTributary diplomacy is not configured.");
+    Said.refused(player, "Tributary diplomacy is not configured.");
     assertNull(war.getSecondDemand(true));
 
     declaration.openDemandGoalPicker(player, attacker, defender, new WarDemandDraft(99, true));
@@ -1536,20 +1536,17 @@ class WarMenusCoverageTest {
         WarDemandRules.validate(null, true, WarDeclareRequest.of(attacker, defender, WarGoalType.TRIBUTARY))
             .getMessage());
     assertTrue(
-        WarDemandRules.validate(war, true, WarDeclareRequest.of(attacker, defender, WarGoalType.PILLAGE))
-            .getMessage()
-            .contains("cannot be a second demand"));
+        Said.text(WarDemandRules.validate(war, true, WarDeclareRequest.of(attacker, defender, WarGoalType.PILLAGE))
+            .getMessage()).contains("cannot be a second demand"));
     assertTrue(
-        WarDemandRules.validate(war, false, WarDeclareRequest.of(defender, defender, WarGoalType.OPEN_MARKET))
-            .getMessage()
-            .contains("only be made of the attackers"));
+        Said.text(WarDemandRules.validate(war, false, WarDeclareRequest.of(defender, defender, WarGoalType.OPEN_MARKET))
+            .getMessage()).contains("only be made of the attackers"));
     assertTrue(
-        WarDemandRules.validate(
+        Said.text(WarDemandRules.validate(
                 war,
                 true,
                 new WarDeclareRequest(attacker, defender, WarGoalType.SUBJUGATE, null, null, "vassal"))
-            .getMessage()
-            .contains("clashes with your first demand"));
+            .getMessage()).contains("clashes with your first demand"));
     WarDemand first = new WarDemand(WarGoalType.TRANSFER_SUBJECT, "a", "x", null, null, "s1", null, null);
     assertTrue(WarDemandRules.conflicts(first, first));
     assertFalse(
@@ -1636,9 +1633,8 @@ class WarMenusCoverageTest {
     assertEquals(WarDemandRules.REBEL_DEMANDS, WarDemandRules.editBlock(civil, rebels, true));
     assertNull(WarDemandRules.editBlock(civil, defender, false));
     assertTrue(
-        WarDemandRules.validate(civil, false, WarDeclareRequest.of(defender, rebels, WarGoalType.OPEN_MARKET))
-            .getMessage()
-            .contains("vassal that backed the rebellion"));
+        Said.text(WarDemandRules.validate(civil, false, WarDeclareRequest.of(defender, rebels, WarGoalType.OPEN_MARKET))
+            .getMessage()).contains("vassal that backed the rebellion"));
 
     view.warView(null, defending, civil, true);
     assertFalse(lore(top(defending).getItem(48)).contains("reparations"));
@@ -1698,38 +1694,37 @@ class WarMenusCoverageTest {
     fixture.subject(backer, sub);
     Faction outsider = fixture.saved("outsider", "OutsiderLeader");
 
-    assertEquals(
-        "§cThat goal cannot be made of your own vassal.",
+    Said.refusal(
+        "That goal cannot be made of your own vassal.",
         validateRuler(civil, backer, WarGoalType.TRIBUTARY, null, null).getMessage());
-    assertEquals(
-        "§cSpecify a subject type.",
+    Said.refusal(
+        "Specify a subject type.",
         validateRuler(civil, backer, WarGoalType.SUBJUGATE, "missing", null).getMessage());
     assertTrue(
-        validateRuler(civil, backer, WarGoalType.SUBJUGATE, "vassal", null).getMessage().contains("already your"));
+        Said.text(validateRuler(civil, backer, WarGoalType.SUBJUGATE, "vassal", null).getMessage()).contains("already your"));
     assertTrue(validateRuler(civil, backer, WarGoalType.SUBJUGATE, "integrated_subject", null).isValid());
     // "second" backed the rebels but is not the ruler's direct vassal.
-    assertEquals(
-        "§cOnly your direct vassals can be given a new subject type.",
+    Said.refusal(
+        "Only your direct vassals can be given a new subject type.",
         validateRuler(civil, second, WarGoalType.SUBJUGATE, "integrated_subject", null).getMessage());
     // The ruler's other rebel march comes back when the war ends, so the one march slot is taken.
     civil.getCivilWarSnapshot().getWartimeVassalEnds().add(
         new net.tfminecraft.simplefactions.war.civilwar.wartime.CivilWarWartimeVassalEnd("third", "defender", "march"));
-    assertEquals(
-        "§cYou have reached the limit for this relation type.",
+    Said.refusal(
+        "You have reached the limit for this relation type.",
         validateRuler(civil, backer, WarGoalType.SUBJUGATE, "march", null).getMessage());
 
     assertTrue(validateRuler(civil, backer, WarGoalType.TRANSFER_SUBJECT, null, "sub").isValid());
     assertTrue(
-        validateRuler(civil, backer, WarGoalType.TRANSFER_SUBJECT, null, "outsider").getMessage()
-            .contains("is not a subject of"));
+        Said.text(validateRuler(civil, backer, WarGoalType.TRANSFER_SUBJECT, null, "outsider").getMessage()).contains("is not a subject of"));
     backer.setRelation(sub, new Relation(march, RelationLoader.getDefaultAttitude()));
-    assertEquals(
-        "§cYou have reached the limit for this relation type.",
+    Said.refusal(
+        "You have reached the limit for this relation type.",
         validateRuler(civil, backer, WarGoalType.TRANSFER_SUBJECT, null, "sub").getMessage());
 
     // Goals without civil war rules of their own keep their normal checks.
-    assertEquals(
-        "§cOpen Market is not configured.",
+    Said.refusal(
+        "Open Market is not configured.",
         validateRuler(civil, backer, WarGoalType.OPEN_MARKET, null, null).getMessage());
 
     War other = civilWar(9, "otherrebels", "second");
@@ -1747,8 +1742,8 @@ class WarMenusCoverageTest {
 
     War bare = new War(10, outsider, defender);
     bare.setMovementId("bare");
-    assertEquals(
-        "§cOnly your direct vassals can be given a new subject type.",
+    Said.refusal(
+        "Only your direct vassals can be given a new subject type.",
         validateRuler(bare, outsider, WarGoalType.SUBJUGATE, "integrated_subject", null).getMessage());
   }
 

@@ -2,11 +2,11 @@ package net.tfminecraft.simplefactions.war.campaign.progression;
 
 import java.util.List;
 
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.war.campaign.progression.CampaignSideService.CampaignSideRole;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.war.campaign.schedule.CampaignScheduleService;
 import net.tfminecraft.simplefactions.war.campaign.schedule.ScheduledCampaignBattle;
-import net.tfminecraft.simplefactions.war.campaign.ui.CampaignUiCopy;
 import net.tfminecraft.simplefactions.war.core.Side;
 import net.tfminecraft.simplefactions.war.core.War;
 import net.tfminecraft.simplefactions.war.declare.WarValidationResult;
@@ -59,7 +59,7 @@ public final class CampaignNavyGate {
 		if (canChallengeNaval(attacker)) {
 			return WarValidationResult.ok();
 		}
-		return WarValidationResult.fail(CampaignUiCopy.navyBlockadeDeclareMessage());
+		return WarValidationResult.fail(Reply.of("war.declare.navy-blockade"));
 	}
 
 	public static boolean scheduleRequiresNavy(List<ScheduledCampaignBattle> schedule) {

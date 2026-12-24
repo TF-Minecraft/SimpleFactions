@@ -11,10 +11,8 @@ import java.util.logging.Logger;
 
 import org.bukkit.entity.Player;
 
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.event.ClickEvent;
-import net.kyori.adventure.text.event.HoverEvent;
-import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import net.tfminecraft.simplefactions.messages.Texts;
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.Cache;
 import net.tfminecraft.simplefactions.identity.Members;
 import net.tfminecraft.simplefactions.installation.Installation;
@@ -32,7 +30,6 @@ import net.tfminecraft.simplefactions.war.campaign.ui.CampaignUiTimeFormatter;
 import net.tfminecraft.simplefactions.war.campaign.vote.InstallationPickWarnings.Warning;
 import net.tfminecraft.simplefactions.war.core.War;
 import net.tfminecraft.simplefactions.war.enums.BattleSchedulePhase;
-import net.tfminecraft.tlibs.objects.api.subapi.StringFormatter;
 
 /**
  * Warns faction leaders, in game, before their installation choices for the coming battle lock
@@ -97,7 +94,7 @@ public final class InstallationPickReminders {
 					Recipient recipient = recipient(war, faction);
 					Player player = recipient == null ? null : Members.player(recipient.leaderKey());
 					if (player != null && applies(due, recipient)) {
-						player.sendMessage(message(war, day, due, recipient, now));
+						message(war, day, due, recipient, now).send(player);
 					}
 				});
 			}
@@ -130,7 +127,7 @@ public final class InstallationPickReminders {
 				Faction led = factionLedBy(war, key);
 				Recipient recipient = led == null ? null : recipient(war, led);
 				if (recipient != null && applies(due.getLast(), recipient)) {
-					player.sendMessage(message(war, day, due.getLast(), recipient, now));
+					message(war, day, due.getLast(), recipient, now).send(player);
 				}
 			});
 		}
@@ -276,25 +273,15 @@ public final class InstallationPickReminders {
 		return recipient.chosen() == 0 || due.warning().includeCommitted();
 	}
 
-	static Component message(War war, LocalDate day, Due due, Recipient recipient, Instant now) {
+	static Reply message(War war, LocalDate day, Due due, Recipient recipient, Instant now) {
 		Instant lock = locksAt(day);
-		String when = BattleVoteReminders.formatRemaining(Duration.between(now, lock)) + " §7("
-				+ CampaignUiTimeFormatter.formatDateTime(lock) + "§7)";
-		String label = AvailabilityCalendar.label(day);
-		String text = "§6⚔ §e" + war.getName() + "§6: §f" + (due.timeLock()
-				? "choose the installations you commit to the battle on " + label + "; your choices lock in " + when + "§f."
-				: "your installation choices for the battle on " + label + " lock in " + when + "§f.");
-		text += recipient.chosen() == 0
-				? " §cYou have not chosen any yet."
-				: " §7You have chosen " + recipient.chosen() + "; you can still change them.";
-		return legacy(text)
-				.append(Component.space())
-				.append(legacy("§a§l[Choose installations]")
-						.clickEvent(ClickEvent.runCommand("/war installations " + war.getId()))
-						.hoverEvent(HoverEvent.showText(legacy("§7Open the installation choices"))));
-	}
-
-	private static Component legacy(String text) {
-		return LegacyComponentSerializer.legacySection().deserialize(StringFormatter.formatHex(text));
+		return Reply.of(due.timeLock() ? "war.picks.time-set" : "war.picks.locking",
+				"war", Texts.name(war.getName()),
+				"date", AvailabilityCalendar.label(day),
+				"left", BattleVoteReminders.formatRemaining(Duration.between(now, lock)),
+				"time", Texts.name(CampaignUiTimeFormatter.formatDateTime(lock)),
+				"chosen", recipient.chosen() == 0
+						? Texts.part("war.picks.none-chosen") : Texts.part("war.picks.chosen", "count", recipient.chosen()),
+				"button", Texts.part("war.picks.button", "id", war.getId()));
 	}
 }
