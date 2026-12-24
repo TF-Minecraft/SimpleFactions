@@ -370,7 +370,7 @@ class CampaignBattleLifecycleCoverageTest {
     if (reason.equals("blocked"))
       CampaignWarbandLeaveBlock.block(battle.getId(), band.getId(), recruit.getUniqueId());
     if (reason.equals("no_lives")) battle.getSideById("attacker").setLives(0);
-    String rejection =
+    Reply rejection =
         CampaignWarbandBattleService.validateMidBattleJoin(
             rig.war,
             battle,
@@ -389,7 +389,7 @@ class CampaignBattleLifecycleCoverageTest {
           case "no_lives" -> "Cannot join: this side has no lives remaining in the battle";
           default -> "Your faction is not on this battle side";
         },
-        rejection);
+        Said.text(rejection));
   }
 
   @Test
@@ -399,9 +399,7 @@ class CampaignBattleLifecycleCoverageTest {
     assertNull(
         CampaignWarbandBattleService.validateMidBattleJoin(
             rig.war, battle, "attacker", band, "Alice", rig.alice.getUniqueId()));
-    assertEquals(
-        "Invalid campaign warband join",
-        CampaignWarbandBattleService.validateMidBattleJoin(
+    Said.refusal("Invalid campaign warband join", CampaignWarbandBattleService.validateMidBattleJoin(
             null, battle, "attacker", band, "Alice", rig.alice.getUniqueId()));
     CampaignWarbandBattleService.onMemberJoined(
         rig.alice, band, new CampaignBattleContext(battle, "attacker", rig.war));
@@ -484,9 +482,7 @@ class CampaignBattleLifecycleCoverageTest {
     assertEquals(1, company.getContractHandler().getActive().size());
     int lives = battle.getSideById("attacker").getLives();
 
-    assertEquals(
-        "You are under contract to the other host",
-        CampaignWarbandBattleService.validateMidBattleJoin(
+    Said.refusal("You are under contract to the other host", CampaignWarbandBattleService.validateMidBattleJoin(
             rig.war, battle, "attacker", band, "Alice", rig.alice.getUniqueId()));
 
     assertEquals(lives, battle.getSideById("attacker").getLives());

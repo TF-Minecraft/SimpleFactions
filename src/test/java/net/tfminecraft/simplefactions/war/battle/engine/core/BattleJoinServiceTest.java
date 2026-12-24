@@ -24,6 +24,7 @@ import net.tfminecraft.simplefactions.Cache;
 import net.tfminecraft.simplefactions.managers.FactionManager;
 import net.tfminecraft.simplefactions.managers.WarManager;
 import net.tfminecraft.simplefactions.objects.Faction;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.war.core.War;
 import net.tfminecraft.simplefactions.war.battle.enums.BattleType;
 
@@ -81,7 +82,7 @@ class BattleJoinServiceTest {
 			battle.setLocked(true);
 			Warband warband = Warband.createWithMemberIds("alpha", java.util.UUID.randomUUID(), false);
 
-			assertEquals("Battle is locked", BattleJoinService.join(warband, battle, "attacker"));
+			Said.refusal("Battle is locked", BattleJoinService.join(warband, battle, "attacker"));
 		}
 	}
 
@@ -99,7 +100,7 @@ class BattleJoinServiceTest {
 			Battle battle = BattleFactory.createBlank(BattleType.FIELD, "test");
 			battle.setLocked(false);
 
-			assertEquals("You need to lead a warband to join a battle", BattleJoinService.join((Warband) null, battle, "attacker"));
+			Said.refusal("You need to lead a warband to join a battle", BattleJoinService.join((Warband) null, battle, "attacker"));
 		}
 	}
 
@@ -108,9 +109,7 @@ class BattleJoinServiceTest {
 		Battle battle = new Battle("campaign_w1");
 		battle.setWarId(1);
 
-		assertEquals(
-				"Sign up with /warband list - your faction warband is already on this battle",
-				BattleJoinService.campaignPlayerJoinRedirect(battle));
+		Said.refusal("Sign up with /warband list - your faction warband is already on this battle", BattleJoinService.campaignPlayerJoinRedirect(battle));
 		assertNull(BattleJoinService.campaignPlayerJoinRedirect(null));
 	}
 

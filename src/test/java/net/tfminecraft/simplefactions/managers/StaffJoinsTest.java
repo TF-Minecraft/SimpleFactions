@@ -31,8 +31,10 @@ import net.tfminecraft.simplefactions.mercenary.company.MercenaryCompanies;
 import net.tfminecraft.simplefactions.mercenary.company.MercenaryCompany;
 import net.tfminecraft.simplefactions.mercenary.company.MercenaryCompanyService;
 import net.tfminecraft.simplefactions.mercenary.company.MercenaryEligibility;
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.objects.handler.GuildHandler;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.war.battle.campaign.warband.CampaignWarbandBattleService;
 import net.tfminecraft.simplefactions.war.battle.campaign.warband.CampaignWarbandSignupService;
 import net.tfminecraft.simplefactions.war.battle.warband.Warband;
@@ -183,27 +185,27 @@ class StaffJoinsTest {
 			Warband warband = mock(Warband.class);
 			when(warband.getId()).thenReturn("vanguard");
 			UUID account = UUID.randomUUID();
-			assertEquals(StaffJoins.noMatch("Nobody"), StaffJoins.warband(warband, "Nobody"));
+			Said.refusal(StaffJoins.noMatch("Nobody"), StaffJoins.warband(warband, "Nobody"));
 			members.when(() -> Members.accountId("Bob")).thenReturn(Optional.empty());
-			assertEquals(StaffJoins.noMatch("Bob"), StaffJoins.warband(warband, "Bob"));
+			Said.refusal(StaffJoins.noMatch("Bob"), StaffJoins.warband(warband, "Bob"));
 			members.when(() -> Members.accountId("Bob")).thenReturn(Optional.of(account));
 			when(warband.hasMember(account)).thenReturn(true);
-			assertEquals("§cBob §cis already in vanguard", StaffJoins.warband(warband, "Bob"));
+			Said.refusal("Bob is already in vanguard", StaffJoins.warband(warband, "Bob"));
 			when(warband.hasMember(account)).thenReturn(false);
 			when(warband.isFaction()).thenReturn(true);
-			assertEquals("§cThis is a faction warband, Bob §cneeds a faction to join", StaffJoins.warband(warband, "Bob"));
+			Said.refusal("This is a faction warband, Bob needs a faction to join", StaffJoins.warband(warband, "Bob"));
 			factions.when(() -> FactionManager.getByMember("Bob")).thenReturn(realm);
 			signup.when(() -> CampaignWarbandSignupService.staffSignupMember(account, "Bob", warband, realm, bob))
-					.thenReturn("Warband identity is held for staff review");
-			assertEquals("§cCannot add Bob: Warband identity is held for staff review", StaffJoins.warband(warband, "Bob"));
+					.thenReturn(Reply.of("warband.join.held-for-review"));
+			Said.refusal("Cannot add Bob: Warband identity is held for staff review", StaffJoins.warband(warband, "Bob"));
 			signup.when(() -> CampaignWarbandSignupService.staffSignupMember(account, "Bob", warband, realm, bob)).thenReturn(null);
-			assertEquals("§aAdded Bob §ato vanguard", StaffJoins.warband(warband, "Bob"));
-			verify(bob).sendMessage("§aStaff added you to the warband vanguard");
+			assertEquals("Added Bob to vanguard", Said.text(StaffJoins.warband(warband, "Bob")));
+			Said.told(bob, "Staff added you to the warband vanguard");
 
 			when(warband.isFaction()).thenReturn(false);
 			members.when(() -> Members.online("Bob")).thenReturn(Optional.empty());
 			signup.when(() -> CampaignWarbandSignupService.staffSignupMember(any(), any(), any(), any(), any())).thenReturn(null);
-			assertEquals("§aAdded Bob §ato vanguard", StaffJoins.warband(warband, "Bob"));
+			assertEquals("Added Bob to vanguard", Said.text(StaffJoins.warband(warband, "Bob")));
 		}
 	}
 
@@ -221,12 +223,12 @@ class StaffJoinsTest {
 			when(warband.getMemberCharacter(account)).thenReturn(Optional.of(alice));
 			members.when(() -> Members.key(alice)).thenReturn("Alice");
 			members.when(() -> Members.key(bobRef)).thenReturn("Bob");
-			assertEquals("§cBob §cis not in vanguard§c. Their account's slot is held by Alice§c: kick that character with"
-					+ " §e/warband forcekick vanguard Alice", StaffJoins.warbandKick(warband, "Bob"));
+			Said.refusal("Bob is not in vanguard. Their account's slot is held by Alice: kick that character with"
+					+ " /warband forcekick vanguard Alice", StaffJoins.warbandKick(warband, "Bob"));
 			battles.verifyNoInteractions();
 			when(warband.getMemberCharacter(account)).thenReturn(Optional.of(bobRef));
-			assertEquals("§aRemoved Bob §afrom vanguard", StaffJoins.warbandKick(warband, "Bob"));
-			assertEquals("§cBob §cis already in vanguard", StaffJoins.warband(warband, "Bob"));
+			assertEquals("Removed Bob from vanguard", Said.text(StaffJoins.warbandKick(warband, "Bob")));
+			Said.refusal("Bob is already in vanguard", StaffJoins.warband(warband, "Bob"));
 		}
 	}
 
@@ -236,23 +238,22 @@ class StaffJoinsTest {
 			Warband warband = mock(Warband.class);
 			when(warband.getId()).thenReturn("vanguard");
 			UUID account = UUID.randomUUID();
-			assertEquals("§cNobody §cis not in vanguard", StaffJoins.warbandKick(warband, "Nobody"));
+			Said.refusal("Nobody is not in vanguard", StaffJoins.warbandKick(warband, "Nobody"));
 			members.when(() -> Members.accountId("Bob")).thenReturn(Optional.empty());
-			assertEquals("§cBob §cis not in vanguard", StaffJoins.warbandKick(warband, "Bob"));
+			Said.refusal("Bob is not in vanguard", StaffJoins.warbandKick(warband, "Bob"));
 			members.when(() -> Members.accountId("Bob")).thenReturn(Optional.of(account));
-			assertEquals("§cBob §cis not in vanguard", StaffJoins.warbandKick(warband, "Bob"));
+			Said.refusal("Bob is not in vanguard", StaffJoins.warbandKick(warband, "Bob"));
 			when(warband.hasMember(account)).thenReturn(true);
 			when(warband.getLeaderId()).thenReturn(account);
-			assertEquals("§cBob §cleads vanguard§c. Use /warband delete to remove the whole warband.",
-					StaffJoins.warbandKick(warband, "Bob"));
+			Said.refusal("Bob leads vanguard. Use /warband delete to remove the whole warband.", StaffJoins.warbandKick(warband, "Bob"));
 			when(warband.isFaction()).thenReturn(true);
 
-			assertEquals("§aRemoved Bob §afrom vanguard", StaffJoins.warbandKick(warband, "Bob"));
+			assertEquals("Removed Bob from vanguard", Said.text(StaffJoins.warbandKick(warband, "Bob")));
 
 			battles.verify(() -> CampaignWarbandBattleService.processLeave(account, bob, warband, false));
-			verify(bob).sendMessage("§cStaff removed you from the warband vanguard");
+			Said.told(bob, "Staff removed you from the warband vanguard");
 			members.when(() -> Members.online("Bob")).thenReturn(Optional.empty());
-			assertEquals("§aRemoved Bob §afrom vanguard", StaffJoins.warbandKick(warband, "Bob"));
+			assertEquals("Removed Bob from vanguard", Said.text(StaffJoins.warbandKick(warband, "Bob")));
 			battles.verify(() -> CampaignWarbandBattleService.processLeave(account, null, warband, false));
 		}
 	}

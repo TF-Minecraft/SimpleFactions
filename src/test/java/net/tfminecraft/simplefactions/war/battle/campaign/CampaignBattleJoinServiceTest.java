@@ -29,7 +29,9 @@ import org.mockito.MockedStatic;
 import net.tfminecraft.simplefactions.Cache;
 import net.tfminecraft.simplefactions.managers.FactionManager;
 import net.tfminecraft.simplefactions.managers.WarManager;
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.objects.Faction;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.war.core.War;
 import net.tfminecraft.simplefactions.war.core.WarDevMode;
 import net.tfminecraft.simplefactions.war.battle.engine.core.Battle;
@@ -80,10 +82,10 @@ class CampaignBattleJoinServiceTest {
 		try (MockedStatic<FactionManager> factions = mockStatic(FactionManager.class)) {
 			factions.when(() -> FactionManager.getByMember("Carol")).thenReturn(defender);
 
-			String error = CampaignBattleJoinService.validateWarbandMemberJoin(
+			Reply error = CampaignBattleJoinService.validateWarbandMemberJoin(
 					war, battle, BattleTemplate.ATTACKER_SIDE, warband, "Carol", UUID.randomUUID());
 
-			assertEquals("Your faction is not on this battle side", error);
+			Said.refusal("Your faction is not on this battle side", error);
 		}
 	}
 
@@ -105,9 +107,7 @@ class CampaignBattleJoinServiceTest {
 
 			assertNull(CampaignBattleJoinService.validateWarbandMemberJoin(
 					war, battle, BattleTemplate.ATTACKER_SIDE, warband, "Carol", UUID.randomUUID()));
-			assertEquals(
-					"Your faction is not on this battle side",
-					CampaignBattleJoinService.validateWarbandMemberJoin(
+			Said.refusal("Your faction is not on this battle side", CampaignBattleJoinService.validateWarbandMemberJoin(
 							war, battle, BattleTemplate.ATTACKER_SIDE, warband, "Alice", UUID.randomUUID()));
 		}
 	}
@@ -124,10 +124,10 @@ class CampaignBattleJoinServiceTest {
 			pool.when(() -> BattleForces.build(eq(war), any(), eq(war.getAttackers()), any(), any()))
 					.thenReturn(TestForces.regiments(0));
 
-			String error = CampaignBattleJoinService.validateJoin(
+			Reply error = CampaignBattleJoinService.validateJoin(
 					war, battle, warband, BattleTemplate.ATTACKER_SIDE);
 
-			assertEquals("Cannot join: side roster is full (max 0 players for this battle)", error);
+			Said.refusal("Cannot join: side roster is full (max 0 players for this battle)", error);
 		}
 	}
 
@@ -143,10 +143,10 @@ class CampaignBattleJoinServiceTest {
 			pool.when(() -> BattleForces.build(eq(war), any(), eq(war.getAttackers()), any(), any()))
 					.thenReturn(TestForces.regiments(0));
 
-			String error = CampaignBattleJoinService.validateJoin(
+			Reply error = CampaignBattleJoinService.validateJoin(
 					war, battle, warband, BattleTemplate.ATTACKER_SIDE);
 
-			assertEquals("Cannot join: side roster is full (max 0 players for this battle)", error);
+			Said.refusal("Cannot join: side roster is full (max 0 players for this battle)", error);
 		}
 	}
 
@@ -240,10 +240,10 @@ class CampaignBattleJoinServiceTest {
 			battle.start();
 			battle.getSideById(BattleTemplate.ATTACKER_SIDE).setLives(0);
 
-			String error = CampaignBattleJoinService.validateWarbandMemberJoin(
+			Reply error = CampaignBattleJoinService.validateWarbandMemberJoin(
 					war, battle, BattleTemplate.ATTACKER_SIDE, warband, "Alice", UUID.randomUUID());
 
-			assertEquals("Cannot join: this side has no lives remaining in the battle", error);
+			Said.refusal("Cannot join: this side has no lives remaining in the battle", error);
 		}
 	}
 

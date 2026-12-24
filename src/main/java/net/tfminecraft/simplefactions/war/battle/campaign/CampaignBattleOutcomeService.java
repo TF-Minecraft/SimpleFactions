@@ -43,8 +43,11 @@ import net.tfminecraft.simplefactions.war.campaign.runtime.BattleSideMembers;
 import net.tfminecraft.simplefactions.war.campaign.schedule.CampaignScheduleService;
 import net.tfminecraft.simplefactions.war.campaign.zoc.FortControlService;
 import net.tfminecraft.simplefactions.installation.WartimeInstallationService;
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.war.campaign.raid.fight.CampaignRaidBattleService;
 import net.tfminecraft.simplefactions.war.campaign.schedule.ScheduledCampaignBattle;
+import net.tfminecraft.tlibs.feedback.Message;
 
 public class CampaignBattleOutcomeService implements Listener {
 	public record CampaignBattleApplyResult(
@@ -267,14 +270,13 @@ public class CampaignBattleOutcomeService implements Listener {
 		if (leaderCoalition == null) {
 			return;
 		}
-		String message = CampaignPostBattleChoiceService.needsWinnerChoice(war)
-				? "§eChoose §6push §eor §6hold §eon the campaign map."
-				: "§eChoose §6attack §eor §6accept white peace §eon the campaign map.";
+		Message message = Texts.get(CampaignPostBattleChoiceService.needsWinnerChoice(war)
+				? "battle.campaign.choose-push" : "battle.campaign.choose-attack");
 		for (String memberName : BattleSideMembers.collectEligibleMemberNames(
 				CampaignSideService.toSide(war, leaderCoalition))) {
 			Player player = Members.player(memberName);
 			if (player != null && player.isOnline()) {
-				player.sendMessage(message);
+				message.send(player);
 			}
 		}
 	}
@@ -293,12 +295,13 @@ public class CampaignBattleOutcomeService implements Listener {
 			War war,
 			String winningSideId,
 			CampaignBattleApplyResult result) {
-		String resultLine = winningSideId == null || winningSideId.isBlank()
-				? "§7Campaign battle ended with no winner. Mark when you can fight next: §a/war vote " + war.getId()
-				: "§aCampaign battle ended. Winner: §e" + winningSideId + "§7. Mark when you can fight next: §a/war vote "
-						+ war.getId();
+		Reply message;
 		if (result.autoEndReason().isPresent()) {
-			resultLine = "§aCampaign battle ended. War resolved automatically.";
+			message = Reply.of("battle.campaign.ended-war");
+		} else if (winningSideId == null || winningSideId.isBlank()) {
+			message = Reply.of("battle.campaign.ended-no-winner", "id", war.getId());
+		} else {
+			message = Reply.of("battle.campaign.ended", "side", winningSideId, "id", war.getId());
 		}
 		if (Bukkit.getServer() == null) {
 			return;
@@ -306,13 +309,13 @@ public class CampaignBattleOutcomeService implements Listener {
 		for (String memberName : BattleSideMembers.collectEligibleMemberNames(war.getAttackers())) {
 			Player player = Members.player(memberName);
 			if (player != null && player.isOnline()) {
-				player.sendMessage(resultLine);
+				message.send(player);
 			}
 		}
 		for (String memberName : BattleSideMembers.collectEligibleMemberNames(war.getDefenders())) {
 			Player player = Members.player(memberName);
 			if (player != null && player.isOnline()) {
-				player.sendMessage(resultLine);
+				message.send(player);
 			}
 		}
 	}

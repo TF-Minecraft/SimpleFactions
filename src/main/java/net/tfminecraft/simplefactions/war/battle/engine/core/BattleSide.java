@@ -13,11 +13,14 @@ import org.bukkit.entity.Player;
 import net.tfminecraft.simplefactions.war.battle.enums.LifeType;
 import net.tfminecraft.simplefactions.war.battle.warband.Warband;
 import net.tfminecraft.simplefactions.war.wounds.BattleForce;
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.messages.LiveText;
 
 public class BattleSide {
 	private String id;
 	private Location spawn;
 	private BossBar lifeBar;
+	private final LiveText lifeBarTitle = new LiveText();
 	private List<Warband> bands = new ArrayList<Warband>();
 	private LifeType lt;
 	private int lives;
@@ -104,7 +107,7 @@ public class BattleSide {
 		}
 		lifeBar.setColor(BarColor.GREEN);
 		lifeBar.setStyle(BarStyle.SOLID);
-		lifeBar.setTitle("§f" + id + ": §e" + this.lives);
+		showLives();
 		lifeBar.setProgress(Math.min(1.0, (double) this.lives / (double) this.maxLives));
 	}
 	public void updateBossBar(List<Player> list) {
@@ -117,8 +120,12 @@ public class BattleSide {
 		int divisor = Math.max(1, maxLives);
 		double progress = Math.min(1.0, Math.max(0.0, (double) getLives() / (double) divisor));
 		lifeBar.setProgress(progress);
-		lifeBar.setTitle("§f"+id+": §e"+getLives());
+		showLives();
 	}
+	private void showLives() {
+		lifeBar.setTitle(lifeBarTitle.legacy(Reply.of("battle.live.lives", "side", id, "lives", lives)));
+	}
+
 	public void removeBossBar() {
 		if (lifeBar != null) {
 			lifeBar.removeAll();

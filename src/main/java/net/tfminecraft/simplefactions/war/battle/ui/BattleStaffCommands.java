@@ -7,6 +7,8 @@ import java.util.Locale;
 import org.bukkit.entity.Player;
 
 import net.tfminecraft.simplefactions.managers.StaffJoins;
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.utils.StaffConfirm;
 import net.tfminecraft.simplefactions.vehicles.battle.BattleForcedVehicles;
 import net.tfminecraft.simplefactions.war.battle.campaign.CampaignBattleJoinService;
@@ -48,13 +50,13 @@ public final class BattleStaffCommands {
 			return false;
 		}
 		if (sub.equals("watch") && rawArgs.length == 2 && rawArgs[1].equalsIgnoreCase("off")) {
-			player.sendMessage(BattleWatchService.stop(player));
+			BattleWatchService.stop(player).send(player);
 			return true;
 		}
 		String[] args = StaffConfirm.strip(rawArgs);
 		Battle battle = args.length >= 2 ? BattleManager.getByString(args[1]) : null;
 		if (battle == null) {
-			player.sendMessage(args.length < 2 ? usage(sub) : "§cThere is no battle with the id " + args[1]);
+			(args.length < 2 ? usage(sub) : Reply.of("battle.admin.unknown", "id", args[1])).send(player);
 			return true;
 		}
 		if (sub.equals("lives")) {
@@ -78,14 +80,14 @@ public final class BattleStaffCommands {
 		}
 		String by = player.getName();
 		switch (sub) {
-			case "watch" -> player.sendMessage(BattleWatchService.toggle(player, battle));
-			case "info" -> BattleInfoFormatter.lines(battle, Instant.now()).forEach(player::sendMessage);
-			case "restart" -> player.sendMessage(BattleStaffService.restart(battle, by).message());
-			case "abort" -> player.sendMessage(BattleStaffService.abort(battle, by).message());
-			case "end" -> player.sendMessage(end(battle, args, by));
-			case "hold" -> player.sendMessage(hold(battle, args, by));
-			case "vehicles" -> player.sendMessage(vehicles(battle, args, by));
-			default -> player.sendMessage(lives(battle, args, by));
+			case "watch" -> BattleWatchService.toggle(player, battle).send(player);
+			case "info" -> BattleInfoFormatter.lines(battle, Instant.now()).forEach(line -> line.send(player));
+			case "restart" -> BattleStaffService.restart(battle, by).message().send(player);
+			case "abort" -> BattleStaffService.abort(battle, by).message().send(player);
+			case "end" -> end(battle, args, by).send(player);
+			case "hold" -> hold(battle, args, by).send(player);
+			case "vehicles" -> vehicles(battle, args, by).send(player);
+			default -> lives(battle, args, by).send(player);
 		}
 		return true;
 	}
@@ -108,28 +110,28 @@ public final class BattleStaffCommands {
 				+ " the side loses the battle on the next check." : null;
 	}
 
-	private static String end(Battle battle, String[] args, String by) {
+	private static Reply end(Battle battle, String[] args, String by) {
 		String winner = args.length >= 3 && !args[2].equalsIgnoreCase("nowinner") ? args[2] : null;
-		return result(BattleStaffService.end(battle, winner, by));
+		return BattleStaffService.end(battle, winner, by).message();
 	}
 
-	private static String hold(Battle battle, String[] args, String by) {
+	private static Reply hold(Battle battle, String[] args, String by) {
 		if (args.length != 3 || !(args[2].equalsIgnoreCase("on") || args[2].equalsIgnoreCase("off"))) {
 			return usage("hold");
 		}
-		return result(BattleStaffService.hold(battle, args[2].equalsIgnoreCase("on"), by));
+		return BattleStaffService.hold(battle, args[2].equalsIgnoreCase("on"), by).message();
 	}
 
-	private static String vehicles(Battle battle, String[] args, String by) {
+	private static Reply vehicles(Battle battle, String[] args, String by) {
 		if (args.length != 3 || !(args[2].equalsIgnoreCase("on") || args[2].equalsIgnoreCase("off"))) {
 			return usage("vehicles");
 		}
-		return result(BattleStaffService.setAllVehiclesUsable(battle, args[2].equalsIgnoreCase("on"), by));
+		return BattleStaffService.setAllVehiclesUsable(battle, args[2].equalsIgnoreCase("on"), by).message();
 	}
 
-	private static String lives(Battle battle, String[] args, String by) {
+	private static Reply lives(Battle battle, String[] args, String by) {
 		if (args.length == 4 && args[3].equalsIgnoreCase("auto")) {
-			return result(BattleStaffService.adjustLives(battle, args[2], "auto", 0, by));
+			return BattleStaffService.adjustLives(battle, args[2], "auto", 0, by).message();
 		}
 		if (args.length != 5) {
 			return usage("lives");
@@ -138,23 +140,19 @@ public final class BattleStaffCommands {
 		try {
 			amount = Integer.parseInt(args[4]);
 		} catch (NumberFormatException invalid) {
-			return "§cThe amount must be a whole number.";
+			return Reply.of("battle.admin.amount-not-a-number");
 		}
-		return result(BattleStaffService.adjustLives(battle, args[2], args[3], amount, by));
+		return BattleStaffService.adjustLives(battle, args[2], args[3], amount, by).message();
 	}
 
-	private static String result(BattleStaffService.Result result) {
-		return result.ok() ? result.message() : "§c" + result.message();
-	}
-
-	static String usage(String sub) {
-		return "§cUsage: /battle " + switch (sub) {
-			case "end" -> "end <battleId> [nowinner|<sideId>]";
-			case "hold" -> "hold <battleId> on|off";
-			case "vehicles" -> "vehicles <battleId> on|off";
-			case "lives" -> "lives <battleId> <sideId> add|remove|set <amount>, or auto before a campaign battle starts";
-			case "watch" -> "watch <battleId>|off";
-			default -> sub + " <battleId>";
+	static Reply usage(String sub) {
+		return switch (sub) {
+			case "end" -> Reply.of("battle.admin.usage-end");
+			case "hold" -> Reply.of("battle.admin.usage-hold");
+			case "vehicles" -> Reply.of("battle.admin.usage-vehicles");
+			case "lives" -> Reply.of("battle.admin.usage-lives");
+			case "watch" -> Reply.of("battle.admin.usage-watch");
+			default -> Reply.of("battle.admin.usage", "subcommand", sub);
 		};
 	}
 
@@ -162,27 +160,25 @@ public final class BattleStaffCommands {
 	 * {@code /warband forcevehicle <warband>} arms a click mode: each vehicle the staff member
 	 * right-clicks can then be used by that warband's side in its campaign battle.
 	 */
-	private static String forceVehicle(Player player, String[] args) {
+	private static Reply forceVehicle(Player player, String[] args) {
 		if (args.length != 2) {
-			return "§cUsage: /warband forcevehicle <warband>|disable";
+			return Reply.of("warband.admin.usage-forcevehicle");
 		}
 		if (args[1].equalsIgnoreCase("disable")) {
-			return BattleForcedVehicles.disarm(player.getUniqueId())
-					? "§7Force-vehicle mode off."
-					: "§7Force-vehicle mode was not on.";
+			return Reply.of(BattleForcedVehicles.disarm(player.getUniqueId())
+					? "warband.admin.forcevehicle-off" : "warband.admin.forcevehicle-not-on");
 		}
 		Warband warband = WarbandManager.getByString(args[1]);
 		if (warband == null) {
-			return "§cWarband not found";
+			return Reply.of("warband.admin.unknown");
 		}
 		CampaignBattleJoinService.CampaignBattleContext ctx = CampaignBattleJoinService.findCampaignBattleForWarband(warband);
 		if (ctx == null) {
-			return "§cWarband " + warband.getId() + " §cis not on a side of a campaign battle,"
-					+ " so there is no battle to assign vehicles to.";
+			return Reply.of("warband.admin.forcevehicle-no-battle", "warband", warband.getId());
 		}
 		net.tfminecraft.simplefactions.vehicles.VehicleFactionCommands.clearFactionClickModes(player);
 		BattleForcedVehicles.arm(player.getUniqueId(), ctx.battle().getId(), ctx.sideId());
-		return BattleForcedVehicles.armedMessage(ctx.battle(), ctx.sideId());
+		return Reply.finished(BattleForcedVehicles.armedMessage(ctx.battle(), ctx.sideId()));
 	}
 
 	/** Handles {@code /warband forcekick} and staff {@code /warband toggleopen <id>}; false otherwise. */
@@ -198,23 +194,23 @@ public final class BattleStaffCommands {
 			return false;
 		}
 		if (!BattlePermissions.isAdmin(player)) {
-			player.sendMessage("§a[Battle]§4You do not have access to this command");
+			Texts.send(player, "common.no-permission");
 			return true;
 		}
 		if (forceVehicle) {
-			player.sendMessage(forceVehicle(player, args));
+			forceVehicle(player, args).send(player);
 			return true;
 		}
 		Warband warband = WarbandManager.getByString(args[1]);
 		if (warband == null) {
-			player.sendMessage("§cWarband not found");
+			Texts.send(player, "warband.admin.unknown");
 			return true;
 		}
 		if (forcekick) {
 			String target = String.join(" ", Arrays.copyOfRange(args, 2, args.length));
-			String refusal = StaffJoins.kickRefusal(warband, target);
+			Reply refusal = StaffJoins.kickRefusal(warband, target);
 			if (refusal != null) {
-				player.sendMessage(refusal);
+				refusal.send(player);
 				return true;
 			}
 			CampaignBattleJoinService.CampaignBattleContext ctx = CampaignBattleJoinService.findCampaignBattleForWarband(warband);
@@ -223,13 +219,12 @@ public final class BattleStaffCommands {
 			if (StaffConfirm.gate(player, "warband", rawArgs, risk) == null) {
 				return true;
 			}
-			player.sendMessage(StaffJoins.warbandKick(warband, target));
+			StaffJoins.warbandKick(warband, target).send(player);
 			return true;
 		}
 		warband.setLocked(!warband.isLocked());
 		BattlePersistenceService.persistWarband(warband);
-		player.sendMessage(warband.isLocked() ? "§cWarband " + warband.getId() + " §cis now invite only"
-				: "§aWarband " + warband.getId() + " §ais now open");
+		Texts.send(player, warband.isLocked() ? "warband.admin.closed" : "warband.admin.opened", "warband", warband.getId());
 		return true;
 	}
 }

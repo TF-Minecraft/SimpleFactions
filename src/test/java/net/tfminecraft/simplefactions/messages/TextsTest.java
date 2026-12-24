@@ -2,6 +2,7 @@ package net.tfminecraft.simplefactions.messages;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
@@ -155,6 +156,29 @@ class TextsTest {
 	}
 
 	@Test
+	void aSubtitleHasNoTitleAboveItAndABlankOneShowsNothing() {
+		Player player = mock(Player.class);
+		Texts.subtitle(player, Component.empty(), 20);
+		verify(player, never()).showTitle(any(Title.class));
+		Texts.subtitle(player, Component.text("x"), 20);
+		Said.title(player, " ", "x", 0, 20, 0);
+	}
+
+	@Test
+	void logsKeepTheJarsWordingInsideAnotherTextToo(@TempDir Path folder) throws IOException {
+		Files.writeString(folder.resolve("messages.yml"), """
+				battle:
+				  start:
+				    no-spawn: "{side} has no spawn"
+				    side: "Team"
+				""");
+		Texts.load(plugin(folder));
+		Reply reply = Reply.of("battle.start.no-spawn", "side", Reply.of("battle.start.side"));
+		assertEquals("Team has no spawn", reply.plain());
+		assertEquals("Side spawn is not set.", reply.shipped());
+	}
+
+	@Test
 	void aMissingValueIsShownAsNothing() {
 		Reply reply = Reply.of("war.none-with-id", "id", null);
 		assertEquals("No active war with id ", reply.message().plain());
@@ -174,6 +198,9 @@ class TextsTest {
 		LiveText live = new LiveText(() -> now[0]);
 		String first = live.legacy(Reply.of("raid.bar-raiders", "count", 3));
 		assertEquals("Raiders remaining: 3", Said.plain(first));
+		Component built = live.component(Reply.of("raid.bar-raiders", "count", 3));
+		assertEquals("Raiders remaining: 3", Said.plain(built));
+		assertSame(built, live.component(Reply.of("raid.bar-raiders", "count", 3)));
 
 		Files.writeString(folder.resolve("messages.yml"), "raid:\n  bar-raiders: \"Left: {count}\"\n");
 		Texts.load(plugin);

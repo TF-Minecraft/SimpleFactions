@@ -64,6 +64,8 @@ import net.tfminecraft.simplefactions.war.campaign.progression.postbattle.Campai
 import net.tfminecraft.simplefactions.war.campaign.ui.CampaignPushTarget;
 import net.tfminecraft.simplefactions.war.campaign.progression.postbattle.CampaignPostBattleChoiceService.PostBattleChoicePhase;
 import net.tfminecraft.simplefactions.SimpleFactions;
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.war.campaign.runtime.BattleWindowService;
 import net.tfminecraft.simplefactions.war.campaign.schedule.ScheduledCampaignBattle;
 
@@ -471,10 +473,10 @@ class CampaignBattleLaunchServiceTest {
 			assertNotNull(CampaignBattleLaunchService.prepareScheduledBattle(war));
 		});
 
-		verify(admin, times(1)).sendMessage(contains("Attacker spawn is not set."));
-		verify(admin).sendMessage(contains("(field)"));
-		verify(admin).sendMessage(contains("province §e20"));
-		verify(admin).sendMessage(contains("CET"));
+		Said.part(admin, "Attacker spawn is not set.");
+		Said.part(admin, "(field)");
+		Said.part(admin, "province 20");
+		Said.part(admin, "CET");
 		verify(logger, times(1)).warning(contains("province 20"));
 		verify(logger).warning(contains("Attacker jail is not set."));
 	}
@@ -491,7 +493,7 @@ class CampaignBattleLaunchServiceTest {
 			CampaignBattleLaunchService.prepareScheduledBattle(war);
 		});
 
-		verify(admin).sendMessage(contains("(naval)"));
+		Said.part(admin, "(naval)");
 	}
 
 	@Test
@@ -525,22 +527,24 @@ class CampaignBattleLaunchServiceTest {
 				bukkit.when(Bukkit::getOnlinePlayers).thenReturn(List.of(admin));
 				assertFalse(CampaignBattleLaunchService.tryStartScheduledBattle(war, startAt));
 				assertFalse(CampaignBattleLaunchService.tryStartScheduledBattle(war, startAt));
-				verify(alice, times(1)).sendMessage(contains("could not start"));
-				verify(admin, times(1)).sendMessage(contains("could not start"));
+				Said.part(alice, "could not start");
+				Said.part(admin, "could not start");
 				verify(logger, times(1)).warning(contains("Could not start scheduled battle:"));
 
 				Battle battle = BattleManager.getByWarId(war.getId());
-				assertTrue(CampaignBattleLaunchService.broadcastStartFailure(war, battle, "Defender jail is not set."));
-				assertFalse(CampaignBattleLaunchService.broadcastStartFailure(war, battle, "Defender jail is not set."));
-				verify(alice, times(1)).sendMessage(contains("could not start"));
-				verify(admin, times(2)).sendMessage(contains("could not start"));
+				assertTrue(CampaignBattleLaunchService.broadcastStartFailure(war, battle,
+					Reply.of("battle.start.no-jail", "side", "Defender")));
+				assertFalse(CampaignBattleLaunchService.broadcastStartFailure(war, battle,
+					Reply.of("battle.start.no-jail", "side", "Defender")));
+				Said.part(alice, "could not start");
+				Said.parts(2, admin, "could not start");
 				assertFalse(battle.hasStarted());
 
 				// A replacement battle keeps the id but is a new occurrence, so it alerts again.
 				BattleManager.deleteBattle(battle);
 				CampaignBattleLaunchService.prepareScheduledBattle(war);
 				assertFalse(CampaignBattleLaunchService.tryStartScheduledBattle(war, startAt));
-				verify(alice, times(2)).sendMessage(contains("could not start"));
+				Said.parts(2, alice, "could not start");
 				verify(logger, times(2)).warning(contains("Could not start scheduled battle:"));
 			}
 		});

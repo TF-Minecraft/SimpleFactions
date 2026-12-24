@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.Optional;
 import net.tfminecraft.simplefactions.SimpleFactions;
 import net.tfminecraft.simplefactions.testsupport.PersistenceFilesFixture;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.testsupport.SharedIdentity;
 import net.tfminecraft.simplefactions.war.battle.campaign.warband.CampaignWarbandSignupService;
 import net.tfminecraft.simplefactions.war.battle.persistence.BattlePersistenceService;
@@ -68,13 +69,11 @@ class WarbandAccountSlotTest {
             when(command.getName()).thenReturn("warband");
             var commands = new BattleCommandManager();
             assertTrue(commands.onCommand(owner, command, "warband", new String[] {"join", "open"}));
-            verify(owner).sendMessage("§cAlready in a warband, leave your current warband first!");
+            Said.refused(owner, "Already in a warband, leave your current warband first!");
             assertTrue(commands.onCommand(owner, command, "warband", new String[] {"create", "second"}));
             assertNull(WarbandManager.getByString("second"));
-            assertEquals("Already in another warband, leave your current warband first",
-                    CampaignWarbandSignupService.signupMember(owner.getUniqueId(), SharedIdentity.key(other), open, null, owner));
-            assertEquals("Already in another warband, leave your current warband first",
-                    CampaignWarbandSignupService.signupMember(owner.getUniqueId(), SharedIdentity.key(other), open, null));
+            Said.refusal("Already in another warband, leave your current warband first", CampaignWarbandSignupService.signupMember(owner.getUniqueId(), SharedIdentity.key(other), open, null, owner));
+            Said.refusal("Already in another warband, leave your current warband first", CampaignWarbandSignupService.signupMember(owner.getUniqueId(), SharedIdentity.key(other), open, null));
 
             SimpleFactions.plugin = mock(SimpleFactions.class);
             when(SimpleFactions.plugin.getName()).thenReturn("SimpleFactions");
@@ -84,7 +83,7 @@ class WarbandAccountSlotTest {
             identity.bukkit.when(Bukkit::getOnlinePlayers).thenReturn(List.of());
             new WarbandManager().invenClick(click);
             verify(click).setCancelled(true);
-            verify(owner, times(2)).sendMessage("§cAlready in a warband, leave your current warband first!");
+            Said.times(2, owner, "Already in a warband, leave your current warband first!");
             assertEquals(beforeLegacy, List.copyOf(legacy.getMemberIds()));
             assertEquals(beforeOpen, List.copyOf(open.getMemberIds()));
             assertSame(legacy, WarbandManager.getByMemberId(owner.getUniqueId()));
@@ -133,8 +132,7 @@ class WarbandAccountSlotTest {
             identity.play(player, recorded);
             Warband current = new Warband("current", player);
             WarbandManager.addWarband(current);
-            assertEquals("Already in another warband, leave your current warband first",
-                    CampaignWarbandSignupService.signupMember(player.getUniqueId(), SharedIdentity.key(recorded), original,
+            Said.refusal("Already in another warband, leave your current warband first", CampaignWarbandSignupService.signupMember(player.getUniqueId(), SharedIdentity.key(recorded), original,
                             null, online ? player : null));
             assertSame(pending, membership.getPendingRejoin(player.getUniqueId()));
             assertEquals(Optional.of(recorded), current.getMemberCharacter(player.getUniqueId()));

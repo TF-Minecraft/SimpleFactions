@@ -24,6 +24,7 @@ import org.mockito.MockedStatic;
 
 import net.tfminecraft.simplefactions.identity.Members;
 import net.tfminecraft.simplefactions.objects.Faction;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.war.battle.engine.core.Battle;
 import net.tfminecraft.simplefactions.war.battle.engine.core.BattleSide;
 import net.tfminecraft.simplefactions.war.battle.enums.BattleType;
@@ -146,13 +147,13 @@ class BattleCasualtyServiceTest {
 
 			BattleCasualtyService.applyBattleCasualties(war, battle,
 					Map.of(BattleTemplate.ATTACKER_SIDE, 5, BattleTemplate.DEFENDER_SIDE, 10), BattleResolution.FOUGHT);
-			verify(online).sendMessage("§7Campaign battle wounds: attacker 1, defender 2 regiments."
+			Said.told(online, "Campaign battle wounds: attacker 1, defender 2 regiments."
 					+ " Wounded regiments cannot fight and are lost when the war ends.");
-			verify(away, never()).sendMessage(any(String.class));
+			Said.nothing(away);
 
 			BattleCasualtyService.applyBattleCasualties(war, battle, Map.of(BattleTemplate.ATTACKER_SIDE, 1),
 					BattleResolution.FOUGHT);
-			verify(online).sendMessage(any(String.class));
+			Said.total(1, online);
 		}
 	}
 

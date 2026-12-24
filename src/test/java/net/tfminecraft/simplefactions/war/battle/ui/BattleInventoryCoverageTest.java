@@ -30,6 +30,7 @@ import org.bukkit.event.inventory.InventoryAction;
 import org.bukkit.event.inventory.InventoryType;
 import net.tfminecraft.simplefactions.loaders.BattleTemplateLoader;
 import net.tfminecraft.simplefactions.testsupport.GuiTestFixture;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.war.battle.engine.capture.CapturePoint;
 import net.tfminecraft.simplefactions.war.battle.engine.core.Battle;
 import net.tfminecraft.simplefactions.war.battle.engine.core.BattleFactory;
@@ -384,7 +385,7 @@ class BattleInventoryCoverageTest {
     new WarbandManager().invenClick(event);
     assertTrue(event.isCancelled());
     assertEquals("§eband-25", name(top().getItem(25)));
-    verify(alice, never()).sendMessage(anyString());
+    Said.nothing(alice);
     assertNull(WarbandManager.getByPlayer(alice));
   }
 
@@ -768,7 +769,7 @@ class BattleInventoryCoverageTest {
     if (warbandFirst) { warbandListener.invenClick(event); battleListener.invenClick(event); }
     else { battleListener.invenClick(event); warbandListener.invenClick(event); }
     assertTrue(event.isCancelled());
-    verify(alice).sendMessage("§cAlready in this warband, use §e/warband leave §cto leave it");
+    Said.refused(alice, "Already in this warband, use /warband leave to leave it");
     assertEquals("§7Warband List", alice.getOpenInventory().getTitle());
   }
 
@@ -783,7 +784,7 @@ class BattleInventoryCoverageTest {
     assertEquals("extra-22", BattleInventoryManager.getSideIdFromItem(top().getItem(0)));
     battle.setStarted(true);
     listener.invenClick(ui.click(alice, 0));
-    verify(alice).sendMessage("§cCannot edit a battle while it has started");
+    Said.refused(alice, "Cannot edit a battle while it has started");
     assertFalse(BattleManager.currentSideEdit.containsKey(alice));
     listener.invenClick(ui.click(alice, 26));
     assertEquals("§7Battle View", alice.getOpenInventory().getTitle());

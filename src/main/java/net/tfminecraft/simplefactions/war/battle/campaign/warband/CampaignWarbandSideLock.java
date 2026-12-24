@@ -5,6 +5,7 @@ import java.util.Set;
 import java.util.UUID;
 
 import net.tfminecraft.simplefactions.managers.WarManager;
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.war.battle.campaign.CampaignBattleJoinService;
 import net.tfminecraft.simplefactions.war.battle.campaign.CampaignBattleJoinService.CampaignBattleContext;
 import net.tfminecraft.simplefactions.war.battle.campaign.CampaignBattleSides;
@@ -23,8 +24,7 @@ import net.tfminecraft.simplefactions.war.core.War;
  * player cannot fight both sides by switching character. Held until the war ends.
  */
 public final class CampaignWarbandSideLock {
-	public static final String OTHER_SIDE =
-			"You already fight for the other side of this war. You can change sides when the war ends.";
+	public static final Reply OTHER_SIDE = Reply.of("warband.join.other-side");
 
 	/** The active war a warband fights in and the coalition it fights for. */
 	public record Tie(War war, CampaignSideRole coalition) {}
@@ -58,7 +58,7 @@ public final class CampaignWarbandSideLock {
 	}
 
 	/** Null when the account may sign up for that coalition. */
-	public static String refusal(War war, CampaignSideRole coalition, UUID accountId) {
+	public static Reply refusal(War war, CampaignSideRole coalition, UUID accountId) {
 		if (war == null || coalition == null || accountId == null) {
 			return null;
 		}

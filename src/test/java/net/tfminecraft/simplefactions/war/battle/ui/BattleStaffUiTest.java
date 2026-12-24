@@ -37,6 +37,8 @@ import org.mockito.MockedStatic;
 import net.tfminecraft.simplefactions.Cache;
 import net.tfminecraft.simplefactions.identity.Members;
 import net.tfminecraft.simplefactions.managers.StaffJoins;
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.utils.Permissions;
 import net.tfminecraft.simplefactions.war.battle.engine.capture.CapturePoint;
 import net.tfminecraft.simplefactions.war.battle.engine.core.Battle;
@@ -119,19 +121,21 @@ class BattleStaffUiTest {
 	void watchingAddsTheStaffMemberToEverySideBarAndAgainStops() {
 		battle.setStarted(true);
 
-		assertTrue(BattleWatchService.toggle(admin, battle).startsWith("§aWatching b1"));
+		assertEquals("Watching b1: you now see every side's lives. Run the same command again to stop.",
+				Said.text(BattleWatchService.toggle(admin, battle)));
 		assertEquals("b1", BattleWatchService.watching(admin.getUniqueId()));
-		assertTrue(BattleWatchService.toggle(admin, battle).startsWith("§7Stopped watching b1"));
+		assertEquals("Stopped watching b1.", Said.text(BattleWatchService.toggle(admin, battle)));
 		assertNull(BattleWatchService.watching(admin.getUniqueId()));
-		assertEquals("§7You are not watching a battle.", BattleWatchService.stop(admin));
+		assertEquals("You are not watching a battle.", Said.text(BattleWatchService.stop(admin)));
 	}
 
 	@Test
 	void watchingNeedsARunningNonRaidBattle() {
-		assertTrue(BattleWatchService.toggle(admin, battle).contains("is not running"));
+		Said.refusal("b1 is not running.", BattleWatchService.toggle(admin, battle));
 		battle.setStarted(true);
 		battle.setBattleType(BattleType.RAID);
-		assertTrue(BattleWatchService.toggle(admin, battle).contains("/battle info b1"));
+		Said.refusal("Raids show their own bars to the raiders. Use /battle info b1.",
+				BattleWatchService.toggle(admin, battle));
 	}
 
 	@Test
@@ -141,7 +145,7 @@ class BattleStaffUiTest {
 		BattleWatchService.stop(soldier);
 		BattleWatchService.toggle(admin, battle);
 		BattleManager.resetForTests();
-		assertEquals("§7Stopped watching b1.", BattleWatchService.stop(admin));
+		assertEquals("Stopped watching b1.", Said.text(BattleWatchService.stop(admin)));
 	}
 
 	@Test
@@ -162,27 +166,27 @@ class BattleStaffUiTest {
 	@Test
 	void staffNoticesSkipTheActorAndNonStaff() {
 		Player other = player("Other", false, true);
-		BattleStaffNotices.toStaff("hi", "admin");
-		verify(admin, never()).sendMessage("hi");
-		verify(other).sendMessage("hi");
-		verify(soldier, never()).sendMessage("hi");
+		BattleStaffNotices.toStaff(Reply.finished("hi"), "admin");
+		Said.times(0, admin, "hi");
+		Said.told(other, "hi");
+		Said.times(0, soldier, "hi");
 	}
 
 	@Test
 	void startAndEndAreAnnouncedToStaff() {
 		BattleStaffNotices notices = new BattleStaffNotices();
 		notices.onStarted(new BattleStartedEvent("b1", BattleType.SIEGE, 3, Set.of(), Set.of()));
-		verify(admin).sendMessage("§6[Battle] §eb1 §6started §7(siege)§6. §7Watch: §e/battle watch b1§7, details: §e/battle info b1");
+		Said.told(admin, "b1 started (siege). Watch: /battle watch b1, details: /battle info b1");
 		notices.onStarted(new BattleStartedEvent("gone", null, null, Set.of(), Set.of()));
-		verify(admin).sendMessage(org.mockito.ArgumentMatchers.contains("§egone §6started §7(battle)"));
+		Said.part(admin, "gone started (battle)");
 
 		Map<String, Integer> casualties = new LinkedHashMap<>();
 		casualties.put("attacker", 3);
 		casualties.put("defender", 5);
 		notices.onEnded(ended("b1", "attacker", casualties));
-		verify(admin).sendMessage("§6[Battle] §eb1 §6is over: §eattacker §6won§6, casualties §7attacker 3, defender 5§6.");
+		Said.told(admin, "b1 is over: attacker won, casualties attacker 3, defender 5.");
 		notices.onEnded(ended("b1", null, Map.of()));
-		verify(admin).sendMessage("§6[Battle] §eb1 §6is over: §6ended with no winner§6.");
+		Said.told(admin, "b1 is over: ended with no winner.");
 		notices.onEnded(ended("b1", null, null));
 	}
 
@@ -224,50 +228,50 @@ class BattleStaffUiTest {
 		battle.addPoint(new CapturePoint("A", null, attacker, 60));
 		battle.addPoint(new CapturePoint("B", null, null, 0));
 
-		List<String> lines = BattleInfoFormatter.lines(battle, now);
+		List<String> lines = Said.texts(BattleInfoFormatter.lines(battle, now));
 
 		assertEquals(List.of(
-				"§6Battle §eb1 §7(b1, siege, war 2, province 199)",
-				"§7State: §arunning for 1:05",
-				"§7Time cap in: §e58:55",
-				"§7Siege hold timer: §e30s",
-				"§fattacker§7: §e10§7/§e10 §7lives, §e1§7/§e0 §7online, §e4 §7casualties",
-				"§fdefender§7: §e8 §7lives, §e0§7/§e0 §7online, §e0 §7casualties",
-				"§7Point §fA§7: §eattacker §760%",
-				"§7Point §fB§7: §8nobody"), lines);
+				"Battle b1 (b1, siege, war 2, province 199)",
+				"State: running for 1:05",
+				"Time cap in: 58:55",
+				"Siege hold timer: 30s",
+				"■ attacker: 10/10 lives, 1/0 online, 4 casualties",
+				"■ defender: 8 lives, 0/0 online, 0 casualties",
+				"■ Point A: attacker 60%",
+				"■ Point B: nobody"), lines);
 	}
 
 	@Test
 	void infoCoversBattlesWithoutTimers() {
 		Instant now = Instant.now();
-		assertEquals("§7State: §enot started", BattleInfoFormatter.lines(battle, now).get(1));
+		assertEquals("State: not started", Said.text(BattleInfoFormatter.lines(battle, now).get(1)));
 		battle.setStaffHold(true);
-		assertEquals("§7State: §con hold by staff", BattleInfoFormatter.lines(battle, now).get(1));
+		assertEquals("State: on hold by staff", Said.text(BattleInfoFormatter.lines(battle, now).get(1)));
 		battle.setStarted(true);
-		assertEquals("§7State: §arunning", BattleInfoFormatter.lines(battle, now).get(1));
+		assertEquals("State: running", Said.text(BattleInfoFormatter.lines(battle, now).get(1)));
 		battle.setBattleType(null);
-		assertTrue(BattleInfoFormatter.lines(battle, now).get(0).contains("(b1, battle)"));
+		assertTrue(Said.text(BattleInfoFormatter.lines(battle, now).get(0)).contains("(b1, battle)"));
 
 		battle.setWarId(1);
 		battle.setStartedAt(now);
 		Cache.battleTimeCapEnabled = false;
-		assertFalse(String.join("", BattleInfoFormatter.lines(battle, now)).contains("Time cap"));
+		assertFalse(String.join("", Said.texts(BattleInfoFormatter.lines(battle, now))).contains("Time cap"));
 		Cache.battleTimeCapEnabled = true;
 		Cache.battleTimeCapMinutes = 0;
-		assertFalse(String.join("", BattleInfoFormatter.lines(battle, now)).contains("Time cap"));
+		assertFalse(String.join("", Said.texts(BattleInfoFormatter.lines(battle, now))).contains("Time cap"));
 		Cache.battleTimeCapMinutes = 10;
 		battle.setBattleType(BattleType.RAID);
-		assertFalse(String.join("", BattleInfoFormatter.lines(battle, now)).contains("Time cap"));
+		assertFalse(String.join("", Said.texts(BattleInfoFormatter.lines(battle, now))).contains("Time cap"));
 		battle.setBattleType(BattleType.FIELD);
-		assertTrue(String.join("", BattleInfoFormatter.lines(battle, now)).contains("Time cap in: §e10:00"));
+		assertTrue(String.join("", Said.texts(BattleInfoFormatter.lines(battle, now))).contains("Time cap in: 10:00"));
 		battle.setWarId(null);
-		assertFalse(String.join("", BattleInfoFormatter.lines(battle, now)).contains("Time cap"));
+		assertFalse(String.join("", Said.texts(BattleInfoFormatter.lines(battle, now))).contains("Time cap"));
 		battle.setWarId(1);
 		battle.setStartedAt(null);
-		assertFalse(String.join("", BattleInfoFormatter.lines(battle, now)).contains("Time cap"));
+		assertFalse(String.join("", Said.texts(BattleInfoFormatter.lines(battle, now))).contains("Time cap"));
 		battle.setStarted(false);
 		battle.setStartedAt(now);
-		assertFalse(String.join("", BattleInfoFormatter.lines(battle, now)).contains("Time cap"));
+		assertFalse(String.join("", Said.texts(BattleInfoFormatter.lines(battle, now))).contains("Time cap"));
 	}
 
 	// --- commands ---
@@ -287,9 +291,9 @@ class BattleStaffUiTest {
 	@Test
 	void battleCommandsNeedAKnownBattle() {
 		assertTrue(battleCommand("info"));
-		verify(admin).sendMessage("§cUsage: /battle info <battleId>");
+		Said.told(admin, "Usage: /battle info <battleId>");
 		assertTrue(battleCommand("info", "nope"));
-		verify(admin).sendMessage("§cThere is no battle with the id nope");
+		Said.refused(admin, "There is no battle with the id nope");
 	}
 
 	@Test
@@ -300,7 +304,7 @@ class BattleStaffUiTest {
 		battleCommand("watch", "off");
 		assertNull(BattleWatchService.watching(admin.getUniqueId()));
 		battleCommand("info", "b1");
-		verify(admin).sendMessage("§6Battle §eb1 §7(b1, field)");
+		Said.told(admin, "Battle b1 (b1, field)");
 	}
 
 	@Test
@@ -313,15 +317,15 @@ class BattleStaffUiTest {
 
 	@Test
 	void confirmedCommandsReachTheService() {
-		staff.when(() -> BattleStaffService.restart(battle, "Admin")).thenReturn(new BattleStaffService.Result(true, "§aR"));
-		staff.when(() -> BattleStaffService.abort(battle, "Admin")).thenReturn(new BattleStaffService.Result(true, "§aA"));
-		staff.when(() -> BattleStaffService.end(battle, null, "Admin")).thenReturn(new BattleStaffService.Result(true, "§aN"));
+		staff.when(() -> BattleStaffService.restart(battle, "Admin")).thenReturn(new BattleStaffService.Result(true, Reply.finished("R")));
+		staff.when(() -> BattleStaffService.abort(battle, "Admin")).thenReturn(new BattleStaffService.Result(true, Reply.finished("A")));
+		staff.when(() -> BattleStaffService.end(battle, null, "Admin")).thenReturn(new BattleStaffService.Result(true, Reply.finished("N")));
 		staff.when(() -> BattleStaffService.end(battle, "attacker", "Admin"))
-				.thenReturn(new BattleStaffService.Result(false, "W"));
-		staff.when(() -> BattleStaffService.hold(battle, true, "Admin")).thenReturn(new BattleStaffService.Result(true, "§aH"));
-		staff.when(() -> BattleStaffService.hold(battle, false, "Admin")).thenReturn(new BattleStaffService.Result(true, "§aO"));
+				.thenReturn(new BattleStaffService.Result(false, Reply.of("battle.admin.failed", "reason", "W")));
+		staff.when(() -> BattleStaffService.hold(battle, true, "Admin")).thenReturn(new BattleStaffService.Result(true, Reply.finished("H")));
+		staff.when(() -> BattleStaffService.hold(battle, false, "Admin")).thenReturn(new BattleStaffService.Result(true, Reply.finished("O")));
 		staff.when(() -> BattleStaffService.adjustLives(battle, "attacker", "add", 2, "Admin"))
-				.thenReturn(new BattleStaffService.Result(true, "§aL"));
+				.thenReturn(new BattleStaffService.Result(true, Reply.finished("L")));
 
 		battleCommand("restart", "b1", "confirm");
 		battleCommand("abort", "b1", "confirm");
@@ -331,58 +335,58 @@ class BattleStaffUiTest {
 		battleCommand("hold", "b1", "on");
 		battleCommand("lives", "b1", "attacker", "add", "2");
 
-		verify(admin).sendMessage("§aR");
-		verify(admin).sendMessage("§aA");
-		verify(admin, org.mockito.Mockito.times(2)).sendMessage("§aN");
-		verify(admin).sendMessage("§cW");
-		verify(admin).sendMessage("§aH");
-		verify(admin).sendMessage("§aL");
+		Said.told(admin, "R");
+		Said.told(admin, "A");
+		Said.times(2, admin, "N");
+		Said.refused(admin, "W");
+		Said.told(admin, "H");
+		Said.told(admin, "L");
 	}
 
 	@Test
 	void holdAndLivesCheckTheirArguments() {
-		staff.when(() -> BattleStaffService.hold(battle, false, "Admin")).thenReturn(new BattleStaffService.Result(true, "§aO"));
+		staff.when(() -> BattleStaffService.hold(battle, false, "Admin")).thenReturn(new BattleStaffService.Result(true, Reply.finished("O")));
 		battleCommand("hold", "b1");
 		battleCommand("hold", "b1", "maybe");
-		verify(admin, org.mockito.Mockito.times(2)).sendMessage("§cUsage: /battle hold <battleId> on|off");
+		Said.times(2, admin, "Usage: /battle hold <battleId> on|off");
 		battleCommand("lives", "b1", "attacker");
-		verify(admin).sendMessage("§cUsage: /battle lives <battleId> <sideId> add|remove|set <amount>, or auto before a campaign battle starts");
+		Said.told(admin, "Usage: /battle lives <battleId> <sideId> add|remove|set <amount>, or auto before a campaign battle starts");
 		battleCommand("lives", "b1", "attacker", "add", "lots");
-		verify(admin).sendMessage("§cThe amount must be a whole number.");
+		Said.refused(admin, "The amount must be a whole number.");
 		staff.when(() -> BattleStaffService.adjustLives(battle, "attacker", "auto", 0, "Admin"))
-				.thenReturn(new BattleStaffService.Result(true, "§aBack to the forces"));
+				.thenReturn(new BattleStaffService.Result(true, Reply.finished("Back to the forces")));
 		battleCommand("lives", "b1", "attacker", "AUTO");
-		verify(admin).sendMessage("§aBack to the forces");
+		Said.told(admin, "Back to the forces");
 		battleCommand("hold", "b1", "off");
 		staff.verify(() -> BattleStaffService.hold(battle, false, "Admin"));
 	}
 
 	@Test
 	void releasingAHoldThatStartsAnOverdueBattleAsksFirst() {
-		staff.when(() -> BattleStaffService.hold(battle, false, "Admin")).thenReturn(new BattleStaffService.Result(true, "§aO"));
-		staff.when(() -> BattleStaffService.hold(battle, true, "Admin")).thenReturn(new BattleStaffService.Result(true, "§aH"));
+		staff.when(() -> BattleStaffService.hold(battle, false, "Admin")).thenReturn(new BattleStaffService.Result(true, Reply.finished("O")));
+		staff.when(() -> BattleStaffService.hold(battle, true, "Admin")).thenReturn(new BattleStaffService.Result(true, Reply.finished("H")));
 		staff.when(() -> BattleStaffService.startsOnRelease(battle)).thenReturn(true);
 		battleCommand("hold", "b1", "off");
-		verify(admin).sendMessage("§aO");
+		Said.told(admin, "O");
 		battle.setStaffHold(true);
 		battleCommand("hold", "b1", "on");
-		verify(admin).sendMessage("§aH");
+		Said.told(admin, "H");
 		battleCommand("hold", "b1", "off");
 		verify(admin).sendMessage("§6This cannot be undone: §e" + BattleStaffCommands.RELEASE_RISK);
 		battleCommand("hold", "b1", "off", "confirm");
-		verify(admin, org.mockito.Mockito.times(2)).sendMessage("§aO");
+		Said.times(2, admin, "O");
 		staff.when(() -> BattleStaffService.startsOnRelease(battle)).thenReturn(false);
 		battleCommand("hold", "b1", "off");
-		verify(admin, org.mockito.Mockito.times(3)).sendMessage("§aO");
+		Said.times(3, admin, "O");
 	}
 
 	@Test
 	void endingForASideThatDoesNotExistShowsTheErrorWithoutAsking() {
 		battle.setStarted(true);
 		staff.when(() -> BattleStaffService.end(battle, "nobody", "Admin"))
-				.thenReturn(new BattleStaffService.Result(false, "No side nobody in this battle."));
+				.thenReturn(new BattleStaffService.Result(false, Reply.of("battle.admin.failed", "reason", "No side nobody in this battle.")));
 		battleCommand("end", "b1", "nobody");
-		verify(admin).sendMessage("§cNo side nobody in this battle.");
+		Said.refused(admin, "No side nobody in this battle.");
 		battleCommand("end", "b1", "defender");
 		verify(admin).sendMessage("§6This cannot be undone: §e" + BattleStaffCommands.END_RISK);
 	}
@@ -403,9 +407,9 @@ class BattleStaffUiTest {
 		battleCommand("lives", "b1", "attacker", "set", "0");
 		staff.verifyNoInteractions();
 		staff.when(() -> BattleStaffService.adjustLives(battle, "attacker", "set", 0, "Admin"))
-				.thenReturn(new BattleStaffService.Result(true, "§aZ"));
+				.thenReturn(new BattleStaffService.Result(true, Reply.finished("Z")));
 		battleCommand("lives", "b1", "attacker", "set", "0", "confirm");
-		verify(admin).sendMessage("§aZ");
+		Said.told(admin, "Z");
 	}
 
 	@Test
@@ -422,34 +426,35 @@ class BattleStaffUiTest {
 						mockStatic(net.tfminecraft.simplefactions.war.battle.campaign.CampaignBattleJoinService.class)) {
 			campaigns.when(() -> net.tfminecraft.simplefactions.war.battle.campaign.CampaignBattleJoinService
 					.findCampaignBattleForWarband(band)).thenReturn(context);
-			joins.when(() -> StaffJoins.warbandKick(band, "Bob")).thenReturn("kicked");
-			joins.when(() -> StaffJoins.kickRefusal(band, "Ghost")).thenReturn("§cGhost §cis not in w1");
+			joins.when(() -> StaffJoins.warbandKick(band, "Bob")).thenReturn(Reply.finished("kicked"));
+			joins.when(() -> StaffJoins.kickRefusal(band, "Ghost")).thenReturn(
+					Reply.of("warband.admin.not-in", "player", "Ghost", "warband", "w1"));
 			BattleStaffCommands.warband(lead, new String[] {"forcekick", "w1", "Ghost"});
-			verify(lead).sendMessage("§cGhost §cis not in w1");
+			Said.refused(lead, "Ghost is not in w1");
 			BattleStaffCommands.warband(lead, new String[] {"forcekick", "w1", "Bob"});
 			verify(lead).sendMessage(org.mockito.ArgumentMatchers.startsWith("§6This cannot be undone: §eremoves them"));
 			joins.verify(() -> StaffJoins.warbandKick(band, "Bob"), org.mockito.Mockito.never());
 			BattleStaffCommands.warband(lead, new String[] {"forcekick", "w1", "Bob", "confirm"});
-			verify(lead).sendMessage("kicked");
+			Said.told(lead, "kicked");
 			battle.setStarted(false);
 			BattleStaffCommands.warband(lead, new String[] {"forcekick", "w1", "Bob"});
-			verify(lead, org.mockito.Mockito.times(2)).sendMessage("kicked");
+			Said.times(2, lead, "kicked");
 		}
 	}
 
 	@Test
 	void vehiclesSwitchRunsStraightAwayAndChecksItsArguments() {
 		staff.when(() -> BattleStaffService.setAllVehiclesUsable(battle, true, "Admin"))
-				.thenReturn(new BattleStaffService.Result(true, "§aV"));
+				.thenReturn(new BattleStaffService.Result(true, Reply.finished("V")));
 		staff.when(() -> BattleStaffService.setAllVehiclesUsable(battle, false, "Admin"))
-				.thenReturn(new BattleStaffService.Result(false, "Only campaign"));
+				.thenReturn(new BattleStaffService.Result(false, Reply.of("battle.admin.failed", "reason", "Only campaign")));
 		battleCommand("vehicles", "b1", "on");
-		verify(admin).sendMessage("§aV");
+		Said.told(admin, "V");
 		battleCommand("vehicles", "b1", "OFF");
-		verify(admin).sendMessage("§cOnly campaign");
+		Said.refused(admin, "Only campaign");
 		battleCommand("vehicles", "b1");
 		battleCommand("vehicles", "b1", "maybe");
-		verify(admin, org.mockito.Mockito.times(2)).sendMessage("§cUsage: /battle vehicles <battleId> on|off");
+		Said.times(2, admin, "Usage: /battle vehicles <battleId> on|off");
 	}
 
 	@Test
@@ -462,43 +467,43 @@ class BattleStaffUiTest {
 		try (MockedStatic<net.tfminecraft.simplefactions.war.battle.campaign.CampaignBattleJoinService> campaigns =
 				mockStatic(net.tfminecraft.simplefactions.war.battle.campaign.CampaignBattleJoinService.class)) {
 			assertTrue(BattleStaffCommands.warband(soldier, new String[] {"forcevehicle", "w1"}));
-			verify(soldier).sendMessage("§a[Battle]§4You do not have access to this command");
+			Said.refused(soldier, "You do not have access to this command");
 
 			assertTrue(BattleStaffCommands.warband(lead, new String[] {"forcevehicle"}));
-			verify(lead).sendMessage("§cUsage: /warband forcevehicle <warband>|disable");
+			Said.told(lead, "Usage: /warband forcevehicle <warband>|disable");
 			BattleStaffCommands.warband(lead, new String[] {"forcevehicle", "nope"});
-			verify(lead).sendMessage("§cWarband not found");
+			Said.refused(lead, "Warband not found");
 			BattleStaffCommands.warband(lead, new String[] {"forcevehicle", "w1"});
-			verify(lead).sendMessage("§cWarband w1 §cis not on a side of a campaign battle,"
+			Said.refused(lead, "Warband w1 is not on a side of a campaign battle,"
 					+ " so there is no battle to assign vehicles to.");
 			assertNull(net.tfminecraft.simplefactions.vehicles.battle.BattleForcedVehicles.get(lead.getUniqueId()));
 
 			campaigns.when(() -> net.tfminecraft.simplefactions.war.battle.campaign.CampaignBattleJoinService
 					.findCampaignBattleForWarband(band)).thenReturn(context);
 			BattleStaffCommands.warband(lead, new String[] {"forcevehicle", "w1"});
-			verify(lead).sendMessage("§aForce-vehicle mode on: right-click vehicles to let attacker use them in b1."
-					+ " Click one again to undo. §7/warband forcevehicle disable to stop.");
+			Said.told(lead, "Force-vehicle mode on: right-click vehicles to let attacker use them in b1."
+					+ " Click one again to undo. /warband forcevehicle disable to stop.");
 			assertEquals(new net.tfminecraft.simplefactions.vehicles.battle.BattleForcedVehicles.Session("b1", "attacker"),
 					net.tfminecraft.simplefactions.vehicles.battle.BattleForcedVehicles.get(lead.getUniqueId()));
 
 			BattleStaffCommands.warband(lead, new String[] {"forcevehicle", "DISABLE"});
-			verify(lead).sendMessage("§7Force-vehicle mode off.");
+			Said.told(lead, "Force-vehicle mode off.");
 			BattleStaffCommands.warband(lead, new String[] {"forcevehicle", "disable"});
-			verify(lead).sendMessage("§7Force-vehicle mode was not on.");
+			Said.told(lead, "Force-vehicle mode was not on.");
 		}
 	}
 
 	@Test
 	void noPromptWhenTheToolWouldOnlyRefuse() {
-		staff.when(() -> BattleStaffService.restart(battle, "Admin")).thenReturn(new BattleStaffService.Result(false, "R"));
-		staff.when(() -> BattleStaffService.abort(battle, "Admin")).thenReturn(new BattleStaffService.Result(false, "A"));
-		staff.when(() -> BattleStaffService.end(battle, null, "Admin")).thenReturn(new BattleStaffService.Result(true, "§aE"));
+		staff.when(() -> BattleStaffService.restart(battle, "Admin")).thenReturn(new BattleStaffService.Result(false, Reply.of("battle.admin.failed", "reason", "R")));
+		staff.when(() -> BattleStaffService.abort(battle, "Admin")).thenReturn(new BattleStaffService.Result(false, Reply.of("battle.admin.failed", "reason", "A")));
+		staff.when(() -> BattleStaffService.end(battle, null, "Admin")).thenReturn(new BattleStaffService.Result(true, Reply.finished("E")));
 		battleCommand("restart", "b1");
-		verify(admin).sendMessage("R");
+		Said.told(admin, "R");
 		battle.setStarted(true);
 		battle.setBattleType(BattleType.RAID);
 		battleCommand("abort", "b1");
-		verify(admin).sendMessage("A");
+		Said.told(admin, "A");
 		battleCommand("end", "b1");
 		staff.verify(() -> BattleStaffService.end(battle, null, "Admin"), org.mockito.Mockito.never());
 		battleCommand("lives", "b1", "attacker", "set", "0");
@@ -507,9 +512,9 @@ class BattleStaffUiTest {
 
 	@Test
 	void usageCoversEveryTool() {
-		assertEquals("§cUsage: /battle end <battleId> [nowinner|<sideId>]", BattleStaffCommands.usage("end"));
-		assertEquals("§cUsage: /battle watch <battleId>|off", BattleStaffCommands.usage("watch"));
-		assertEquals("§cUsage: /battle restart <battleId>", BattleStaffCommands.usage("restart"));
+		assertEquals("Usage: /battle end <battleId> [nowinner|<sideId>]", Said.text(BattleStaffCommands.usage("end")));
+		assertEquals("Usage: /battle watch <battleId>|off", Said.text(BattleStaffCommands.usage("watch")));
+		assertEquals("Usage: /battle restart <battleId>", Said.text(BattleStaffCommands.usage("restart")));
 	}
 
 	@Test
@@ -519,11 +524,11 @@ class BattleStaffUiTest {
 		WarbandManager.get().add(band);
 
 		assertTrue(BattleStaffCommands.warband(soldier, new String[] {"toggleopen", "w1"}));
-		verify(soldier).sendMessage("§a[Battle]§4You do not have access to this command");
+		Said.refused(soldier, "You do not have access to this command");
 
 		Player warbandStaff = player("Lead", false, true);
 		assertTrue(BattleStaffCommands.warband(warbandStaff, new String[] {"toggleopen", "nope"}));
-		verify(warbandStaff).sendMessage("§cWarband not found");
+		Said.refused(warbandStaff, "Warband not found");
 	}
 
 	@Test
@@ -537,13 +542,13 @@ class BattleStaffUiTest {
 		assertEquals(!locked, band.isLocked());
 		BattleStaffCommands.warband(lead, new String[] {"toggleopen", "w1"});
 		assertEquals(locked, band.isLocked());
-		verify(lead).sendMessage("§cWarband w1 §cis now invite only");
-		verify(lead).sendMessage("§aWarband w1 §ais now open");
+		Said.refused(lead, "Warband w1 is now invite only");
+		Said.told(lead, "Warband w1 is now open");
 
 		try (MockedStatic<StaffJoins> joins = mockStatic(StaffJoins.class)) {
-			joins.when(() -> StaffJoins.warbandKick(band, "Sir Bob")).thenReturn("kicked");
+			joins.when(() -> StaffJoins.warbandKick(band, "Sir Bob")).thenReturn(Reply.finished("kicked"));
 			BattleStaffCommands.warband(lead, new String[] {"forcekick", "w1", "Sir", "Bob"});
-			verify(lead).sendMessage("kicked");
+			Said.told(lead, "kicked");
 		}
 	}
 

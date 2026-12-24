@@ -16,6 +16,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
 import net.tfminecraft.simplefactions.SimpleFactions;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.war.battle.engine.core.Battle;
 import net.tfminecraft.simplefactions.war.battle.engine.core.BattleSide;
 import net.tfminecraft.simplefactions.war.battle.engine.core.BattleStaffService;
@@ -72,13 +73,13 @@ public final class BattleLivesEditor {
 		}
 		if (!java.util.Objects.equals(draft.startedAt, battle.getStartedAt())) {
 			DRAFTS.remove(player.getUniqueId());
-			player.sendMessage("§cThe battle was restarted, so nothing was changed. Stage the lives again.");
+			Texts.send(player, "battle.admin.lives-restarted");
 			return true;
 		}
 		if (slot == CONFIRM_SLOT) {
 			if (!battle.hasStarted()) {
 				DRAFTS.remove(player.getUniqueId());
-				player.sendMessage("§cThe battle is not running, so nothing was changed.");
+				Texts.send(player, "battle.admin.lives-not-running");
 				return true;
 			}
 			if (!draft.armed) {
@@ -114,10 +115,10 @@ public final class BattleLivesEditor {
 			changed = true;
 			BattleStaffService.Result result = BattleStaffService.adjustLives(
 					battle, side.getId(), "set", newLives(side, change), player.getName());
-			player.sendMessage(result.ok() ? result.message() : "§c" + result.message());
+			result.message().send(player);
 		}
 		if (!changed) {
-			player.sendMessage("§7No lives changed.");
+			Texts.send(player, "battle.admin.lives-same");
 		}
 	}
 

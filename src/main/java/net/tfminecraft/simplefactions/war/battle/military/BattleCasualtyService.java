@@ -6,6 +6,7 @@ import java.util.Map;
 import org.bukkit.entity.Player;
 
 import net.tfminecraft.simplefactions.identity.Members;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.war.battle.campaign.CampaignBattleSides;
 import net.tfminecraft.simplefactions.war.battle.engine.core.Battle;
 import net.tfminecraft.simplefactions.war.battle.engine.core.BattleSide;
@@ -18,6 +19,7 @@ import net.tfminecraft.simplefactions.war.history.BattleResolution;
 import net.tfminecraft.simplefactions.war.wounds.BattleForce;
 import net.tfminecraft.simplefactions.war.wounds.WarLedger;
 import net.tfminecraft.simplefactions.war.wounds.WarWounds;
+import net.tfminecraft.tlibs.feedback.Message;
 
 /**
  * Puts a resolved field battle or siege in its war's ledger: what each force brought (recorded
@@ -85,13 +87,12 @@ public final class BattleCasualtyService {
 		if (attacker <= 0 && defender <= 0) {
 			return;
 		}
-		String message = "§7Campaign battle wounds: attacker " + attacker + ", defender " + defender
-				+ " regiments. Wounded regiments cannot fight and are lost when the war ends.";
+		Message message = Texts.get("battle.campaign.wounds", "attacker", attacker, "defender", defender);
 		for (Side side : List.of(war.getAttackers(), war.getDefenders())) {
 			for (String memberName : BattleSideMembers.collectEligibleMemberNames(side)) {
 				Player player = Members.player(memberName);
 				if (player != null && player.isOnline()) {
-					player.sendMessage(message);
+					message.send(player);
 				}
 			}
 		}

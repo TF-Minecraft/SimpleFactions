@@ -54,6 +54,7 @@ import net.tfminecraft.simplefactions.database.BattleData;
 import net.tfminecraft.simplefactions.database.JsonUtil;
 import net.tfminecraft.simplefactions.managers.WarManager;
 import net.tfminecraft.simplefactions.testsupport.FactionDomainFixture;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.war.battle.engine.core.Battle;
 import net.tfminecraft.simplefactions.war.battle.engine.core.BattleFactory;
 import net.tfminecraft.simplefactions.war.battle.engine.core.BattleManager;
@@ -198,8 +199,13 @@ class BattleStatsCoverageTest {
 		return battle.getStats().fighters.get(key);
 	}
 
+	private final Map<Player, Integer> heard = new java.util.HashMap<>();
+
+	/** What was sent through messages.yml and what the menu still sends itself. */
 	private List<String> said(Player player) {
-		List<String> lines = new ArrayList<>();
+		List<String> told = Said.all(player);
+		List<String> lines = new ArrayList<>(told.subList(heard.getOrDefault(player, 0), told.size()));
+		heard.put(player, told.size());
 		for (Invocation call : mockingDetails(player).getInvocations()) {
 			if (!call.getMethod().getName().equals("sendMessage") || call.getArguments().length != 1) continue;
 			Object line = call.getArgument(0);
@@ -489,8 +495,12 @@ class BattleStatsCoverageTest {
 		assertTrue(record.id.startsWith("test_battle-"));
 		assertEquals(3, record.fighters.size());
 		List<String> lines = said(alice);
-		assertTrue(has(lines, "Test Battle §6is over"), lines.toString());
+		assertTrue(has(lines, "Test Battle is over"), lines.toString());
 		assertTrue(has(said(bob), "/battle stats"));
+		String link = net.kyori.adventure.text.serializer.gson.GsonComponentSerializer.gson()
+				.serialize(Said.messages(bob).getFirst().component());
+		assertTrue(link.contains("run_command") && link.contains("/battle stats " + record.id + '"'), link);
+		assertTrue(link.contains("Open your stats for this battle"), link);
 		assertTrue(Files.exists(dir.resolve(BattleStatsArchive.FOLDER).resolve(record.id + ".json")));
 	}
 
@@ -718,9 +728,9 @@ class BattleStatsCoverageTest {
 		assertNull(open(outsider).getItem(31));
 		click(outsider, 40);
 		List<String> table = said(outsider);
-		assertTrue(has(table, "§fAlice §7attacker §e1/0/0/0 §f9 §a4 §b3"), table.toString());
+		assertTrue(has(table, "Alice attacker 1/0/0/0 9 4 3 ff 0/0 taken "), table.toString());
 		BattleStatsView.command(outsider, new String[] {"stats", first.id, "table"});
-		assertTrue(has(said(outsider), "Classes"));
+		assertTrue(has(said(outsider), "No class 3 100% 100% "));
 		BattleStatsView.command(outsider, new String[] {"stats"});
 		assertEquals("§8Battle stats (all battles)", title(outsider));
 		BattleStatsView.command(outsider, new String[] {"stats", "war", first.warKey});
@@ -822,7 +832,7 @@ class BattleStatsCoverageTest {
 		assertEquals(org.bukkit.Material.WHITE_BANNER, open(alice).getItem(21).getType());
 		BattleStatsView.fighterTable(alice, many);
 		List<String> lines = said(alice);
-		assertTrue(has(lines, "blocked 2") && has(lines, "logouts 1") && has(lines, "Mage §71 §e0% §a0%"), lines.toString());
+		assertTrue(has(lines, "blocked 2") && has(lines, "logouts 1") && has(lines, "Mage 1 0% 0%"), lines.toString());
 		assertArrayEquals(new int[] {19, 20, 21, 22, 23, 24, 25}, BattleStatsMenu.sideSlots(9));
 	}
 

@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import java.util.List;
 import net.tfminecraft.simplefactions.testsupport.SharedIdentity;
 import org.junit.jupiter.api.Test;
+import net.tfminecraft.simplefactions.testsupport.Said;
 
 class WarbandCharacterAuthorityTest {
     @Test
@@ -59,8 +60,7 @@ class WarbandCharacterAuthorityTest {
             band.restoreMemberCharacters(java.util.Map.of());
             assertEquals("owner", band.getMemberDisplayName(player.getUniqueId()));
             var newcomer = identity.connect("newcomer");
-            assertEquals("Character identity is not ready for warband signup",
-                    net.tfminecraft.simplefactions.war.battle.campaign.warband.CampaignWarbandSignupService.signupMember(
+            Said.refusal("Character identity is not ready for warband signup", net.tfminecraft.simplefactions.war.battle.campaign.warband.CampaignWarbandSignupService.signupMember(
                             newcomer.getUniqueId(), "named", band, null, newcomer));
         } finally {
             WarbandManager.resetForTests();
@@ -111,8 +111,7 @@ class WarbandCharacterAuthorityTest {
             assertNull(net.tfminecraft.simplefactions.war.battle.campaign.warband.CampaignWarbandSignupService.signupMember(
                     player.getUniqueId(), SharedIdentity.key(first), band, null, player));
             identity.play(player, second);
-            assertEquals("Another character holds this warband slot",
-                    net.tfminecraft.simplefactions.war.battle.campaign.warband.CampaignWarbandSignupService.signupMember(
+            Said.refusal("Another character holds this warband slot", net.tfminecraft.simplefactions.war.battle.campaign.warband.CampaignWarbandSignupService.signupMember(
                             player.getUniqueId(), SharedIdentity.key(second), band, null, player));
             var service = WarbandMembershipService.getInstance();
             service.handleSessionEnd(player, captured);

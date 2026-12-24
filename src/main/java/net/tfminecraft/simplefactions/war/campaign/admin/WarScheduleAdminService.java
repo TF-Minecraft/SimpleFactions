@@ -399,9 +399,9 @@ public final class WarScheduleAdminService {
 		if (battle == null) {
 			battle = CampaignBattleLaunchService.prepareScheduledBattle(war);
 		}
-		String startError = CampaignBattleLaunchService.startPreparedBattle(war, battle);
+		Reply startError = CampaignBattleLaunchService.startPreparedBattle(war, battle);
 		if (startError != null) {
-			return WarScheduleAdminResult.error(Reply.of("war.admin.schedule.battle-refused", "reason", startError));
+			return WarScheduleAdminResult.error(Reply.of("battle.admin.not-started", "reason", startError.plain()));
 		}
 		return WarScheduleAdminResult.ok(Reply.of("war.admin.schedule.battle-started", "battle", Texts.name(battle.getDisplayName())));
 	}
@@ -423,11 +423,7 @@ public final class WarScheduleAdminService {
 		if (result == null) {
 			return WarScheduleAdminResult.error(Reply.of("war.admin.schedule.usage-battlehold"));
 		}
-		return result.ok()
-				? WarScheduleAdminResult.ok(
-						Reply.of("war.admin.schedule.battle-done", "result", Texts.name(result.message())))
-				: WarScheduleAdminResult.error(
-						Reply.of("war.admin.schedule.battle-refused", "reason", Texts.name(result.message())));
+		return result.ok() ? WarScheduleAdminResult.ok(result.message()) : WarScheduleAdminResult.error(result.message());
 	}
 
 	public static WarScheduleAdminResult winBattle(War war, BelligerentRole winner) {

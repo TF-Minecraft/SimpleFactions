@@ -8,6 +8,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.logging.Logger;
+import java.util.stream.Collectors;
 
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
@@ -34,12 +35,14 @@ import net.tfminecraft.simplefactions.war.campaign.runtime.BattleWindowService;
 import net.tfminecraft.simplefactions.war.campaign.schedule.CampaignScheduleService;
 import net.tfminecraft.simplefactions.war.campaign.schedule.ScheduledCampaignBattle;
 import net.tfminecraft.simplefactions.SimpleFactions;
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.messages.Texts;
 
 public final class CampaignBattleLaunchService {
 	private static final DateTimeFormatter SCHEDULED_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")
 			.withZone(BattleWindowService.SCHEDULE_ZONE);
-	private static final Map<String, String> belligerentStartFailure = new ConcurrentHashMap<>();
-	private static final Map<String, String> adminStartFailure = new ConcurrentHashMap<>();
+	private static final Map<String, Reply> belligerentStartFailure = new ConcurrentHashMap<>();
+	private static final Map<String, Reply> adminStartFailure = new ConcurrentHashMap<>();
 	private static final java.util.Set<String> heldDueAlerts = ConcurrentHashMap.newKeySet();
 
 	private CampaignBattleLaunchService() {
@@ -57,9 +60,9 @@ public final class CampaignBattleLaunchService {
 		}
 		Battle existing = BattleManager.getByWarId(war.getId());
 		if (existing != null) {
-			String mismatch = preparedSiegeMismatch(war, existing);
+			Reply mismatch = preparedSiegeMismatch(war, existing);
 			if (mismatch != null) {
-				logWarning(mismatch);
+				logWarning(mismatch.shipped());
 				broadcastStartFailure(war, existing, mismatch);
 				return null;
 			}
@@ -109,14 +112,14 @@ public final class CampaignBattleLaunchService {
 		if (battle != null && battle.isStaffHold()) {
 			if (heldDueAlerts.add(battle.getId() + "@" + scheduledAt)) {
 				logWarning(battle.getDisplayName() + " is due but on hold by staff.");
-				sendToOnlineAdmins("§e" + battle.getDisplayName() + " §eis due but on hold by staff. Start it with §6/war admin"
-						+ " schedule " + war.getId() + " battlestart§e or release it with §6battlehold off§e.");
+				sendToOnlineAdmins(Reply.of("battle.admin.notice-due-on-hold",
+						"battle", Texts.name(battle.getDisplayName()), "id", war.getId()));
 			}
 			return false;
 		}
-		String mismatch = preparedSiegeMismatch(war, battle);
+		Reply mismatch = preparedSiegeMismatch(war, battle);
 		if (mismatch != null) {
-			logWarning(mismatch);
+			logWarning(mismatch.shipped());
 			broadcastStartFailure(war, battle, mismatch);
 			return false;
 		}
@@ -137,28 +140,28 @@ public final class CampaignBattleLaunchService {
 		if (battle == null) {
 			battle = prepareScheduledBattle(war);
 		}
-		String startError = startPreparedBattle(war, battle);
+		Reply startError = startPreparedBattle(war, battle);
 		if (startError != null) {
 			if (broadcastStartFailure(war, battle, startError)) {
-				logWarning("Could not start scheduled battle: " + startError);
+				logWarning("Could not start scheduled battle: " + startError.shipped());
 			}
 			return false;
 		}
 		return true;
 	}
 
-	/** Returns null on success, or an error message. */
-	public static String startPreparedBattle(War war, Battle battle) {
+	/** Returns null on success, or why it cannot start. */
+	public static Reply startPreparedBattle(War war, Battle battle) {
 		if (battle == null) {
-			return "No campaign battle for this war.";
+			return Reply.of("battle.start.no-battle");
 		}
 		if (battle.hasStarted()) {
-			return "Battle already started.";
+			return Reply.of("battle.start.already-started");
 		}
-		String mismatch = preparedSiegeMismatch(war, battle);
+		Reply mismatch = preparedSiegeMismatch(war, battle);
 		if (mismatch != null) return mismatch;
 		CampaignBattleRosterService.ensureEnrolledForced(war, battle);
-		String error = battle.start();
+		Reply error = battle.start();
 		if (error == null) {
 			clearStartFailureAlerts(war, battle.getId());
 			war.setFirstBattleStarted(true);
@@ -168,14 +171,13 @@ public final class CampaignBattleLaunchService {
 	}
 
 	/** Keep saved staff placement intact until an administrator explicitly resets a migrated siege. */
-	private static String preparedSiegeMismatch(War war, Battle battle) {
+	private static Reply preparedSiegeMismatch(War war, Battle battle) {
 		if (war == null || battle == null || battle.hasStarted()) return null;
 		ScheduledCampaignBattle slot = CampaignScheduleService.currentSlot(war).orElse(null);
 		if (slot != null && slot.kind() == CampaignBattleKind.SIEGE
 				&& (!java.util.Objects.equals(battle.getProvinceId(), slot.provinceId())
 						|| battle.getBattleType() != BattleType.SIEGE)) {
-			return "The prepared siege no longer matches its scheduled province or type. "
-					+ "Reset and re-place this war's battle before starting it.";
+			return Reply.of("battle.start.siege-moved");
 		}
 		return null;
 	}
@@ -212,16 +214,17 @@ public final class CampaignBattleLaunchService {
 		return "campaign_w" + warId + "_p" + provinceId;
 	}
 
-	static boolean broadcastStartFailure(War war, Battle battle, String error) {
-		String battleName = battle != null ? battle.getDisplayName() : "The scheduled battle";
-		String message = "§c" + battleName + " could not start: §7" + error;
+	static boolean broadcastStartFailure(War war, Battle battle, Reply error) {
+		Object battleName = battle != null ? Texts.name(battle.getDisplayName()) : Reply.of("battle.campaign.unnamed");
 		String key = failureKey(war, battle);
 		if (belligerentStartFailure.putIfAbsent(key, error) == null) {
-			broadcastToBelligerents(war, message);
+			broadcastToBelligerents(war,
+					Reply.of("battle.campaign.could-not-start", "battle", battleName, "reason", error));
 		}
-		String previousAdmin = adminStartFailure.put(key, error);
+		Reply previousAdmin = adminStartFailure.put(key, error);
 		if (!error.equals(previousAdmin)) {
-			sendToOnlineAdmins(message);
+			sendToOnlineAdmins(
+					Reply.of("battle.admin.notice-could-not-start", "battle", battleName, "reason", error));
 			return true;
 		}
 		return false;
@@ -244,19 +247,20 @@ public final class CampaignBattleLaunchService {
 	}
 
 	private static void alertStaffOfScheduledBattle(War war, Battle battle) {
-		List<String> missing = BattlePlacementValidator.validate(battle);
-		String missingText = missing.isEmpty() ? "none" : String.join("; ", missing);
-		String when = formatScheduledTime(war != null ? war.getScheduledBattleAt() : null);
+		List<Reply> missing = BattlePlacementValidator.validate(battle);
+		Instant scheduledAt = war != null ? war.getScheduledBattleAt() : null;
 		String type = scheduledBattleTypeLabel(battle);
-		String plain = battle.getDisplayName()
+		String missingInLog = missing.isEmpty() ? "none"
+				: missing.stream().map(Reply::shipped).collect(Collectors.joining("; "));
+		logWarning(battle.getDisplayName()
 				+ " (" + type + ") province " + battle.getProvinceId()
-				+ " at " + when
-				+ ". Still missing: " + missingText;
-		logWarning(plain);
-		sendToOnlineAdmins("§cScheduled battle §e" + battle.getDisplayName()
-				+ " §7(" + type + ") §cprovince §e" + battle.getProvinceId()
-				+ " §cat §e" + when
-				+ "§c. Still missing: §7" + missingText);
+				+ " at " + (scheduledAt == null ? "unscheduled" : formatScheduledTime(scheduledAt))
+				+ ". Still missing: " + missingInLog);
+		sendToOnlineAdmins(Reply.of("battle.admin.notice-scheduled", "battle", Texts.name(battle.getDisplayName()),
+				"type", type, "province", battle.getProvinceId(),
+				"time", scheduledAt == null ? Reply.of("battle.admin.unscheduled") : formatScheduledTime(scheduledAt),
+				"missing", missing.isEmpty() ? Reply.of("battle.admin.nothing-missing")
+						: missing.stream().map(Reply::plain).collect(Collectors.joining("; "))));
 	}
 
 	static String scheduledBattleTypeLabel(Battle battle) {
@@ -270,9 +274,6 @@ public final class CampaignBattleLaunchService {
 	}
 
 	static String formatScheduledTime(Instant scheduledAt) {
-		if (scheduledAt == null) {
-			return "unscheduled";
-		}
 		return SCHEDULED_TIME.format(scheduledAt) + " CET";
 	}
 
@@ -286,25 +287,25 @@ public final class CampaignBattleLaunchService {
 		}
 	}
 
-	private static void sendToOnlineAdmins(String message) {
+	private static void sendToOnlineAdmins(Reply message) {
 		for (Player player : Bukkit.getOnlinePlayers()) {
 			if (player != null && player.isOnline() && Permissions.isAdmin(player)) {
-				player.sendMessage(message);
+				message.send(player);
 			}
 		}
 	}
 
-	private static void broadcastToBelligerents(War war, String message) {
+	private static void broadcastToBelligerents(War war, Reply message) {
 		for (String memberName : BattleSideMembers.collectEligibleMemberNames(war.getAttackers())) {
 			Player player = Members.player(memberName);
 			if (player != null && player.isOnline()) {
-				player.sendMessage(message);
+				message.send(player);
 			}
 		}
 		for (String memberName : BattleSideMembers.collectEligibleMemberNames(war.getDefenders())) {
 			Player player = Members.player(memberName);
 			if (player != null && player.isOnline()) {
-				player.sendMessage(message);
+				message.send(player);
 			}
 		}
 	}

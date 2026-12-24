@@ -12,6 +12,10 @@ import net.tfminecraft.simplefactions.war.battle.enums.BattleType;
 import net.tfminecraft.simplefactions.war.battle.template.BattleTemplate;
 import net.tfminecraft.simplefactions.war.battle.template.ContestArea;
 import net.tfminecraft.vehicleframework.VehicleFramework;
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.messages.Texts;
+import net.tfminecraft.simplefactions.messages.LiveText;
+import net.kyori.adventure.text.Component;
 
 public final class SiegeContestService {
 	static final int PRESENCE_THRESHOLD = 3;
@@ -24,12 +28,14 @@ public final class SiegeContestService {
 	}
 
 	private static final Map<String, Integer> secondTickCounters = new HashMap<>();
+	private static final Map<String, LiveText> feedback = new HashMap<>();
 
 	private SiegeContestService() {
 	}
 
 	public static void resetForTests() {
 		secondTickCounters.clear();
+		feedback.clear();
 	}
 
 	public static void tick(Battle battle) {
@@ -95,21 +101,25 @@ public final class SiegeContestService {
 		battle.setContestHoldRemainingSeconds(remaining);
 	}
 
-	// Keep the existing legacy text representation, formatting, and exact-string comparisons.
-	@SuppressWarnings("deprecation")
 	private static void updateFeedback(Battle battle, ControlState state) {
-		int remaining = battle.getContestHoldRemainingSeconds();
-		String stateLabel = switch (state) {
-			case ATTACKER -> "§aATTACKERS HOLDING";
-			case DEFENDER -> "§cDEFENDERS HOLDING";
-			case CONTESTED -> "§eCONTESTED";
-		};
-		String actionBar = "§6Siege: §f" + remaining + "s §7- " + stateLabel;
+		Component text = null;
 		for (Player player : battle.getAllParticipants()) {
-			if (isInContestArea(battle, player)) {
-				player.sendTitle(" ", actionBar, 0, 10, 0);
+			if (!isInContestArea(battle, player)) continue;
+			if (text == null) {
+				text = feedback.computeIfAbsent(battle.getId(), id -> new LiveText())
+						.component(Reply.of("battle.live.siege", "seconds", battle.getContestHoldRemainingSeconds(),
+								"state", label(state)));
 			}
+			Texts.subtitle(player, text, 10);
 		}
+	}
+
+	private static Reply label(ControlState state) {
+		return switch (state) {
+			case ATTACKER -> Reply.of("battle.live.siege-attackers");
+			case DEFENDER -> Reply.of("battle.live.siege-defenders");
+			case CONTESTED -> Reply.of("battle.live.siege-contested");
+		};
 	}
 
 	private static boolean isInContestArea(Battle battle, Player player) {
@@ -120,6 +130,7 @@ public final class SiegeContestService {
 	public static void clearBattleState(Battle battle) {
 		if (battle != null) {
 			secondTickCounters.remove(battle.getId());
+			feedback.remove(battle.getId());
 		}
 	}
 }

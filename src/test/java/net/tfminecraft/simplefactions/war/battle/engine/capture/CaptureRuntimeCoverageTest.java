@@ -7,7 +7,9 @@ import static org.mockito.Mockito.*;
 import java.util.*;
 import net.kyori.adventure.text.Component;
 import net.tfminecraft.simplefactions.Cache;
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.testsupport.GuiTestFixture;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.war.battle.engine.core.*;
 import net.tfminecraft.simplefactions.war.battle.enums.BattleType;
 import net.tfminecraft.simplefactions.war.battle.warband.Warband;
@@ -167,20 +169,30 @@ class CaptureRuntimeCoverageTest {
     assertEquals(2, boards.size());
     assertEquals(
         Map.of(
-            "§aWest - Friendly §f: 100%",
+            Reply.of("battle.sidebar.point-friendly", "point", "West", "progress", 100).legacy(),
             0,
-            "§cEast - Enemy §f: 100%",
+            Reply.of("battle.sidebar.point-enemy", "point", "East", "progress", 100).legacy(),
             1,
-            "§c=-=-=-=-=-=-=-=-=-=-=",
+            Reply.of("battle.sidebar.divider").legacy(),
             2,
-            "§cEnemy control§f: 0/1000",
+            Reply.of("battle.sidebar.control-enemy", "control", 0, "target", 1000, "gaining", "").legacy(),
             3,
-            "§aFriendly control§f: 0/1000",
+            Reply.of("battle.sidebar.control-friendly", "control", 0, "target", 1000, "gaining", "").legacy(),
             4),
         boards.getFirst().scores());
+    assertEquals(
+        java.util.Set.of(
+            "West - Friendly: 100%",
+            "East - Enemy: 100%",
+            "=-=-=-=-=-=-=-=-=-=-=",
+            "Enemy control: 0/1000",
+            "Friendly control: 0/1000"),
+        boards.getFirst().scores().keySet().stream()
+            .map(Said::plain)
+            .collect(java.util.stream.Collectors.toSet()));
     verify(boards.getFirst().objective()).setDisplaySlot(DisplaySlot.SIDEBAR);
-    verify(alice).sendTitle(eq(" "), contains("West - FRIENDLY"), eq(0), eq(20), eq(0));
-    verify(bob).sendTitle(eq(" "), contains("West - ENEMY"), eq(0), eq(20), eq(0));
+    Said.title(alice, " ", "West - Friendly: 100%", 0, 20, 0);
+    Said.title(bob, " ", "West - Enemy: 100%", 0, 20, 0);
     Board previous = boards.getFirst();
     when(vehicles.get(alice)).thenReturn(mock(ActiveVehicle.class));
     points.tick();

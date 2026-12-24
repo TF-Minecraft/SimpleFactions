@@ -36,6 +36,7 @@ import org.bukkit.Particle;
 import org.bukkit.Color;
 import org.junit.jupiter.params.provider.CsvSource;
 import net.tfminecraft.simplefactions.loaders.BattleTemplateLoader;
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.war.battle.template.BattleTemplate;
 import net.tfminecraft.simplefactions.war.battle.template.BattleLocation;
 import net.tfminecraft.simplefactions.war.battle.template.ContestArea;
@@ -45,6 +46,7 @@ import org.bukkit.event.inventory.ClickType;
 import org.bukkit.event.inventory.InventoryAction;
 import org.bukkit.event.inventory.InventoryType;
 import net.tfminecraft.simplefactions.testsupport.GuiTestFixture;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.war.battle.engine.capture.CapturePoint;
 import net.tfminecraft.simplefactions.war.battle.engine.capture.BattleCapturePoints;
 import net.tfminecraft.simplefactions.war.battle.enums.BattleType;
@@ -600,7 +602,7 @@ class BattleEngineListenersCoverageTest {
     timer.run();
     verify(alice).teleport(point.getLoc());
     verify(ui.scheduler).cancelTask(1);
-    verify(alice).sendTitle(" ", "§eTeleporting... §a15s", 0, 30, 0);
+    Said.title(alice, " ", "Teleporting... 15s", 0, 30, 0);
   }
 
   @ParameterizedTest
@@ -623,7 +625,7 @@ class BattleEngineListenersCoverageTest {
       assertSame(battle, BattleManager.getBattleByPlayer(alice));
       timer.run();
       verify(alice, never()).teleport(any(Location.class));
-      verify(alice, never()).sendTitle(anyString(), anyString(), anyInt(), anyInt(), anyInt());
+      verify(alice, never()).showTitle(any(net.kyori.adventure.title.Title.class));
       verify(ui.scheduler).cancelTask(1);
     }
   }
@@ -639,14 +641,14 @@ class BattleEngineListenersCoverageTest {
     warbandListener.invenClick(ui.click(alice, 0));
     assertFalse(band.hasMember(alice));
     if (invited) assertTrue(band.isInvited(alice));
-    verify(alice).sendMessage("§c" + WarbandVehicleRules.JOIN_BLOCKED_MOUNTED);
+    Said.refused(alice, "You cannot join a warband while mounted on a vehicle.");
     persistence.verifyNoInteractions();
     when(alice.isInsideVehicle()).thenReturn(false);
     warbandListener.invenClick(ui.click(alice, 0));
     assertTrue(band.hasMember(alice));
     assertFalse(band.isInvited(alice));
     persistence.verify(() -> BattlePersistenceService.persistWarband(band));
-    verify(alice).sendMessage("§aJoined §e" + band.getId());
+    Said.told(alice, "Joined " + band.getId());
   }
 
   @Test
@@ -654,11 +656,11 @@ class BattleEngineListenersCoverageTest {
     Warband target = band(null, null, player("Bob"));
     menus.warbandList(alice);
     warbandListener.invenClick(ui.click(alice, 0));
-    verify(alice).sendMessage("§cWarband is invite only");
+    Said.refused(alice, "Warband is invite only");
     assertFalse(target.hasMember(alice));
     band(null, null, alice);
     warbandListener.invenClick(ui.click(alice, 0));
-    verify(alice).sendMessage("§cAlready in a warband, leave your current warband first!");
+    Said.refused(alice, "Already in a warband, leave your current warband first!");
     top().setItem(0, new ItemStack(Material.STONE));
     warbandListener.invenClick(ui.click(alice, 0));
     top().setItem(0, null);
@@ -679,12 +681,12 @@ class BattleEngineListenersCoverageTest {
          MockedStatic<CampaignWarbandSignupService> signup = mockStatic(CampaignWarbandSignupService.class)) {
       menus.warbandList(alice);
       warbandListener.invenClick(ui.click(alice, 0));
-      verify(alice).sendMessage("§cThis is a faction warband, you need a faction to join");
+      Said.refused(alice, "This is a faction warband, you need a faction to join");
       assertFalse(band.hasMember(alice));
       factions.when(() -> FactionManager.getByMember("Alice")).thenReturn(home);
-      signup.when(() -> CampaignWarbandSignupService.signup(alice, band, home)).thenReturn("Roster full");
+      signup.when(() -> CampaignWarbandSignupService.signup(alice, band, home)).thenReturn(Reply.of("warband.join.roster-full", "max", 3));
       warbandListener.invenClick(ui.click(alice, 0));
-      verify(alice).sendMessage("§cRoster full");
+      Said.refused(alice, "Cannot join: side roster is full (max 3 players for this battle)");
       assertFalse(band.hasMember(alice));
       signup.when(() -> CampaignWarbandSignupService.signup(alice, band, home))
           .thenAnswer(call -> { band.addPlayer(alice); return null; });
@@ -787,7 +789,7 @@ class BattleEngineListenersCoverageTest {
     battle.setStarted(true);
     click(1);
     assertFalse(battle.isLocked());
-    verify(alice).sendMessage("§cCannot edit a battle while it has started");
+    Said.refused(alice, "Cannot edit a battle while it has started");
   }
 
   @Test
@@ -847,7 +849,7 @@ class BattleEngineListenersCoverageTest {
     edit(battle);
     click(18);
     assertFalse(battle.hasStarted());
-    verify(alice).sendMessage(contains("Siege contest area is not configured"));
+    Said.part(alice, "Siege contest area is not configured");
     battle.setBattleType(BattleType.FIELD);
     band(battle, "attacker", alice);
     band(battle, "defender", player("Bob"));
@@ -858,7 +860,7 @@ class BattleEngineListenersCoverageTest {
     edit(battle);
     click(18);
     assertTrue(battle.hasStarted());
-    verify(alice).sendMessage("§eRight-click the button to confirm. §7Hover it to see what it does.");
+    Said.told(alice, "Right-click the button to confirm. Hover it to see what it does.");
     rightClick(18);
     assertFalse(battle.hasStarted());
     assertEquals("§7Battle View", alice.getOpenInventory().getTitle());
@@ -891,7 +893,7 @@ class BattleEngineListenersCoverageTest {
       assertFalse(battle.hasStarted());
       assertFalse(BattleManager.currentBattle.containsKey(alice));
       assertEquals("Crafting", alice.getOpenInventory().getTitle());
-      verify(alice).sendMessage("§aBattle ended.");
+      Said.told(alice, "Battle ended.");
     }
   }
 
@@ -901,16 +903,16 @@ class BattleEngineListenersCoverageTest {
     battle.setStarted(true);
     try (MockedStatic<BattleStaffService> staff = mockStatic(BattleStaffService.class)) {
       staff.when(() -> BattleStaffService.restart(battle, "Alice"))
-          .thenReturn(new BattleStaffService.Result(true, "§aRestarted"));
+          .thenReturn(new BattleStaffService.Result(true, Reply.finished("Restarted")));
       staff.when(() -> BattleStaffService.abort(battle, "Alice"))
-          .thenReturn(new BattleStaffService.Result(false, "Not now"));
+          .thenReturn(new BattleStaffService.Result(false, Reply.of("battle.admin.failed", "reason", "Not now")));
       edit(battle);
       click(19);
       staff.verifyNoInteractions();
       rightClick(19);
-      verify(alice).sendMessage("§aRestarted");
+      Said.told(alice, "Restarted");
       rightClick(20);
-      verify(alice).sendMessage("§cNot now");
+      Said.refused(alice, "Not now");
       battle.setStarted(false);
       rightClick(19);
       staff.verify(() -> BattleStaffService.restart(battle, "Alice"));
@@ -943,12 +945,11 @@ class BattleEngineListenersCoverageTest {
         itemLore(BattleInventoryManager.ALL_VEHICLES_SLOT));
     click(BattleInventoryManager.ALL_VEHICLES_SLOT);
     assertFalse(battle.isAllVehiclesUsable());
-    verify(alice).sendMessage("§eRight-click the button to confirm. §7Hover it to see what it does.");
+    Said.told(alice, "Right-click the button to confirm. Hover it to see what it does.");
     battle.setStarted(true);
     rightClick(BattleInventoryManager.ALL_VEHICLES_SLOT);
     assertTrue(battle.isAllVehiclesUsable());
-    verify(alice).sendMessage(
-        "§aLet either side use every vehicle in " + battle.getDisplayName() + ", ignoring installation commitments.");
+    Said.told(alice, "You let either side use every vehicle in " + battle.getDisplayName() + ", ignoring installation commitments.");
     assertEquals("§fAll vehicles usable: §bTRUE", itemName(BattleInventoryManager.ALL_VEHICLES_SLOT));
     assertEquals("§7Right-click to switch off", itemLore(BattleInventoryManager.ALL_VEHICLES_SLOT).getLast());
     rightClick(BattleInventoryManager.ALL_VEHICLES_SLOT);
@@ -1001,8 +1002,8 @@ class BattleEngineListenersCoverageTest {
     // Deaths during the edit still count: 19 lives now plus the staged +10.
     assertEquals(29, attacker.getLives());
     assertEquals(0, defender.getLives());
-    verify(alice).sendMessage(contains("Changed attacker lives in"));
-    verify(alice).sendMessage(contains("Changed defender lives in"));
+    Said.part(alice, "You changed attacker lives in");
+    Said.part(alice, "You changed defender lives in");
     assertEquals("§7Battle View", alice.getOpenInventory().getTitle());
   }
 
@@ -1021,14 +1022,14 @@ class BattleEngineListenersCoverageTest {
     click(BattleInventoryManager.RUNNING_LIVES_ALT_SLOT);
     click(BattleLivesEditor.CONFIRM_SLOT);
     click(BattleLivesEditor.CONFIRM_SLOT);
-    verify(alice).sendMessage("§7No lives changed.");
+    Said.told(alice, "No lives changed.");
 
     click(BattleInventoryManager.RUNNING_LIVES_ALT_SLOT);
     click(BattleLivesEditor.FIRST_SIDE_SLOT);
     click(BattleLivesEditor.CONFIRM_SLOT);
     siege.setStarted(false);
     click(BattleLivesEditor.CONFIRM_SLOT);
-    verify(alice).sendMessage("§cThe battle is not running, so nothing was changed.");
+    Said.refused(alice, "The battle is not running, so nothing was changed.");
 
     // A staff restart after staging starts a new fight: the staged change is dropped, not applied to it.
     siege.setStarted(true);
@@ -1040,7 +1041,7 @@ class BattleEngineListenersCoverageTest {
     assertEquals("§cClick again to apply", itemLore(BattleLivesEditor.CONFIRM_SLOT).getLast());
     siege.setStartedAt(java.time.Instant.EPOCH.plusSeconds(60));
     click(BattleLivesEditor.CONFIRM_SLOT);
-    verify(alice).sendMessage("§cThe battle was restarted, so nothing was changed. Stage the lives again.");
+    Said.refused(alice, "The battle was restarted, so nothing was changed. Stage the lives again.");
     assertEquals(before, siege.getSides().get(0).getLives());
     assertEquals("§7Battle View", alice.getOpenInventory().getTitle());
     siege.setStarted(false);
@@ -1091,13 +1092,13 @@ class BattleEngineListenersCoverageTest {
     edit(battle);
     click(22);
     assertTrue(BattleManager.get().contains(battle));
-    verify(alice).sendMessage(contains("Campaign battles cannot be deleted"));
+    Said.part(alice, "Campaign battles cannot be deleted");
     persistence.verifyNoInteractions();
     battle.setWarId(null);
     battle.setStarted(true);
     click(22);
     assertTrue(BattleManager.get().contains(battle));
-    verify(alice).sendMessage("§cCannot edit a battle while it has started");
+    Said.refused(alice, "Cannot edit a battle while it has started");
     persistence.verifyNoInteractions();
     battle.setStarted(false);
     Player bob = player("Bob");
@@ -1157,10 +1158,10 @@ class BattleEngineListenersCoverageTest {
     battle.setWarId(12);
     click(16);
     assertEquals(50, side.getLives());
-    verify(alice).sendMessage("§cCampaign battle lives come from the forces of each side");
+    Said.refused(alice, "Campaign battle lives come from the forces of each side");
     battle.setStarted(true);
     click(10);
-    verify(alice).sendMessage("§cCannot edit a battle while it has started");
+    Said.refused(alice, "Cannot edit a battle while it has started");
     battle.removeSide("attacker");
     click(10);
     assertFalse(BattleManager.currentSideEdit.containsKey(alice));
@@ -1194,7 +1195,7 @@ class BattleEngineListenersCoverageTest {
     battle.setStarted(true);
     click(0);
     assertEquals(1, battle.getPoints().size());
-    verify(alice).sendMessage("§cCannot edit capture points while the battle has started");
+    Said.refused(alice, "Cannot edit capture points while the battle has started");
     battle.setStarted(false);
     click(0);
     assertTrue(battle.getPoints().isEmpty());
@@ -1228,7 +1229,7 @@ class BattleEngineListenersCoverageTest {
       menus.templateView(alice, battle);
       BattleTemplateLoader.resetForTests();
       click(1);
-      verify(alice).sendMessage("§cUnknown battle template: plain");
+      Said.refused(alice, "Unknown battle template: plain");
       assertNull(battle.getTemplateName());
       top().setItem(1, new ItemStack(Material.STONE));
       click(1);
@@ -1236,7 +1237,7 @@ class BattleEngineListenersCoverageTest {
       click(1);
       battle.setStarted(true);
       click(0);
-      verify(alice).sendMessage("§cCannot edit a battle while it has started");
+      Said.refused(alice, "Cannot edit a battle while it has started");
       persistence.verify(() -> BattlePersistenceService.persistBattle(battle), times(2));
     } finally {
       BattleTemplateLoader.resetForTests();
@@ -1270,13 +1271,13 @@ class BattleEngineListenersCoverageTest {
     menus.sideSelection(alice, battle);
     battle.setStarted(true);
     click(0);
-    verify(alice).sendMessage("§cBattle has started");
+    Said.refused(alice, "Battle has started");
     battle.setStarted(false);
     click(0);
-    verify(alice).sendMessage("§cBattle is locked");
+    Said.refused(alice, "Battle is locked");
     battle.setLocked(false);
     click(0);
-    verify(alice).sendMessage(contains("warband"));
+    Said.part(alice, "warband");
     Warband band = band(null, null, alice);
     click(0);
     assertTrue(battle.getSideById("attacker").getBands().contains(band));
@@ -1284,7 +1285,7 @@ class BattleEngineListenersCoverageTest {
     menus.sideSelection(alice, battle);
     click(0);
     assertFalse(battle.getSideById("attacker").getBands().contains(band));
-    verify(alice).sendMessage("§cLeft attacker in the battle " + battle.getId());
+    Said.told(alice, "Left attacker in the battle " + battle.getId());
     menus.sideSelection(alice, battle);
     top().setItem(0, labelled(Material.EMERALD, "unknown"));
     click(0);
@@ -1301,7 +1302,7 @@ class BattleEngineListenersCoverageTest {
     point.setCaptureProgress(49);
     menus.spawnList(alice, battle);
     click(0);
-    verify(alice).sendMessage("§cPoint not controlled");
+    Said.refused(alice, "Point not controlled");
     assertTrue(ui.repeatingTasks.isEmpty());
     point.setCaptureProgress(100);
     menus.spawnList(alice, battle);

@@ -1,6 +1,7 @@
 package net.tfminecraft.simplefactions.war.campaign.raid;
 
 import net.kyori.adventure.text.Component;
+import net.tfminecraft.simplefactions.Cache;
 import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.objects.Faction;
@@ -8,11 +9,10 @@ import net.tfminecraft.simplefactions.war.campaign.raid.CampaignRaidResults.Join
 import net.tfminecraft.simplefactions.war.campaign.raid.CampaignRaidResults.LaunchResult;
 import net.tfminecraft.simplefactions.war.campaign.raid.CampaignRaidResults.ValidateLaunchResult;
 import net.tfminecraft.simplefactions.installation.Installation;
+import java.util.Locale;
 
 public final class CampaignRaidMessages {
 	public static final Reply NOT_LEADER = Reply.of("raid.not-leader");
-	public static final Reply OUTSIDE_WINDOW =
-			Reply.of("raid.outside-window");
 	public static final Reply SIDE_QUOTA_SPENT =
 			Reply.of("raid.side-quota");
 	public static final Reply RAID_IN_PROGRESS = Reply.of("raid.in-progress");
@@ -35,6 +35,16 @@ public final class CampaignRaidMessages {
 
 	private CampaignRaidMessages() {}
 
+	/** Raids can still be called during the whole last hour of the window. */
+	private static Reply outsideWindow() {
+		return Reply.of("raid.outside-window", "from", hour(Cache.warRaidWindowStartHour),
+				"to", hour(Cache.warRaidWindowEndHour + 1));
+	}
+
+	private static String hour(int hour) {
+		return String.format(Locale.ROOT, "%02d:00", hour);
+	}
+
 	public static Reply messageForLaunchResult(LaunchResult result) {
 		if (result == null) {
 			return null;
@@ -42,7 +52,7 @@ public final class CampaignRaidMessages {
 		return switch (result) {
 			case REJECTED_WAR_INACTIVE -> WAR_INACTIVE;
 			case REJECTED_NOT_PARTICIPANT -> NOT_PARTICIPANT;
-			case REJECTED_OUTSIDE_WINDOW -> OUTSIDE_WINDOW;
+			case REJECTED_OUTSIDE_WINDOW -> outsideWindow();
 			case REJECTED_QUOTA_SPENT -> SIDE_QUOTA_SPENT;
 			case REJECTED_RAID_IN_PROGRESS -> RAID_IN_PROGRESS;
 			case REJECTED_INVALID_INPUT -> INVALID_INPUT;
@@ -57,7 +67,7 @@ public final class CampaignRaidMessages {
 		return switch (result) {
 			case REJECTED_WAR_INACTIVE -> WAR_INACTIVE;
 			case REJECTED_NOT_PARTICIPANT -> NOT_PARTICIPANT;
-			case REJECTED_OUTSIDE_WINDOW -> OUTSIDE_WINDOW;
+			case REJECTED_OUTSIDE_WINDOW -> outsideWindow();
 			case REJECTED_QUOTA_SPENT -> SIDE_QUOTA_SPENT;
 			case REJECTED_RAID_IN_PROGRESS -> RAID_IN_PROGRESS;
 			case REJECTED_INVALID_SOURCE -> INVALID_SOURCE;

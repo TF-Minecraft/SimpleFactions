@@ -19,6 +19,7 @@ import org.bukkit.inventory.meta.ItemMeta;
 
 import net.tfminecraft.simplefactions.Cache;
 import net.tfminecraft.simplefactions.SimpleFactions;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.war.battle.enums.BattleLootMode;
 import net.tfminecraft.simplefactions.war.battle.events.BattleEndedEvent;
 import net.tfminecraft.simplefactions.war.battle.events.BattleStartedEvent;
@@ -111,7 +112,7 @@ public class BattleLootService implements Listener {
 				continue;
 			}
 			giveStacks(player, base, drop.getValue());
-			parts.add(drop.getValue() + " " + itemName(base));
+			parts.add(Texts.word("battle.spoils.item", "count", drop.getValue(), "item", itemName(base)));
 		}
 		long denarsPaid = 0;
 		for (BattleLootTable.Coin coin : table.getCoins()) {
@@ -126,10 +127,10 @@ public class BattleLootService implements Listener {
 			}
 		}
 		if (denarsPaid > 0) {
-			parts.add(denarsPaid + " denars");
+			parts.add(Texts.word("battle.spoils.denars", "count", denarsPaid));
 		}
 		if (!parts.isEmpty()) {
-			player.sendMessage("§6Battle spoils: §f" + String.join("§7, §f", parts));
+			Texts.send(player, "battle.spoils.received", "spoils", String.join(", ", parts));
 		}
 	}
 

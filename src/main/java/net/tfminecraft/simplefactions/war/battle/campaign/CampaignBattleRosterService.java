@@ -23,6 +23,9 @@ import net.tfminecraft.simplefactions.war.campaign.runtime.BattleSideMembers;
 import net.tfminecraft.simplefactions.war.campaign.runtime.CampaignClock;
 import net.tfminecraft.simplefactions.war.campaign.raid.fight.CampaignRaidBattleService;
 import net.tfminecraft.simplefactions.SimpleFactions;
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.messages.Texts;
+import net.tfminecraft.tlibs.feedback.Message;
 
 public final class CampaignBattleRosterService {
 	private CampaignBattleRosterService() {
@@ -128,14 +131,14 @@ public final class CampaignBattleRosterService {
 		}
 		Warband warband = Warband.createCampaignSideShell(warbandId, war, side, battleSideId);
 		WarbandManager.addWarband(warband);
-		String joinError = BattleJoinService.join(warband, battle, battleSideId);
+		Reply joinError = BattleJoinService.join(warband, battle, battleSideId);
 		if (joinError != null) {
 			if (SimpleFactions.plugin != null) {
 				SimpleFactions.plugin.getLogger().warning(
 						"[SimpleFactions] Campaign warband join failed for "
 								+ warbandId
 								+ ": "
-								+ joinError
+								+ joinError.shipped()
 								+ "; attaching directly.");
 			}
 			BattleSide battleSide = battle.getSideById(battleSideId);
@@ -146,17 +149,16 @@ public final class CampaignBattleRosterService {
 	}
 
 	private static void broadcastJoinReady(War war, Battle battle) {
-		String message = "§a" + battle.getDisplayName()
-				+ " ready. Sign up with §e/warband list §7and join your faction warband.";
+		Message message = Texts.get("battle.campaign.signup-open", "battle", Texts.name(battle.getDisplayName()));
 		notifySide(CampaignBattleSides.warSideFor(war, battle, BattleTemplate.ATTACKER_SIDE), message);
 		notifySide(CampaignBattleSides.warSideFor(war, battle, BattleTemplate.DEFENDER_SIDE), message);
 	}
 
-	private static void notifySide(Side side, String message) {
+	private static void notifySide(Side side, Message message) {
 		for (String memberName : BattleSideMembers.collectEligibleMemberNames(side)) {
 			Player player = Members.player(memberName);
 			if (player != null && player.isOnline()) {
-				player.sendMessage(message);
+				message.send(player);
 			}
 		}
 	}

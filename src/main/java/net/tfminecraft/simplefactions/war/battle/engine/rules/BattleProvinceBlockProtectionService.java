@@ -18,11 +18,9 @@ import net.tfminecraft.simplefactions.war.battle.ui.BattlePermissions;
 import net.tfminecraft.simplefactions.Cache;
 import net.tfminecraft.simplefactions.map.ProvinceGrid;
 import net.tfminecraft.simplefactions.SimpleFactions;
+import net.tfminecraft.simplefactions.messages.Texts;
 
 public final class BattleProvinceBlockProtectionService {
-	public static final String BLOCKED =
-			"§cYou cannot build or dig in this province while the battle is under way.";
-
 	private BattleProvinceBlockProtectionService() {}
 
 	public static boolean isPlayerBlockChangeBlocked(Location location) {
@@ -83,7 +81,7 @@ public final class BattleProvinceBlockProtectionService {
 			if (BattleProvinceBlockProtectionService.isPlayerBlockChangeBlocked(location)) {
 				event.setCancelled(true);
 				if (player != null) {
-					player.sendMessage(BattleProvinceBlockProtectionService.BLOCKED);
+					Texts.send(player, "battle.province-protected");
 				}
 			}
 		}

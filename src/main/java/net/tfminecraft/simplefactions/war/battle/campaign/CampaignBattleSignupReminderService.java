@@ -9,12 +9,14 @@ import org.bukkit.entity.Player;
 
 import net.tfminecraft.simplefactions.Cache;
 import net.tfminecraft.simplefactions.managers.WarManager;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.war.battle.engine.core.Battle;
 import net.tfminecraft.simplefactions.war.battle.engine.core.BattleManager;
 import net.tfminecraft.simplefactions.war.battle.warband.WarbandManager;
 import net.tfminecraft.simplefactions.war.campaign.runtime.BattleSideMembers;
 import net.tfminecraft.simplefactions.war.core.War;
 import net.tfminecraft.simplefactions.war.enums.BattleSchedulePhase;
+import net.tfminecraft.tlibs.feedback.Message;
 import net.tfminecraft.tlibs.utils.TimeFormatter;
 
 public final class CampaignBattleSignupReminderService {
@@ -71,21 +73,19 @@ public final class CampaignBattleSignupReminderService {
 	}
 
 	private static void broadcastReminder(War war, Battle battle, int offsetSeconds) {
-		String timeLabel = TimeFormatter.formatTime(offsetSeconds);
-		String message = "§e" + battle.getDisplayName()
-				+ " starts in " + timeLabel
-				+ ". Join your faction warband: §a/warband list";
+		Message message = Texts.get("battle.campaign.starting", "battle", Texts.name(battle.getDisplayName()),
+				"time", TimeFormatter.formatTime(offsetSeconds));
 		broadcastToUnassignedBelligerents(war, message);
 	}
 
-	private static void broadcastToUnassignedBelligerents(War war, String message) {
+	private static void broadcastToUnassignedBelligerents(War war, Message message) {
 		broadcastToUnassignedSide(war.getAttackers(), message);
 		broadcastToUnassignedSide(war.getDefenders(), message);
 	}
 
 	private static void broadcastToUnassignedSide(
 			net.tfminecraft.simplefactions.war.core.Side side,
-			String message) {
+			Message message) {
 		for (String memberName : BattleSideMembers.collectEligibleMemberNames(side)) {
 			Player player = Members.player(memberName);
 			if (player == null || !player.isOnline()) {
@@ -94,7 +94,7 @@ public final class CampaignBattleSignupReminderService {
 			if (WarbandManager.getByMemberId(player.getUniqueId()) != null) {
 				continue;
 			}
-			player.sendMessage(message);
+			message.send(player);
 		}
 	}
 }

@@ -34,7 +34,9 @@ import org.junit.jupiter.api.Test;
 import org.mockito.MockedStatic;
 
 import net.tfminecraft.simplefactions.Cache;
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.testsupport.GuiTestFixture;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.war.battle.engine.capture.CapturePoint;
 import net.tfminecraft.simplefactions.war.battle.engine.core.Battle;
 import net.tfminecraft.simplefactions.war.battle.engine.core.BattleEndSupport;
@@ -177,10 +179,10 @@ class FieldControlServiceTest {
 		FieldControlService.tick(battle);
 		FieldControlService.tick(battle);
 
-		verify(alice, times(1)).sendMessage(contains("§aYour side has §e50%"));
-		verify(bob, times(1)).sendMessage(contains("§cThe enemy has §e50%"));
+		Said.part(alice, "Your side has 50%");
+		Said.part(bob, "The enemy has 50%");
 		verify(alice).playSound(any(Location.class), eq(Sound.BLOCK_NOTE_BLOCK_BELL), eq(1f), eq(1f));
-		verify(bob, never()).sendMessage(contains("75%"));
+		Said.parts(0, bob, "75%");
 	}
 
 	@Test
@@ -214,29 +216,33 @@ class FieldControlServiceTest {
 		battle.setControl("attacker", 340.7);
 		battle.setControl("defender", 12);
 
-		assertEquals(List.of("§aFriendly control§f: 340/1000 §e▲", "§cEnemy control§f: 12/1000"),
-				FieldControlService.scoreboardLines(battle, attacker));
-		assertEquals(List.of("§cEnemy control§f: 340/1000 §e▲", "§aFriendly control§f: 12/1000"),
-				FieldControlService.scoreboardLines(battle, defender));
-		assertEquals(List.of("§eattacker control§f: 340/1000 §e▲", "§edefender control§f: 12/1000"),
-				FieldControlService.scoreboardLines(battle, null));
+		assertEquals(List.of("Friendly control: 340/1000 ▲", "Enemy control: 12/1000"),
+				Said.texts(FieldControlService.scoreboardLines(battle, attacker)));
+		assertEquals(List.of("Enemy control: 340/1000 ▲", "Friendly control: 12/1000"),
+				Said.texts(FieldControlService.scoreboardLines(battle, defender)));
+		assertEquals(List.of("attacker control: 340/1000 ▲", "defender control: 12/1000"),
+				Said.texts(FieldControlService.scoreboardLines(battle, null)));
+
+		assertEquals(List.of("battle.sidebar.control-friendly", "battle.sidebar.control-enemy"),
+				FieldControlService.scoreboardLines(battle, attacker).stream().map(Reply::key).toList());
 
 		BattleSide third = new BattleSide("rebels", net.tfminecraft.simplefactions.war.battle.enums.LifeType.COLLECTIVE, 5);
 		battle.addSide(third);
 		battle.addSide(null);
 		points(attacker, 100, defender, 100);
 		assertEquals(List.of(
-				"§aFriendly control§f: 340/1000",
-				"§cEnemy control (defender)§f: 12/1000",
-				"§cEnemy control (rebels)§f: 0/1000"),
-				FieldControlService.scoreboardLines(battle, attacker));
+				"Friendly control: 340/1000",
+				"Enemy control (defender): 12/1000",
+				"Enemy control (rebels): 0/1000"),
+				Said.texts(FieldControlService.scoreboardLines(battle, attacker)));
 	}
 
 	@Test
 	void milestoneMessagesNameTheShare() {
-		assertEquals("§aYour side has §e75%§a of the control needed to win the battle.",
-				FieldControlService.milestoneMessage(true, 0.75));
-		assertTrue(FieldControlService.milestoneMessage(false, 0.9).contains("§e90%"));
+		assertEquals("Your side has 75% of the control needed to win the battle.",
+				Said.text(FieldControlService.milestoneMessage(true, 0.75)));
+		assertEquals("The enemy has 90% of the control needed to win the battle. Retake the points!",
+				Said.text(FieldControlService.milestoneMessage(false, 0.9)));
 	}
 
 	@Test

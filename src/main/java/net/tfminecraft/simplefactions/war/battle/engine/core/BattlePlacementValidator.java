@@ -9,6 +9,7 @@ import org.bukkit.Location;
 
 import net.tfminecraft.simplefactions.map.ProvinceGrid;
 import net.tfminecraft.simplefactions.SimpleFactions;
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.war.battle.enums.BattleType;
 import net.tfminecraft.simplefactions.war.battle.template.ContestArea;
 
@@ -60,44 +61,45 @@ public final class BattlePlacementValidator {
 		// Province bounds removed in step 64.08; staff may place anywhere.
 	}
 
-	public static List<String> validate(Battle battle) {
+	/** What is missing before the battle can start. */
+	public static List<Reply> validate(Battle battle) {
 		if (!applies(battle)) {
 			return Collections.emptyList();
 		}
-		List<String> errors = new ArrayList<>();
+		List<Reply> errors = new ArrayList<>();
 		if (battle.getWarId() != null) {
 			for (BattleSide side : battle.getSides()) {
 				if (side == null) {
 					continue;
 				}
-				String label = sideLabel(side);
+				Object label = sideLabel(side);
 				if (side.getSpawn() == null) {
-					errors.add(label + " spawn is not set.");
+					errors.add(Reply.of("battle.start.no-spawn", "side", label));
 				}
 				if (side.getJail() == null) {
-					errors.add(label + " jail is not set.");
+					errors.add(Reply.of("battle.start.no-jail", "side", label));
 				}
 			}
 		}
 		if (battle.getBattleType() == BattleType.SIEGE) {
 			ContestArea area = battle.getContestArea();
 			if (area == null || !area.isConfigured()) {
-				errors.add("Siege contest area is not configured (setcontestmin / setcontestmax).");
+				errors.add(Reply.of("battle.start.no-contest-area"));
 			}
 		}
 		return errors;
 	}
 
-	private static String sideLabel(BattleSide side) {
+	private static Object sideLabel(BattleSide side) {
 		String id = side.getId();
 		if (id == null || id.isBlank()) {
-			return "Side";
+			return Reply.of("battle.start.side");
 		}
 		return id.substring(0, 1).toUpperCase() + id.substring(1);
 	}
 
-	public static String validateForStart(Battle battle) {
-		List<String> errors = validate(battle);
+	public static Reply validateForStart(Battle battle) {
+		List<Reply> errors = validate(battle);
 		if (errors.isEmpty()) {
 			return null;
 		}

@@ -9,6 +9,7 @@ import java.util.UUID;
 import org.bukkit.entity.Player;
 
 import net.tfminecraft.simplefactions.Cache;
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.war.battle.campaign.CampaignBattleJoinService.CampaignBattleContext;
 import net.tfminecraft.simplefactions.war.core.WarDevMode;
@@ -41,47 +42,51 @@ public final class CampaignWarbandSignupService {
 	}
 
 	/** Why campaign signup is closed right now: no battle day, a past one, a later one, or the raid window. */
-	public static String signupClosedReason(War war, Instant now) {
-		return closedText(war, now, false);
+	public static Reply signupClosedReason(War war, Instant now) {
+		java.time.LocalDate day = war.getBattleDay();
+		if (day == null) {
+			return Reply.of("warband.join.signup-no-day");
+		}
+		if (day.isBefore(BattleScheduleService.battleDayDate(now))) {
+			return Reply.of("warband.join.signup-day-passed", "day", day);
+		}
+		if (!BattleScheduleService.isOnBattleDay(war, now)) {
+			return Reply.of("warband.join.signup-on-day", "day", day, "time", signupOpens());
+		}
+		return Reply.of("warband.join.signup-after-raids", "time", signupOpens());
 	}
 
 	/** The same reason, short enough for item lore. */
 	public static String signupClosedLore(War war, Instant now) {
-		return closedText(war, now, true);
-	}
-
-	private static String closedText(War war, Instant now, boolean lore) {
-		String opens = String.format(java.util.Locale.ROOT, "%02d:00", Cache.warRaidWindowEndHour);
 		java.time.LocalDate day = war.getBattleDay();
 		if (day == null) {
-			return lore ? "§cSignup closed: no battle day yet"
-					: "§cCampaign warband signup is closed: the battle day is not set yet (the battle vote is still open).";
+			return "§cSignup closed: no battle day yet";
 		}
 		if (day.isBefore(BattleScheduleService.battleDayDate(now))) {
-			return lore ? "§cSignup closed: the battle day has passed"
-					: "§cCampaign warband signup is closed: the battle day (" + day
-							+ ") has passed. It opens again once a new battle day is set.";
+			return "§cSignup closed: the battle day has passed";
 		}
 		if (!BattleScheduleService.isOnBattleDay(war, now)) {
-			return lore ? "§cSignup opens " + day + " at " + opens
-					: "§cCampaign warband signup opens on the battle day, " + day + ", at " + opens + ".";
+			return "§cSignup opens " + day + " at " + signupOpens();
 		}
-		return lore ? "§cSignup opens at " + opens
-				: "§cCampaign warband signup opens after the raid window, at " + opens + ".";
+		return "§cSignup opens at " + signupOpens();
 	}
 
-	public static String signup(Player player, Warband warband, Faction playerFaction) {
+	private static String signupOpens() {
+		return String.format(java.util.Locale.ROOT, "%02d:00", Cache.warRaidWindowEndHour);
+	}
+
+	public static Reply signup(Player player, Warband warband, Faction playerFaction) {
 		if (player == null || warband == null) {
-			return "Invalid warband signup";
+			return Reply.of("warband.join.invalid");
 		}
 		return signupMember(player.getUniqueId(), Members.key(player), warband, playerFaction, player);
 	}
 
-	public static String signupMember(UUID playerId, String memberKey, Warband warband, Faction playerFaction) {
+	public static Reply signupMember(UUID playerId, String memberKey, Warband warband, Faction playerFaction) {
 		return signupMember(playerId, memberKey, warband, playerFaction, null);
 	}
 
-	public static String signupMember(
+	public static Reply signupMember(
 			UUID playerId,
 			String memberKey,
 			Warband warband,
@@ -90,7 +95,7 @@ public final class CampaignWarbandSignupService {
 		return signupMember(playerId, memberKey, warband, playerFaction, onlinePlayer, CampaignClock.now());
 	}
 
-	public static String signupMember(
+	public static Reply signupMember(
 			UUID playerId,
 			String memberKey,
 			Warband warband,
@@ -104,12 +109,12 @@ public final class CampaignWarbandSignupService {
 	 * Staff forcejoin: the same as a signup, but past the signup hours, the roster cap and the
 	 * block on rejoining a battle. Side, faction, identity and vehicle checks still apply.
 	 */
-	public static String staffSignupMember(
+	public static Reply staffSignupMember(
 			UUID playerId, String memberKey, Warband warband, Faction playerFaction, Player onlinePlayer) {
 		return signupMember(playerId, memberKey, warband, playerFaction, onlinePlayer, CampaignClock.now(), true);
 	}
 
-	private static String signupMember(
+	private static Reply signupMember(
 			UUID playerId,
 			String memberKey,
 			Warband warband,
@@ -117,7 +122,7 @@ public final class CampaignWarbandSignupService {
 			Player onlinePlayer,
 			Instant now,
 			boolean staff) {
-		String failure = signupFailure(playerId, memberKey, warband, playerFaction, onlinePlayer, now, staff);
+		Reply failure = signupFailure(playerId, memberKey, warband, playerFaction, onlinePlayer, now, staff);
 		if(failure != null) return failure;
 		if(warband.hasMember(playerId)) return null;
 		var character = Warband.participant(playerId, memberKey, onlinePlayer).orElseThrow();
@@ -142,22 +147,22 @@ public final class CampaignWarbandSignupService {
 	}
 
 	/** The same eligibility checks as signup, without changing the roster or binding a side. */
-	public static String signupFailure(UUID playerId, String memberKey, Warband warband,
+	public static Reply signupFailure(UUID playerId, String memberKey, Warband warband,
 			Faction playerFaction, Player onlinePlayer, Instant now) {
 		return signupFailure(playerId, memberKey, warband, playerFaction, onlinePlayer, now, false);
 	}
 
-	private static String signupFailure(UUID playerId, String memberKey, Warband warband,
+	private static Reply signupFailure(UUID playerId, String memberKey, Warband warband,
 			Faction playerFaction, Player onlinePlayer, Instant now, boolean staff) {
 		if (playerId == null || memberKey == null || warband == null) {
-			return "Invalid warband signup";
+			return Reply.of("warband.join.invalid");
 		}
 		Warband current = WarbandManager.getByMemberId(playerId);
 		if (current != null && current != warband) {
-			return "Already in another warband, leave your current warband first";
+			return Reply.of("warband.join.already-in-another");
 		}
 		if (onlinePlayer != null) {
-			String vehicleError = WarbandVehicleRules.joinBlockedReason(onlinePlayer);
+			Reply vehicleError = WarbandVehicleRules.joinBlockedReason(onlinePlayer);
 			if (vehicleError != null) {
 				return vehicleError;
 			}
@@ -165,9 +170,9 @@ public final class CampaignWarbandSignupService {
 		if (warband.hasMember(playerId)) {
 			return Warband.participant(playerId, memberKey, onlinePlayer)
 					.filter(character -> warband.getMemberCharacter(playerId).filter(character::equals).isPresent())
-					.isPresent() && !warband.isIdentityHeld() ? null : "Another character holds this warband slot";
+					.isPresent() && !warband.isIdentityHeld() ? null : Reply.of("warband.join.slot-held");
 		}
-		if (warband.isIdentityHeld()) return "Warband identity is held for staff review";
+		if (warband.isIdentityHeld()) return Reply.of("warband.join.held-for-review");
 
 		CampaignBattleContext ctx = CampaignBattleJoinService.findCampaignBattleForWarband(warband);
 		if (!staff
@@ -178,20 +183,20 @@ public final class CampaignWarbandSignupService {
 			return signupClosedReason(ctx.war(), now);
 		}
 		if (ctx != null) {
-			String joinError = CampaignBattleJoinService.validateWarbandMemberJoin(
+			Reply joinError = CampaignBattleJoinService.validateWarbandMemberJoin(
 					ctx.war(), ctx.battle(), ctx.sideId(), warband, memberKey, playerId, staff);
 			if (joinError != null) {
 				return joinError;
 			}
 		}
 		CampaignWarbandSideLock.Tie tie = CampaignWarbandSideLock.tieOf(warband);
-		String sideError = tie == null ? null : CampaignWarbandSideLock.refusal(tie.war(), tie.coalition(), playerId);
+		Reply sideError = tie == null ? null : CampaignWarbandSideLock.refusal(tie.war(), tie.coalition(), playerId);
 		if (sideError != null) {
 			return sideError;
 		}
 
         return Warband.participant(playerId, memberKey, onlinePlayer).isPresent()
-                ? null : "Character identity is not ready for warband signup";
+                ? null : Reply.of("warband.join.character-not-ready");
 	}
 
 	private static void applyLeaderRules(

@@ -21,6 +21,7 @@ import org.mockito.MockedStatic;
 
 import net.tfminecraft.simplefactions.Cache;
 import net.tfminecraft.simplefactions.objects.Faction;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.war.battle.engine.core.BattleManager;
 import net.tfminecraft.simplefactions.war.campaign.progression.AttackerNavalContestService;
 import net.tfminecraft.simplefactions.war.campaign.runtime.BattleWindowService;
@@ -76,7 +77,7 @@ class CampaignNavalAutoLossReminderServiceTest {
 
 			CampaignNavalAutoLossReminderService.processReminders(war, now);
 
-			verify(alice).sendMessage(CampaignUiCopy.navalAutoLossLeaderPing());
+			Said.told(alice, "Berth a naval vehicle at a committed port before the naval battle or you will auto-lose.");
 		}
 	}
 
@@ -99,8 +100,8 @@ class CampaignNavalAutoLossReminderServiceTest {
 
 			CampaignNavalAutoLossReminderService.processReminders(war, now);
 
-			verify(bob).sendMessage(CampaignUiCopy.navalAutoLossLeaderPing());
-			verify(alice, never()).sendMessage(anyString());
+			Said.told(bob, "Berth a naval vehicle at a committed port before the naval battle or you will auto-lose.");
+			Said.nothing(alice);
 		}
 	}
 
@@ -119,7 +120,7 @@ class CampaignNavalAutoLossReminderServiceTest {
 
 			CampaignNavalAutoLossReminderService.processReminders(war, now);
 
-			verify(alice, never()).sendMessage(anyString());
+			Said.nothing(alice);
 		}
 	}
 

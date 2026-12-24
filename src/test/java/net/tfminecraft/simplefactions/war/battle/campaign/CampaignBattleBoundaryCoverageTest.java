@@ -445,9 +445,7 @@ class CampaignBattleBoundaryCoverageTest {
             "attacker",
             CampaignBattleRosterService.getCampaignWarband(battle, "attacker"),
             1));
-    assertEquals(
-        "Battle already started.",
-        CampaignBattleLaunchService.startPreparedBattle(rig.war, battle));
+    assertEquals("Battle already started.", Said.text(CampaignBattleLaunchService.startPreparedBattle(rig.war, battle)));
     assertNotNull(BattleJoinService.join(rig.alice, battle, "attacker"));
     assertEquals(2, battle.getAllParticipants().size());
     rig.remember(Cache.class, "battleTimeCapEnabled");
@@ -537,13 +535,14 @@ class CampaignBattleBoundaryCoverageTest {
     if (reason.equals("empty_offsets")) Cache.battleSignupReminderSecondsBefore = List.of();
     long writes = rig.warWrites();
     clearInvocations(rig.alice, rig.bob);
+    Said.clear();
     CampaignBattleSignupReminderService.processReminders(
         reason.equals("missing_war") ? null : rig.war,
         reason.equals("null_time") ? null : due.minusSeconds(60));
     assertTrue(rig.war.getSignupRemindersSent().isEmpty());
     assertEquals(writes, rig.warWrites());
-    verify(rig.alice, never()).sendMessage(anyString());
-    verify(rig.bob, never()).sendMessage(anyString());
+    Said.nothing(rig.alice);
+    Said.nothing(rig.bob);
   }
 
   @ParameterizedTest
@@ -559,13 +558,14 @@ class CampaignBattleBoundaryCoverageTest {
     WarbandManager.addWarband(new Warband("alice_already_assigned", rig.alice));
     when(rig.bob.isOnline()).thenReturn(bobOnline);
     clearInvocations(rig.alice, rig.bob);
+    Said.clear();
     long writes = rig.warWrites();
     CampaignBattleSignupReminderService.processReminders(rig.war, due.minusSeconds(60));
     CampaignBattleSignupReminderService.processReminders(rig.war, due.minusSeconds(59));
     assertEquals(java.util.Set.of(60), rig.war.getSignupRemindersSent());
     assertEquals(writes + 1, rig.warWrites());
-    verify(rig.alice, never()).sendMessage(anyString());
-    verify(rig.bob, times(bobOnline ? 1 : 0)).sendMessage(contains("/warband list"));
+    Said.nothing(rig.alice);
+    Said.parts(bobOnline ? 1 : 0, rig.bob, "/warband list");
   }
 
   @Test
@@ -579,14 +579,15 @@ class CampaignBattleBoundaryCoverageTest {
     CampaignBattleRosterService.ensureEnrolled(rig.war, battle);
     assertTrue(WarbandManager.get().isEmpty());
     clearInvocations(rig.alice, rig.bob);
+    Said.clear();
     Instant signup = BattleWindowService.atScheduleHour(Fixture.DAY, 20);
     CampaignBattleRosterService.tryEnrollWhenSignupOpens(rig.war, signup);
     CampaignBattleRosterService.tryEnrollWhenSignupOpens(rig.war, signup.plusSeconds(1));
     assertEquals(2, WarbandManager.get().size());
     assertEquals(
         0, CampaignBattleRosterService.getCampaignWarband(battle, "attacker").getMemberCount());
-    verify(rig.alice).sendMessage(contains("ready. Sign up"));
-    verify(rig.bob).sendMessage(contains("ready. Sign up"));
+    Said.part(rig.alice, "ready. Sign up");
+    Said.part(rig.bob, "ready. Sign up");
   }
 
   @Test
@@ -632,36 +633,20 @@ class CampaignBattleBoundaryCoverageTest {
     long writes = rig.warWrites();
     assertSame(battle, CampaignBattleJoinService.findCampaignBattleForWarband(attackers).battle());
     assertNull(CampaignBattleJoinService.findCampaignBattleForWarband(null));
-    assertEquals(
-        "Invalid campaign battle join",
-        CampaignBattleJoinService.validateJoin(null, battle, attackers, "attacker"));
-    assertEquals(
-        "Invalid campaign warband join",
-        CampaignBattleJoinService.validateWarbandMemberJoin(
+    Said.refusal("Invalid campaign battle join", CampaignBattleJoinService.validateJoin(null, battle, attackers, "attacker"));
+    Said.refusal("Invalid campaign warband join", CampaignBattleJoinService.validateWarbandMemberJoin(
             rig.war, battle, "attacker", attackers, (org.bukkit.entity.Player) null));
-    assertEquals(
-        "Invalid campaign warband join",
-        CampaignBattleJoinService.validateWarbandMemberJoin(
+    Said.refusal("Invalid campaign warband join", CampaignBattleJoinService.validateWarbandMemberJoin(
             null, battle, "attacker", attackers, "Alice"));
-    assertEquals(
-        "You must be in a faction to join this campaign battle",
-        CampaignBattleJoinService.validateWarbandMemberJoin(
+    Said.refusal("You must be in a faction to join this campaign battle", CampaignBattleJoinService.validateWarbandMemberJoin(
             rig.war, battle, "attacker", attackers, "Outsider"));
-    assertEquals(
-        "Your faction is not on this battle side",
-        CampaignBattleJoinService.validateWarbandMemberJoin(
+    Said.refusal("Your faction is not on this battle side", CampaignBattleJoinService.validateWarbandMemberJoin(
             rig.war, battle, "unknown", attackers, rig.alice));
-    assertEquals(
-        "Your faction is not on this battle side",
-        CampaignBattleJoinService.validateWarbandMemberJoin(
+    Said.refusal("Your faction is not on this battle side", CampaignBattleJoinService.validateWarbandMemberJoin(
             rig.war, battle, "attacker", attackers, rig.bob));
-    assertEquals(
-        "Warband is not on this battle side",
-        CampaignBattleJoinService.validateWarbandMemberJoin(
+    Said.refusal("Warband is not on this battle side", CampaignBattleJoinService.validateWarbandMemberJoin(
             rig.war, battle, "attacker", defenders, rig.alice));
-    assertEquals(
-        "Warband is not on this battle side",
-        BattleJoinService.join(defenders, battle, "attacker"));
+    Said.refusal("Warband is not on this battle side", BattleJoinService.join(defenders, battle, "attacker"));
     assertNull(
         CampaignBattleJoinService.validateWarbandMemberJoin(
             rig.war, battle, "attacker", attackers, "Alice"));
@@ -690,6 +675,7 @@ class CampaignBattleBoundaryCoverageTest {
     int battles = rig.war.getCampaignBattlesFought();
     var occupied = new java.util.ArrayList<>(rig.war.getOccupiedByAttacker());
     clearInvocations(rig.alice, rig.bob);
+    Said.clear();
     CampaignBattleOutcomeService listener = new CampaignBattleOutcomeService();
     listener.onBattleEnded(
         new BattleEndedEvent(
@@ -707,8 +693,8 @@ class CampaignBattleBoundaryCoverageTest {
     assertTrue(rig.war.isActive());
     String reopened =
         "§7Campaign battle ended with no winner. Mark when you can fight next: §a/war vote " + rig.war.getId();
-    verify(rig.alice).sendMessage(reopened);
-    verify(rig.bob).sendMessage(reopened);
+    Said.told(rig.alice, reopened);
+    Said.told(rig.bob, reopened);
   }
 
   @Test
@@ -749,6 +735,7 @@ class CampaignBattleBoundaryCoverageTest {
     rig.time(rig.war.getScheduledBattleAt());
     rig.war.setScheduledBattleProvinceId(null);
     clearInvocations(rig.alice, rig.bob);
+    Said.clear();
     assertFalse(CampaignBattleLaunchService.tryStartScheduledBattle(rig.war, rig.now()));
     Battle battle = BattleManager.getByWarId(rig.war.getId());
     assertNotNull(battle);
@@ -758,8 +745,8 @@ class CampaignBattleBoundaryCoverageTest {
     assertEquals(5, rig.war.getInitiativeAttacker());
     assertFalse(CampaignBattleLaunchService.tryStartScheduledBattle(rig.war, rig.now()));
     assertSame(battle, BattleManager.getByWarId(rig.war.getId()));
-    verify(rig.alice).sendMessage(contains("could not start:"));
-    verify(rig.bob).sendMessage(contains("could not start:"));
+    Said.part(rig.alice, "could not start:");
+    Said.part(rig.bob, "could not start:");
   }
 
   @Test
@@ -785,9 +772,10 @@ class CampaignBattleBoundaryCoverageTest {
     rig.war.setPostBattleChoiceResolved(false);
     rig.war.setPostBattleWinnerCoalition(null);
     clearInvocations(rig.alice, rig.bob);
+    Said.clear();
     CampaignBattleOutcomeService.notifyPostBattleChoicePending(rig.war);
-    verify(rig.alice, never()).sendMessage(anyString());
-    verify(rig.bob, never()).sendMessage(anyString());
+    Said.nothing(rig.alice);
+    Said.nothing(rig.bob);
     assertNull(rig.war.getPostBattleWinnerCoalition());
     assertFalse(rig.war.isPostBattleChoiceResolved());
   }
@@ -803,11 +791,12 @@ class CampaignBattleBoundaryCoverageTest {
             .CampaignSideRole.AGGRESSOR);
     org.bukkit.Server before = Bukkit.getServer();
     clearInvocations(rig.alice, rig.bob);
+    Said.clear();
     try {
       when(Bukkit.getServer()).thenReturn(null);
       CampaignBattleOutcomeService.notifyPostBattleChoicePending(rig.war);
-      verify(rig.alice, never()).sendMessage(anyString());
-      verify(rig.bob, never()).sendMessage(anyString());
+      Said.nothing(rig.alice);
+      Said.nothing(rig.bob);
       assertFalse(rig.war.isPostBattleChoiceResolved());
     } finally {
       when(Bukkit.getServer()).thenReturn(before);
@@ -882,13 +871,9 @@ class CampaignBattleBoundaryCoverageTest {
       assertNull(
           CampaignBattleJoinService.validateWarbandMemberJoin(
               rig.war, battle, "attacker", attackers, hireling));
-      assertEquals(
-          "Every hired slot is already covered",
-          CampaignBattleJoinService.validateWarbandMemberJoin(
+      Said.refusal("Every hired slot is already covered", CampaignBattleJoinService.validateWarbandMemberJoin(
               rig.war, battle, "attacker", attackers, extra));
-      assertEquals(
-          "You are under contract to the other host",
-          CampaignBattleJoinService.validateWarbandMemberJoin(
+      Said.refusal("You are under contract to the other host", CampaignBattleJoinService.validateWarbandMemberJoin(
               rig.war, battle, "defender", attackers, hireling));
       assertEquals(
           java.util.Set.of(hireling.getUniqueId()), java.util.Set.copyOf(attackers.getMemberIds()));
@@ -908,9 +893,7 @@ class CampaignBattleBoundaryCoverageTest {
     Battle battle = campaignBattle("hired_loyalty", rig.war);
     CampaignBattleRosterService.ensureEnrolledForced(rig.war, battle);
     Warband attackers = CampaignBattleRosterService.getCampaignWarband(battle, "attacker");
-    assertEquals(
-        "You cannot march on your own realm",
-        CampaignBattleJoinService.validateWarbandMemberJoin(
+    Said.refusal("You cannot march on your own realm", CampaignBattleJoinService.validateWarbandMemberJoin(
             rig.war, battle, "attacker", attackers, rig.bob));
     assertTrue(attackers.getMemberIds().isEmpty());
     assertEquals(1, company.getContractHandler().getActive().size());
@@ -983,6 +966,7 @@ class CampaignBattleBoundaryCoverageTest {
     WarbandManager.addWarband(manualBand);
     manual.getSideById("attacker").addBand(manualBand);
     clearInvocations(rig.alice, rig.bob);
+    Said.clear();
 
     var result =
         CampaignBattleOutcomeService.applyCampaignBattleOutcome(
@@ -1002,18 +986,19 @@ class CampaignBattleBoundaryCoverageTest {
     assertEquals(1, manualBand.getRealMemberCount());
     Said.told(rig.alice, "The war has ended. The attacking side wins.");
     Said.told(rig.bob, "The war has ended. The attacking side wins.");
-    verify(rig.alice, never()).sendMessage(contains("Choose"));
-    verify(rig.bob, never()).sendMessage(contains("Choose"));
+    Said.parts(0, rig.alice, "Choose");
+    Said.parts(0, rig.bob, "Choose");
   }
 
   @Test
   void noPendingChoiceDoesNotNotifyPlayersOrWriteTheWar() {
     long writes = rig.warWrites();
     clearInvocations(rig.alice, rig.bob);
+    Said.clear();
     CampaignBattleOutcomeService.notifyPostBattleChoicePending(null);
     CampaignBattleOutcomeService.notifyPostBattleChoicePending(rig.war);
-    verify(rig.alice, never()).sendMessage(anyString());
-    verify(rig.bob, never()).sendMessage(anyString());
+    Said.nothing(rig.alice);
+    Said.nothing(rig.bob);
     assertEquals(writes, rig.warWrites());
     assertTrue(rig.war.isActive());
   }
