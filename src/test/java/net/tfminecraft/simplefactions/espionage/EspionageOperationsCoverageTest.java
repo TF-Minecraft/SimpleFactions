@@ -413,6 +413,20 @@ class EspionageOperationsCoverageTest {
   }
 
   @Test
+  void aHolderOfSeveralOfficesIsToldWhatIsLeftOfTheirAptitude() throws Exception {
+    offices();
+    try (var service =
+        mockStatic(
+            EspionageService.class, CALLS_REAL_METHODS)) {
+      service.when(() -> EspionageService.positionsHeld(any(), any())).thenReturn(2);
+      assertTrue(EspionageService.appoint(leader, home, candidate));
+    }
+    int percent = (int) Math.round(EspionageService.positionMultiplier(2) * 100);
+    Said.part(candidate, "Holding 2 offices leaves you " + percent + "% of your aptitude in each");
+    Said.parts(0, leader, "offices leaves you");
+  }
+
+  @Test
   void aDeadActiveCharacterCannotDisplaceTheCurrentSpymaster() throws Exception {
     offices();
     SpecialPositionAssignment before = home.getEspionage().getSpymaster();
