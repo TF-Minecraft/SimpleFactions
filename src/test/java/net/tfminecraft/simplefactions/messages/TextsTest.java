@@ -155,6 +155,13 @@ class TextsTest {
 	}
 
 	@Test
+	void aMissingValueIsShownAsNothing() {
+		Reply reply = Reply.of("war.none-with-id", "id", null);
+		assertEquals("No active war with id ", reply.message().plain());
+		assertEquals(Reply.of("war.none-with-id", "id", null), reply);
+	}
+
+	@Test
 	void aPlaceholderWithoutAValueIsAMistakeInTheCode() {
 		assertThrows(IllegalArgumentException.class, () -> Texts.word("raid.usage", "raid"));
 	}

@@ -1,5 +1,7 @@
 package net.tfminecraft.simplefactions.messages;
 
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 
 import org.bukkit.command.CommandSender;
@@ -12,8 +14,9 @@ import net.tfminecraft.tlibs.feedback.Message;
  * shown. Compare replies, never the text.
  */
 public record Reply(String key, List<Object> values) {
+	/** A value may be null, such as one missing from a save: it is shown as nothing. */
 	public static Reply of(String key, Object... values) {
-		return new Reply(key, List.of(values));
+		return new Reply(key, Collections.unmodifiableList(Arrays.asList(values.clone())));
 	}
 
 	/** A text with section codes from code that does not use {@code messages.yml} yet, shown as it is. */
