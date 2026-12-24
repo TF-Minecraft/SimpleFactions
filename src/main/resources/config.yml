@@ -173,7 +173,8 @@ battle:
     siege: siege_default
     raid: campaign_raid_template
   # A side with nobody online is eliminated only after this many seconds
-  # empty, from the battle start or from when its last player left.
+  # empty, from the battle start or from when its last player left. After a server
+  # restart, raiders have as long to come back before they are out of their raid.
   empty_side_grace_seconds: 300
   # Ends campaign field and siege battles after this long. In a field battle scored by
   # control the side with more control wins; otherwise, or on equal control, the side with

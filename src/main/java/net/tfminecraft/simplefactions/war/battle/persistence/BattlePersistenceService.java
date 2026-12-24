@@ -248,11 +248,16 @@ public final class BattlePersistenceService {
 		DATABASE.deleteWarbandFile(warbandId);
 	}
 
+	/**
+	 * Removes hand-made warbands that are left over: in no battle, and with no member online. Members
+	 * who log out leave the band, so there are never more of these than players online.
+	 */
 	public static void purgeOrphanManualWarbands() {
 		Set<String> referenced = collectReferencedWarbandIds();
 		List<Warband> toRemove = new ArrayList<>();
 		for (Warband warband : WarbandManager.get()) {
-			if (!warband.isFaction() && !referenced.contains(warband.getId())) {
+			if (!warband.isFaction() && !referenced.contains(warband.getId())
+					&& warband.getOnlineMembers().isEmpty()) {
 				toRemove.add(warband);
 			}
 		}

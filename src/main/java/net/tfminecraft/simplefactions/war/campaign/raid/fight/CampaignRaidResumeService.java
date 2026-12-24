@@ -11,6 +11,7 @@ import net.tfminecraft.simplefactions.Cache;
 import net.tfminecraft.simplefactions.managers.WarManager;
 import net.tfminecraft.simplefactions.war.battle.engine.core.Battle;
 import net.tfminecraft.simplefactions.war.battle.engine.core.BattleManager;
+import net.tfminecraft.simplefactions.war.battle.engine.raid.RaidAttackerEliminationService;
 import net.tfminecraft.simplefactions.war.battle.warband.Warband;
 import net.tfminecraft.simplefactions.war.campaign.runtime.CampaignClock;
 import net.tfminecraft.simplefactions.war.core.War;
@@ -96,6 +97,7 @@ public final class CampaignRaidResumeService {
 			Warband attacker = CampaignRaidWarbandService.getAttackerWarband(raid);
 			Warband defender = CampaignRaidWarbandService.getDefenderWarband(raid);
 			CampaignRaidBattleService.enrollRaidWarbands(raid, battle, attacker, defender);
+			RaidAttackerEliminationService.resume(battle, Instant.now());
 			CampaignRaidBossBarService.onFightStarted(battle, raid);
 		}
 		if (now.isBefore(raid.getFightEndsAt())) {
