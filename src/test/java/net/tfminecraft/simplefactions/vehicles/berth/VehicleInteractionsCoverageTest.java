@@ -2390,6 +2390,10 @@ class VehicleInteractionsCoverageTest {
     var permitted = handoverService.evaluate(ref(owner), leader.getUniqueId(), "vehicle-1");
     assertEquals(VehicleHandoverService.Status.OK, permitted.status());
     assertNull(VehicleHandoverMessages.forOutcome(permitted, "Leader"));
+    Said.refusal(
+        "§cLeader has reached their personal vehicle limit for that vehicle.",
+        VehicleHandoverMessages.forOutcome(
+            new VehicleHandoverService.Outcome(VehicleHandoverService.Status.NO_ROOM, null, "ironclad"), "Leader"));
     var unknown =
         new InstallationVehicleUnberthService.UnberthOutcome(
             InstallationVehicleUnberthService.UnberthResult.UNKNOWN_TYPE, null, "missing");
