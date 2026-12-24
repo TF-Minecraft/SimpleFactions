@@ -21,6 +21,7 @@ import org.junit.jupiter.api.extension.BeforeEachCallback;
 import org.junit.jupiter.api.extension.ExtensionContext;
 
 import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.event.ClickEvent;
 import net.kyori.adventure.text.format.TextColor;
 import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import net.kyori.adventure.title.Title;
@@ -158,9 +159,11 @@ public final class Said implements BeforeEachCallback, AfterEachCallback {
 		assertEquals(MessageType.SUCCESS, reply.message().type(), text);
 	}
 
-	/** What the clickable parts of a text run, in order. */
+	/** The commands the clickable parts of a text run, in order. Fails for a click that does something else. */
 	public static List<String> commands(Component text) {
-		Stream<String> own = text.clickEvent() == null ? Stream.empty() : Stream.of(text.clickEvent().value());
+		ClickEvent click = text.clickEvent();
+		if (click != null) assertEquals(ClickEvent.Action.RUN_COMMAND, click.action(), click.value());
+		Stream<String> own = click == null ? Stream.empty() : Stream.of(click.value());
 		return Stream.concat(own, text.children().stream().flatMap(child -> commands(child).stream())).toList();
 	}
 
