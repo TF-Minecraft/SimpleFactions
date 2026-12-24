@@ -5,7 +5,7 @@
 # type: denied is shown above the hotbar. A menu covers that, so refusals given while one is open are type: error.
 # sound: none means there is no sound, or the plugin plays its own.
 #
-# Sections: common (any part), war, raid, battle, warband.
+# Sections: common (any part), war, raid, battle, warband, vehicle.
 
 common:
   no-permission: { type: error, sound: none, text: "You do not have access to this command" }
@@ -861,3 +861,12 @@ warband:
     forcevehicle-off: { type: staff, text: "Force-vehicle mode off." }
     forcevehicle-not-on: { type: staff, text: "Force-vehicle mode was not on." }
     forcevehicle-no-battle: { type: staff, text: "<error>Warband {warband} is not on a side of a campaign battle, so there is no battle to assign vehicles to." }
+
+vehicle:
+  upkeep:
+    # Every five minutes while the bank cannot pay for the next day: the sum, the dearest vehicles, the rest, the tip.
+    short: { type: warning, text: "Your vehicles cost <val>{total}</val> denars a day and your bank holds <val>{bank}</val>. Put <val>{shortfall}</val> more in it within <val>{time}</val>. <text>They are paid from the bank, not your pouch: <accent>/deco deposit" }
+    short-vehicle: { type: list, text: "<bullet><accent>{vehicle}</accent>: <val>{cost}</val> denars a day" }
+    short-taxed: { type: list, text: "<bullet><accent>{vehicle}</accent>: <val>{cost}</val> denars a day, <val>{tax}</val> of it tax" }
+    short-more: { type: list, text: "<bullet>and <val>{count}</val> more: <val>{cost}</val> denars a day" }
+    short-find: { type: tip, text: "<accent>/vf findvehicles</accent> shows where they are and lets you give them up." }

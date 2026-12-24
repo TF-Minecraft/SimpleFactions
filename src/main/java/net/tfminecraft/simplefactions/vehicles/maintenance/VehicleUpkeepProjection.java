@@ -4,6 +4,7 @@ package net.tfminecraft.simplefactions.vehicles.maintenance;
 import net.tfminecraft.simplefactions.vehicles.registry.PlayerVehicleRegistry;
 import net.tfminecraft.simplefactions.identity.Members;
 import net.tfminecraft.simplefactions.vehicles.registry.VehicleOwnershipQueries;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -18,6 +19,13 @@ import net.tfminecraft.simplefactions.vehicles.fees.VehicleFeeService;
 
 public final class VehicleUpkeepProjection {
     private VehicleUpkeepProjection() {}
+
+    /** What one vehicle costs its payer a day: its upkeep and the realm's tax on it. */
+    public record VehicleCost(String vehicle, String typeId, double upkeep, double tax) {
+        public double total() {
+            return upkeep + tax;
+        }
+    }
 
     public static double projectedDailyUpkeep(UUID playerUuid) {
         if (playerUuid == null) {
@@ -61,6 +69,18 @@ public final class VehicleUpkeepProjection {
             return projected(character(playerName), registry, true, this::vehicles);
         }
 
+        /** The vehicles behind {@link #dailyUpkeep} and {@link #dailyTax}, without those that cost nothing. */
+        public List<VehicleCost> costs(String playerName) {
+            UUID character = character(playerName);
+            List<VehicleCost> costs = new ArrayList<>();
+            for (var vehicle : paidBy(character, registry, this::vehicles)) {
+                var cost = new VehicleCost(vehicle.vehicle(), vehicle.typeId(),
+                        VehiclesConfigLoader.getUpkeep(vehicle.typeId()), tax(character, vehicle.typeId()));
+                if (cost.total() > 0.0) costs.add(cost);
+            }
+            return costs;
+        }
+
         private List<VehicleOwnershipQueries.PersonalVehicle> vehicles() {
             if (vehicles == null) vehicles = VehicleOwnershipQueries.allPersonalVehicles(registry);
             return vehicles;
@@ -73,17 +93,26 @@ public final class VehicleUpkeepProjection {
 
     private static double projected(UUID character, PlayerVehicleRegistry registry, boolean tax,
             Supplier<List<VehicleOwnershipQueries.PersonalVehicle>> vehicles) {
-        if (character == null || registry == null) return 0;
         double total = 0;
-        for (var vehicle : vehicles.get()) {
-            var row = registry.getByVehicleUuid(vehicle.vehicle()).orElse(null);
-            if (row == null || !character.equals(row.getPlayerUuid())) continue;
-            if (tax) {
-                var quote = VehicleFeeService.quote(FeeKind.VEHICLE_TAX, Members.key(character), vehicle.typeId());
-                if (quote != null) total += quote.amount();
-            } else total += VehiclesConfigLoader.getUpkeep(vehicle.typeId());
+        for (var vehicle : paidBy(character, registry, vehicles)) {
+            total += tax ? tax(character, vehicle.typeId()) : VehiclesConfigLoader.getUpkeep(vehicle.typeId());
         }
         return Formatter.formatDouble(total);
+    }
+
+    /** The personal vehicles this character pays for; the listing is only fetched for a known character. */
+    private static List<VehicleOwnershipQueries.PersonalVehicle> paidBy(UUID character, PlayerVehicleRegistry registry,
+            Supplier<List<VehicleOwnershipQueries.PersonalVehicle>> vehicles) {
+        if (character == null || registry == null) return List.of();
+        return vehicles.get().stream()
+                .filter(vehicle -> registry.getByVehicleUuid(vehicle.vehicle())
+                        .filter(row -> character.equals(row.getPlayerUuid())).isPresent())
+                .toList();
+    }
+
+    private static double tax(UUID character, String typeId) {
+        var quote = VehicleFeeService.quote(FeeKind.VEHICLE_TAX, Members.key(character), typeId);
+        return quote == null ? 0.0 : quote.amount();
     }
 
     /** Settled tax once the day has charged it, otherwise the projected tax. */

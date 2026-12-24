@@ -61,9 +61,10 @@ public final class VehicleUpkeepService {
                 continue;
             }
             // Round to cents so a float residue never reads as "lack 0.00".
-            double shortfall = Formatter.formatDouble(upkeep - playerBank.getBankBalance(playerUuid));
-            if (shortfall > 0.0) {
-                player.sendMessage(VehicleMaintenanceMessages.bankShortfall(shortfall, secondsUntilCharge));
+            double balance = playerBank.getBankBalance(playerUuid);
+            if (Formatter.formatDouble(upkeep - balance) > 0.0) {
+                VehicleMaintenanceMessages.sendBankShortfall(player, projection.costs(playerUuid.toString()),
+                        upkeep, balance, secondsUntilCharge);
             }
         }
     }
