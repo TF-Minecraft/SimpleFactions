@@ -1827,6 +1827,8 @@ class VehicleInteractionsCoverageTest {
     when(manager.readStoredVehicle("vehicle-1")).thenReturn(Optional.empty());
     assertEquals("vehicle-1", VehicleFindMessages.resolveVehicleName("vehicle-1"));
     assertEquals("aa turret", VehicleFindMessages.vehicleName("vehicle-1", "aa_turret"));
+    when(manager.readStoredVehicle("broken")).thenThrow(new IllegalStateException("not ready"));
+    assertEquals("aa turret", VehicleFindMessages.vehicleName("broken", "aa_turret"));
     assertSame(
         port, VehicleFindMessages.resolveInstallation(faction.getInstallationHandler(), "Harbor"));
     assertNull(
