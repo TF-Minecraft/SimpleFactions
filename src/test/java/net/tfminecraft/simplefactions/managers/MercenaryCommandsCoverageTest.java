@@ -11,6 +11,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.tfminecraft.simplefactions.Cache;
 import net.tfminecraft.simplefactions.army.Regiment;
 import net.tfminecraft.simplefactions.database.MercenaryCompanyData;
@@ -473,6 +474,11 @@ class MercenaryCommandsCoverageTest {
     run(customer, "list");
     Said.part(customer, "Companies for hire");
     Said.part(customer, "Hired Blades");
+    // The rating keeps the shade of its score.
+    String rating = company.getReputationString();
+    assertTrue(Said.messages(customer).stream().anyMatch(line ->
+        LegacyComponentSerializer.legacySection().toBuilder().hexColors().useUnusualXRepeatedCharacterHexFormat()
+            .build().serialize(line.component()).contains(rating)));
     run(customer, "hire", "Hired", "Blades");
     Said.part(customer, "You may hire Hired Blades");
     run(customer, "hire", "Missing");

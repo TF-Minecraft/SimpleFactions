@@ -142,7 +142,7 @@ public final class MercenaryCommandManager implements CommandExecutor {
             Texts.send(p, "company.market.heading");
             for (MercenaryCompany company : listing) {
                 Texts.send(p, "company.market.line", "company", Texts.name(company.getName()),
-                        "reputation", company.getReputationString(),
+                        "reputation", Texts.name(company.getReputationString()),
                         "free", MercenaryMarket.availableToday(company), "slots", company.getSlots(),
                         "settlement", Texts.name(MercenaryMarket.homeSettlement(company)));
             }
