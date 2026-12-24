@@ -1,10 +1,13 @@
 package net.tfminecraft.simplefactions.war.battle.persistence;
 
 import java.io.File;
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
@@ -68,7 +71,7 @@ public final class BattlePersistenceService {
 			}
 		}
 
-		List<Battle> manualBattles = new ArrayList<>();
+		Map<Battle, File> manualBattles = new LinkedHashMap<>();
 		boolean unknownBands = false;
 		for (File file : listBattleFiles()) {
 			BattleData data = SaveFiles.read(file, () -> JsonUtil.readJson(file, BattleData.class));
@@ -95,15 +98,12 @@ public final class BattlePersistenceService {
 					CampaignRaidResumeService.applyLoadedBattle(battle);
 				}
 				if (battle.getWarId() == null) {
-					manualBattles.add(battle);
+					manualBattles.put(battle, file);
 					continue;
 				}
-				if (BattleManager.getByString(battle.getId()) != null) {
-					DATABASE.deleteBattleFile(battle.getId());
-					continue;
-				}
-				if (!battle.isCampaignRaid() && BattleManager.getByWarId(battle.getWarId()) != null) {
-					DATABASE.deleteBattleFile(battle.getId());
+				if (BattleManager.getByString(battle.getId()) != null
+						|| (!battle.isCampaignRaid() && BattleManager.getByWarId(battle.getWarId()) != null)) {
+					setAsideDuplicate(file);
 					continue;
 				}
 				BattleManager.addBattle(battle);
@@ -121,20 +121,20 @@ public final class BattlePersistenceService {
 			}
 		}
 
-		Battle keptManual = chooseManualBattle(manualBattles);
+		Battle keptManual = chooseManualBattle(new ArrayList<>(manualBattles.keySet()));
 		if (manualBattles.size() > 1 && SimpleFactions.plugin != null) {
 			SimpleFactions.plugin.getLogger().warning(
 					"Multiple manual battle files found; keeping "
 							+ (keptManual != null ? keptManual.getId() : "none")
 							+ " and removing duplicates.");
 		}
-		for (Battle battle : manualBattles) {
+		for (Battle battle : manualBattles.keySet()) {
 			if (battle == keptManual) {
 				if (BattleManager.getByString(battle.getId()) == null) {
 					BattleManager.addBattle(battle);
 				}
 			} else {
-				DATABASE.deleteBattleFile(battle.getId());
+				setAsideDuplicate(manualBattles.get(battle));
 			}
 		}
 
@@ -147,6 +147,17 @@ public final class BattlePersistenceService {
 		}
 
 		CampaignRaidResumeService.resumeAll();
+	}
+
+	/** A repaired battle can meet the one that took its place, so the one left out of play keeps its content. */
+	private static void setAsideDuplicate(File file) {
+		SaveFiles.hold(file, "another battle has its place", null);
+		try {
+			SaveFiles.moveAside(file);
+		} catch (IOException e) {
+			// Still held, so the next save leaves it alone.
+			e.printStackTrace();
+		}
 	}
 
 	private static Battle restore(BattleData data) {

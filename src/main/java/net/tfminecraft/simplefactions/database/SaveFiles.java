@@ -61,10 +61,10 @@ public final class SaveFiles {
         Path path = key(file);
         if (!HELD.contains(path)) return;
         if (!Files.notExists(path, LinkOption.NOFOLLOW_LINKS)) {
-            Path aside = path.resolveSibling(path.getFileName() + ".unreadable-" + System.currentTimeMillis());
+            Path aside = path.resolveSibling(path.getFileName() + ".set-aside-" + System.currentTimeMillis());
             Files.move(path, aside);
             Logger.getLogger(Database.class.getName()).severe(
-                    "A new save needs the name " + file + "; the file that could not be restored is now " + aside.getFileName());
+                    file + " was not restored and makes room for another save; it is now " + aside.getFileName());
         }
         HELD.remove(path);
     }

@@ -270,6 +270,17 @@ class DatabaseCoverageTest {
     for(int i=0;i<saves.size();i++) assertNotEquals(before.get(i),Files.readString(saves.get(i)));
   }
 
+  @Test void aClockThatFailsOnceIsNotSavedOverAfterALaterGoodRead() throws Exception {
+    Path clock=disk.write("Cache/data.json","{\"time\":5,\"day\":92,\"lastNewDay\":9}");
+    try(var reads=mockStatic(JsonUtil.class,CALLS_REAL_METHODS)) {
+      reads.when(() -> JsonUtil.readJson(any(File.class),any())).thenThrow(new IOException("one bad read")).thenCallRealMethod();
+      assertEquals(0,database.getDay());
+    }
+    assertEquals(0,database.getLastNewDay());
+    database.saveTimer(6,0,0L);
+    assertTrue(Files.readString(clock).contains("92"));
+  }
+
   @Test void unchangedWarsAndClocksAreNotWrittenAgain() throws Exception {
     War war=new War(7,fixture.saved("attacker","Alice"),fixture.saved("defender","Bob"));
     database.saveWar(war);database.saveTimer(5,3,9L);

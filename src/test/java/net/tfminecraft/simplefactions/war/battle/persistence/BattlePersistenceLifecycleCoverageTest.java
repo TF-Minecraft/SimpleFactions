@@ -289,7 +289,7 @@ class BattlePersistenceLifecycleCoverageTest {
   }
 
   @Test
-  void startedManualBattleWinsOverAnIdleDuplicate() {
+  void startedManualBattleWinsOverAnIdleDuplicate() throws Exception {
     when(fixture.ui.plugin.getLogger()).thenReturn(mock(java.util.logging.Logger.class));
     Battle idle = battle("idle");
     new Database().saveBattle(idle);
@@ -300,6 +300,9 @@ class BattlePersistenceLifecycleCoverageTest {
     assertEquals(1, BattleManager.get().size());
     assertEquals("started", BattleManager.get().getFirst().getId());
     assertFalse(Files.exists(files.root.resolve("Battles/battle_idle.json")));
+    try (var left = Files.list(files.root.resolve("Battles"))) {
+      assertEquals(1, left.filter(path -> path.toString().contains("battle_idle.json.set-aside-")).count());
+    }
     verify(fixture.ui.plugin.getLogger()).warning(contains("Multiple manual battle files"));
   }
 
@@ -495,7 +498,7 @@ class BattlePersistenceLifecycleCoverageTest {
     BattlePersistenceService.saveAll();
     try (var left = Files.list(files.root.resolve("Battles"))) {
       Path aside = left.toList().getFirst();
-      assertTrue(aside.getFileName().toString().startsWith("battle_arena.json.unreadable-"));
+      assertTrue(aside.getFileName().toString().startsWith("battle_arena.json.set-aside-"));
       assertEquals("{cut off", Files.readString(aside));
     }
   }
@@ -526,6 +529,48 @@ class BattlePersistenceLifecycleCoverageTest {
       net.tfminecraft.simplefactions.managers.WarManager.get().clear();
       net.tfminecraft.simplefactions.managers.WarManager.get().addAll(wars);
     }
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void aBattleThatCannotBeResumedIsHeldUnlessItIsInPlay(boolean inPlay) throws Exception {
+    net.tfminecraft.simplefactions.managers.WarManager.addWar(
+        new net.tfminecraft.simplefactions.war.core.War(
+            23, fixture.saved("attacker", "Alice"), fixture.saved("defender", "Bob")));
+    Battle campaign = BattleFactory.createBlank(BattleType.FIELD, "campaign");
+    campaign.setWarId(23);
+    new Database().saveBattle(campaign);
+    Path path = files.root.resolve("Battles/battle_campaign.json");
+    try (var raids = mockStatic(
+            net.tfminecraft.simplefactions.war.campaign.raid.fight.CampaignRaidResumeService.class);
+        var rosters = mockStatic(
+            net.tfminecraft.simplefactions.war.battle.campaign.CampaignBattleRosterService.class)) {
+      if (inPlay) rosters.when(() -> net.tfminecraft.simplefactions.war.battle.campaign
+          .CampaignBattleRosterService.ensureEnrolled(any(), any())).thenThrow(new IllegalStateException("roster"));
+      else raids.when(() -> net.tfminecraft.simplefactions.war.campaign.raid.fight
+          .CampaignRaidResumeService.applyLoadedBattle(any())).thenThrow(new IllegalStateException("raid"));
+      BattlePersistenceService.loadAll();
+    }
+    assertEquals(inPlay, BattleManager.getByString("campaign") != null);
+    assertEquals(!inPlay, SaveFiles.isHeld(path.toFile()));
+    BattlePersistenceService.saveAll();
+    assertTrue(Files.exists(path));
+  }
+
+  @Test
+  void aDuplicateThatCannotBeMovedAsideStaysWhereItIs() throws Exception {
+    when(fixture.ui.plugin.getLogger()).thenReturn(mock(java.util.logging.Logger.class));
+    Battle started = battle("started");
+    started.setStarted(true);
+    new Database().saveBattle(started);
+    new Database().saveBattle(battle("idle"));
+    try (var disk = mockStatic(Files.class, CALLS_REAL_METHODS)) {
+      disk.when(() -> Files.move(any(Path.class), any(Path.class))).thenThrow(new java.io.IOException("disk"));
+      BattlePersistenceService.loadAll();
+    }
+    BattlePersistenceService.saveAll();
+    assertEquals(1, BattleManager.get().size());
+    assertTrue(Files.exists(files.root.resolve("Battles/battle_idle.json")));
   }
 
   @Test

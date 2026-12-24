@@ -62,7 +62,8 @@ public class Database {
 
 	private TimerData readTimerData() {
 		File file = new File("plugins/SimpleFactions/Cache", "data.json");
-		if (java.nio.file.Files.notExists(file.toPath())) return null;
+		// Held stays held: the values are read one by one and must all come from the same clock.
+		if (java.nio.file.Files.notExists(file.toPath()) || SaveFiles.isHeld(file)) return null;
 		return SaveFiles.read(file, () -> JsonUtil.readJson(file, TimerData.class));
 	}
 
