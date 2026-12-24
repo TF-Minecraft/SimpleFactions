@@ -22,6 +22,7 @@ public class BattleSide {
 	private BossBar lifeBar;
 	private final LiveText lifeBarTitle = new LiveText();
 	private List<Warband> bands = new ArrayList<Warband>();
+	private final java.util.Set<String> unreadBandIds = new java.util.LinkedHashSet<>();
 	private LifeType lt;
 	private int lives;
 	private int maxLives;
@@ -164,6 +165,10 @@ public class BattleSide {
 	}
 	public void removeBand(Warband b) {
 		bands.remove(b);
+	}
+	/** Warbands of this side whose file could not be read; the battle stays linked to them. */
+	public java.util.Set<String> getUnreadBandIds() {
+		return unreadBandIds;
 	}
 	public List<Location> getRespawnPoints() {
 		return respawnPoints;

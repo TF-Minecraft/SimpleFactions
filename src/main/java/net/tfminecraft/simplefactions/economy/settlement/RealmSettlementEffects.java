@@ -9,6 +9,7 @@ import java.util.Set;
 import net.tfminecraft.simplefactions.database.Database;
 import net.tfminecraft.simplefactions.database.DurableJson;
 import net.tfminecraft.simplefactions.database.JsonUtil;
+import net.tfminecraft.simplefactions.database.SaveFiles;
 import net.tfminecraft.simplefactions.database.TimerData;
 import net.tfminecraft.simplefactions.guild.Guild;
 import net.tfminecraft.simplefactions.managers.FactionManager;
@@ -101,7 +102,9 @@ public final class RealmSettlementEffects implements SettlementJournal.Effects {
         timer.day = Math.toIntExact(plan.day() + 1);
         // The day settles for the latest noon already passed, so the next one is the coming noon.
         timer.lastNewDay = Math.max(FactionManager.lastNewDay, NewDaySchedule.latestAtOrBefore(FactionManager.now()));
-        DurableJson.write(folder.resolve("Cache/data.json"), timer);
+        Path clock = folder.resolve("Cache/data.json");
+        SaveFiles.moveAside(clock.toFile());
+        DurableJson.write(clock, timer);
         FactionManager.day = Math.max(FactionManager.day, timer.day);
         FactionManager.lastNewDay = timer.lastNewDay;
         notices.forEach(Runnable::run);
