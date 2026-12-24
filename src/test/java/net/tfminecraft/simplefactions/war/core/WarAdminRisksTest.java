@@ -18,6 +18,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.MockedStatic;
 
 import net.tfminecraft.simplefactions.managers.WarManager;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.war.campaign.runtime.CampaignClock;
 
 class WarAdminRisksTest {
@@ -38,7 +39,7 @@ class WarAdminRisksTest {
 	}
 
 	private static String risk(String... args) {
-		return WarAdminRisks.describe(args);
+		return Said.text(WarAdminRisks.describe(args));
 	}
 
 	@Test
@@ -178,7 +179,7 @@ class WarAdminRisksTest {
 		assertNotNull(risk("admin", "truce", "clear", "a", "b"));
 		assertNotNull(risk("admin", "truce", "clearcooldown", "a"));
 		assertNull(risk("admin", "truce", "list"));
-		assertEquals(net.tfminecraft.simplefactions.war.history.WarHistoryAdmin.UPLOAD_RISK,
+		assertEquals("sends every archived war battle to the website, where it shows on the public war pages.",
 				risk("admin", "history", "upload-battles"));
 		assertNull(risk("admin", "history", "status"));
 	}

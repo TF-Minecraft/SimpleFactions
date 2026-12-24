@@ -311,7 +311,7 @@ class BattleStaffUiTest {
 	void restartAbortAndEndAskFirst() {
 		battle.setStarted(true);
 		battleCommand("restart", "b1");
-		verify(admin).sendMessage("§6This cannot be undone: §e" + BattleStaffCommands.RESTART_RISK);
+		Said.told(admin, "This cannot be undone: " + BattleStaffCommands.RESTART_RISK.plain());
 		staff.verifyNoInteractions();
 	}
 
@@ -372,7 +372,7 @@ class BattleStaffUiTest {
 		battleCommand("hold", "b1", "on");
 		Said.told(admin, "H");
 		battleCommand("hold", "b1", "off");
-		verify(admin).sendMessage("§6This cannot be undone: §e" + BattleStaffCommands.RELEASE_RISK);
+		Said.told(admin, "This cannot be undone: " + BattleStaffCommands.RELEASE_RISK.plain());
 		battleCommand("hold", "b1", "off", "confirm");
 		Said.times(2, admin, "O");
 		staff.when(() -> BattleStaffService.startsOnRelease(battle)).thenReturn(false);
@@ -388,7 +388,7 @@ class BattleStaffUiTest {
 		battleCommand("end", "b1", "nobody");
 		Said.refused(admin, "No side nobody in this battle.");
 		battleCommand("end", "b1", "defender");
-		verify(admin).sendMessage("§6This cannot be undone: §e" + BattleStaffCommands.END_RISK);
+		Said.told(admin, "This cannot be undone: " + BattleStaffCommands.END_RISK.plain());
 	}
 
 	@Test
@@ -399,8 +399,8 @@ class BattleStaffUiTest {
 		assertNull(BattleStaffCommands.livesRisk(battle, new String[] {"lives", "b1", "attacker", "set", "1"}));
 		assertNull(BattleStaffCommands.livesRisk(battle, new String[] {"lives", "b1", "attacker", "remove", "9"}));
 		assertNull(BattleStaffCommands.livesRisk(battle, new String[] {"lives", "b1", "attacker", "add", "0"}));
-		assertTrue(BattleStaffCommands.livesRisk(battle, new String[] {"lives", "b1", "attacker", "set", "0"})
-				.startsWith("leaves attacker with no lives"));
+		assertEquals("leaves attacker with no lives. If nobody on that side can still fight, the side loses the battle on the next check.",
+				BattleStaffCommands.livesRisk(battle, new String[] {"lives", "b1", "attacker", "set", "0"}).plain());
 		assertTrue(BattleStaffCommands.livesRisk(battle, new String[] {"lives", "b1", "attacker", "REMOVE", "10"}) != null);
 
 		battle.setStarted(true);
@@ -432,7 +432,7 @@ class BattleStaffUiTest {
 			BattleStaffCommands.warband(lead, new String[] {"forcekick", "w1", "Ghost"});
 			Said.refused(lead, "Ghost is not in w1");
 			BattleStaffCommands.warband(lead, new String[] {"forcekick", "w1", "Bob"});
-			verify(lead).sendMessage(org.mockito.ArgumentMatchers.startsWith("§6This cannot be undone: §eremoves them"));
+			Said.told(lead, "This cannot be undone: removes them from the running battle b1. If they were their side's last soldier, that side loses at once.");
 			joins.verify(() -> StaffJoins.warbandKick(band, "Bob"), org.mockito.Mockito.never());
 			BattleStaffCommands.warband(lead, new String[] {"forcekick", "w1", "Bob", "confirm"});
 			Said.told(lead, "kicked");

@@ -15,8 +15,7 @@ import net.tfminecraft.simplefactions.war.actions.WarActions;
 /** {@code /war admin history status|upload-battles}. */
 public final class WarHistoryAdmin {
 	public static final Reply USAGE = Reply.of("war.admin.history.usage");
-	public static final String UPLOAD_RISK =
-			"sends every archived war battle to the website, where it shows on the public war pages.";
+	public static final Reply UPLOAD_RISK = Reply.of("staff.admin.risk.history-upload");
 
 	private WarHistoryAdmin() {
 	}

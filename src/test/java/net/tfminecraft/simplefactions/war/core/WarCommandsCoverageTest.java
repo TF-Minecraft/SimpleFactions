@@ -271,7 +271,7 @@ class WarCommandsCoverageTest {
   void irreversibleAdminCommandsWaitForConfirm() {
     War war = war(31);
     assertTrue(runRaw("admin", "end", "31"));
-    verify(alice).sendMessage("§6This cannot be undone: §eends the war at once, with no winner.");
+    Said.told(alice, "This cannot be undone: ends the war at once, with no winner.");
     assertTrue(war.isActive());
     assertTrue(runRaw("admin", "time", "add", "1h"));
     assertEquals(Duration.ZERO, CampaignClock.getOffset());
@@ -351,7 +351,7 @@ class WarCommandsCoverageTest {
     Said.refused(alice, attacker.getName() + " has no installation with the id nope.");
 
     assertTrue(runRaw("admin", "forceinstallation", "campaign_w41", "iron", "fort-1"));
-    verify(alice).sendMessage("§6This cannot be undone: §ecommits Iron Fort to this battle: vehicles berthed there"
+    Said.told(alice, "This cannot be undone: commits Iron Fort to this battle: vehicles berthed there"
         + " can be used, it can't berth or unberth, and it's open to attack until the battle day ends.");
     assertTrue(war.getForcedBattleInstallationPicks().isEmpty());
     assertTrue(runRaw("admin", "forceinstallation", "campaign_w41", "iron", "fort-1", "confirm"));
@@ -1393,9 +1393,9 @@ class WarCommandsCoverageTest {
   void buildupActionsThatChangeTheWarAskForConfirmFirst() {
     War war = inBuildup(53);
     assertTrue(runRaw("admin", "buildup", "53", "end"));
-    verify(alice).sendMessage(contains("lifts the war's buildup freeze now"));
+    Said.told(alice, "This cannot be undone: lifts the war's buildup freeze now; its battle days can then be from today on.");
     assertTrue(runRaw("admin", "buildup", "53", "setday", "2026-12-01"));
-    verify(alice).sendMessage(contains("makes that day a battle day now, whatever players marked"));
+    Said.told(alice, "This cannot be undone: makes that day a battle day now, whatever players marked.");
     assertTrue(war.isBuildupFrozen());
     assertEquals(BattleSchedulePhase.BUILDUP, war.getBattleSchedulePhase());
     assertNull(WarAdminRisks.describe(new String[] {"admin", "buildup", "53", "status"}));

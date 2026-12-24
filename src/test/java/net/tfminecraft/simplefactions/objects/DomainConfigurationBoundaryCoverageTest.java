@@ -292,7 +292,8 @@ class DomainConfigurationBoundaryCoverageTest {
                 ? "No province with the id 999"
                 : "Give at least one province id";
     assertFalse(result.ok());
-    assertEquals(List.of(TitleAdminService.PREFIX + reason), result.lines());
+    assertEquals(1, result.lines().size());
+    Said.refusal(reason, result.lines().getFirst());
     assertEquals(List.of(1, 2), title.getProvinces());
     assertTrue(result.changed().isEmpty());
   }

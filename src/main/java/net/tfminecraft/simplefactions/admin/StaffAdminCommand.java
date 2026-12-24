@@ -17,6 +17,8 @@ import net.tfminecraft.simplefactions.SimpleFactions;
 import net.tfminecraft.simplefactions.guild.Guild;
 import net.tfminecraft.simplefactions.identity.Members;
 import net.tfminecraft.simplefactions.managers.FactionManager;
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.migration.QuarantineCommands;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.rest.RestServer;
@@ -33,29 +35,26 @@ public final class StaffAdminCommand {
 	public static final List<String> FACTION_SUBCOMMANDS = List.of("info", "who", "rename", "renamesettlement",
 			"movecapital", "confirm", "setcolour", "setbanner", "set", "kick", "removeinstallation", "quarantine");
 	public static final List<String> GUILD_SUBCOMMANDS = List.of("info", "rename", "setcolour", "setbanner", "kick");
-	static final String[] FACTION_USAGE = {
-			"§6/faction admin info <faction> §7- leader, capital, settlements, guilds and bank",
-			"§6/faction admin who <character> §7- which faction and guild a character is in",
-			"§6/faction admin rename <faction> <name...> §7- change the faction's name",
-			"§6/faction admin renamesettlement <faction> <settlement|capital> <name...> §7- rename a settlement",
-			"§6/faction admin movecapital <faction> [name...] §7- move the capital to the province you stand in",
-			"§6/faction admin confirm §7- apply the capital move you just previewed",
-			"§6/faction admin setcolour <faction> <R,G,B> §7- change the map colour",
-			"§6/faction admin setbanner <faction> §7- use the banner in your hand",
-			"§6/faction admin set <faction> <culture|religion|rulingsystem|rulertitle> <value...>",
-			"§6/faction admin kick <faction> <character> §7- remove a member from the faction",
-			"§6/faction admin removeinstallation <faction> <id> §7- take down a station, port, airport or fort, or cancel its construction",
-			"§6/faction admin quarantine list|assign §7- unmatched character records",
-	};
-	static final String[] GUILD_USAGE = {
-			"§6/guild admin info <guild> §7- leader, members, seat and bank",
-			"§6/guild admin rename <guild> <name...> §7- change the guild's name",
-			"§6/guild admin setcolour <guild> <R,G,B> §7- change the map colour",
-			"§6/guild admin setbanner <guild> §7- use the banner in your hand",
-			"§6/guild admin kick <guild> <character> §7- send a member back to the faction's main guild",
-	};
-	static final String DENIED = "§a[SimpleFactions]§c You do not have access to this command";
-	static final String IN_GAME = "§cOnly a player in game can do that";
+	/** What each subcommand takes, in the order of the subcommands. */
+	static final List<Reply> FACTION_USAGE = List.of(
+			Reply.of("staff.admin.faction.help-info"),
+			Reply.of("staff.admin.faction.help-who"),
+			Reply.of("staff.admin.faction.help-rename"),
+			Reply.of("staff.admin.faction.help-renamesettlement"),
+			Reply.of("staff.admin.faction.help-movecapital"),
+			Reply.of("staff.admin.faction.help-confirm"),
+			Reply.of("staff.admin.faction.help-setcolour"),
+			Reply.of("staff.admin.faction.help-setbanner"),
+			Reply.of("staff.admin.faction.help-set"),
+			Reply.of("staff.admin.faction.help-kick"),
+			Reply.of("staff.admin.faction.help-removeinstallation"),
+			Reply.of("staff.admin.faction.help-quarantine"));
+	static final List<Reply> GUILD_USAGE = List.of(
+			Reply.of("staff.admin.guild.help-info"),
+			Reply.of("staff.admin.guild.help-rename"),
+			Reply.of("staff.admin.guild.help-setcolour"),
+			Reply.of("staff.admin.guild.help-setbanner"),
+			Reply.of("staff.admin.guild.help-kick"));
 	static final long CONFIRM_MILLIS = 60_000;
 
 	private record Pending(StaffAdminService.CapitalMove move, long expires) {}
@@ -73,12 +72,12 @@ public final class StaffAdminCommand {
 
 	public static boolean handle(CommandSender sender, String command, String[] args) {
 		if (!Permissions.isAdmin(sender)) {
-			sender.sendMessage(DENIED);
+			Texts.send(sender, "common.no-permission");
 			return true;
 		}
 		boolean guild = command.equalsIgnoreCase("guild");
 		if (args.length < 2) {
-			sender.sendMessage(guild ? GUILD_USAGE : FACTION_USAGE);
+			help(sender, guild);
 			return true;
 		}
 		String sub = args[1].toLowerCase();
@@ -91,36 +90,41 @@ public final class StaffAdminCommand {
 		return String.join(" ", Arrays.copyOfRange(args, from, args.length));
 	}
 
-	private static String usage(String[] usage, List<String> subs, String sub) {
-		return usage[subs.indexOf(sub)];
+	private static void help(CommandSender sender, boolean guild) {
+		Texts.send(sender, guild ? "staff.admin.guild.help" : "staff.admin.faction.help");
+		for (Reply line : guild ? GUILD_USAGE : FACTION_USAGE) Texts.send(sender, "staff.admin.help-line", "command", line);
 	}
 
-	private static void send(CommandSender sender, List<String> lines) {
-		for (String line : lines) sender.sendMessage(line);
+	private static void usage(CommandSender sender, List<Reply> usage, List<String> subs, String sub) {
+		Texts.send(sender, "staff.admin.usage", "command", usage.get(subs.indexOf(sub)));
+	}
+
+	private static void send(CommandSender sender, List<Reply> lines) {
+		for (Reply line : lines) line.send(sender);
 	}
 
 	/** Sends the result and records the change in the server log. */
-	private static void apply(CommandSender sender, String command, String[] args, List<String> lines) {
+	private static void apply(CommandSender sender, String command, String[] args, List<Reply> lines) {
 		send(sender, lines);
 		SimpleFactions.getInstance().getLogger().info("[StaffAdmin] " + sender.getName() + " ran /" + command + " " + rest(args, 0)
-				+ ": " + ChatColor.stripColor(String.join(" | ", lines)));
+				+ ": " + ChatColor.stripColor(String.join(" | ", lines.stream().map(Reply::shipped).toList())));
 	}
 
 	private static Faction faction(CommandSender sender, String id) {
 		Faction faction = FactionManager.getByString(id);
-		if (faction == null) sender.sendMessage("§cNo faction by the id " + id);
+		if (faction == null) Texts.send(sender, "command.admin.unknown-faction", "id", id);
 		return faction;
 	}
 
 	private static Guild guild(CommandSender sender, String id) {
 		Guild guild = FactionManager.getGuildByString(id);
-		if (guild == null) sender.sendMessage("§cNo guild by the id " + id);
+		if (guild == null) Texts.send(sender, "command.admin.unknown-guild", "id", id);
 		return guild;
 	}
 
 	private static Player player(CommandSender sender) {
 		if (sender instanceof Player player) return player;
-		sender.sendMessage(IN_GAME);
+		Texts.send(sender, "staff.admin.players-only");
 		return null;
 	}
 
@@ -146,11 +150,11 @@ public final class StaffAdminCommand {
 			return;
 		}
 		if (!FACTION_SUBCOMMANDS.contains(sub)) {
-			sender.sendMessage(FACTION_USAGE);
+			help(sender, false);
 			return;
 		}
 		if (!fits(sub, args.length)) {
-			sender.sendMessage(usage(FACTION_USAGE, FACTION_SUBCOMMANDS, sub));
+			usage(sender, FACTION_USAGE, FACTION_SUBCOMMANDS, sub);
 			return;
 		}
 		if (sub.equals("who")) {
@@ -184,7 +188,7 @@ public final class StaffAdminCommand {
 		Player player = player(sender);
 		if (player == null) return;
 		String name = args.length > 3 ? rest(args, 3) : null;
-		List<String> lines = new ArrayList<>();
+		List<Reply> lines = new ArrayList<>();
 		StaffAdminService.CapitalMove move = StaffAdminService.previewCapital(player, faction, RestServer.getProvince(player), name, lines);
 		send(sender, lines);
 		if (move == null) pending.remove(player.getUniqueId());
@@ -196,7 +200,7 @@ public final class StaffAdminCommand {
 		if (player == null) return;
 		Pending waiting = pending.remove(player.getUniqueId());
 		if (waiting == null || waiting.expires() < clock.getAsLong()) {
-			sender.sendMessage("§cNothing to confirm. Run §e/faction admin movecapital §cagain.");
+			Texts.send(sender, "staff.admin.faction.move-nothing");
 			return;
 		}
 		if (!Cache.requireProvinces(sender)) return;
@@ -205,11 +209,11 @@ public final class StaffAdminCommand {
 
 	private static void handleGuild(CommandSender sender, String sub, String[] args) {
 		if (!GUILD_SUBCOMMANDS.contains(sub)) {
-			sender.sendMessage(GUILD_USAGE);
+			help(sender, true);
 			return;
 		}
 		if (!fits(sub, args.length)) {
-			sender.sendMessage(usage(GUILD_USAGE, GUILD_SUBCOMMANDS, sub));
+			usage(sender, GUILD_USAGE, GUILD_SUBCOMMANDS, sub);
 			return;
 		}
 		Guild guild = guild(sender, args[2]);

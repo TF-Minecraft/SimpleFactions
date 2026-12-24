@@ -7,7 +7,8 @@
 #
 # Sections: common (any part), war, raid, battle, warband, request, relation, land, title, settlement, installation, guild,
 # faction, movement, election, session, coalition, company (mercenaries), loan, treasury, espionage, invite, member, bank,
-# command (staff commands and what fits nowhere else), name, vehicle.
+# command (staff commands and what fits nowhere else), name, vehicle,
+# staff (the staff commands for factions, guilds, titles and the quarantine, and what risky commands ask first).
 
 common:
   no-permission: { type: error, sound: none, text: "You do not have access to this command" }
@@ -2297,3 +2298,260 @@ vehicle:
     pending-header: { type: list, text: "<header>Pending requests:" }
     waits-for-leader: { type: list, text: "<bullet><accent>{vehicle}</accent> <muted>#{id}</muted> from <val>{player}</val> - waiting for the leader" }
     waits-for-owner: { type: list, text: "<bullet><accent>{vehicle}</accent> <muted>#{id}</muted> from <val>{player}</val> - waiting for the owner" }
+
+# Staff commands: /faction admin, /guild admin, /faction title, and what every risky staff command asks first.
+staff:
+  # What the character is told whom staff removed.
+  removed-from-faction: { type: info, text: "<error>Staff removed you</error> from <val>{faction}" }
+  removed-from-guild: { type: info, text: "<error>Staff removed you</error> from <val>{guild}</val>. You are back in the main guild of <val>{faction}" }
+
+  admin:
+    usage: { type: usage, text: "Usage: {command}" }
+    help-line: { type: list, text: "<bullet>{command}" }
+    players-only: { type: staff, text: "<error>Only a player in game can do that" }
+    colour-used: { type: staff, text: "<error>That colour is already used" }
+    no-banner: { type: staff, text: "<error>Hold the new banner in your main hand" }
+    # Parts of the texts below.
+    character: "<val>{name}</val> ({key})"
+    nobody: "<val>nobody"
+    none: "<val>none"
+    in-province: "<val>province {province}"
+    in-settlement: "<val>province {province}, {settlement}</val> ({id})"
+
+    # Staff commands whose effects cannot be undone ask first, and run when typed again with "confirm" at the end.
+    # {risk} is one of the texts below. The question is shown even when it is made blank.
+    confirm:
+      ask: { type: staff, text: "<warning><bold>This cannot be undone:</bold> {risk}" }
+      run: { type: staff, text: "<text>Run {command} to go ahead." }
+      command: "<accent><underlined>{command}"
+      hover: "Click to fill in the command"
+    risk:
+      war-end: "<warning>ends the war at once, with no winner."
+      war-win: "<warning>ends the war as a {winner} victory."
+      war-path: "<warning>rebuilds the campaign route and resets its progression and occupation."
+      war-goal: "<warning>replaces the war's main goal and rebuilds its campaign route; both sides are told."
+      reparations: "<warning>makes one faction pay part of its income to another for days."
+      truce-clear: "<warning>ends the truce between the two factions, so they can declare war on each other again."
+      truce-cooldown: "<warning>lets the faction start a civil war again straight away."
+      history-upload: "<warning>sends every archived war battle to the website, where it shows on the public war pages."
+      devmode-start: "<warning>dev mode fills every campaign warband with dummy soldiers and lets anyone sign up at any hour. Never use it on a live server."
+      devmode-stop: "<warning>removes the dummy soldiers from every campaign warband."
+      clock-forward: "<warning>moves the campaign clock forward for {wars}. Votes, battle starts, raids and reminders due in that time happen now, and moving the clock back later does not undo them."
+      clock-one-war: "<warning>the 1 active war"
+      clock-all-wars: "<warning>all {count} active wars"
+      buildup-end: "<warning>lifts the war's buildup freeze now; its battle days can then be from today on."
+      buildup-setday: "<warning>makes that day a battle day now, whatever players marked."
+      installation: "<warning>commits {installation} to this battle: vehicles berthed there can be used, it can't berth or unberth, and it's open to attack until the battle day ends."
+      start-passed: "<warning>that time has already passed, so the battle starts within a minute and teleports its soldiers."
+      release: "<warning>its start time has passed, so releasing the hold starts the battle within a minute and teleports its soldiers."
+      skipday: "<warning>drops the next battle day, which clears every installation commitment and raid of this war."
+      lockday: "<warning>makes that day a battle day now, whatever players marked."
+      unlockday: "<warning>takes that battle day back; a battle set for it is called off."
+      battle-delete: "<warning>deletes the prepared battle and its placement, then builds a fresh one."
+      battle-start: "<warning>starts the battle now and teleports its soldiers."
+      battle-win: "<warning>applies the battle result: occupation, casualties and the campaign step."
+      battle-choice: "<warning>locks in the post-battle choice for the winning side."
+      battle-restart: "<warning>puts every soldier back at their spawn and resets lives, casualties, capture points and the battle timer. Dropped items and broken vehicles stay."
+      battle-abort: "<warning>stops the battle with no winner and no casualties. It stays on hold until staff start it again. Mercenary pay already charged for it stays charged."
+      battle-abort-campaign: "<warning>stops the battle with no winner and no casualties, and holds it until staff start it again. Mercenary pay already charged for it stays charged."
+      battle-end-campaign: "<warning>ends the running battle now. Casualties so far count; a named winner wins the battle, and with no winner voting reopens."
+      battle-end: "<warning>ends the battle now. In a campaign battle the casualties so far count; a named winner wins the battle, and with no winner voting reopens."
+      battle-lives: "<warning>leaves {side} with no lives. If nobody on that side can still fight, the side loses the battle on the next check."
+      warband-delete: "<warning>deletes {warband} and drops all {count} of its members."
+      warband-delete-campaign: "<warning>deletes {warband} and drops all {count} of its members, even though it is a campaign warband."
+      warband-kick: "<warning>removes them from the running battle {battle}. If they were their side's last soldier, that side loses at once."
+
+    # /faction admin
+    faction:
+      help: { type: list, text: "<header>Staff commands for factions:" }
+      help-info: "<accent>/faction admin info <faction></accent> - leader, capital, settlements, guilds and bank"
+      help-who: "<accent>/faction admin who <character></accent> - which faction and guild a character is in"
+      help-rename: "<accent>/faction admin rename <faction> <name...></accent> - change the faction's name"
+      help-renamesettlement: "<accent>/faction admin renamesettlement <faction> <settlement|capital> <name...></accent> - rename a settlement"
+      help-movecapital: "<accent>/faction admin movecapital <faction> [name...]</accent> - move the capital to the province you stand in"
+      help-confirm: "<accent>/faction admin confirm</accent> - apply the capital move you just previewed"
+      help-setcolour: "<accent>/faction admin setcolour <faction> <R,G,B></accent> - change the map colour"
+      help-setbanner: "<accent>/faction admin setbanner <faction></accent> - use the banner in your hand"
+      help-set: "<accent>/faction admin set <faction> <culture|religion|rulingsystem|rulertitle> <value...>"
+      help-kick: "<accent>/faction admin kick <faction> <character></accent> - remove a member from the faction"
+      help-removeinstallation: "<accent>/faction admin removeinstallation <faction> <id></accent> - take down a station, port, airport or fort, or cancel its construction"
+      help-quarantine: "<accent>/faction admin quarantine list|assign</accent> - unmatched character records"
+      # /faction admin info
+      heading: { type: list, text: "<header>{faction}</header> ({id})" }
+      leader: { type: list, text: "Leader: {leader}" }
+      size: { type: list, text: "Members: <val>{members}</val> <sep>·</sep> Provinces: <val>{provinces}</val> <sep>·</sep> Colour: <val>{colour}" }
+      culture: { type: list, text: "Culture: <val>{culture}</val> <sep>·</sep> Religion: <val>{religion}</val> <sep>·</sep> Ruling system: <val>{government}</val> <sep>·</sep> Ruler title: <val>{ruler}" }
+      capital: { type: list, text: "Capital: {capital} <sep>·</sep> Capital changes made: <val>{changes}" }
+      settlement: { type: list, text: "<bullet>Settlement: <val>{settlement}</val> ({id}) in province <val>{province}" }
+      guild: { type: list, text: "<bullet>Guild: <val>{guild}</val> ({id}) led by {leader} with <val>{members}</val> members" }
+      installation: { type: list, text: "<bullet>Installation: <val>{installation}</val> ({id}) <val>{kind}</val> level <val>{level}</val> in province <val>{province}" }
+      building: { type: list, text: "<bullet>Building: <val>{installation}</val> ({id}) <val>{kind}</val> in province <val>{province}" }
+      upgrading: { type: list, text: "<bullet>Upgrading: <val>{installation}</val> ({id}) <val>{kind}</val> in province <val>{province}" }
+      bank: { type: list, text: "Bank: <val>{money}d" }
+      no-bank: { type: list, text: "Bank: <val>none" }
+      # /faction admin who
+      member: { type: list, text: "{character} is in <val>{faction}</val> ({id}){leads}{guilds}" }
+      member-leads: " and leads it"
+      member-guild: ", guild <val>{guild}</val> ({id})"
+      member-guild-leader: ", guild <val>{guild}</val> ({id}) as its leader"
+      member-unknown: { type: staff, text: "<error>No faction member matches <val>{name}" }
+
+      bad-name: { type: staff, text: "<error>Invalid faction name" }
+      renamed: { type: staff, text: "Renamed faction <val>{old}</val> to <val>{faction}" }
+      coloured: { type: staff, text: "Colour of <val>{faction}</val> set to <val>{colour}" }
+      banner-changed: { type: staff, text: "Banner of <val>{faction}</val> changed" }
+      value-needed: { type: staff, text: "<error>Enter a value instead of <val>{value}</val>." }
+      unknown-field: { type: staff, text: "<error>Unknown field <val>{field}</val>. Use one of: <val>{fields}" }
+      field-set: { type: staff, text: "Set {field} of <val>{faction}</val> to <val>{value}" }
+      settlement-unknown: { type: staff, text: "<error>{faction} has no settlement <val>{id}</val>. <accent>/faction admin info {faction-id}</accent> lists them." }
+      installation-refused: { type: staff, text: "<error>{reason}. <accent>/faction admin info {faction-id}</accent> lists them." }
+      no-member: { type: staff, text: "<error>No member of {faction} matches <val>{name}" }
+      kick-leader: { type: staff, text: "<error>{player} leads {faction}. Replace them with <accent>/faction forceleader</accent> first." }
+      kick-guild-leader: { type: staff, text: "<error>{player} leads the guild {guild}. Replace them with <accent>/guild forceleader</accent> or delete the guild first." }
+      kicked: { type: staff, text: "Removed <val>{player}</val> from <val>{faction}" }
+
+      # /faction admin movecapital, then /faction admin confirm
+      move-needs-character: { type: staff, text: "<error>Play a character to move a capital: the treasury records who made the change." }
+      move-not-owned: { type: staff, text: "<error>{faction} does not own province <val>{province}</val>. Give it to them with <accent>/faction forceclaim {id}</accent> first." }
+      move-already-there: { type: staff, text: "<error>Province <val>{province}</val> is already the capital of {faction}. Rename it with <accent>/faction admin renamesettlement {id} capital <name>" }
+      move-preview-found: { type: staff, text: "<warning>Found <val>{settlement}</val> in the capital of <val>{faction}</val> (province {province})" }
+      move-preview: { type: staff, text: "<warning>Move the capital of <val>{faction}</val> from {from} to <val>province {province}</val> (<val>{settlement}</val>)" }
+      move-preview-new: { type: staff, text: "<warning>Move the capital of <val>{faction}</val> from {from} to <val>province {province}</val> (new settlement <val>{settlement}</val>)" }
+      move-from-nowhere: "<val>nowhere"
+      move-loses: { type: staff, text: "<error>{faction} would lose provinces cut off from the new capital: <val>{provinces}" }
+      move-how: { type: staff, text: "<text>It is free and does not use up their free capital change. Run <accent>/faction admin confirm</accent> to apply it." }
+      move-nothing: { type: staff, text: "<error>Nothing to confirm. Run <accent>/faction admin movecapital</accent> again." }
+      move-faction-gone: { type: staff, text: "<error>That faction no longer exists. Nothing changed." }
+      move-outdated: { type: staff, text: "<error>Their capital changed since the preview. Nothing changed." }
+      move-elsewhere: { type: staff, text: "<error>Stand in province <val>{province}</val> to confirm. Nothing changed." }
+      move-failed: { type: staff, text: "<error>The capital move failed. Nothing changed." }
+      capital-set: { type: staff, text: "Set the capital of <val>{faction}</val> to province <val>{province}" }
+      capital-moved: { type: staff, text: "Moved the capital of <val>{faction}</val> to province <val>{province}" }
+
+    # /guild admin
+    guild:
+      help: { type: list, text: "<header>Staff commands for guilds:" }
+      help-info: "<accent>/guild admin info <guild></accent> - leader, members, seat and bank"
+      help-rename: "<accent>/guild admin rename <guild> <name...></accent> - change the guild's name"
+      help-setcolour: "<accent>/guild admin setcolour <guild> <R,G,B></accent> - change the map colour"
+      help-setbanner: "<accent>/guild admin setbanner <guild></accent> - use the banner in your hand"
+      help-kick: "<accent>/guild admin kick <guild> <character></accent> - send a member back to the faction's main guild"
+      # /guild admin info; leader and bank are the texts of /faction admin info
+      heading: { type: list, text: "<header>{guild}</header> ({id})" }
+      faction: { type: list, text: "Faction: <val>{faction}</val> ({id})" }
+      faction-main: { type: list, text: "Faction: <val>{faction}</val> ({id}) - its main guild" }
+      members: { type: list, text: "Members ({count}): <val>{members}" }
+      seat: { type: list, text: "Seat: {seat} <sep>·</sep> Colour: <val>{colour}" }
+
+      is-main: { type: staff, text: "<error>{id} is the main guild of {faction}; use <accent>/faction admin {command} {faction-id}</accent> instead" }
+      bad-name: { type: staff, text: "<error>Invalid guild name" }
+      renamed: { type: staff, text: "Renamed guild <val>{old}</val> to <val>{guild}" }
+      coloured: { type: staff, text: "Colour of <val>{guild}</val> set to <val>{colour}" }
+      banner-changed: { type: staff, text: "Banner of <val>{guild}</val> changed" }
+      no-member: { type: staff, text: "<error>No member of {guild} matches <val>{name}" }
+      kick-leader: { type: staff, text: "<error>{player} leads {guild}. Replace them with <accent>/guild forceleader</accent> first." }
+      kicked: { type: staff, text: "Moved <val>{player}</val> from <val>{guild}</val> to the main guild of <val>{faction}" }
+
+    # /faction title
+    title:
+      help: { type: list, text: "<header>Staff commands for titles:" }
+      help-list: "<accent>/faction title list [tier]</accent> - list titles"
+      help-info: "<accent>/faction title info <title></accent> - show a title's parts, parent and holder"
+      help-where: "<accent>/faction title where <province></accent> - show which titles a province belongs to"
+      help-rename: "<accent>/faction title rename <title> <name...></accent> - change the display name"
+      help-setcolour: "<accent>/faction title setcolour <title> <R,G,B></accent> - change the map colour"
+      help-addprovince: "<accent>/faction title addprovince <title> <province...></accent> - add or move provinces into a title"
+      help-removeprovince: "<accent>/faction title removeprovince <title> <province...></accent> - leave provinces untitled"
+      help-addtitle: "<accent>/faction title addtitle <title> <lower title></accent> - add or move a lower title into a title"
+      help-removetitle: "<accent>/faction title removetitle <title> <lower title></accent> - take a lower title out"
+      help-setcomplete: "<accent>/faction title setcomplete <title> <true|false></accent> - require every part to form it"
+      # /faction title list
+      tier: { type: list, text: "<header>{tier}</header> ({count})" }
+      line: { type: list, text: "<bullet><accent>{id}</accent> <val>{title}</val> <muted>({parts})" }
+      line-held: { type: list, text: "<bullet><accent>{id}</accent> <val>{title}</val> <muted>({parts})</muted> held by <val>{holder}" }
+      titles: "<muted>{count} titles"
+      provinces: "<muted>{count} provinces"
+      # /faction title info
+      heading: { type: list, text: "<header>{title}</header> ({id})" }
+      details: { type: list, text: "Tier: <val>{tier}</val> <sep>·</sep> Colour: <val>{colour}</val> <sep>·</sep> Title-complete: <val>{complete}" }
+      own-provinces: { type: list, text: "Provinces: <val>{provinces}" }
+      parts: { type: list, text: "Titles: {titles}" }
+      all-provinces: { type: list, text: "All provinces: <val>{provinces}" }
+      parent: { type: list, text: "Part of: {title}" }
+      holder: { type: list, text: "Holder: <val>{holder}" }
+      no-holder: { type: list, text: "Holder: <val>none" }
+      named: "<val>{id} ({title})"
+      missing: "<error>{id} (missing)"
+      # /faction title where
+      chain: { type: list, text: "Province <val>{province}</val>: {titles}" }
+      chain-arrow: " → "
+      untitled: "<val>untitled"
+      controlled: { type: list, text: "Controlled by: <val>{faction}" }
+      uncontrolled: { type: list, text: "Controlled by: <val>nobody" }
+
+      unknown: { type: staff, text: "<error>No title with the id <val>{id}" }
+      unknown-tier: { type: staff, text: "<error>No tier with the id <val>{id}" }
+      unknown-province: { type: staff, text: "<error>No province with the id <val>{id}" }
+      province-not-a-number: { type: staff, text: "<error>Province ids must be numbers" }
+      province-not-a-number-named: { type: staff, text: "<error>Province ids must be numbers: <val>{id}" }
+      province-needed: { type: staff, text: "<error>Give at least one province id" }
+      name-empty: { type: staff, text: "<error>The name cannot be empty" }
+      name-codes: { type: staff, text: "<error>Names cannot contain colour codes with a section sign" }
+      name-too-long: { type: staff, text: "<error>Names can be at most <val>{length}</val> characters" }
+      name-same: { type: staff, text: "<error>{id} is already called <val>{name}" }
+      colour-format: { type: staff, text: "<error>Colour must be <accent>R,G,B</accent> with each value 0-255, e.g. <accent>200,168,80" }
+      colour-same: { type: staff, text: "<error>{id} already uses <val>{colour}" }
+      colour-taken: { type: staff, text: "<error>{id} already uses <val>{colour}</val>; colours must be unique within a tier" }
+      true-or-false: { type: staff, text: "<error>Value must be <accent>true</accent> or <accent>false" }
+      complete-same: { type: staff, text: "<error>{id} title-complete is already <val>{complete}" }
+      made-of-titles: { type: staff, text: "<error>{id} is made of titles, not provinces. Use <accent>addtitle" }
+      made-of-provinces: { type: staff, text: "<error>{id} is made of provinces, not titles. Use <accent>addprovince" }
+      leaves-no-provinces: { type: staff, text: "<error>Moving province <val>{province}</val> would leave {id} with no provinces" }
+      left-without-provinces: { type: staff, text: "<error>That would leave {id} with no provinces" }
+      has-province: { type: staff, text: "<error>{id} already has that province" }
+      has-provinces: { type: staff, text: "<error>{id} already has those provinces" }
+      province-elsewhere: { type: staff, text: "<error>Province <val>{province}</val> is not part of {id}" }
+      wrong-tier: { type: staff, text: "<error>{id} is a {tier}; {parent} can only contain titles one tier below it" }
+      has-title: { type: staff, text: "<error>{parent} already contains <val>{id}" }
+      leaves-empty: { type: staff, text: "<error>Moving <val>{id}</val> would leave {parent} empty" }
+      left-empty: { type: staff, text: "<error>That would leave {parent} empty" }
+      title-elsewhere: { type: staff, text: "<error><val>{id}</val> is not part of {parent}" }
+
+      renamed: { type: staff, text: "Renamed {id} from <val>{old}</val> to <val>{title}" }
+      coloured: { type: staff, text: "Set the colour of <val>{title}</val> ({id}) from {old} to <val>{colour}" }
+      complete: { type: staff, text: "Set title-complete of <val>{title}</val> ({id}) to <val>true</val> <text>(forming needs every de jure part)" }
+      not-complete: { type: staff, text: "Set title-complete of <val>{title}</val> ({id}) to <val>false</val> <text>(forming uses the de jure percentage)" }
+      province-moved: { type: staff, text: "<warning>Moved province <val>{province}</val> from <val>{title}</val> ({id})" }
+      province-added: { type: staff, text: "Added province <val>{province}" }
+      provinces-now: { type: staff, text: "<val>{title}</val> ({id}) now has provinces <val>{provinces}" }
+      provinces-removed: { type: staff, text: "Removed provinces <val>{provinces}</val> from <val>{title}</val> ({id}) <text>- they are now untitled" }
+      title-moved: { type: staff, text: "<warning>Moved <val>{title}</val> ({id}) from <val>{parent}</val> ({parent-id})" }
+      titles-now: { type: staff, text: "<val>{title}</val> ({id}) now contains <val>{titles}" }
+      title-removed: { type: staff, text: "Removed <val>{id}</val> from <val>{parent}</val> ({parent-id})" }
+
+      not-saved: { type: staff, text: "<error>Could not save <val>{id}</val> to Input/{tier}.json. The change is live but will be lost on restart; check the console." }
+      map-later: { type: staff, text: "<text>The web map updates on its next cycle." }
+      held-provinces: { type: staff, text: "<text><val>{title}</val> is held by <val>{holder}</val>, who controls <val>{held}/{needed}</val> of its provinces." }
+      held-titles: { type: staff, text: "<text><val>{title}</val> is held by <val>{holder}</val>, who controls <val>{held}/{needed}</val> of its titles." }
+      held-no-provinces: { type: staff, text: "<warning><val>{title}</val> is held by <val>{holder}</val>, who controls <val>{held}/{needed}</val> of its provinces." }
+      held-no-titles: { type: staff, text: "<warning><val>{title}</val> is held by <val>{holder}</val>, who controls <val>{held}/{needed}</val> of its titles." }
+
+    # /faction admin quarantine
+    quarantine:
+      usage: { type: usage, text: "Usage: <accent>/faction admin quarantine list | assign <recordId> <characterId>" }
+      unreadable: { type: staff, text: "<error>Cannot read the quarantine: {error}" }
+      empty: { type: staff, text: "Nothing is quarantined." }
+      heading: { type: list, text: "<header>Quarantined faction records:" }
+      line: { type: list, text: "<bullet><accent>{id}</accent> {kind} <val>{name}</val> in {file} ({places}) {status}" }
+      line-leader: { type: list, text: "<bullet><accent>{id}</accent> {kind} <val>{name}</val> in {file} ({places}, holds a leader's seat) {status}" }
+      place: "{count} place"
+      places: "{count} places"
+      given: "<success>given to {character}"
+      assigned: "<warning>assigned to {character}, applies at the next restart"
+      unresolved: "<error>unresolved"
+      unknown: { type: staff, text: "<error>No quarantine record <val>{id}" }
+      already-given: { type: staff, text: "<error>Record <val>{id}</val> was already given to <val>{character}" }
+      not-an-id: { type: staff, text: "<error>That is not a character ID" }
+      no-character: { type: staff, text: "<error>No character with ID <val>{id}" }
+      not-saved: { type: staff, text: "<error>Cannot save the quarantine; nothing changed" }
+      goes-to: { type: staff, text: "Record <val>{id}</val> ({name}) goes to <val>{character}</val> at the next restart, before factions load." }

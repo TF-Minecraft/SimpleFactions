@@ -140,9 +140,8 @@ public class BattleCommandManager implements CommandExecutor{
 				}
 				boolean asStaff = BattlePermissions.isAdmin(sender) && (w.isFaction() || !w.isLeader(p));
 				if (asStaff
-						&& StaffConfirm.gate(p, cmd1, args, "deletes " + w.getId() + " and drops all "
-								+ w.getMemberCount() + " of its members" + (w.isFaction()
-										? ", even though it is a campaign warband." : ".")) == null) {
+						&& StaffConfirm.gate(p, cmd1, args, Reply.of(w.isFaction() ? "staff.admin.risk.warband-delete-campaign"
+								: "staff.admin.risk.warband-delete", "warband", w.getId(), "count", w.getMemberCount())) == null) {
 					return true;
 				}
 				if(!BattlePermissions.isAdmin(sender)) {

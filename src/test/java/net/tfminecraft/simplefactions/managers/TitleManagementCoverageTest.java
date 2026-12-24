@@ -36,7 +36,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 
 /** Real realm/title state with only Paper scheduling and title-file persistence isolated. */
@@ -327,7 +326,7 @@ class TitleManagementCoverageTest {
   void administratorsMustHavePermissionAndTheProvinceFeatureEnabled() {
     CommandSender sender = mock(CommandSender.class);
     assertTrue(TitleAdminCommand.handle(sender, new String[] {"title", "list"}));
-    verify(sender).sendMessage("§a[SimpleFactions]§c You do not have access to this command");
+    Said.refused(sender, "You do not have access to this command");
     when(sender.hasPermission("simplefactions.admin")).thenReturn(true);
     clearInvocations(sender);
     assertTrue(TitleAdminCommand.handle(sender, new String[] {"title", "list"}));
@@ -353,7 +352,8 @@ class TitleManagementCoverageTest {
     Title title = fixture.title("home", "county", 10);
     assertTrue(TitleAdminCommand.handle(sender, new String[] {"title", sub}));
     assertTrue(
-        messages(sender).stream().anyMatch(m -> m.startsWith("§6/faction title " + sub + " ")));
+        Said.all(sender).getFirst().startsWith("Usage: /faction title " + sub + " "));
+    Said.total(1, sender);
     assertEquals("home", title.getName());
     persistence.verify(() -> TitleLoader.saveTitle(any()), never());
   }
@@ -365,10 +365,13 @@ class TitleManagementCoverageTest {
     String[] args =
         shape.equals("short") ? new String[] {"title"} : new String[] {"title", "unsupported"};
     assertTrue(TitleAdminCommand.handle(sender, args));
-    ArgumentCaptor<String[]> usage = ArgumentCaptor.forClass(String[].class);
-    verify(sender).sendMessage(usage.capture());
-    assertEquals(TitleAdminCommand.SUBCOMMANDS.size(), usage.getValue().length);
-    assertTrue(usage.getValue()[0].contains("title list"));
+    List<String> page = Said.all(sender);
+    assertEquals("Staff commands for titles:", page.getFirst());
+    assertEquals(TitleAdminCommand.SUBCOMMANDS.size() + 1, page.size());
+    for (int i = 1; i < page.size(); i++) {
+      String line = page.get(i);
+      assertTrue(line.startsWith("■ /faction title " + TitleAdminCommand.SUBCOMMANDS.get(i - 1) + " "), line);
+    }
   }
 
   @Test
@@ -378,33 +381,31 @@ class TitleManagementCoverageTest {
     faction.addTitle(county);
     Title duchy = composite("river", "duchy", "north", "missing");
     command(sender, "list");
-    assertTrue(
-        messages(sender).stream()
-            .anyMatch(
-                m ->
-                    m.contains("north")
-                        && m.contains("1 provinces")
-                        && m.contains("held by realm")));
-    assertTrue(
-        messages(sender).stream().anyMatch(m -> m.contains("river") && m.contains("2 titles")));
-    clearInvocations(sender);
+    assertEquals(
+        List.of(
+            "county (1)",
+            "■ north north (1 provinces) held by realm",
+            "duchy (1)",
+            "■ river river (2 titles)"),
+        Said.all(sender));
+    Said.clear();
     command(sender, "list", "county");
-    assertTrue(messages(sender).stream().anyMatch(m -> m.contains("north")));
-    assertFalse(messages(sender).stream().anyMatch(m -> m.contains("river")));
-    clearInvocations(sender);
+    assertEquals(
+        List.of("county (1)", "■ north north (1 provinces) held by realm"), Said.all(sender));
+    Said.clear();
     command(sender, "list", "missing");
-    verify(sender).sendMessage("§a[SimpleFactions]§c No tier with the id missing");
+    Said.refused(sender, "No tier with the id missing");
     command(sender, "info", "missing");
-    verify(sender).sendMessage("§a[SimpleFactions]§c No title with the id missing");
+    Said.refused(sender, "No title with the id missing");
     command(sender, "info", county.getId());
-    verify(sender).sendMessage("§7Provinces: §f[10]");
-    verify(sender).sendMessage("§7Part of: §friver (river)");
-    verify(sender).sendMessage("§7Holder: §frealm");
+    Said.told(sender, "Provinces: [10]");
+    Said.told(sender, "Part of: river (river)");
+    Said.told(sender, "Holder: realm");
     command(sender, "info", duchy.getId());
-    verify(sender).sendMessage(contains("missing (missing)"));
-    verify(sender).sendMessage("§7All provinces: §f[10]");
-    verify(sender).sendMessage("§7Part of: §fnone");
-    verify(sender).sendMessage("§7Holder: §fnone");
+    Said.told(sender, "Titles: north (north), missing (missing)");
+    Said.told(sender, "All provinces: [10]");
+    Said.told(sender, "Part of: none");
+    Said.told(sender, "Holder: none");
   }
 
   @Test
@@ -415,15 +416,15 @@ class TitleManagementCoverageTest {
     fixture.title("north", "county", 10);
     composite("river", "duchy", "north");
     command(sender, "where", "ten");
-    verify(sender).sendMessage("§a[SimpleFactions]§c Province ids must be numbers");
+    Said.refused(sender, "Province ids must be numbers");
     command(sender, "where", "99");
-    verify(sender).sendMessage("§a[SimpleFactions]§c No province with the id 99");
+    Said.refused(sender, "No province with the id 99");
     command(sender, "where", "10");
-    verify(sender).sendMessage("§7Province §f10§7: §fnorth (north) §7→ §friver (river)");
-    verify(sender).sendMessage("§7Controlled by: §frealm");
+    Said.told(sender, "Province 10: north (north) → river (river)");
+    Said.told(sender, "Controlled by: realm");
     command(sender, "where", "90");
-    verify(sender).sendMessage("§7Province §f90§7: §funtitled");
-    verify(sender).sendMessage("§7Controlled by: §fnobody");
+    Said.told(sender, "Province 90: untitled");
+    Said.told(sender, "Controlled by: nobody");
   }
 
   @Test
@@ -434,12 +435,13 @@ class TitleManagementCoverageTest {
     command(sender, "rename", "north", "North", "Vale");
     assertEquals("North Vale", title.getName());
     persistence.verify(() -> TitleLoader.saveTitle(title));
-    verify(sender).sendMessage(contains("is held by realm"));
+    Said.told(sender, "Renamed north from north to North Vale");
+    Said.told(sender, "North Vale is held by realm, who controls 1/1 of its provinces.");
     command(sender, "setcolor", "north", "7,", "8,", "9");
     assertEquals("7,8,9", title.getRgb());
     verify(fixture.map, atLeastOnce()).enqueue("county", "4,5,6");
     verify(fixture.map, atLeastOnce()).enqueue("county", "7,8,9");
-    verify(sender, atLeastOnce()).sendMessage("§7The web map updates on its next cycle.");
+    Said.times(2, sender, "The web map updates on its next cycle.");
     command(sender, "setcolour", "north", "10,11,12");
     assertEquals("10,11,12", title.getRgb());
   }
@@ -456,7 +458,8 @@ class TitleManagementCoverageTest {
     command(sender, "removeprovince", "north", "10");
     assertEquals(List.of(11), title.getProvinces());
     assertTrue(faction.hasTitle(title));
-    verify(sender).sendMessage(startsWith("§enorth is held by realm"));
+    Said.told(sender, "Removed provinces [10] from north (north) - they are now untitled");
+    Said.part(sender, "north is held by realm, who controls 0/");
     command(sender, "setcomplete", "north", "true");
     assertTrue(title.isTitleComplete());
     command(sender, "setcomplete", "north", "false");
@@ -473,7 +476,7 @@ class TitleManagementCoverageTest {
     faction.addTitle(river);
     command(sender, "addtitle", "river", "south");
     assertEquals(List.of("north", "south"), river.getTitles());
-    verify(sender).sendMessage(contains("of its titles"));
+    Said.part(sender, "of its titles");
     command(sender, "removetitle", "river", "south");
     assertEquals(List.of("north"), river.getTitles());
     assertFalse(faction.hasTitle(south));
@@ -489,7 +492,8 @@ class TitleManagementCoverageTest {
     persistence.when(() -> TitleLoader.saveTitle(title)).thenReturn(false);
     command(sender, "rename", "north", "Renamed");
     assertEquals("Renamed", title.getName());
-    verify(sender).sendMessage(contains("The change is live but will be lost on restart"));
+    Said.refused(sender,
+        "Could not save north to Input/county.json. The change is live but will be lost on restart; check the console.");
   }
 
   @Test
@@ -731,7 +735,7 @@ class TitleManagementCoverageTest {
     subject.addTitle(title);
     CommandSender sender = admin();
     command(sender, "info", title.getId());
-    verify(sender).sendMessage("§7Holder: §fsubject");
+    Said.told(sender, "Holder: subject");
     assertSame(subject, TitleManager.getOwner(title));
   }
 

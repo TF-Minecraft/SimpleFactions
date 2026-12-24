@@ -10,6 +10,8 @@ import org.bukkit.command.CommandSender;
 
 import net.tfminecraft.simplefactions.SimpleFactions;
 import net.tfminecraft.simplefactions.identity.Members;
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.utils.Permissions;
 import net.tfminecraft.tlibs.character.CharacterInfo;
 import net.tfminecraft.tlibs.character.Characters;
@@ -51,7 +53,7 @@ public final class QuarantineCommands {
 
     public static boolean handle(CommandSender sender, String[] args) {
         if (!Permissions.isAdmin(sender)) {
-            sender.sendMessage("§a[SimpleFactions]§c You do not have access to this command");
+            Texts.send(sender, "common.no-permission");
             return true;
         }
         Path root = SimpleFactions.getInstance().getDataFolder().toPath();
@@ -59,7 +61,7 @@ public final class QuarantineCommands {
         try {
             quarantine = Quarantine.load(root.resolve(CharacterMigration.QUARANTINE));
         } catch (IOException unreadable) {
-            sender.sendMessage("§cCannot read the quarantine: " + unreadable.getMessage());
+            Texts.send(sender, "staff.admin.quarantine.unreadable", "error", unreadable.getMessage());
             return true;
         }
         if (args.length == 3 && args[2].equalsIgnoreCase("list")) {
@@ -67,45 +69,47 @@ public final class QuarantineCommands {
         } else if (args.length == 5 && args[2].equalsIgnoreCase("assign")) {
             assign(sender, quarantine, args[3], args[4]);
         } else {
-            sender.sendMessage("§cUsage: /faction admin quarantine list | assign <recordId> <characterId>");
+            Texts.send(sender, "staff.admin.quarantine.usage");
         }
         return true;
     }
 
     private static void list(CommandSender sender, Quarantine quarantine) {
         if (quarantine.records().isEmpty()) {
-            sender.sendMessage("§aNothing is quarantined.");
+            Texts.send(sender, "staff.admin.quarantine.empty");
             return;
         }
-        sender.sendMessage("§eQuarantined faction records:");
+        Texts.send(sender, "staff.admin.quarantine.heading");
         for (Quarantine.Record record : quarantine.records()) {
-            String status = record.applied ? "§agiven to " + record.assigned
-                    : record.assigned != null ? "§6assigned to " + record.assigned + ", applies at the next restart"
-                    : "§cunresolved";
-            sender.sendMessage("§f" + record.id + " §7" + record.kind + " §f" + record.original + " §7in " + record.store
-                    + " (" + record.occurrences.size() + " place" + (record.occurrences.size() == 1 ? "" : "s")
-                    + (record.holdsLeader() ? ", holds a leader's seat" : "") + ") " + status);
+            Reply status = record.applied ? Reply.of("staff.admin.quarantine.given", "character", record.assigned)
+                    : record.assigned != null ? Reply.of("staff.admin.quarantine.assigned", "character", record.assigned)
+                    : Reply.of("staff.admin.quarantine.unresolved");
+            int places = record.occurrences.size();
+            Texts.send(sender, record.holdsLeader() ? "staff.admin.quarantine.line-leader" : "staff.admin.quarantine.line",
+                    "id", record.id, "kind", record.kind, "name", record.original, "file", record.store,
+                    "places", Reply.of(places == 1 ? "staff.admin.quarantine.place" : "staff.admin.quarantine.places", "count", places),
+                    "status", status);
         }
     }
 
     private static void assign(CommandSender sender, Quarantine quarantine, String id, String character) {
         Quarantine.Record record = quarantine.get(id);
         if (record == null) {
-            sender.sendMessage("§cNo quarantine record " + id);
+            Texts.send(sender, "staff.admin.quarantine.unknown", "id", id);
             return;
         }
         if (record.applied) {
-            sender.sendMessage("§cRecord " + id + " was already given to " + record.assigned);
+            Texts.send(sender, "staff.admin.quarantine.already-given", "id", id, "character", record.assigned);
             return;
         }
         String key = CharacterMigration.characterKey(character);
         if (key == null) {
-            sender.sendMessage("§cThat is not a character ID");
+            Texts.send(sender, "staff.admin.quarantine.not-an-id");
             return;
         }
         CharacterInfo info = Characters.info(Members.characterId(key)).orElse(null);
         if (info == null) {
-            sender.sendMessage("§cNo character with ID " + key);
+            Texts.send(sender, "staff.admin.quarantine.no-character", "id", key);
             return;
         }
         record.assigned = key;
@@ -113,11 +117,10 @@ public final class QuarantineCommands {
             quarantine.save();
         } catch (IOException failure) {
             SimpleFactions.getInstance().getLogger().log(Level.SEVERE, "Cannot save the quarantine", failure);
-            sender.sendMessage("§cCannot save the quarantine; nothing changed");
+            Texts.send(sender, "staff.admin.quarantine.not-saved");
             record.assigned = null;
             return;
         }
-        sender.sendMessage("§aRecord " + id + " (" + record.original + ") goes to " + Members.display(key)
-                + " at the next restart, before factions load.");
+        Texts.send(sender, "staff.admin.quarantine.goes-to", "id", id, "name", record.original, "character", Members.display(key));
     }
 }
