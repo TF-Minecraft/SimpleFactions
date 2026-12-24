@@ -2498,7 +2498,7 @@ staff:
       province-not-a-number-named: { type: staff, text: "<error>Province ids must be numbers: <val>{id}" }
       province-needed: { type: staff, text: "<error>Give at least one province id" }
       name-empty: { type: staff, text: "<error>The name cannot be empty" }
-      name-codes: { type: staff, text: "<error>Names cannot contain § colour codes" }
+      name-codes: { type: staff, text: "<error>Names cannot contain colour codes with a section sign" }
       name-too-long: { type: staff, text: "<error>Names can be at most <val>{length}</val> characters" }
       name-same: { type: staff, text: "<error>{id} is already called <val>{name}" }
       colour-format: { type: staff, text: "<error>Colour must be <accent>R,G,B</accent> with each value 0-255, e.g. <accent>200,168,80" }

@@ -53,6 +53,7 @@ import net.tfminecraft.simplefactions.war.battle.warband.Warband;
 import net.tfminecraft.simplefactions.war.battle.warband.WarbandManager;
 import net.tfminecraft.simplefactions.war.battle.template.BattleLocation;
 import net.tfminecraft.simplefactions.war.battle.template.ContestArea;
+import net.tfminecraft.simplefactions.utils.StaffConfirm;
 
 
 public class BattleInventoryManager {
@@ -280,9 +281,9 @@ public class BattleInventoryManager {
 		}
 		boolean staffControls = b.hasStarted() && b.getBattleType() != BattleType.RAID;
 		i.setItem(19, staffControls ? createStaffControlButton(Material.CLOCK, "§eRestart Battle",
-				BattleStaffCommands.RESTART_RISK.plain()) : null);
+				StaffConfirm.risk(BattleStaffCommands.RESTART_RISK)) : null);
 		i.setItem(20, staffControls ? createStaffControlButton(Material.STRUCTURE_VOID, "§6Stop Battle (no result)",
-				BattleStaffCommands.ABORT_RISK.plain()) : null);
+				StaffConfirm.risk(BattleStaffCommands.ABORT_RISK)) : null);
 		i.setItem(13, createBattleInfoItem(b));
 		i.setItem(RUNNING_LIVES_ALT_SLOT, b.hasStarted() && runningLivesSlot(b) == RUNNING_LIVES_ALT_SLOT
 				? createRunningLivesItem(b) : null);

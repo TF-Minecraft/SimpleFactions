@@ -29,6 +29,11 @@ public final class StaffConfirm {
 		return isConfirmed(args) ? Arrays.copyOf(args, args.length - 1) : args;
 	}
 
+	/** The risk in the server's wording, or in the jar's when the server's file leaves it blank. */
+	public static String risk(Reply risk) {
+		return Texts.isBlank(risk.message()) ? risk.shipped() : risk.plain();
+	}
+
 	/** Tells staff what the command would do and how to run it for real. */
 	public static void prompt(Player player, String command, Reply risk) {
 		Reply ask = Reply.of("staff.admin.confirm.ask", "risk", risk);

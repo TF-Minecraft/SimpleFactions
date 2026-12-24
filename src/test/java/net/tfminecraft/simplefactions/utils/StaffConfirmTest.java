@@ -98,6 +98,7 @@ class StaffConfirmTest {
 		try {
 			Texts.load(plugin);
 			StaffConfirm.prompt(player, "war admin end 1", RISK);
+			assertEquals("ends the war at once, with no winner.", StaffConfirm.risk(RISK));
 		} finally {
 			Files.writeString(folder.resolve("messages.yml"), "");
 			Texts.load(plugin);
