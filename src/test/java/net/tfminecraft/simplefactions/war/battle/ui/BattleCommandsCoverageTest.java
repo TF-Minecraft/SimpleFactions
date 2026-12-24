@@ -288,6 +288,7 @@ class BattleCommandsCoverageTest {
     CommandSender console = mock(CommandSender.class);
     assertFalse(commands.onCommand(console, command("battle"), "battle", new String[] {"edit", "front"}));
     verifyNoInteractions(console);
+    Said.nothing(console);
     assertTrue(run("battle", "edit", "front"));
     Said.refused(alice, "You do not have access to this command");
     persistence.verifyNoInteractions();

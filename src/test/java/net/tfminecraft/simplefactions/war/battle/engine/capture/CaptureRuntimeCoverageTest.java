@@ -180,6 +180,16 @@ class CaptureRuntimeCoverageTest {
             Reply.of("battle.sidebar.control-friendly", "control", 0, "target", 1000, "gaining", "").legacy(),
             4),
         boards.getFirst().scores());
+    assertEquals(
+        java.util.Set.of(
+            "West - Friendly: 100%",
+            "East - Enemy: 100%",
+            "=-=-=-=-=-=-=-=-=-=-=",
+            "Enemy control: 0/1000",
+            "Friendly control: 0/1000"),
+        boards.getFirst().scores().keySet().stream()
+            .map(Said::plain)
+            .collect(java.util.stream.Collectors.toSet()));
     verify(boards.getFirst().objective()).setDisplaySlot(DisplaySlot.SIDEBAR);
     Said.title(alice, " ", "West - Friendly: 100%", 0, 20, 0);
     Said.title(bob, " ", "West - Enemy: 100%", 0, 20, 0);
