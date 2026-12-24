@@ -6,6 +6,9 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
+import net.kyori.adventure.text.Component;
+import net.tfminecraft.simplefactions.messages.Texts;
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.army.Regiment;
 import net.tfminecraft.simplefactions.guild.Guild;
 import net.tfminecraft.simplefactions.managers.FactionManager;
@@ -28,22 +31,20 @@ import net.tfminecraft.simplefactions.war.core.WarCommandHelper;
  * </ul>
  */
 public final class WarArmyAdmin {
-	public static final String LOSSES_USAGE =
-			"§cUsage: /war admin losses <war> [<battle#> attacker|defender set|add|remove <deaths> [reason]]";
-	public static final String ARMY_USAGE = "§cUsage: /war admin army <faction>";
-	public static final String WOUNDS_USAGE = "§cUsage: /war admin wounds <war> <faction> <regiment> add|remove <lives> [reason]"
-			+ " or /war admin wounds company <guild> [set <lives>]";
+	public static final Reply LOSSES_USAGE = Reply.of("war.admin.army.usage-losses");
+	public static final Reply ARMY_USAGE = Reply.of("war.admin.army.usage");
+	public static final Reply WOUNDS_USAGE = Reply.of("war.admin.army.usage-wounds");
 
 	private WarArmyAdmin() {}
 
 	/** {@code args} start at {@code admin}. */
-	public static List<String> losses(String[] args, String by) {
+	public static List<Reply> losses(String[] args, String by) {
 		if (args.length < 3) {
 			return List.of(LOSSES_USAGE);
 		}
 		War war = war(args[2]);
 		if (war == null) {
-			return List.of("§cNo active war with id " + args[2]);
+			return List.of(Reply.of("war.admin.none-active-id", "id", args[2]));
 		}
 		if (args.length == 3) {
 			return ledgerLines(war);
@@ -61,29 +62,33 @@ public final class WarArmyAdmin {
 				.lines();
 	}
 
-	public static List<String> army(String[] args) {
+	public static List<Reply> army(String[] args) {
 		if (args.length != 3) {
 			return List.of(ARMY_USAGE);
 		}
 		Faction faction = FactionManager.getByString(args[2]);
 		if (faction == null || faction.getMilitary() == null) {
-			return List.of("§cUnknown faction: " + args[2]);
+			return List.of(Reply.of("war.admin.unknown-faction", "id", args[2]));
 		}
-		List<String> lines = new ArrayList<>();
-		lines.add("§6" + faction.getName() + " §7(" + faction.getId() + ") army");
+		List<Reply> lines = new ArrayList<>();
+		lines.add(Reply.of("war.admin.army.heading", "faction", Texts.name(faction.getName()), "id", faction.getId()));
 		List<Regiment> soldiers = faction.getMilitary().getRegiments().stream()
 				.filter(regiment -> !regiment.isLevy() && !regiment.isEquipment() && !regiment.isMercenary())
 				.toList();
 		for (Regiment regiment : soldiers) {
 			int law = Math.min(Math.max(0, regiment.getFreeSlots()), regiment.getCurrentSlots());
-			lines.add("§e" + regiment.getId() + "§7: " + regiment.getCurrentSlots() + " slots (" + law + " law, "
-					+ regiment.getPaidSlots() + " paid), " + WarWounds.woundedSlots(faction, regiment)
-					+ " wounded, §a" + WarWounds.availableSlots(faction, regiment) + " can fight");
+			lines.add(Reply.of("war.admin.army.regiment",
+					"regiment", regiment.getId(),
+					"slots", regiment.getCurrentSlots(),
+					"law", law,
+					"paid", regiment.getPaidSlots(),
+					"wounded", WarWounds.woundedSlots(faction, regiment),
+					"available", WarWounds.availableSlots(faction, regiment)));
 			for (War war : WarManager.getActive()) {
 				int lives = war.getLedger().isSettled() ? 0
 						: war.getLedger().factionWoundLives(faction.getId(), regiment.getId());
 				if (lives > 0) {
-					lines.add("§8  war " + war.getId() + ": " + lives + " wounded lives");
+					lines.add(Reply.of("war.admin.army.regiment-war", "id", war.getId(), "lives", lives));
 				}
 			}
 		}
@@ -97,11 +102,11 @@ public final class WarArmyAdmin {
 		return lines;
 	}
 
-	public static List<String> wounds(String[] args, String by) {
+	public static List<Reply> wounds(String[] args, String by) {
 		if (args.length >= 4 && args[2].equalsIgnoreCase("company")) {
 			MercenaryCompany company = WarWounds.company(args[3]);
 			if (company == null) {
-				return List.of("§cNo mercenary company in guild " + args[3]);
+				return List.of(Reply.of("war.admin.army.no-company", "id", args[3]));
 			}
 			if (args.length == 4) {
 				return List.of(companyLine(company, CampaignClock.now()));
@@ -117,13 +122,14 @@ public final class WarArmyAdmin {
 		}
 		War war = war(args[2]);
 		if (war == null) {
-			return List.of("§cNo active war with id " + args[2]);
+			return List.of(Reply.of("war.admin.none-active-id", "id", args[2]));
 		}
 		Faction faction = FactionManager.getByString(args[3]);
 		Regiment regiment = faction == null || faction.getMilitary() == null ? null
 				: faction.getMilitary().getRegiment(args[4]);
 		if (regiment == null || regiment.isLevy() || regiment.isEquipment()) {
-			return List.of("§cUnknown faction regiment: " + args[3] + " " + args[4]);
+			return List.of(Reply.of("war.admin.army.unknown-regiment",
+					"faction", args[3], "regiment", args[4]));
 		}
 		String operation = args[5].toLowerCase(Locale.ROOT);
 		Integer lives = parse(args[6]);
@@ -134,42 +140,44 @@ public final class WarArmyAdmin {
 				reason(args, 7)).lines();
 	}
 
-	static List<String> ledgerLines(War war) {
+	static List<Reply> ledgerLines(War war) {
 		WarLedger ledger = war.getLedger();
-		List<String> lines = new ArrayList<>();
-		lines.add("§6War " + war.getId() + ": " + ledger.battles().size() + " recorded battles");
+		List<Reply> lines = new ArrayList<>();
+		lines.add(Reply.of("war.admin.army.ledger", "id", war.getId(), "count", ledger.battles().size()));
 		for (WarLedger.BattleEntry entry : ledger.battles()) {
-			lines.add("§e#" + entry.number() + " §7" + entry.resolution() + ", province " + entry.provinceId()
-					+ ": attacker " + sideText(entry.attacker()) + "; defender " + sideText(entry.defender()));
+			lines.add(Reply.of("war.admin.army.ledger-battle", "number", entry.number(),
+					"resolution", String.valueOf(entry.resolution()), "province", String.valueOf(entry.provinceId()),
+					"attacker", sideText(entry.attacker()), "defender", sideText(entry.defender())));
 		}
 		for (WarLedger.Adjustment adjustment : ledger.adjustments()) {
-			lines.add("§8Adjusted " + adjustment.factionId() + " " + adjustment.regimentId() + " by "
-					+ adjustment.lives() + " lives (" + adjustment.by() + ")");
+			lines.add(Reply.of("war.admin.army.ledger-adjusted", "faction", adjustment.factionId(),
+					"regiment", adjustment.regimentId(), "lives", adjustment.lives(),
+					"by", String.valueOf(adjustment.by())));
 		}
 		List<String> preview = WarWounds.settlementPreview(war);
-		lines.add(preview.isEmpty() ? "§7At war end: no regiment slots are lost." : "§6At war end:");
+		lines.add(Reply.of(preview.isEmpty() ? "war.admin.army.end-none" : "war.admin.army.end"));
 		for (String line : preview) {
-			lines.add("§7- " + line);
+			lines.add(Reply.of("war.admin.army.end-line", "line", line));
 		}
 		return lines;
 	}
 
-	private static String sideText(WarLedger.SideRecord side) {
+	private static Component sideText(WarLedger.SideRecord side) {
 		int mercenary = 0;
 		for (BattleForce force : side.forces()) {
 			if (force.kind() == ForceKind.MERCENARY) {
 				mercenary += force.lives();
 			}
 		}
-		return side.deaths() + " deaths of " + BattleForce.lives(side.forces()) + " lives"
-				+ (mercenary > 0 ? " (" + mercenary + " mercenary)" : "");
+		return Texts.part(mercenary > 0 ? "war.admin.army.ledger-side-mercenary" : "war.admin.army.ledger-side",
+				"deaths", side.deaths(), "lives", BattleForce.lives(side.forces()), "mercenary", mercenary);
 	}
 
-	private static String companyLine(MercenaryCompany company, Instant now) {
+	private static Reply companyLine(MercenaryCompany company, Instant now) {
 		int slots = company.getSlots();
-		return "§bCompany " + company.getName() + " §7(guild " + company.getGuild().getId() + "): "
-				+ company.getWounds().lives(now, slots) + " wounded lives, "
-				+ company.getWounds().woundedSlots(now, slots) + " of " + slots + " slots wounded";
+		return Reply.of("war.admin.army.company", "company", Texts.name(company.getName()),
+				"guild", company.getGuild().getId(), "lives", company.getWounds().lives(now, slots),
+				"wounded", company.getWounds().woundedSlots(now, slots), "slots", slots);
 	}
 
 	private static War war(String id) {

@@ -10,10 +10,9 @@ import java.util.UUID;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 
+import net.tfminecraft.simplefactions.messages.Texts;
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.event.ClickEvent;
-import net.kyori.adventure.text.event.HoverEvent;
-import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
 import net.tfminecraft.simplefactions.Cache;
 import net.tfminecraft.simplefactions.managers.WarManager;
 import net.tfminecraft.simplefactions.war.campaign.availability.AvailabilityCalendar;
@@ -26,7 +25,6 @@ import net.tfminecraft.simplefactions.war.campaign.ui.CampaignUiTimeFormatter;
 import net.tfminecraft.simplefactions.war.core.War;
 import net.tfminecraft.simplefactions.war.history.WarHistoryEvents;
 import net.tfminecraft.simplefactions.war.history.WarHistoryJson;
-import net.tfminecraft.tlibs.objects.api.subapi.StringFormatter;
 
 /**
  * Reminds players who have not marked when they can fight, in game (a clickable line to online
@@ -125,7 +123,7 @@ public final class BattleVoteReminders {
 		for (Player player : online) {
 			if (BattleScheduleLookups.voterFaction(war, player) != null
 					&& applies(war, player.getUniqueId(), reminder, visible)) {
-				player.sendMessage(message(war, reminder, now));
+				message(war, reminder, now).send(player);
 			}
 		}
 		return true;
@@ -153,7 +151,7 @@ public final class BattleVoteReminders {
 					&& BattleScheduleLookups.voterFaction(war, player) != null
 					? pendingFor(war, player.getUniqueId(), now) : null;
 			if (pending != null) {
-				player.sendMessage(message(war, pending, now));
+				message(war, pending, now).send(player);
 			}
 		}
 	}
@@ -181,39 +179,29 @@ public final class BattleVoteReminders {
 		return firstOpen != null && applies(war, account, firstOpen, visible) ? firstOpen : null;
 	}
 
-	static Component message(War war, Reminder reminder, Instant now) {
-		String when = formatRemaining(Duration.between(now, reminder.locksAt())) + " §7("
-				+ CampaignUiTimeFormatter.formatDateTime(reminder.locksAt()) + "§7)";
-		String day = AvailabilityCalendar.label(reminder.date());
-		String text = "§6⚔ §e" + war.getName() + "§6: §f" + switch (reminder.reason()) {
-			case MARK_AVAILABILITY -> "mark the days and times you can fight. §7The next day is decided in " + when + ".";
-			case BATTLE_DAY_LOCKED -> day + " is a battle day. Mark the times you can make. §7The time is decided in "
-					+ when + ".";
-			case TIME_LOCK_SOON -> "the battle time for " + day + " is decided in " + when + "§f. Mark the times you can make.";
-		};
-		Component line = legacy(text)
-				.append(Component.space())
-				.append(legacy("§a§l[Vote in game]")
-						.clickEvent(ClickEvent.runCommand("/war vote " + war.getId()))
-						.hoverEvent(HoverEvent.showText(legacy("§7Open the availability grid"))));
+	static Reply message(War war, Reminder reminder, Instant now) {
 		String url = voteUrl(war);
+		Component buttons = Texts.part("war.vote.button", "id", war.getId());
 		if (url != null) {
-			line = line.append(Component.space())
-					.append(legacy("§b§l[Vote on the website]")
-							.clickEvent(ClickEvent.openUrl(url))
-							.hoverEvent(HoverEvent.showText(legacy("§7" + url))));
+			buttons = Component.textOfChildren(buttons, Component.space(),
+					Texts.part("war.vote.button-website", "url", url));
 		}
-		return line;
+		return Reply.of(switch (reminder.reason()) {
+			case MARK_AVAILABILITY -> "war.vote.mark-availability";
+			case BATTLE_DAY_LOCKED -> "war.vote.battle-day";
+			case TIME_LOCK_SOON -> "war.vote.time-soon";
+		},
+				"war", Texts.name(war.getName()),
+				"date", AvailabilityCalendar.label(reminder.date()),
+				"left", formatRemaining(Duration.between(now, reminder.locksAt())),
+				"time", Texts.name(CampaignUiTimeFormatter.formatDateTime(reminder.locksAt())),
+				"buttons", buttons);
 	}
 
 	/** {@code vote_url} for this war, or null when none is configured. */
 	public static String voteUrl(War war) {
 		String url = Cache.warAvailabilityVoteUrl;
 		return url == null || url.isBlank() ? null : url.replace("{war_key}", WarHistoryJson.warKey(war));
-	}
-
-	private static Component legacy(String text) {
-		return LegacyComponentSerializer.legacySection().deserialize(StringFormatter.formatHex(text));
 	}
 
 	/** {@code 2d 4h}, {@code 3h 20m} or {@code 45m}. */

@@ -1,5 +1,7 @@
 package net.tfminecraft.simplefactions.war.campaign.runtime;
 
+import net.tfminecraft.tlibs.feedback.Message;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.identity.Members;
 import net.tfminecraft.simplefactions.war.history.BattleResolution;
 
@@ -94,10 +96,10 @@ public final class BattleAutoresolveService {
 			return SendResult.OPPOSING_LEADER_OFFLINE;
 		}
 
-		proposer.sendMessage("§aSent autoresolve request to " + opposingLeaderFaction.getName());
-		target.sendMessage(proposerFaction.getName() + " §7requests autoresolving the next battle");
-		target.sendMessage("§7Type §a/faction accept §7to accept");
-		target.sendMessage("§7Request will time out in 60 seconds");
+		Texts.send(proposer, "war.autoresolve.sent", "faction", Texts.name(opposingLeaderFaction.getName()));
+		Texts.send(target, "war.autoresolve.request", "faction", Texts.name(proposerFaction.getName()));
+		Texts.send(target, "war.autoresolve.request-accept");
+		Texts.send(target, "war.autoresolve.request-timeout");
 		RequestManager.addRequest(proposer, target, new AutoresolveRequest(
 				proposerFaction.getOrCreateMainGuild(),
 				war,
@@ -112,7 +114,7 @@ public final class BattleAutoresolveService {
 
 		War war = req.getWar();
 		if (war == null || !war.isActive() || WarManager.getById(war.getId()) != war) {
-			acceptor.sendMessage("§cThat war is no longer active.");
+			Texts.send(acceptor, "war.autoresolve.war-over");
 			return;
 		}
 
@@ -121,17 +123,17 @@ public final class BattleAutoresolveService {
 				: BelligerentRole.ATTACKER;
 		Faction acceptorFaction = FactionManager.getByLeader(Members.key(acceptor));
 		if (acceptorFaction == null || !isWarLeader(acceptorFaction, war, opposingSide)) {
-			acceptor.sendMessage("§cYou cannot accept this request.");
+			Texts.send(acceptor, "war.autoresolve.not-yours");
 			return;
 		}
 
 		if (!canProposeAutoresolveNow(war, CampaignClock.now())) {
-			acceptor.sendMessage("§cAutoresolve is only possible until the battle is set on its province.");
+			Texts.send(acceptor, "war.autoresolve.too-late");
 			return;
 		}
 
 		if (!resolve(war)) {
-			acceptor.sendMessage("§cAutoresolve could not find a battle to resolve.");
+			Texts.send(acceptor, "war.autoresolve.no-battle");
 			return;
 		}
 		WarManager.persist(war);
@@ -140,10 +142,10 @@ public final class BattleAutoresolveService {
 		if (proposerFaction != null) {
 			Player proposer = Members.player(proposerFaction.getLeader());
 			if (proposer != null && proposer.isOnline()) {
-				proposer.sendMessage(acceptorFaction.getName() + " §aaccepted autoresolve");
+				Texts.send(proposer, "war.autoresolve.accepted-yours", "faction", Texts.name(acceptorFaction.getName()));
 			}
 		}
-		acceptor.sendMessage("§aAutoresolve accepted.");
+		Texts.send(acceptor, "war.autoresolve.accepted");
 	}
 
 	public static boolean resolve(War war) {
@@ -293,11 +295,11 @@ public final class BattleAutoresolveService {
 			int provinceId,
 			CampaignSideRole winner,
 			Prediction prediction) {
-		String message = "§7Autoresolved " + battleName(war, provinceId)
-				+ ": §e" + winnerLabel(war, winner)
-				+ " §7won. Losses: attacker " + prediction.offensiveRegimentLosses()
-				+ ", defender " + prediction.defensiveRegimentLosses()
-				+ " regiments.";
+		Message message = Texts.get("war.autoresolve.result",
+				"battle", Texts.name(battleName(war, provinceId)),
+				"winner", Texts.name(winnerLabel(war, winner)),
+				"attacker", prediction.offensiveRegimentLosses(),
+				"defender", prediction.defensiveRegimentLosses());
 		sendToSide(war.getAttackers(), message);
 		sendToSide(war.getDefenders(), message);
 	}
@@ -329,11 +331,11 @@ public final class BattleAutoresolveService {
 		return winner == CampaignSideRole.AGGRESSOR ? "Attacker" : "Defender";
 	}
 
-	private static void sendToSide(Side side, String message) {
+	private static void sendToSide(Side side, Message message) {
 		for (String memberName : BattleSideMembers.collectEligibleMemberNames(side)) {
 			Player player = Members.player(memberName);
 			if (player != null && player.isOnline()) {
-				player.sendMessage(message);
+				message.send(player);
 			}
 		}
 	}

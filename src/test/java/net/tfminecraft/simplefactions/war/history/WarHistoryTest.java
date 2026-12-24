@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import net.tfminecraft.simplefactions.testsupport.Said;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
@@ -207,25 +208,25 @@ class WarHistoryTest {
 	void staffStatusShowsWhatWaitsAndTheLastError() {
 		Player staff = fixture.player("Staff");
 		WarHistoryAdmin.handle(staff, new String[] {"admin", "history", "status"});
-		verify(staff).sendMessage("§7Not started.");
+		Said.told(staff, "Not started.");
 
 		WarHistoryOutbox outbox = startInTemp();
 		WarHistory.battle(record("r1", "w1-1"));
 		WarHistoryAdmin.handle(staff, new String[] {"admin", "history", "STATUS"});
-		verify(staff, times(2)).sendMessage("§6War history: §aon");
-		verify(staff).sendMessage("§7Waiting to send: §f0 §7events, §f1 §7battle records.");
-		verify(staff).sendMessage("§7Last sent: §fnever this run");
+		Said.times(2, staff, "War history: on");
+		Said.told(staff, "Waiting to send: 0 events, 1 battle records.");
+		Said.told(staff, "Last sent: never this run");
 
 		WarHistory.flush();
 		Cache.warHistoryEnabled = false;
-		List<String> lines = WarHistoryAdmin.statusLines();
-		assertEquals("§6War history: §coff (war.history.enabled)", lines.get(0));
-		assertEquals("§7Last error: §c/wars/plugin/battles: website down §7at §f" + Instant.EPOCH, lines.get(3));
+		List<String> lines = Said.texts(WarHistoryAdmin.statusLines());
+		assertEquals("War history: off (war.history.enabled)", lines.get(0));
+		assertEquals("Last error: /wars/plugin/battles: website down at " + Instant.EPOCH, lines.get(3));
 		assertEquals(1, outbox.size());
 
 		WarHistoryAdmin.handle(staff, new String[] {"admin", "history"});
 		WarHistoryAdmin.handle(staff, new String[] {"admin", "history", "status", "extra"});
-		verify(staff, times(2)).sendMessage(WarHistoryAdmin.USAGE);
+		Said.times(2, staff, WarHistoryAdmin.USAGE);
 	}
 
 	@Test
@@ -238,24 +239,24 @@ class WarHistoryTest {
 
 		WarHistory.flush();
 
-		assertEquals("§7Last sent: §f" + Instant.EPOCH, WarHistoryAdmin.statusLines().get(2));
-		List<String> lines = WarHistoryAdmin.statusLines();
-		assertEquals("§6Website actions: §aon", lines.get(3), "No error line before the website actions");
+		assertEquals("Last sent: " + Instant.EPOCH, Said.text(WarHistoryAdmin.statusLines().get(2)));
+		List<String> lines = Said.texts(WarHistoryAdmin.statusLines());
+		assertEquals("Website actions: on", lines.get(3), "No error line before the website actions");
 	}
 
 	@Test
 	void staffUploadQueuesTheArchiveOnlyWhileRecording() {
 		Player staff = fixture.player("Staff");
 		WarHistoryAdmin.handle(staff, new String[] {"admin", "history", "upload-battles"});
-		verify(staff).sendMessage("§cWar history is off (war.history.enabled), so nothing can be queued.");
+		Said.refused(staff, "War history is off (war.history.enabled), so nothing can be queued.");
 
 		when(fixture.ui.plugin.getDataFolder()).thenReturn(dir.toFile());
 		startInTemp();
 		BattleStatsArchive.save(record("r1", "w1-1"));
 		WarHistoryAdmin.handle(staff, new String[] {"admin", "history", "upload-battles"});
-		verify(staff).sendMessage("§7Queueing every archived war battle...");
+		Said.told(staff, "Queueing every archived war battle...");
 		fixture.ui.asyncTasks.remove(0).run();
 		fixture.ui.tasks.remove(0).run();
-		verify(staff).sendMessage("§aQueued §f0 §abattle records for the website. Ones already waiting are not queued twice.");
+		Said.told(staff, "Queued 0 battle records for the website. Ones already waiting are not queued twice.");
 	}
 }

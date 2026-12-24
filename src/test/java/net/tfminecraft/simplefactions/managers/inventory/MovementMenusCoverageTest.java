@@ -3,6 +3,8 @@ package net.tfminecraft.simplefactions.managers.inventory;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -402,7 +404,7 @@ class MovementMenusCoverageTest {
   @ValueSource(strings = {"online", "missingTarget", "offline", "lowOrganization", "notLeader", "cooldown"})
   void sendingDemandsRequiresLeadershipOrganizationTargetsAndAnOnlineRuler(String scenario) {
     view.movementView(player, faction, movement, null);
-    if (scenario.equals("cooldown")) civilWars.when(() -> CivilWarStartService.cooldownError(faction)).thenReturn("Too soon");
+    if (scenario.equals("cooldown")) civilWars.when(() -> CivilWarStartService.cooldownError(faction)).thenReturn(Reply.finished("Too soon"));
     if (scenario.equals("missingTarget")) cause.getProposal().setTarget(null);
     if (scenario.equals("offline")) when(ruler.isOnline()).thenReturn(false);
     if (scenario.equals("lowOrganization")) when(movement.getOrganization()).thenReturn(99.0);
@@ -415,7 +417,7 @@ class MovementMenusCoverageTest {
       verify(ruler, never()).openInventory(any(Inventory.class));
       if (scenario.equals("missingTarget")) verify(player).sendMessage(contains("lack a target"));
       if (scenario.equals("offline")) verify(player).sendMessage(contains("must be online"));
-      if (scenario.equals("cooldown")) verify(player).sendMessage("Too soon");
+      if (scenario.equals("cooldown")) Said.told(player, "Too soon");
     }
   }
 
@@ -423,7 +425,7 @@ class MovementMenusCoverageTest {
   @ValueSource(strings = {"allowed", "blocked", "leaderless", "offline", "notRuler", "cooldown"})
   void disbandDemandsRecheckCrackdownRulesAndCurrentLeaders(String scenario) {
     view.movementView(ruler, faction, movement, null);
-    if (scenario.equals("cooldown")) civilWars.when(() -> CivilWarStartService.cooldownError(faction)).thenReturn("Too soon");
+    if (scenario.equals("cooldown")) civilWars.when(() -> CivilWarStartService.cooldownError(faction)).thenReturn(Reply.finished("Too soon"));
     if (scenario.equals("blocked")) crackdown.when(() -> MovementCrackdownQueries.canCrush(faction, movement)).thenReturn(false);
     if (scenario.equals("leaderless")) leader.set(null);
     if (scenario.equals("offline")) online.remove("Alice");
@@ -434,8 +436,8 @@ class MovementMenusCoverageTest {
       verify(ruler).sendMessage(contains("Disband demand sent"));
     } else {
       verify(player, never()).openInventory(any(Inventory.class));
-      if (!scenario.equals("notRuler")) verify(ruler).sendMessage(anyString());
-      if (scenario.equals("cooldown")) verify(ruler).sendMessage("Too soon");
+      if (scenario.equals("cooldown")) Said.told(ruler, "Too soon");
+      else if (!scenario.equals("notRuler")) verify(ruler).sendMessage(anyString());
     }
   }
 
@@ -589,7 +591,7 @@ class MovementMenusCoverageTest {
     if (demands) view.demandsView(decider, faction, movement, null);
     else view.crackdownView(decider, faction, movement, null);
     Inventory original = top(decider);
-    if (decision.equals("error")) civilWars.when(() -> CivilWarStartService.start(movement)).thenReturn("War cannot begin now");
+    if (decision.equals("error")) civilWars.when(() -> CivilWarStartService.start(movement)).thenReturn(Reply.finished("War cannot begin now"));
     if (decision.equals("unauthorized")) {
       if (demands) when(faction.getLeader()).thenReturn("Cara");
       else leader.set("Cara");
@@ -601,9 +603,10 @@ class MovementMenusCoverageTest {
       verify(government, never()).endMovement(any());
       assertSame(original, top(decider));
     } else if (decision.equals("error")) {
-      verify(decider).sendMessage("War cannot begin now");
+      Said.told(decider, "War cannot begin now");
       assertSame(original, top(decider));
       verify(notified, never()).sendMessage(anyString());
+      Said.nothing(notified);
     } else {
       verify(decider).closeInventory();
       verify(notified, atLeastOnce()).sendMessage(anyString());

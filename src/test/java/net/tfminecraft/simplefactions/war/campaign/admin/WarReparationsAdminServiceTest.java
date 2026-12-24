@@ -10,6 +10,7 @@ import static org.mockito.Mockito.mockConstruction;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import net.tfminecraft.simplefactions.testsupport.Said;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -62,7 +63,7 @@ class WarReparationsAdminServiceTest {
 		WarReparationsAdminService.ApplyResult result =
 				WarReparationsAdminService.apply("missing", "def", null, null);
 		assertFalse(result.ok());
-		assertEquals("§cUnknown faction: missing", result.message());
+		Said.refusal("Unknown faction: missing", result.message());
 		assertTrue(obligations.isEmpty());
 	}
 
@@ -74,8 +75,8 @@ class WarReparationsAdminServiceTest {
 
 			assertTrue(result.ok());
 			assertEquals(
-					"§aAdded reparations: atk pays def 25% of main-guild income for 10 days.",
-					result.message());
+					"Added reparations: atk pays def 25% of main-guild income for 10 days.",
+					Said.text(result.message()));
 			assertEquals(1, obligations.size());
 			assertEquals(25, obligations.get(0).getIncomePercent());
 			assertEquals(10, obligations.get(0).getDaysRemaining());
@@ -91,8 +92,8 @@ class WarReparationsAdminServiceTest {
 
 			assertTrue(result.ok());
 			assertEquals(
-					"§aAdded reparations: atk pays def 40% of main-guild income for 3 days.",
-					result.message());
+					"Added reparations: atk pays def 40% of main-guild income for 3 days.",
+					Said.text(result.message()));
 			assertEquals(40, obligations.get(0).getIncomePercent());
 			assertEquals(3, obligations.get(0).getDaysRemaining());
 			verify(databases.constructed().get(0)).saveFaction(payer);
@@ -108,7 +109,7 @@ class WarReparationsAdminServiceTest {
 		new WarCommandManager().onCommand(
 				player, command, "war", new String[] {"admin", "reparations", "atk", "def"});
 
-		verify(player).sendMessage("§a[SimpleFactions]§c You do not have access to this command");
+		Said.told(player, "You do not have access to this command");
 		assertTrue(obligations.isEmpty());
 	}
 
@@ -122,7 +123,7 @@ class WarReparationsAdminServiceTest {
 			new WarCommandManager().onCommand(
 					player, command, "war", new String[] {"admin", "reparations", "nope", "def"});
 
-			verify(player).sendMessage("§cUnknown faction: nope");
+			Said.refused(player, "Unknown faction: nope");
 			assertTrue(databases.constructed().isEmpty());
 		}
 	}

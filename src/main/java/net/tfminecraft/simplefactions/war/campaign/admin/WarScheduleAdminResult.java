@@ -1,11 +1,14 @@
 package net.tfminecraft.simplefactions.war.campaign.admin;
 
-public record WarScheduleAdminResult(boolean success, String message) {
-	public static WarScheduleAdminResult ok(String message) {
-		return new WarScheduleAdminResult(true, message);
+import java.util.List;
+import net.tfminecraft.simplefactions.messages.Reply;
+
+public record WarScheduleAdminResult(boolean success, Reply message, List<Reply> details) {
+	public static WarScheduleAdminResult ok(Reply message) {
+		return new WarScheduleAdminResult(true, message, List.of());
 	}
 
-	public static WarScheduleAdminResult error(String message) {
-		return new WarScheduleAdminResult(false, message);
+	public static WarScheduleAdminResult error(Reply message) {
+		return new WarScheduleAdminResult(false, message, List.of());
 	}
 }

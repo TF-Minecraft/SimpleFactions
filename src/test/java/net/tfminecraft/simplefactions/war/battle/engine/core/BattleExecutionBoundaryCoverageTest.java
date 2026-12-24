@@ -3,6 +3,7 @@ package net.tfminecraft.simplefactions.war.battle.engine.core;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.Cache;
 import net.tfminecraft.simplefactions.map.ProvinceGrid;
 import net.tfminecraft.simplefactions.war.battle.engine.capture.CapturePoint;
@@ -575,7 +576,7 @@ class BattleExecutionBoundaryCoverageTest {
     assertTrue(battle.isCampaignRaid());
     assertEquals(2, rig.bars.size());
     assertTrue(rig.bars.stream().allMatch(org.bukkit.boss.BossBar::isVisible));
-    assertTrue(rig.bars.stream().anyMatch(bar -> "Raiders remaining: 1".equals(bar.getTitle())));
+    assertTrue(rig.bars.stream().anyMatch(bar -> "Raiders remaining: 1".equals(Said.plain(bar.getTitle()))));
     assertTrue(rig.bars.stream().allMatch(bar -> bar.getPlayers().contains(rig.alice)));
   }
 }

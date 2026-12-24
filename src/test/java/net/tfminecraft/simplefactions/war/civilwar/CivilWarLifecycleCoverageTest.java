@@ -3,6 +3,7 @@ package net.tfminecraft.simplefactions.war.civilwar;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import net.tfminecraft.simplefactions.messages.Reply;
 import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.util.Arrays;
@@ -146,7 +147,7 @@ class CivilWarLifecycleCoverageTest {
     upgrade.setLevel(3);
     Movement movement = movement(home, "Bob", Action.LAW_CHANGE);
     assertTrue(movement.getAllSupportingGuilds().contains(guild));
-    String error = CivilWarStartService.start(movement);
+    Reply error = CivilWarStartService.start(movement);
     assertEquals(CivilWarCopy.VASSALAGE_LAW_MISSING, error);
     assertFalse(movement.isFrozen());
     assertEquals(List.of(home), FactionManager.factions);
@@ -282,7 +283,7 @@ class CivilWarLifecycleCoverageTest {
     Movement movement = movement(home, "Bob", Action.LAW_CHANGE);
     movement.getSupporters().addGuild(second);
     movement.getSupporters().addCitizen("Dave");
-    assertEquals(Cache.PROVINCES_DISABLED_MESSAGE, CivilWarStartService.start(movement));
+    assertEquals(Reply.of("common.provinces-disabled"), CivilWarStartService.start(movement));
     assertSame(main, home.getGuildHandler().getGuild("traders"));
     assertSame(second, home.getGuildHandler().getGuild("crafters"));
     assertSame(home, main.getFaction());
@@ -452,7 +453,7 @@ class CivilWarLifecycleCoverageTest {
     assertTrue(home.canBecomeLeader("Dave"));
     assertFalse(home.canBecomeLeader("Cara"));
 
-    String result = CivilWarStartService.start(movement);
+    Reply result = CivilWarStartService.start(movement);
 
     if (success) {
       assertNull(result);
@@ -466,7 +467,7 @@ class CivilWarLifecycleCoverageTest {
       assertSame(home, guild.getFaction());
       assertFalse(home.isMember("Dave"));
     } else {
-      assertEquals(Cache.PROVINCES_DISABLED_MESSAGE, result);
+      assertEquals(Reply.of("common.provinces-disabled"), result);
       assertEquals(List.of("Cara", "Dave"), guild.getMembers());
       assertEquals("Cara", guild.getLeader());
       assertTrue(home.isMember("Bob"));
@@ -544,7 +545,7 @@ class CivilWarLifecycleCoverageTest {
     Movement movement = movement(home, "Bob", Action.LAW_CHANGE);
     movement.getSupporters().addFaction(subject);
 
-    String result = CivilWarStartService.start(movement);
+    Reply result = CivilWarStartService.start(movement);
 
     if (success) {
       assertNull(result);
@@ -554,7 +555,7 @@ class CivilWarLifecycleCoverageTest {
       assertFalse(RelationManager.getSubjects(home).contains(subject));
       assertTrue(WarManager.getActive().getFirst().isMainParticipant(subject));
     } else {
-      assertEquals(Cache.PROVINCES_DISABLED_MESSAGE, result);
+      assertEquals(Reply.of("common.provinces-disabled"), result);
       assertEquals(home.getId(), RelationManager.getOverlord(subject));
       assertEquals(List.of(subject), RelationManager.getSubjects(home));
       assertSame(friendly, home.getRelation(subject.getId()).getAttitude());
@@ -601,7 +602,7 @@ class CivilWarLifecycleCoverageTest {
         CivilWarLandSplitService.plan(home, List.of(guild)));
     Movement movement = movement(home, "Bob", Action.LAW_CHANGE);
 
-    String result = CivilWarStartService.start(movement);
+    Reply result = CivilWarStartService.start(movement);
 
     if (success) {
       assertNull(result);
@@ -616,7 +617,7 @@ class CivilWarLifecycleCoverageTest {
       assertEquals(List.of(3), home.getProvinces());
       assertTrue(rebels.getProvinces().containsAll(List.of(1, 2)));
     } else {
-      assertEquals(Cache.PROVINCES_DISABLED_MESSAGE, result);
+      assertEquals(Reply.of("common.provinces-disabled"), result);
       assertEquals(1, home.getCapital());
       assertTrue(home.hasTitle(captured));
       assertTrue(home.hasTitle(primary));
@@ -740,7 +741,7 @@ class CivilWarLifecycleCoverageTest {
     Movement movement = movement(home, "Bob", Action.LAW_CHANGE);
     movement.getSupporters().addFaction(subject);
 
-    assertEquals(Cache.PROVINCES_DISABLED_MESSAGE, CivilWarStartService.start(movement));
+    assertEquals(Reply.of("common.provinces-disabled"), CivilWarStartService.start(movement));
 
     assertFalse(home.getRelations().containsKey(subject.getId()));
     assertSame(original, subject.getRelation(home.getId()));
@@ -834,7 +835,7 @@ class CivilWarLifecycleCoverageTest {
     assertTrue(movement.getAllSupportingFactions().contains(first));
     fixture.provincesEnabled(success);
 
-    String result = CivilWarStartService.start(movement);
+    Reply result = CivilWarStartService.start(movement);
 
     if (success) {
       assertNull(result);
@@ -849,7 +850,7 @@ class CivilWarLifecycleCoverageTest {
       assertNull(RelationManager.getOverlord(second));
       assertTrue(movement.isFrozen());
     } else {
-      assertEquals(Cache.PROVINCES_DISABLED_MESSAGE, result);
+      assertEquals(Reply.of("common.provinces-disabled"), result);
       assertEquals(host.getId(), RelationManager.getOverlord(first));
       assertEquals(host.getId(), RelationManager.getOverlord(second));
       assertTrue(RelationManager.getSubjects(host).containsAll(List.of(first, second)));

@@ -1,5 +1,6 @@
 package net.tfminecraft.simplefactions.war.campaign.admin;
 
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.Cache;
 import net.tfminecraft.simplefactions.database.Database;
 import net.tfminecraft.simplefactions.managers.FactionManager;
@@ -7,12 +8,12 @@ import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.war.resolution.WarReparationsService;
 
 public final class WarReparationsAdminService {
-	public static final String USAGE =
-			"§cUsage: /war admin reparations <fromFaction> <toFaction> [percent] [days]";
+	public static final Reply USAGE =
+			Reply.of("war.admin.reparations.usage");
 
 	private WarReparationsAdminService() {}
 
-	public record ApplyResult(boolean ok, String message) {}
+	public record ApplyResult(boolean ok, Reply message) {}
 
 	public static ApplyResult apply(String fromFactionId, String toFactionId, String percentArg, String daysArg) {
 		if (fromFactionId == null || fromFactionId.isBlank() || toFactionId == null || toFactionId.isBlank()) {
@@ -21,10 +22,10 @@ public final class WarReparationsAdminService {
 		Faction payer = FactionManager.getByString(fromFactionId);
 		Faction payee = FactionManager.getByString(toFactionId);
 		if (payer == null) {
-			return new ApplyResult(false, "§cUnknown faction: " + fromFactionId);
+			return new ApplyResult(false, Reply.of("war.admin.unknown-faction", "id", fromFactionId));
 		}
 		if (payee == null) {
-			return new ApplyResult(false, "§cUnknown faction: " + toFactionId);
+			return new ApplyResult(false, Reply.of("war.admin.unknown-faction", "id", toFactionId));
 		}
 
 		double percent = Cache.warReparationsIncomePercent;
@@ -33,22 +34,22 @@ public final class WarReparationsAdminService {
 			try {
 				percent = Double.parseDouble(percentArg);
 			} catch (NumberFormatException ignored) {
-				return new ApplyResult(false, "§cPercent must be a number greater than 0.");
+				return new ApplyResult(false, Reply.of("war.admin.reparations.bad-percent"));
 			}
 		}
 		if (daysArg != null && !daysArg.isBlank()) {
 			try {
 				days = Integer.parseInt(daysArg);
 			} catch (NumberFormatException ignored) {
-				return new ApplyResult(false, "§cDays must be a whole number greater than 0.");
+				return new ApplyResult(false, Reply.of("war.admin.reparations.bad-days"));
 			}
 		}
 		if (!Double.isFinite(percent) || percent <= 0 || days <= 0) {
-			return new ApplyResult(false, "§cPercent and days must be greater than 0.");
+			return new ApplyResult(false, Reply.of("war.admin.reparations.not-positive"));
 		}
 
 		if (!WarReparationsService.apply(payer, payee, percent, days)) {
-			return new ApplyResult(false, "§cCould not add reparations (same faction or invalid).");
+			return new ApplyResult(false, Reply.of("war.admin.reparations.failed"));
 		}
 		Database database = new Database();
 		for (Faction affected : WarReparationsService.payerAndVassals(payer)) {
@@ -56,15 +57,8 @@ public final class WarReparationsAdminService {
 		}
 		return new ApplyResult(
 				true,
-				"§aAdded reparations: "
-						+ payer.getId()
-						+ " pays "
-						+ payee.getId()
-						+ " "
-						+ formatPercent(percent)
-						+ "% of main-guild income for "
-						+ days
-						+ " days.");
+				Reply.of("war.admin.reparations.added", "payer", payer.getId(), "payee", payee.getId(),
+						"percent", formatPercent(percent), "days", days));
 	}
 
 	private static String formatPercent(double percent) {

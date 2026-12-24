@@ -3,6 +3,7 @@ package net.tfminecraft.simplefactions.war.core;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import net.tfminecraft.simplefactions.testsupport.Said;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import java.util.List;
@@ -290,10 +291,9 @@ class WarGoalLifecycleCoverageTest {
       var validator = new WarGoalValidator();
       attacker.getGovernment().addStabilityModifier(new StabilityModifier("Unrest", -1000, 1));
       assertTrue(
-          validator
+          Said.text(validator
               .validate(WarDeclareRequest.of(attacker, defender, WarGoalType.WAR))
-              .getMessage()
-              .contains("cannot declare war"));
+              .getMessage()).contains("cannot declare war"));
       attacker.getGovernment().getByName("Unrest").increaseModifier(1000);
       var ally = domain.relationType("ally", Map.of("name", "Ally"));
       Faction third = domain.saved("other_ally", "Other");
@@ -303,15 +303,15 @@ class WarGoalLifecycleCoverageTest {
               .validate(WarDeclareRequest.of(attacker, defender, WarGoalType.WAR))
               .isValid());
       attacker.setRelation(defender, new Relation(ally, RelationLoader.getDefaultAttitude()));
-      assertEquals(
-          "§cYou cannot declare war on an ally.",
+      Said.refusal(
+          "You cannot declare war on an ally.",
           validator
               .validate(WarDeclareRequest.of(attacker, defender, WarGoalType.WAR))
               .getMessage());
       var tributary = domain.relationType("tributary", Map.of("name", "Tributary"));
       attacker.setRelation(defender, new Relation(tributary, RelationLoader.getDefaultAttitude()));
-      assertEquals(
-          "§cYou cannot declare war on your tributary.",
+      Said.refusal(
+          "You cannot declare war on your tributary.",
           validator
               .validate(WarDeclareRequest.of(attacker, defender, WarGoalType.OPEN_MARKET))
               .getMessage());
@@ -333,10 +333,10 @@ class WarGoalLifecycleCoverageTest {
           new WarGoalValidator()
               .validate(WarDeclareRequest.of(first, second, WarGoalType.valueOf(name)));
       assertFalse(result.isValid());
-      assertEquals(
+      Said.refusal(
           name.equals("USURP")
-              ? "§cUsurp can only target your direct overlord."
-              : "§cThis war goal cannot be declared yet.",
+              ? "Usurp can only target your direct overlord."
+              : "This war goal cannot be declared yet.",
           result.getMessage());
     }
   }
@@ -346,13 +346,13 @@ class WarGoalLifecycleCoverageTest {
     try (Fixture rig = new Fixture()) {
       WarManager.get().clear();
       var validator = new WarGoalValidator();
-      assertEquals(
-          "§cSpecify a settlement to pillage.",
+      Said.refusal(
+          "Specify a settlement to pillage.",
           validator
               .validate(WarDeclareRequest.of(rig.attacker, rig.defender, WarGoalType.PILLAGE))
               .getMessage());
-      assertEquals(
-          "§cThat settlement does not exist or its id is ambiguous in their realm.",
+      Said.refusal(
+          "That settlement does not exist or its id is ambiguous in their realm.",
           validator
               .validate(
                   new WarDeclareRequest(
@@ -366,18 +366,18 @@ class WarGoalLifecycleCoverageTest {
                       null,
                       "missing"))
               .getMessage());
-      assertEquals(
-          "§cTributary diplomacy is not configured.",
+      Said.refusal(
+          "Tributary diplomacy is not configured.",
           validator
               .validate(WarDeclareRequest.of(rig.attacker, rig.defender, WarGoalType.TRIBUTARY))
               .getMessage());
-      assertEquals(
-          "§cSpecify a de jure title to annex.",
+      Said.refusal(
+          "Specify a de jure title to annex.",
           validator
               .validate(WarDeclareRequest.of(rig.attacker, rig.defender, WarGoalType.DE_JURE_ANNEX))
               .getMessage());
-      assertEquals(
-          "§cThat title does not exist.",
+      Said.refusal(
+          "That title does not exist.",
           validator
               .validate(
                   new WarDeclareRequest(
@@ -397,13 +397,13 @@ class WarGoalLifecycleCoverageTest {
       Faction attacker = domain.saved("prospective_liege", "One");
       Faction defender = domain.saved("prospective_subject", "Two");
       var validator = new WarGoalValidator();
-      assertEquals(
-          "§cSpecify a subject type.",
+      Said.refusal(
+          "Specify a subject type.",
           validator
               .validate(WarDeclareRequest.of(attacker, defender, WarGoalType.SUBJUGATE))
               .getMessage());
-      assertEquals(
-          "§cThat subject type cannot be chosen for war.",
+      Said.refusal(
+          "That subject type cannot be chosen for war.",
           validator
               .validate(
                   new WarDeclareRequest(
@@ -412,8 +412,8 @@ class WarGoalLifecycleCoverageTest {
       var limited =
           domain.relationType(
               "limited_vassal", Map.of("vassal", true, "link", "overlord", "limit", 0));
-      assertEquals(
-          "§cYou have reached the limit for this relation type.",
+      Said.refusal(
+          "You have reached the limit for this relation type.",
           validator
               .validate(
                   new WarDeclareRequest(
@@ -422,52 +422,52 @@ class WarGoalLifecycleCoverageTest {
       domain.subject(defender, domain.saved("transferred_subject", "Three"));
       Faction subject = FactionManager.getByString("transferred_subject");
       defender.setRelation(subject, new Relation(limited, RelationLoader.getDefaultAttitude()));
-      assertEquals(
-          "§cYou have reached the limit for this relation type.",
+      Said.refusal(
+          "You have reached the limit for this relation type.",
           validator
               .validate(
                   new WarDeclareRequest(
                       attacker, defender, WarGoalType.TRANSFER_SUBJECT, null, subject.getId()))
               .getMessage());
       assertTrue(attacker.getRelations().isEmpty());
-      assertEquals(
-          "§cSpecify a valid subject faction.",
+      Said.refusal(
+          "Specify a valid subject faction.",
           validator
               .validate(WarDeclareRequest.of(attacker, defender, WarGoalType.TRANSFER_SUBJECT))
               .getMessage());
-      assertEquals(
-          "§cSpecify a valid subject faction.",
+      Said.refusal(
+          "Specify a valid subject faction.",
           validator
               .validate(
                   new WarDeclareRequest(
                       attacker, defender, WarGoalType.TRANSFER_SUBJECT, null, "removed_subject"))
               .getMessage());
-      assertEquals(
-          "§cYou cannot transfer your own faction as a subject.",
+      Said.refusal(
+          "You cannot transfer your own faction as a subject.",
           validator
               .validate(
                   new WarDeclareRequest(
                       attacker, defender, WarGoalType.TRANSFER_SUBJECT, null, attacker.getId()))
               .getMessage());
       var unaffiliated = domain.saved("unaffiliated_subject", "Four");
-      assertEquals(
-          "§cThat faction is not a subject of the defender.",
+      Said.refusal(
+          "That faction is not a subject of the defender.",
           validator
               .validate(
                   new WarDeclareRequest(
                       attacker, defender, WarGoalType.TRANSFER_SUBJECT, null, unaffiliated.getId()))
               .getMessage());
       domain.subject(attacker, unaffiliated);
-      assertEquals(
-          "§cThat faction is already your subject.",
+      Said.refusal(
+          "That faction is already your subject.",
           validator
               .validate(
                   new WarDeclareRequest(
                       attacker, defender, WarGoalType.TRANSFER_SUBJECT, null, unaffiliated.getId()))
               .getMessage());
       FactionManager.factions.remove(defender);
-      assertEquals(
-          "§cInvalid war target.",
+      Said.refusal(
+          "Invalid war target.",
           validator
               .validate(
                   new WarDeclareRequest(
@@ -503,7 +503,7 @@ class WarGoalLifecycleCoverageTest {
                       null,
                       null,
                       "Town"));
-      assertTrue(result.isValid(), result.getMessage());
+      assertTrue(result.isValid(), Said.text(result.getMessage()));
       rig.war.setGoal(WarGoalType.PILLAGE);
       rig.war.setTargetSettlementId("Town");
       assertEquals(

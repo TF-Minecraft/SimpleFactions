@@ -9,14 +9,11 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.same;
 import static org.mockito.Mockito.CALLS_REAL_METHODS;
-import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import net.tfminecraft.simplefactions.testsupport.Said;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -33,12 +30,10 @@ import org.bukkit.entity.Player;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 
 import net.kyori.adventure.text.Component;
 import net.kyori.adventure.text.event.ClickEvent;
-import net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer;
 import net.tfminecraft.simplefactions.Cache;
 import net.tfminecraft.simplefactions.identity.Members;
 import net.tfminecraft.simplefactions.installation.Installation;
@@ -166,10 +161,6 @@ class InstallationPickRemindersTest {
 		return BattleWindowService.atScheduleHour(DAY, 16);
 	}
 
-	private static String text(Component component) {
-		return PlainTextComponentSerializer.plainText().serialize(component);
-	}
-
 	private static List<ClickEvent> clicks(Component component) {
 		List<ClickEvent> found = new ArrayList<>();
 		if (component.clickEvent() != null) {
@@ -180,9 +171,7 @@ class InstallationPickRemindersTest {
 	}
 
 	private static List<String> received(Player player) {
-		ArgumentCaptor<Component> sent = ArgumentCaptor.forClass(Component.class);
-		verify(player, atLeast(0)).sendMessage(sent.capture());
-		return sent.getAllValues().stream().map(InstallationPickRemindersTest::text).toList();
+		return Said.all(player);
 	}
 
 	private List<String> leaders() {
@@ -225,9 +214,8 @@ class InstallationPickRemindersTest {
 	void theButtonOpensTheInstallationChoices() {
 		Player alice = online("alice");
 		InstallationPickReminders.process(war, locks().minus(Duration.ofHours(3)));
-		ArgumentCaptor<Component> sent = ArgumentCaptor.forClass(Component.class);
-		verify(alice).sendMessage(sent.capture());
-		assertEquals(List.of(ClickEvent.runCommand("/war installations 7")), clicks(sent.getValue()));
+		Said.total(1, alice);
+		assertEquals(List.of(ClickEvent.runCommand("/war installations 7")), clicks(Said.messages(alice).get(0).component()));
 	}
 
 	@Test
@@ -245,7 +233,7 @@ class InstallationPickRemindersTest {
 		Player alice = online("alice");
 		war.getAvailability().markReminderSent("picks_lock_soon|" + DAY + "|60");
 		assertTrue(InstallationPickReminders.process(war, locks().minus(Duration.ofMinutes(30))));
-		verify(alice, never()).sendMessage(any(Component.class));
+		Said.nothing(alice);
 	}
 
 	@Test
@@ -405,7 +393,7 @@ class InstallationPickRemindersTest {
 		Player olaf = online("olaf");
 		online.remove(olaf);
 		assertTrue(InstallationPickReminders.process(war, locks().minus(Duration.ofHours(3))), "Counts as sent");
-		verify(olaf, never()).sendMessage(any(Component.class));
+		Said.nothing(olaf);
 	}
 
 	@Test
@@ -438,7 +426,7 @@ class InstallationPickRemindersTest {
 			});
 			assertEquals(2, logged.size());
 		}
-		verify(alice, never()).sendMessage(any(Component.class));
+		Said.nothing(alice);
 	}
 
 	@Test
@@ -530,7 +518,7 @@ class InstallationPickRemindersTest {
 	@Test
 	void aLeaderWhoChoseIsToldHowManyInTheTimeLockLine() {
 		Due due = new Due("k", locks(), new Warning(Duration.ZERO, true), true);
-		String text = text(InstallationPickReminders.message(war, DAY, due, new Recipient(attacker, "alice", 2),
+		String text = Said.text(InstallationPickReminders.message(war, DAY, due, new Recipient(attacker, "alice", 2),
 				locks().minus(Duration.ofHours(2))));
 		assertTrue(text.contains("choose the installations you commit to the battle on Fri 20/11; your choices lock in 2h"),
 				text);
@@ -555,12 +543,12 @@ class InstallationPickRemindersTest {
 			war.getAvailability().putBattleDay(LockedBattleDay.open(DAY, false));
 			Instant early = locks().minus(Duration.ofHours(20));
 			InstallationPickReminders.onCharacterStart(alice, early);
-			verify(alice, never()).sendMessage(any(Component.class));
+			Said.nothing(alice);
 			war.getAvailability().putBattleDay(LockedBattleDay.open(DAY, false).withHour(22, false));
 
 			Instant soon = locks().minus(Duration.ofHours(2));
 			InstallationPickReminders.onCharacterStart(alice, soon);
-			verify(alice, never()).sendMessage(any(Component.class));
+			Said.nothing(alice);
 			// The tick sends the 3 h warning within the minute; after that a login repeats it.
 			war.getAvailability().markReminderSent("picks_lock_soon|" + DAY + "|180");
 			InstallationPickReminders.onCharacterStart(alice, soon);
@@ -571,14 +559,14 @@ class InstallationPickRemindersTest {
 
 			assertEquals(1, received(alice).size());
 			assertTrue(received(alice).get(0).contains("lock in 2h"), received(alice).get(0));
-			verify(dora, never()).sendMessage(any(Component.class));
-			verify(olaf, never()).sendMessage(any(Component.class));
-			verify(stranger, never()).sendMessage(any(Component.class));
-			verify(nobody, never()).sendMessage(any(Component.class));
+			Said.nothing(dora);
+			Said.nothing(olaf);
+			Said.nothing(stranger);
+			Said.nothing(nobody);
 
 			war.getAvailability().markReminderSent("picks_lock_soon|" + DAY + "|60");
 			InstallationPickReminders.onCharacterStart(dora, locks().minus(Duration.ofMinutes(20)));
-			verify(dora, times(1)).sendMessage(any(Component.class));
+			Said.total(1, dora);
 
 			// After the time-lock line went, a leader starting before the next warning still hears of it.
 			war.getAvailability().markReminderSent("picks_time_lock|" + DAY);

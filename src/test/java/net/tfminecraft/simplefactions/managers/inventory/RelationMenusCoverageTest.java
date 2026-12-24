@@ -3,6 +3,7 @@ package net.tfminecraft.simplefactions.managers.inventory;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import net.tfminecraft.simplefactions.testsupport.Said;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -424,7 +425,8 @@ class RelationMenusCoverageTest {
     else {
       prompts.verifyNoInteractions();
       verify(manager, never()).openDeclareWarGoalPicker(any(), any(), any());
-      if (!scenario.equals("leader")) verify(player).sendMessage(contains(expected));
+      if (scenario.equals("truce")) Said.part(player, expected);
+      else if (!scenario.equals("leader")) verify(player).sendMessage(contains(expected));
     }
   }
 

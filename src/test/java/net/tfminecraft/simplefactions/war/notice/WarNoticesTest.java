@@ -1,5 +1,6 @@
 package net.tfminecraft.simplefactions.war.notice;
 
+import static org.mockito.ArgumentMatchers.contains;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -16,6 +17,10 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
+import java.util.List;
+import net.tfminecraft.simplefactions.messages.Texts;
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import java.io.File;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -80,28 +85,29 @@ class WarNoticesTest {
 		Player online = mock(Player.class);
 		bukkit.when(() -> Bukkit.getPlayerExact(ONLINE)).thenReturn(online);
 
-		WarNotices.send(ONLINE, "§cWar!");
+		WarNotices.send(ONLINE, Reply.finished("§cWar!"));
 
-		verify(online).sendMessage("§cWar!");
+		Said.told(online, "War!");
 		assertFalse(inbox(ONLINE).exists());
 	}
 
 	@Test
 	void anOfflineCharacterReadsEveryNoticeAtItsNextSessionOnce() {
-		WarNotices.send(OFFLINE, "first");
-		WarNotices.send(OFFLINE, "second");
+		WarNotices.send(OFFLINE, Reply.finished("first"));
+		WarNotices.send(OFFLINE, Reply.finished("second"));
 		assertTrue(inbox(OFFLINE).isFile());
 
 		WarNotices.deliver(player);
 
+		assertEquals(List.of("War news while you were away:"), Said.all(player));
 		InOrder order = inOrder(player);
-		order.verify(player).sendMessage("§6§lWar news while you were away:");
-		order.verify(player).sendMessage("first");
-		order.verify(player).sendMessage("second");
+		order.verify(player).sendMessage(contains("first"));
+		order.verify(player).sendMessage(contains("second"));
 		assertFalse(inbox(OFFLINE).exists());
 
 		WarNotices.deliver(player);
-		verify(player).sendMessage("first");
+		verify(player).sendMessage(contains("first"));
+		Said.total(1, player);
 	}
 
 	@Test
@@ -121,6 +127,7 @@ class WarNoticesTest {
 		WarNotices.deliver(player);
 
 		verify(player, never()).sendMessage(anyString());
+		Said.nothing(player);
 		assertFalse(inbox(OFFLINE).exists());
 	}
 
@@ -134,11 +141,11 @@ class WarNoticesTest {
 		Files.createDirectories(inbox(OFFLINE).toPath().getParent());
 		JsonUtil.writeJson(inbox(OFFLINE), stored);
 
-		WarNotices.send(OFFLINE, "fresh");
+		WarNotices.send(OFFLINE, Reply.finished("fresh"));
 
 		WarNotices.Inbox kept = JsonUtil.readJson(inbox(OFFLINE), WarNotices.Inbox.class);
 		assertEquals(1, kept.notices.size());
-		assertEquals("fresh", kept.notices.get(0).text);
+		assertEquals("fresh", Said.plain(kept.notices.get(0).text));
 	}
 
 	@Test
@@ -146,11 +153,11 @@ class WarNoticesTest {
 		Files.createDirectories(inbox(OFFLINE).toPath().getParent());
 		Files.writeString(inbox(OFFLINE).toPath(), "{ not json");
 
-		WarNotices.send(OFFLINE, "fresh");
+		WarNotices.send(OFFLINE, Reply.finished("fresh"));
 
 		verify(logger).log(eq(Level.WARNING), startsWith("Could not read war notices"), any(Exception.class));
 		WarNotices.deliver(player);
-		verify(player).sendMessage("fresh");
+		verify(player).sendMessage(contains("fresh"));
 	}
 
 	@Test
@@ -161,38 +168,39 @@ class WarNoticesTest {
 		WarNotices.deliver(player);
 
 		verify(player, never()).sendMessage(anyString());
+		Said.nothing(player);
 		Files.writeString(inbox(OFFLINE).toPath(), "{\"notices\": null}");
-		WarNotices.send(OFFLINE, "kept");
+		WarNotices.send(OFFLINE, Reply.finished("kept"));
 		WarNotices.deliver(player);
-		verify(player).sendMessage("kept");
+		verify(player).sendMessage(contains("kept"));
 	}
 
 	@Test
 	void aNoticeThatCannotBeSavedIsLogged() throws Exception {
 		Files.writeString(data.resolve("Notices"), "a file where the folder should be");
 
-		WarNotices.send(OFFLINE, "lost");
+		WarNotices.send(OFFLINE, Reply.finished("lost"));
 
 		verify(logger).log(eq(Level.WARNING), startsWith("Could not save war notices"), any(Exception.class));
 	}
 
 	@Test
 	void anInboxThatCannotBeRemovedIsLoggedButStillShown() {
-		WarNotices.send(OFFLINE, "shown");
+		WarNotices.send(OFFLINE, Reply.finished("shown"));
 		WarNotices.remover = file -> false;
 
 		WarNotices.deliver(player);
 
 		verify(logger).log(Level.WARNING, "Could not clear war notices " + OFFLINE + ".json", (Throwable) null);
-		verify(player).sendMessage("shown");
+		verify(player).sendMessage(contains("shown"));
 	}
 
 	@Test
 	void unsafeKeysMissingInputsAndAMissingPluginStoreNothing() {
-		WarNotices.send(null, "text");
+		WarNotices.send(null, Reply.finished("text"));
 		WarNotices.send(OFFLINE, null);
-		WarNotices.send("../escape", "text");
-		WarNotices.send("Upper", "text");
+		WarNotices.send("../escape", Reply.finished("text"));
+		WarNotices.send("Upper", Reply.finished("text"));
 		WarNotices.deliver(null);
 		assertFalse(data.resolve("Notices").toFile().exists());
 		assertNull(WarNotices.file(null));
@@ -201,11 +209,40 @@ class WarNoticesTest {
 
 		SimpleFactions.plugin = null;
 		assertNull(WarNotices.file(OFFLINE));
-		WarNotices.send(OFFLINE, "text");
+		WarNotices.send(OFFLINE, Reply.finished("text"));
 		WarNotices.deliver(player);
 		verifyNoInteractions(logger);
 
 		SimpleFactions.plugin = mock(SimpleFactions.class);
 		assertNull(WarNotices.file(OFFLINE), "A plugin without a data folder stores nothing");
+	}
+
+	@Test
+	void aNoticeWithABlankWordingIsNotKept() {
+		WarNotices.send(OFFLINE, Reply.finished(" "));
+		assertFalse(inbox(OFFLINE).exists());
+	}
+
+	@Test
+	void noticesSavedBeforeMessagesYmlAreShownAsTheyWere() throws Exception {
+		Files.createDirectories(inbox(OFFLINE).toPath().getParent());
+		Files.writeString(inbox(OFFLINE).toPath(), "{\"notices\":[{\"at\":" + System.currentTimeMillis()
+				+ ",\"text\":\"§6⚔ Fri 20/11 §eis a battle day in <b>§x§f§f§0§0§0§0Brume§e.\"}]}");
+
+		WarNotices.deliver(player);
+
+		verify(player).sendMessage("§6⚔ Fri 20/11 §eis a battle day in <b>§x§f§f§0§0§0§0Brume§e.");
+	}
+
+	@Test
+	void noticesAreStoredAsFinishedTextTheOldVersionCanShow() throws Exception {
+		WarNotices.send(OFFLINE, Reply.of("war.news.declared", "attacker", Texts.name("§x§f§f§0§0§0§0Brume"),
+				"defender", "<red>Varn", "war", "Brume vs. Varn"));
+
+		String saved = Files.readString(inbox(OFFLINE).toPath());
+		assertTrue(saved.matches("(?s)\\{\\s*\"notices\": ?\\[\\s*\\{\\s*\"at\": ?\\d+,\\s*\"text\": ?\"[^\"]*\"\\s*}\\s*]\\s*}\\s*"), saved);
+		String text = JsonUtil.readJson(inbox(OFFLINE), WarNotices.Inbox.class).notices.get(0).text;
+		assertEquals("Brume declared war on <red>Varn: Brume vs. Varn.", Said.plain(text));
+		assertTrue(text.contains("§x§f§f§0§0§0§0Brume"), text);
 	}
 }

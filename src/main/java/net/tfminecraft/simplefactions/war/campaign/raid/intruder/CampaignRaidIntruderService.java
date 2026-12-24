@@ -84,7 +84,7 @@ public final class CampaignRaidIntruderService {
 				if (!shouldPenalize(war, raid, player.getUniqueId(), Members.key(player), provinceId)) {
 					continue;
 				}
-				player.sendMessage(CampaignRaidMessages.INTRUDER);
+				CampaignRaidMessages.INTRUDER.send(player);
 				applyDamage(player);
 			}
 		}
@@ -134,7 +134,7 @@ public final class CampaignRaidIntruderService {
 		if (!enterWarningsSent.add(key)) {
 			return;
 		}
-		player.sendMessage(CampaignRaidMessages.INTRUDER);
+		CampaignRaidMessages.INTRUDER.send(player);
 	}
 
 	private static void applyDamage(Player player) {

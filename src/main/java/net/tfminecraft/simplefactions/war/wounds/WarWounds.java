@@ -8,6 +8,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+import net.tfminecraft.simplefactions.messages.Texts;
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.Cache;
 import net.tfminecraft.simplefactions.army.Regiment;
 import net.tfminecraft.simplefactions.database.Database;
@@ -36,8 +38,8 @@ public final class WarWounds {
 	private WarWounds() {}
 
 	/** The answer to a staff tool: whether it worked and what to tell them. */
-	public record Result(boolean ok, List<String> lines) {
-		static Result error(String line) {
+	public record Result(boolean ok, List<Reply> lines) {
+		static Result error(Reply line) {
 			return new Result(false, List.of(line));
 		}
 	}
@@ -110,14 +112,13 @@ public final class WarWounds {
 		WarLedger ledger = war.getLedger();
 		WarLedger.BattleEntry entry = ledger.battle(number);
 		if (entry == null) {
-			return Result.error("§cWar " + war.getId() + " has no battle " + number + ". See /war admin losses "
-					+ war.getId() + ".");
+			return Result.error(Reply.of("war.admin.army.no-battle", "id", war.getId(), "number", number));
 		}
 		if (ledger.isSettled()) {
-			return Result.error("§cThat war's wounds are already settled.");
+			return Result.error(Reply.of("war.admin.army.settled"));
 		}
 		if (amount < 0) {
-			return Result.error("§cThe amount must be 0 or more.");
+			return Result.error(Reply.of("war.admin.army.negative"));
 		}
 		int deathsBefore = entry.side(side).deaths();
 		long deaths = switch (operation) {
@@ -127,7 +128,7 @@ public final class WarWounds {
 			default -> Long.MIN_VALUE;
 		};
 		if (deaths == Long.MIN_VALUE) {
-			return Result.error("§cUse set, add or remove.");
+			return Result.error(Reply.of("war.admin.army.bad-operation"));
 		}
 		int newDeaths = (int) Math.max(0, Math.min(Integer.MAX_VALUE, deaths));
 		Map<String, Map<String, Integer>> before = ledger.factionWoundLives();
@@ -146,7 +147,7 @@ public final class WarWounds {
 	public static Result adjust(War war, Faction faction, Regiment regiment, int lives, String by, String reason) {
 		WarLedger ledger = war.getLedger();
 		if (ledger.isSettled()) {
-			return Result.error("§cThat war's wounds are already settled.");
+			return Result.error(Reply.of("war.admin.army.settled"));
 		}
 		Map<String, Map<String, Integer>> before = ledger.factionWoundLives();
 		ledger.addAdjustment(new WarLedger.Adjustment(faction.getId(), regiment.getId(), lives, by, reason,
@@ -163,25 +164,26 @@ public final class WarWounds {
 		war.getLedger().addNote(new WarLedger.Note(now, by, text + (reason == null ? "" : " (" + reason + ")")));
 		WarManager.persist(war);
 		LogManager.war("WAR_WOUNDS_EDIT war=%s by=%s: %s reason=%s", war.getId(), by, text, reason);
-		List<String> lines = new ArrayList<>();
-		lines.add("§aWar " + war.getId() + ": " + text + ".");
+		List<Reply> lines = new ArrayList<>();
+		lines.add(Reply.of("war.admin.army.edited", "id", war.getId(), "change", text));
 		lines.addAll(slotChanges(before, after));
 		for (Map.Entry<String, Integer> company : companyLives.entrySet()) {
 			if (company.getValue() != 0) {
-				lines.add("§7Company " + company.getKey() + ": " + signed(company.getValue()) + " wounded lives");
+				lines.add(Reply.of("war.admin.army.company-changed", "company", company.getKey(),
+						"lives", signed(company.getValue())));
 			}
 		}
 		if (lines.size() == 1) {
-			lines.add("§7No wounded slots changed.");
+			lines.add(Reply.of("war.admin.army.slots-same"));
 		}
 		return new Result(true, lines);
 	}
 
 	/** Lines naming each regiment whose wounded slots in this war went up or down. */
-	static List<String> slotChanges(Map<String, Map<String, Integer>> before, Map<String, Map<String, Integer>> after) {
+	static List<Reply> slotChanges(Map<String, Map<String, Integer>> before, Map<String, Map<String, Integer>> after) {
 		Set<String> factions = new LinkedHashSet<>(before.keySet());
 		factions.addAll(after.keySet());
-		List<String> lines = new ArrayList<>();
+		List<Reply> lines = new ArrayList<>();
 		for (String faction : factions) {
 			Set<String> regiments = new LinkedHashSet<>(before.getOrDefault(faction, Map.of()).keySet());
 			regiments.addAll(after.getOrDefault(faction, Map.of()).keySet());
@@ -189,7 +191,8 @@ public final class WarWounds {
 				int was = slots(faction, regiment, before.getOrDefault(faction, Map.of()).getOrDefault(regiment, 0));
 				int now = slots(faction, regiment, after.getOrDefault(faction, Map.of()).getOrDefault(regiment, 0));
 				if (was != now) {
-					lines.add("§7" + faction + " " + regiment + ": " + was + " -> " + now + " wounded slots");
+					lines.add(Reply.of("war.admin.army.slots-changed", "faction", faction, "regiment", regiment,
+							"before", was, "after", now));
 				}
 			}
 		}
@@ -262,9 +265,9 @@ public final class WarWounds {
 		int after = company.getWounds().lives(now, company.getSlots());
 		saveCompany(company);
 		LogManager.war("WAR_WOUNDS_COMPANY company=%s by=%s %s -> %s", company.getGuild().getId(), by, before, after);
-		return new Result(true, List.of("§aCompany " + company.getName() + ": wounded lives " + before + " -> " + after
-				+ " (" + company.getWounds().woundedSlots(now, company.getSlots()) + " of " + company.getSlots()
-				+ " slots wounded)."));
+		return new Result(true, List.of(Reply.of("war.admin.army.company-set", "company", Texts.name(company.getName()),
+				"before", before, "after", after,
+				"wounded", company.getWounds().woundedSlots(now, company.getSlots()), "slots", company.getSlots())));
 	}
 
 	private static void addTally(BattleCasualtyTally tally, String side, WarLedger.SideRecord record,

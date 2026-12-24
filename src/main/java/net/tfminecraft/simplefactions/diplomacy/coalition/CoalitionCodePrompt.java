@@ -103,7 +103,7 @@ public class CoalitionCodePrompt implements Listener {
 
 	static void apply(Player player, Pending state, WarDeclareCodeService.Result result) {
 		if (!result.ok) {
-			if (player.isOnline()) player.sendMessage(result.error);
+			if (player.isOnline()) result.error.send(player);
 			return;
 		}
 		Coalition coalition = CoalitionRegistry.get(state.coalitionId);

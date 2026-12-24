@@ -3,6 +3,7 @@ package net.tfminecraft.simplefactions.war.battle.engine.raid;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import net.tfminecraft.simplefactions.testsupport.Said;
 import java.time.*;
 import java.util.*;
 import net.tfminecraft.simplefactions.Cache;
@@ -65,7 +66,7 @@ class RaidRuntimeBoundaryCoverageTest {
     long writes = rig.warWrites();
     var result = assertDoesNotThrow(() -> CampaignTimeCommandService.add(token));
     assertFalse(result.success());
-    assertTrue(result.message().contains("Invalid duration"));
+    assertTrue(Said.text(result.message()).contains("Invalid duration"));
     assertEquals(before, CampaignClock.getOffset());
     assertDoesNotThrow(CampaignClock::now);
     assertEquals(writes, rig.warWrites());
@@ -104,7 +105,7 @@ class RaidRuntimeBoundaryCoverageTest {
     long writes = rig.warWrites();
     var result = CampaignTimeCommandService.add("3h");
     assertTrue(result.success());
-    assertTrue(result.message().contains("1 war(s) updated"), result.message());
+    assertTrue(Said.text(result.message()).contains("1 war(s) updated"), Said.text(result.message()));
     assertEquals(Fixture.DAY.plusDays(2), rig.war.getAvailability().getLastDayLockProcessed());
     assertEquals(1, rig.war.getAvailability().getNoBattleStreak());
     assertEquals(Fixture.DAY.plusDays(3), rig.war.getBattleDay());
@@ -118,7 +119,7 @@ class RaidRuntimeBoundaryCoverageTest {
     Duration before = CampaignClock.getOffset();
     var result = CampaignTimeCommandService.skipToBattleDay(rig.war);
     assertFalse(result.success());
-    assertEquals("§cWar has no battle day set.", result.message());
+    Said.refusal("War has no battle day set.", result.message());
     assertEquals(before, CampaignClock.getOffset());
   }
 
@@ -167,7 +168,7 @@ class RaidRuntimeBoundaryCoverageTest {
     Player rogue = rig.player("Rogue");
     rig.attacker.addMember("Rogue");
     CampaignRaidIntruderService.onProvinceEnter(rogue, rig.target.getProvince());
-    verify(rogue, never()).sendMessage(CampaignRaidMessages.INTRUDER);
+    Said.never(rogue, CampaignRaidMessages.INTRUDER);
     CampaignRaid raid = muster();
     var data = raid.toData();
     data.state = "fighting";
@@ -175,7 +176,7 @@ class RaidRuntimeBoundaryCoverageTest {
     CampaignRaid restored = CampaignRaid.fromData(data);
     rig.war.setActiveCampaignRaid(restored);
     CampaignRaidIntruderService.onProvinceEnter(rogue, rig.target.getProvince());
-    verify(rogue, never()).sendMessage(CampaignRaidMessages.INTRUDER);
+    Said.never(rogue, CampaignRaidMessages.INTRUDER);
     assertSame(restored, CampaignRaidService.getActive(rig.war));
   }
 
@@ -186,7 +187,7 @@ class RaidRuntimeBoundaryCoverageTest {
     CampaignRaid raid = fight();
     raid.setId(null);
     CampaignRaidIntruderService.onProvinceEnter(rogue, rig.target.getProvince());
-    verify(rogue, never()).sendMessage(CampaignRaidMessages.INTRUDER);
+    Said.never(rogue, CampaignRaidMessages.INTRUDER);
     assertFalse(CampaignRaidIntruderService.consumeIntruderDeath(rogue.getUniqueId()));
   }
 
@@ -321,11 +322,11 @@ class RaidRuntimeBoundaryCoverageTest {
     var result = CampaignTimeCommandService.add("2147483648s");
     assertTrue(result.success());
     assertEquals(Duration.ofSeconds(2147483648L), CampaignClock.getOffset());
-    assertTrue(result.message().contains("+24855d 3h 14m 8s"), result.message());
-    assertTrue(CampaignTimeCommandService.statusLines().getFirst().contains("+24855d 3h 14m 8s"));
+    assertTrue(Said.text(result.message()).contains("+24855d 3h 14m 8s"), Said.text(result.message()));
+    assertTrue(Said.text(CampaignTimeCommandService.statusLines().getFirst()).contains("+24855d 3h 14m 8s"));
     CampaignClock.reset();
     CampaignClock.add(Duration.ofSeconds(-2147483648L));
-    assertTrue(CampaignTimeCommandService.statusLines().getFirst().contains("-24855d 3h 14m 8s"));
+    assertTrue(Said.text(CampaignTimeCommandService.statusLines().getFirst()).contains("-24855d 3h 14m 8s"));
   }
 
   private Battle mainBattle() {
@@ -433,14 +434,14 @@ class RaidRuntimeBoundaryCoverageTest {
     rig.time(BattleWindowService.atScheduleHour(Fixture.DAY, 19));
     var result = CampaignTimeCommandService.remove("1h");
     assertTrue(result.success());
-    assertTrue(result.message().contains("1 war(s) updated"), result.message());
+    assertTrue(Said.text(result.message()).contains("1 war(s) updated"), Said.text(result.message()));
     assertEquals(18, BattleWindowService.scheduleHour(rig.now()));
   }
 
   @Test
   void zeroOffsetStatusExplicitlyReportsRealTime() {
     CampaignClock.reset();
-    assertTrue(CampaignTimeCommandService.statusLines().getFirst().contains("real time"));
+    assertTrue(Said.text(CampaignTimeCommandService.statusLines().getFirst()).contains("real time"));
     assertEquals(Duration.ZERO, CampaignClock.getOffset());
   }
 
@@ -452,8 +453,8 @@ class RaidRuntimeBoundaryCoverageTest {
 
     var result = CampaignTimeCommandService.skipToBattleDay(rig.war);
 
-    assertTrue(result.success(), result.message());
-    assertTrue(result.message().contains("war(s) updated"), result.message());
+    assertTrue(result.success(), Said.text(result.message()));
+    assertTrue(Said.text(result.message()).contains("war(s) updated"), Said.text(result.message()));
     assertEquals(Fixture.DAY, rig.war.getBattleDay());
     assertEquals(Fixture.DAY, BattleScheduleService.battleDayDate(CampaignClock.now()));
     assertEquals(0, BattleScheduleService.battleDayHour(CampaignClock.now()));
@@ -464,14 +465,14 @@ class RaidRuntimeBoundaryCoverageTest {
 
   @ParameterizedTest
   @CsvSource({
-    "REJECTED_NOT_PARTICIPANT, §cYou are not a belligerent in this war.",
-    "REJECTED_NOT_ATTACKER_COALITION, §cOnly the attacking side can join this raid.",
-    "REJECTED_ALREADY_JOINED, §7You are already in this campaign raid muster.",
-    "REJECTED_MOUNTED_ON_VEHICLE, §cYou cannot join a raid while mounted on a vehicle."
+    "REJECTED_NOT_PARTICIPANT, You are not a belligerent in this war.",
+    "REJECTED_NOT_ATTACKER_COALITION, Only the attacking side can join this raid.",
+    "REJECTED_ALREADY_JOINED, You are already in this campaign raid muster",
+    "REJECTED_MOUNTED_ON_VEHICLE, You cannot join a raid while mounted on a vehicle."
   })
   void raidJoinMessagesExplainTheSpecificRejectedAction(
       CampaignRaidResults.JoinResult result, String expected) {
-    assertEquals(expected, CampaignRaidMessages.messageForJoinResult(result));
+    Said.refusal(expected, CampaignRaidMessages.messageForJoinResult(result));
   }
 
   @Test
@@ -510,7 +511,7 @@ class RaidRuntimeBoundaryCoverageTest {
 
     assertEquals(1, starts[0], "The overdue battle must actually fire its public start event");
     assertFalse(result.success());
-    assertEquals("§cCould not align campaign clock to war battle day.", result.message());
+    Said.refusal("Could not align campaign clock to war battle day.", result.message());
     assertEquals(Fixture.DAY, rig.war.getBattleDay());
     assertEquals(Fixture.DAY.plusDays(1), BattleScheduleService.battleDayDate(CampaignClock.now()));
     assertEquals(beforeListener[0].plusDays(1), CampaignClock.getOffset());

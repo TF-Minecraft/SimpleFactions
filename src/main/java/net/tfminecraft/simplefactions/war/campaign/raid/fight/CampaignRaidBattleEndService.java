@@ -1,6 +1,7 @@
 package net.tfminecraft.simplefactions.war.campaign.raid.fight;
 
 
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.identity.Members;
 import net.tfminecraft.simplefactions.war.campaign.raid.CampaignRaid;
 import net.tfminecraft.simplefactions.war.campaign.raid.CampaignRaidService;
@@ -56,19 +57,19 @@ public class CampaignRaidBattleEndService implements Listener {
 	}
 
 	private static void broadcastRaidEnded(War war, Installation target, String displayName) {
-		String message = CampaignRaidMessages.buildRaidEndedMessage(target, displayName);
+		Reply message = CampaignRaidMessages.buildRaidEndedMessage(target, displayName);
 		broadcastToSide(war.getAttackers(), message);
 		broadcastToSide(war.getDefenders(), message);
 	}
 
-	private static void broadcastToSide(Side side, String message) {
+	private static void broadcastToSide(Side side, Reply message) {
 		if (side == null || message == null || Bukkit.getServer() == null) {
 			return;
 		}
 		for (String memberName : BattleSideMembers.collectEligibleMemberNames(side)) {
 			Player player = Members.player(memberName);
 			if (player != null && player.isOnline()) {
-				player.sendMessage(message);
+				message.send(player);
 			}
 		}
 	}

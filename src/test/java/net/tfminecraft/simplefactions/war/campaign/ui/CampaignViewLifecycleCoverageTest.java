@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import net.tfminecraft.simplefactions.testsupport.Said;
 import java.util.*;
 import net.tfminecraft.simplefactions.enums.SFGUI;
 import net.tfminecraft.simplefactions.managers.FactionManager;
@@ -204,12 +205,12 @@ class CampaignViewLifecycleCoverageTest {
     assertTrue(WarScheduleFeedbackFormatter.format(null, war).isEmpty());
     assertTrue(WarScheduleFeedbackFormatter.format("skipday", null).isEmpty());
     assertTrue(WarScheduleFeedbackFormatter.format("unknown", war).isEmpty());
-    assertTrue(text("skipday").contains("Battle days: §e-"));
-    assertTrue(text("setscheduled").contains("Scheduled: §e-"));
-    assertTrue(text("battlecreate").contains("Province: §e-"));
+    assertTrue(text("skipday").contains("Battle days: -"));
+    assertTrue(text("setscheduled").contains("Scheduled: -"));
+    assertTrue(text("battlecreate").contains("Province: -"));
     assertTrue(text("battledelete").contains("No campaign battle"));
     assertTrue(text("battlestart").contains("No campaign battle"));
-    assertTrue(text("lockday").contains("Phase: §eidle"));
+    assertTrue(text("lockday").contains("Phase: idle"));
     for (String command : List.of("battlechoice", "defenderchoice", "pushchoice", "holdchoice")) {
       assertTrue(text(command).contains("toward_objective"));
     }
@@ -221,8 +222,8 @@ class CampaignViewLifecycleCoverageTest {
     battle.setWarId(war.getId());
     BattleManager.addBattle(battle);
     assertTrue(text("battledelete").contains("campaign_751"));
-    assertTrue(text("battlestart").contains("Started: §efalse"));
-    assertTrue(text("battlecreate").contains("Battle: §ecampaign_751"));
+    assertTrue(text("battlestart").contains("Started: false"));
+    assertTrue(text("battlecreate").contains("Battle: campaign_751"));
     war.setCampaignBattleSchedule(
         List.of(new ScheduledCampaignBattle(10, CampaignBattleKind.SIEGE, true, "fort")));
     war.setCampaignCounterSchedule(
@@ -230,13 +231,13 @@ class CampaignViewLifecycleCoverageTest {
     String output = text("lockday");
     assertTrue(output.contains("Invasion schedule"));
     assertTrue(output.contains("Counter schedule"));
-    assertTrue(output.contains("fort §efort"));
-    assertTrue(output.contains("port §eport"));
-    assertTrue(output.contains("Campaign battle: §ecampaign_751"));
+    assertTrue(output.contains("fort fort"));
+    assertTrue(output.contains("port port"));
+    assertTrue(output.contains("Campaign battle: campaign_751"));
   }
 
   private String text(String command) {
-    return String.join("\n", WarScheduleFeedbackFormatter.format(command, war));
+    return String.join("\n", Said.texts(WarScheduleFeedbackFormatter.format(command, war)));
   }
 
   @Test
@@ -244,7 +245,7 @@ class CampaignViewLifecycleCoverageTest {
     war.setInitiativeHolder(
         net.tfminecraft.simplefactions.war.campaign.progression.BelligerentRole.DEFENDER);
     war.setInitiativeHolderCoalition(null);
-    assertTrue(text("battlechoice").contains("Initiative: §edefender"));
+    assertTrue(text("battlechoice").contains("Initiative: defender"));
   }
 
   @Test

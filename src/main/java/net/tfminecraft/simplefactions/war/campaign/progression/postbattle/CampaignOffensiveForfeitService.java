@@ -2,6 +2,8 @@ package net.tfminecraft.simplefactions.war.campaign.progression.postbattle;
 
 
 
+import net.tfminecraft.tlibs.feedback.Message;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.identity.Members;
 import net.tfminecraft.simplefactions.war.history.BattleResolution;
 import net.tfminecraft.simplefactions.war.campaign.progression.CampaignCapabilityService;
@@ -52,7 +54,7 @@ public final class CampaignOffensiveForfeitService {
 		CampaignBattleEndService.snapshotBattleStart(war);
 		CampaignBattleOutcomeService.applyCampaignBattleOutcome(war, winnerRole, battleProvinceId, BattleResolution.FORFEIT);
 		CampaignBattleOutcomeService.finalizeCampaignBattleAfterOutcome(war);
-		broadcastForfeit(war, offensive, winner, battleProvinceId);
+		broadcastForfeit(war, offensive, battleProvinceId);
 		return true;
 	}
 
@@ -69,30 +71,22 @@ public final class CampaignOffensiveForfeitService {
 	private static void broadcastForfeit(
 			War war,
 			CampaignSideRole offensive,
-			CampaignSideRole winner,
 			int battleProvinceId) {
 		if (Bukkit.getServer() == null) {
 			return;
 		}
-		String offensiveLabel = offensive == CampaignSideRole.AGGRESSOR ? "Attacker" : "Defender";
-		String winnerLabel = winner == CampaignSideRole.AGGRESSOR ? "attacker" : "defender";
-		String message = "§e"
-				+ offensiveLabel
-				+ " side could not field an offensive army at province "
-				+ battleProvinceId
-				+ ". §7"
-				+ winnerLabel
-				+ " wins by forfeit.";
+		Message message = Texts.get(offensive == CampaignSideRole.AGGRESSOR ? "war.forfeit.attacker" : "war.forfeit.defender",
+				"province", battleProvinceId);
 		for (String memberName : BattleSideMembers.collectEligibleMemberNames(war.getAttackers())) {
 			Player player = Members.player(memberName);
 			if (player != null && player.isOnline()) {
-				player.sendMessage(message);
+				message.send(player);
 			}
 		}
 		for (String memberName : BattleSideMembers.collectEligibleMemberNames(war.getDefenders())) {
 			Player player = Members.player(memberName);
 			if (player != null && player.isOnline()) {
-				player.sendMessage(message);
+				message.send(player);
 			}
 		}
 	}

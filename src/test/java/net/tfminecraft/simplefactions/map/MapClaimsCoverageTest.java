@@ -3,6 +3,7 @@ package net.tfminecraft.simplefactions.map;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import net.tfminecraft.simplefactions.testsupport.Said;
 import java.util.*;
 import net.tfminecraft.simplefactions.Cache;
 import net.tfminecraft.simplefactions.guild.Guild;
@@ -162,10 +163,8 @@ class MapClaimsCoverageTest {
     map.claim(leader, home, 3, false);
     map.unclaim(leader, home, 2);
     assertEquals(List.of(1, 2), home.getProvinces());
-    verify(leader)
-        .sendMessage(net.tfminecraft.simplefactions.war.civilwar.CivilWarCopy.CANNOT_CLAIM);
-    verify(leader)
-        .sendMessage(net.tfminecraft.simplefactions.war.civilwar.CivilWarCopy.CANNOT_UNCLAIM);
+    Said.told(leader, net.tfminecraft.simplefactions.war.civilwar.CivilWarCopy.CANNOT_CLAIM);
+    Said.told(leader, net.tfminecraft.simplefactions.war.civilwar.CivilWarCopy.CANNOT_UNCLAIM);
   }
 
   @Test
@@ -177,8 +176,7 @@ class MapClaimsCoverageTest {
     home.updatePrestige();
     map.claim(leader, home, 2, false);
     assertSame(owner, FactionManager.getByProvince(2));
-    verify(leader)
-        .sendMessage(net.tfminecraft.simplefactions.war.civilwar.CivilWarCopy.CANNOT_STEAL);
+    Said.told(leader, net.tfminecraft.simplefactions.war.civilwar.CivilWarCopy.CANNOT_STEAL);
   }
 
   @ParameterizedTest

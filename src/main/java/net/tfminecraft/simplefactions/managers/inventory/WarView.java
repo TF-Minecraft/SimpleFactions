@@ -1,5 +1,6 @@
 package net.tfminecraft.simplefactions.managers.inventory;
 
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.identity.Members;
 
 import java.util.ArrayList;
@@ -241,7 +242,7 @@ public class WarView {
 	@SuppressWarnings("deprecation")
 	private ItemStack createSecondDemandItem(War war, Faction editor, boolean attackerSide) {
 		WarDemand demand = war.getSecondDemand(attackerSide);
-		String block = WarDemandRules.editBlock(war, editor, attackerSide);
+		Reply block = WarDemandRules.editBlock(war, editor, attackerSide);
 		ItemStack item = new ItemStack(demand != null ? Material.WRITABLE_BOOK : Material.BOOK);
 		ItemMeta meta = item.getItemMeta();
 		boolean civilWar = WarDemandRules.isCivilWar(war);
@@ -606,9 +607,9 @@ public class WarView {
 				return;
 			}
 			Faction editor = FactionManager.getByLeader(Members.key(p));
-			String block = WarDemandRules.editBlock(war, editor, holder.isAttackerSide());
+			Reply block = WarDemandRules.editBlock(war, editor, holder.isAttackerSide());
 			if (block != null) {
-				p.sendMessage(block);
+				block.send(p);
 				demandsView(p, war);
 				return;
 			}
@@ -642,9 +643,11 @@ public class WarView {
 					return;
 				}
 				if (!canEditCounterGoal(war, p)) {
-					p.sendMessage(war.hasFirstBattleStarted()
-							? WarDemandRules.LOCKED
-							: "§cOnly the defending nation's leader can set a counter goal before the first battle begins.");
+					if (war.hasFirstBattleStarted()) {
+						WarDemandRules.LOCKED.send(p);
+					} else {
+						p.sendMessage("§cOnly the defending nation's leader can set a counter goal before the first battle begins.");
+					}
 					return;
 				}
 				p.playSound(p, Sound.BLOCK_NOTE_BLOCK_BIT, 1f, 1f);
@@ -657,9 +660,9 @@ public class WarView {
 			boolean attackerSide = slot == 11;
 			syncFirstBattleStarted(war);
 			Faction editor = FactionManager.getByLeader(Members.key(p));
-			String block = WarDemandRules.editBlock(war, editor, attackerSide);
+			Reply block = WarDemandRules.editBlock(war, editor, attackerSide);
 			if (block != null) {
-				p.sendMessage(block);
+				block.send(p);
 				return;
 			}
 			p.playSound(p, Sound.BLOCK_NOTE_BLOCK_BIT, 1f, 1f);

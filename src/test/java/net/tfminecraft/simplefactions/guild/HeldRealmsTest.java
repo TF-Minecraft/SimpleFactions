@@ -12,6 +12,7 @@ import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import net.tfminecraft.simplefactions.testsupport.Said;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.UUID;
@@ -309,7 +310,7 @@ class HeldRealmsTest {
         attacker.getOrCreateMainGuild();
         var result = new WarGoalValidator().validate(new WarDeclareRequest(attacker, realm, WarGoalType.WAR, null, null));
         assertFalse(result.isValid());
-        assertEquals("§c" + realm.getName() + " §chas no living members and cannot be attacked.", result.getMessage());
+        Said.refusal(realm.getName() + " has no living members and cannot be attacked.", result.getMessage());
     }
 
     @Test

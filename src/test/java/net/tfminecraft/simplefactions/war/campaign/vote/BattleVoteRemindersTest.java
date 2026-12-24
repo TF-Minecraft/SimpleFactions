@@ -14,6 +14,7 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import net.tfminecraft.simplefactions.testsupport.Said;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -28,7 +29,6 @@ import org.bukkit.entity.Player;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 
 import net.kyori.adventure.text.Component;
@@ -135,9 +135,8 @@ class BattleVoteRemindersTest {
 	}
 
 	private Component sentTo(Player player) {
-		ArgumentCaptor<Component> sent = ArgumentCaptor.forClass(Component.class);
-		verify(player).sendMessage(sent.capture());
-		return sent.getValue();
+		Said.total(1, player);
+		return Said.messages(player).get(0).component();
 	}
 
 	@Test
@@ -154,8 +153,8 @@ class BattleVoteRemindersTest {
 		assertFalse(BattleVoteReminders.process(war, due.plusSeconds(60)), "Each reminder goes once");
 
 		Component line = sentTo(alice);
-		verify(bob, never()).sendMessage(any(Component.class));
-		verify(stranger, never()).sendMessage(any(Component.class));
+		Said.nothing(bob);
+		Said.nothing(stranger);
 		String text = text(line);
 		assertTrue(text.startsWith("⚔ Brume vs. Varn: mark the days and times you can fight."), text);
 		assertTrue(text.contains("The next day is decided in 1d 0h (18/11/2026 21:00 CET / 15:00 EST)."), text);
@@ -176,7 +175,7 @@ class BattleVoteRemindersTest {
 
 		assertTrue(BattleVoteReminders.process(war, AvailabilityCalendar.dayLockAt(DAY).minus(Duration.ofHours(1))));
 
-		verify(alice, never()).sendMessage(any(Component.class));
+		Said.nothing(alice);
 		history.verify(() -> WarHistoryEvents.voteReminder(war, "mark_availability", null,
 				AvailabilityCalendar.dayLockAt(DAY), List.of(account("bob"))));
 	}
@@ -194,7 +193,7 @@ class BattleVoteRemindersTest {
 		BattleVoteReminders.battleDayLocked(war, DAY, dayLock);
 		BattleVoteReminders.battleDayLocked(war, DAY, dayLock);
 
-		verify(bob, never()).sendMessage(any(Component.class));
+		Said.nothing(bob);
 		String text = text(sentTo(alice));
 		assertTrue(text.contains("Fri 20/11 is a battle day. Mark the times you can make. The time is decided in 1d 0h"),
 				text);

@@ -1,5 +1,7 @@
 package net.tfminecraft.simplefactions.war.declare;
 
+import net.tfminecraft.simplefactions.messages.Texts;
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.diplomacy.coalition.CoalitionService;
 import java.util.List;
 
@@ -28,15 +30,15 @@ import net.tfminecraft.simplefactions.settlement.Settlement;
  * <pre>
  * WarValidationResult result = new WarGoalValidator().validate(request);
  * if (!result.isValid()) {
- *   player.sendMessage(result.getMessage());
+ *   result.getMessage().send(player);
  *   return;
  * }
  * War w = WarManager.addWar(...);
  * </pre>
  */
 public class WarGoalValidator {
-	public static final String USURP_OVERLORD =
-			"§cTo usurp your overlord, start a Usurp movement in their government.";
+	public static final Reply USURP_OVERLORD =
+			Reply.of("war.declare.usurp-overlord");
 
 	public WarValidationResult validate(WarDeclareRequest request) {
 		WarValidationResult shared = validateShared(request);
@@ -60,7 +62,7 @@ public class WarGoalValidator {
 			case CHANGE_GOVERNMENT -> validateChangeGovernment(request);
 			case PILLAGE -> validatePillage(request);
 			case OVERTHROW, CHANGE_LAW, CHANGE_TAX, FORCE_PEACE, INDEPENDENCE, NATIONHOOD ->
-					WarValidationResult.fail("§cThis war goal cannot be declared yet.");
+					WarValidationResult.fail(Reply.of("war.declare.not-yet"));
 		};
 	}
 
@@ -70,25 +72,26 @@ public class WarGoalValidator {
 		// A second demand is made inside a war both factions are already fighting.
 		boolean demand = request.isDemand();
 		if (!demand && attacker.getGovernment() != null && !attacker.getGovernment().stateReport().status.canWageWar()) {
-			return WarValidationResult.fail("§cA " + attacker.getGovernment().stateReport().status.getLabel() + " cannot declare war.");
+			return WarValidationResult.fail(Reply.of("war.declare.status",
+					"status", attacker.getGovernment().stateReport().status.getLabel()));
 		}
 		if (attacker.getId().equalsIgnoreCase(defender.getId())) {
-			return WarValidationResult.fail("§cYou cannot declare war on your own faction.");
+			return WarValidationResult.fail(Reply.of("war.declare.own-faction"));
 		}
 		if (!demand && CoalitionService.sameCoalition(attacker, defender)) {
-			return WarValidationResult.fail("§cYou cannot declare war on a member of your coalition.");
+			return WarValidationResult.fail(Reply.of("war.declare.own-coalition"));
 		}
 		if (net.tfminecraft.simplefactions.guild.HeldRealms.isHeld(defender)) {
-			return WarValidationResult.fail("§c" + defender.getName() + " §chas no living members and cannot be attacked.");
+			return WarValidationResult.fail(Reply.of("war.declare.held-realm", "faction", Texts.name(defender.getName())));
 		}
 		War sharedWar = demand ? null : WarManager.findSharedActiveWar(attacker, defender);
 		if (sharedWar != null) {
 			Side attackerSide = sharedWar.getSide(attacker);
 			Side defenderSide = sharedWar.getSide(defender);
 			if (attackerSide != null && attackerSide.equals(defenderSide)) {
-				return WarValidationResult.fail("§cYou are already allied with that faction in an active war.");
+				return WarValidationResult.fail(Reply.of("war.declare.already-allied"));
 			}
-			return WarValidationResult.fail("§cYou are already at war with that faction.");
+			return WarValidationResult.fail(Reply.of("war.declare.already-at-war"));
 		}
 		if (!request.isWithinRealm()
 				&& RelationManager.sameRealm(attacker, defender)
@@ -96,7 +99,7 @@ public class WarGoalValidator {
 			if (request.getGoal() == WarGoalType.USURP && RelationManager.isOverlord(attacker, defender)) {
 				return WarValidationResult.fail(USURP_OVERLORD);
 			}
-			return WarValidationResult.fail("§cYou cannot declare war on a faction in the same realm.");
+			return WarValidationResult.fail(Reply.of("war.declare.same-realm"));
 		}
 		// A truce stops new wars; a demand inside one already being fought is not one.
 		WarValidationResult truce = demand ? WarValidationResult.ok() : validateTruce(attacker, defender);
@@ -105,18 +108,18 @@ public class WarGoalValidator {
 		}
 		for (Faction ally : RelationManager.getAllies(attacker)) {
 			if (ally != null && ally.getId().equalsIgnoreCase(defender.getId())) {
-				return WarValidationResult.fail("§cYou cannot declare war on an ally.");
+				return WarValidationResult.fail(Reply.of("war.declare.ally"));
 			}
 		}
 		if (RelationManager.hasNonAggressionPact(attacker, defender)) {
 			String ends = RelationManager.treatyNoticeRemaining(attacker, defender);
-			return WarValidationResult.fail("§cYou cannot declare war while a non-aggression pact is in effect."
-					+ (ends == null ? "" : " It ends in " + ends + "."));
+			return WarValidationResult.fail(ends == null ? Reply.of("war.declare.pact")
+					: Reply.of("war.declare.pact-ending", "time", ends));
 		}
 		if (request.getGoal() != WarGoalType.SUBJUGATE
 				&& request.getGoal() != WarGoalType.WAR
 				&& RelationManager.isTributaryOf(attacker, defender)) {
-			return WarValidationResult.fail("§cYou cannot declare war on your tributary.");
+			return WarValidationResult.fail(Reply.of("war.declare.tributary"));
 		}
 		return WarValidationResult.ok();
 	}
@@ -125,8 +128,8 @@ public class WarGoalValidator {
 	public static WarValidationResult validateTruce(Faction attacker, Faction defender) {
 		java.time.Duration leaders = TruceService.remaining(attacker, defender);
 		if (!leaders.isZero()) {
-			return WarValidationResult.fail("§cYou have a truce with " + defender.getName() + " §cfor another "
-					+ TruceService.formatRemaining(leaders) + ".");
+			return WarValidationResult.fail(Reply.of("war.declare.truce",
+					"faction", Texts.name(defender.getName()), "time", TruceService.formatRemaining(leaders)));
 		}
 		List<Faction> attackers = withDirectSubjects(attacker);
 		List<Faction> defenders = withDirectSubjects(defender);
@@ -134,8 +137,9 @@ public class WarGoalValidator {
 			for (Faction d : defenders) {
 				java.time.Duration truce = TruceService.remaining(a, d);
 				if (!truce.isZero()) {
-					return WarValidationResult.fail("§c" + a.getName() + " §chas a truce with " + d.getName()
-							+ " §cfor another " + TruceService.formatRemaining(truce) + ".");
+					return WarValidationResult.fail(Reply.of("war.declare.truce-between",
+							"faction", Texts.name(a.getName()), "enemy", Texts.name(d.getName()),
+							"time", TruceService.formatRemaining(truce)));
 				}
 			}
 		}
@@ -160,9 +164,9 @@ public class WarGoalValidator {
 			return WarValidationResult.ok();
 		}
 		return switch (request.getGoal()) {
-			case USURP -> WarValidationResult.fail("§cUsurp can only target your direct overlord.");
+			case USURP -> WarValidationResult.fail(Reply.of("war.declare.usurp-direct"));
 			case OVERTHROW, CHANGE_LAW, CHANGE_TAX, FORCE_PEACE, INDEPENDENCE, NATIONHOOD ->
-					WarValidationResult.fail("§cThis war goal cannot be declared yet.");
+					WarValidationResult.fail(Reply.of("war.declare.not-yet"));
 			default -> WarValidationResult.ok();
 		};
 	}
@@ -170,12 +174,12 @@ public class WarGoalValidator {
 	private WarValidationResult validateDeJureAnnex(WarDeclareRequest request) {
 		String targetTitleId = request.getTargetTitleId();
 		if (targetTitleId == null || targetTitleId.isBlank()) {
-			return WarValidationResult.fail("§cSpecify a de jure title to annex.");
+			return WarValidationResult.fail(Reply.of("war.declare.title-missing"));
 		}
 
 		Title title = TitleLoader.getById(targetTitleId);
 		if (title == null) {
-			return WarValidationResult.fail("§cThat title does not exist.");
+			return WarValidationResult.fail(Reply.of("war.declare.title-unknown"));
 		}
 		if (!request.isWithinRealm() && CivilWarBorderLock.isLocked(request.getDefender())) {
 			return WarValidationResult.fail(CivilWarCopy.DECLARE_VS_CIVIL_WAR);
@@ -184,7 +188,7 @@ public class WarGoalValidator {
 		DeJureAnnexEligibility.DeJureTitleOption option =
 				DeJureAnnexEligibility.evaluate(request.getAttacker(), request.getDefender(), title);
 		if (!option.eligible()) {
-			return WarValidationResult.fail(option.blockReason());
+			return WarValidationResult.fail(option.refusal());
 		}
 		return WarValidationResult.ok();
 	}
@@ -193,14 +197,14 @@ public class WarGoalValidator {
 		Faction attacker = request.getAttacker();
 		Faction defender = request.getDefender();
 		if (defender.getHighestTitle() == null) {
-			return WarValidationResult.fail("§cThat faction has no title to usurp.");
+			return WarValidationResult.fail(Reply.of("war.declare.usurp-no-title"));
 		}
 		if (!canUsurpByRank(attacker.getTier().getTier(), defender.getTier().getTier())) {
-			return WarValidationResult.fail("§cYou cannot usurp a faction of lower rank.");
+			return WarValidationResult.fail(Reply.of("war.declare.usurp-rank"));
 		}
 		// The loser becomes the usurper's subject, which a faction without vassals cannot hold.
 		if (!attacker.canHaveVassals()) {
-			return WarValidationResult.fail("§cYour laws do not allow vassals, so you cannot usurp.");
+			return WarValidationResult.fail(Reply.of("war.declare.usurp-no-vassals"));
 		}
 		return WarValidationResult.ok();
 	}
@@ -209,15 +213,15 @@ public class WarGoalValidator {
 		String applyId = Cache.openMarketApplyDefenderLaw;
 		if (applyId == null || applyId.isBlank()
 				|| OpenMarketEligibility.resolve(request.getDefender(), applyId) == null) {
-			return WarValidationResult.fail("§cOpen Market is not configured.");
+			return WarValidationResult.fail(Reply.of("war.declare.market-not-set-up"));
 		}
 		if (OpenMarketEligibility.hasAnyCurrentLaw(
 				request.getDefender(), Cache.openMarketDefenderMustNotHave)) {
-			return WarValidationResult.fail("§cThey already have an open market.");
+			return WarValidationResult.fail(Reply.of("war.declare.market-already-open"));
 		}
 		if (OpenMarketEligibility.hasAnyCurrentLaw(
 				request.getAttacker(), Cache.openMarketAttackerMustNotHave)) {
-			return WarValidationResult.fail("§cYou cannot force open markets with your current trade law.");
+			return WarValidationResult.fail(Reply.of("war.declare.market-own-law"));
 		}
 		return WarValidationResult.ok();
 	}
@@ -228,18 +232,18 @@ public class WarGoalValidator {
 		if (ChangeGovernmentEligibility.group(defender, ChangeGovernmentEligibility.GOVERNMENT_GROUP) == null
 				|| !ChangeGovernmentEligibility.lawInGroup(
 						defender, ChangeGovernmentEligibility.GOVERNMENT_GROUP, governmentLawId)) {
-			return WarValidationResult.fail("§cChange Government is not configured.");
+			return WarValidationResult.fail(Reply.of("war.declare.government-not-set-up"));
 		}
 		String leadershipLawId = request.getLeadershipLawId();
 		if (leadershipLawId != null && !leadershipLawId.isBlank()) {
 			if (ChangeGovernmentEligibility.group(defender, ChangeGovernmentEligibility.LEADERSHIP_GROUP) == null
 					|| !ChangeGovernmentEligibility.lawInGroup(
 							defender, ChangeGovernmentEligibility.LEADERSHIP_GROUP, leadershipLawId)) {
-				return WarValidationResult.fail("§cThat leadership law is not available.");
+				return WarValidationResult.fail(Reply.of("war.declare.leadership-unavailable"));
 			}
 		}
 		if (ChangeGovernmentEligibility.combinationEqualsCurrent(defender, governmentLawId, leadershipLawId)) {
-			return WarValidationResult.fail("§cThey already have that government.");
+			return WarValidationResult.fail(Reply.of("war.declare.government-same"));
 		}
 		return WarValidationResult.ok();
 	}
@@ -247,27 +251,27 @@ public class WarGoalValidator {
 	private WarValidationResult validatePillage(WarDeclareRequest request) {
 		String settlementId = request.getTargetSettlementId();
 		if (settlementId == null || settlementId.isBlank()) {
-			return WarValidationResult.fail("§cSpecify a settlement to pillage.");
+			return WarValidationResult.fail(Reply.of("war.declare.settlement-missing"));
 		}
 		Settlement settlement = PillageEligibility.findSettlement(settlementId, request.getDefender());
 		if (settlement == null) {
-			return WarValidationResult.fail("§cThat settlement does not exist or its id is ambiguous in their realm.");
+			return WarValidationResult.fail(Reply.of("war.declare.settlement-ambiguous"));
 		}
 		PillageEligibility.PillageSettlementOption option =
 				PillageEligibility.evaluate(request.getAttacker(), request.getDefender(), settlement);
 		if (!option.eligible()) {
-			return WarValidationResult.fail(option.blockReason());
+			return WarValidationResult.fail(option.refusal());
 		}
 		return WarValidationResult.ok();
 	}
 
 	private WarValidationResult validateTributary(WarDeclareRequest request) {
 		if (RelationLoader.getType("tributary") == null) {
-			return WarValidationResult.fail("§cTributary diplomacy is not configured.");
+			return WarValidationResult.fail(Reply.of("war.declare.tributary-not-set-up"));
 		}
 		Faction defender = request.getDefender();
 		if (RelationManager.getOverlord(defender) != null) {
-			return WarValidationResult.fail("§cYou can only make independent factions tributary.");
+			return WarValidationResult.fail(Reply.of("war.declare.tributary-not-independent"));
 		}
 		return WarValidationResult.ok();
 	}
@@ -277,28 +281,28 @@ public class WarGoalValidator {
 		Faction defender = request.getDefender();
 
 		if (!attacker.canHaveVassals()) {
-			return WarValidationResult.fail("§cYour faction cannot have vassals!");
+			return WarValidationResult.fail(Reply.of("war.declare.no-vassals"));
 		}
 
 		if (!FactionManager.factions.contains(defender)) {
-			return WarValidationResult.fail("§cInvalid war target.");
+			return WarValidationResult.fail(Reply.of("war.declare.invalid-target"));
 		}
 
 		String overlord = RelationManager.getOverlord(defender);
 		if (overlord != null && !InterVassalQueries.isInternalPeer(attacker, defender)) {
-			return WarValidationResult.fail("§cThat faction is already a subject of someone else.");
+			return WarValidationResult.fail(Reply.of("war.declare.subject-of-other"));
 		}
 
 		String relationTypeId = request.getRelationTypeId();
 		if (relationTypeId == null || relationTypeId.isBlank()) {
-			return WarValidationResult.fail("§cSpecify a subject type.");
+			return WarValidationResult.fail(Reply.of("war.declare.subject-type-missing"));
 		}
 		RelationType type = RelationLoader.getType(relationTypeId);
 		if (!RelationLoader.isWarPickableVassal(type)) {
-			return WarValidationResult.fail("§cThat subject type cannot be chosen for war.");
+			return WarValidationResult.fail(Reply.of("war.declare.subject-type-unavailable"));
 		}
 		if (RelationManager.atLimit(attacker, type)) {
-			return WarValidationResult.fail("§cYou have reached the limit for this relation type.");
+			return WarValidationResult.fail(Reply.of("war.declare.relation-limit"));
 		}
 
 		return WarValidationResult.ok();
@@ -307,34 +311,34 @@ public class WarGoalValidator {
 	private WarValidationResult validateTransferSubject(WarDeclareRequest request) {
 		String subjectFactionId = request.getSubjectFactionId();
 		if (subjectFactionId == null || subjectFactionId.isBlank()) {
-			return WarValidationResult.fail("§cSpecify a valid subject faction.");
+			return WarValidationResult.fail(Reply.of("war.declare.subject-missing"));
 		}
 
 		Faction subject = FactionManager.getByString(subjectFactionId);
 		if (subject == null) {
-			return WarValidationResult.fail("§cSpecify a valid subject faction.");
+			return WarValidationResult.fail(Reply.of("war.declare.subject-missing"));
 		}
 
 		Faction attacker = request.getAttacker();
 		Faction defender = request.getDefender();
 
 		if (!attacker.canHaveVassals()) {
-			return WarValidationResult.fail("§cYour faction cannot have vassals!");
+			return WarValidationResult.fail(Reply.of("war.declare.no-vassals"));
 		}
 
 		if (subject.getId().equalsIgnoreCase(attacker.getId())) {
-			return WarValidationResult.fail("§cYou cannot transfer your own faction as a subject.");
+			return WarValidationResult.fail(Reply.of("war.declare.subject-self"));
 		}
 
 		String overlord = RelationManager.getOverlord(subject);
 		if (overlord == null) {
-			return WarValidationResult.fail("§cThat faction is not a subject of the defender.");
+			return WarValidationResult.fail(Reply.of("war.declare.subject-not-theirs"));
 		}
 		if (overlord.equalsIgnoreCase(attacker.getId())) {
-			return WarValidationResult.fail("§cThat faction is already your subject.");
+			return WarValidationResult.fail(Reply.of("war.declare.subject-already-yours"));
 		}
 		if (!RelationManager.isOnOverlordPath(subject, defender)) {
-			return WarValidationResult.fail("§cThat faction is not a subject of the defender.");
+			return WarValidationResult.fail(Reply.of("war.declare.subject-not-theirs"));
 		}
 		if (!request.isWithinRealm()
 				&& (CivilWarBorderLock.isLocked(defender) || CivilWarBorderLock.isLocked(subject))) {
@@ -346,7 +350,7 @@ public class WarGoalValidator {
 			Relation relation = liege.getRelation(subject.getId());
 			if (relation != null && relation.getType() != null
 					&& RelationManager.atLimit(attacker, relation.getType())) {
-				return WarValidationResult.fail("§cYou have reached the limit for this relation type.");
+				return WarValidationResult.fail(Reply.of("war.declare.relation-limit"));
 			}
 		}
 

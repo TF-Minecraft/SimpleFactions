@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import net.tfminecraft.simplefactions.testsupport.Said;
 import com.google.gson.JsonParser;
 import java.lang.reflect.Field;
 import java.util.*;
@@ -170,9 +171,8 @@ class WarDeclarationBoundaryCoverageTest {
         assertEquals(List.of("/wars/declare-codes/redeem"), calls);
         WarDeclareCodeService.setGateway((path, json) -> GatewayClient.Result.fail(" "));
         assertTrue(
-            WarDeclareCodeService.validate("code", attacker.getId(), defender.getId())
-                .error
-                .contains("Could not reach"));
+            Said.text(WarDeclareCodeService.validate("code", attacker.getId(), defender.getId())
+                .error).contains("Could not reach"));
         assertSame(session, WarDeclareCodeService.session(player));
         assertFalse(
             WarDeclareCodeService.covers(

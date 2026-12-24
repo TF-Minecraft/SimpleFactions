@@ -7,6 +7,9 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
 
+import net.kyori.adventure.text.Component;
+import net.tfminecraft.simplefactions.messages.Texts;
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.managers.WarManager;
 import net.tfminecraft.simplefactions.war.core.War;
 import net.tfminecraft.simplefactions.war.campaign.runtime.BattleScheduleService;
@@ -19,24 +22,22 @@ import net.tfminecraft.tlibs.utils.TimeFormatter;
 public final class CampaignTimeCommandService {
 	private static final DateTimeFormatter SCHEDULE_FORMAT =
 			DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
-	private static final String INVALID_DURATION =
-			"§cInvalid duration. Example: §e/war admin time add 1h 31m";
-	private static final String INVALID_REMOVE_DURATION =
-			"§cInvalid duration. Example: §e/war admin time remove 1h 31m";
+	private static final Reply INVALID_DURATION = Reply.of("war.admin.time.bad-add");
+	private static final Reply INVALID_REMOVE_DURATION = Reply.of("war.admin.time.bad-remove");
 
 	private CampaignTimeCommandService() {}
 
-	public static List<String> statusLines() {
+	public static List<Reply> statusLines() {
 		Instant scheduleNow = CampaignClock.now();
-		List<String> lines = new ArrayList<>();
-		lines.add("§7Offset: §e" + formatOffset(CampaignClock.getOffset()));
-		lines.add("§7Schedule time (Paris): §e"
-				+ scheduleNow.atZone(BattleWindowService.SCHEDULE_ZONE).format(SCHEDULE_FORMAT));
-		lines.add("§7Paris battle-day hour: §e" + BattleScheduleService.battleDayHour(scheduleNow));
-		lines.add("§7Real time (UTC): §e"
-				+ Instant.now().atZone(ZoneOffset.UTC).format(SCHEDULE_FORMAT));
-		lines.add("§7Spoofed: §e" + (CampaignClock.isSpoofed() ? "yes" : "no"));
-		lines.add("§7Active wars: §e" + WarManager.getActive().size());
+		List<Reply> lines = new ArrayList<>();
+		lines.add(Reply.of("war.admin.time.offset", "offset", formatOffset(CampaignClock.getOffset())));
+		lines.add(Reply.of("war.admin.time.paris",
+				"time", scheduleNow.atZone(BattleWindowService.SCHEDULE_ZONE).format(SCHEDULE_FORMAT)));
+		lines.add(Reply.of("war.admin.time.hour", "hour", BattleScheduleService.battleDayHour(scheduleNow)));
+		lines.add(Reply.of("war.admin.time.real",
+				"time", Instant.now().atZone(ZoneOffset.UTC).format(SCHEDULE_FORMAT)));
+		lines.add(Reply.of("war.admin.time.spoofed", "spoofed", CampaignClock.isSpoofed() ? "yes" : "no"));
+		lines.add(Reply.of("war.admin.time.wars", "count", WarManager.getActive().size()));
 		return lines;
 	}
 
@@ -50,13 +51,8 @@ public final class CampaignTimeCommandService {
 		}
 		int ticked = applyClockChange();
 		String paris = CampaignClock.now().atZone(BattleWindowService.SCHEDULE_ZONE).format(SCHEDULE_FORMAT);
-		String message = "§aCampaign time advanced by §e" + formatOffset(duration)
-				+ "§a. Paris: §e" + paris + "§a. §7This clock is shared by every active war;"
-				+ " use §e/war admin time remove§7 or §ereset§7 to move it back.";
-		if (ticked > 0) {
-			message += " §7(" + ticked + " war(s) updated)";
-		}
-		return CampaignTimeResult.ok(message);
+		return CampaignTimeResult.ok(Reply.of("war.admin.time.added", "duration", formatOffset(duration), "time", paris,
+				"updated", updated(ticked)));
 	}
 
 	/**
@@ -73,22 +69,18 @@ public final class CampaignTimeCommandService {
 		}
 		int ticked = applyClockChange();
 		String paris = CampaignClock.now().atZone(BattleWindowService.SCHEDULE_ZONE).format(SCHEDULE_FORMAT);
-		String message = "§aCampaign time moved back by §e" + formatOffset(duration).substring(1)
-				+ "§a. Offset now §e" + formatOffset(CampaignClock.getOffset()) + "§a. Paris: §e" + paris + "§a."
-				+ " §7Anything that already happened while the clock was ahead stays done.";
-		if (CampaignClock.getOffset().isNegative()) {
-			message += " §eThe campaign clock is now behind real time.";
-		}
-		if (ticked > 0) {
-			message += " §7(" + ticked + " war(s) updated)";
-		}
-		return CampaignTimeResult.ok(message);
+		return CampaignTimeResult.ok(Reply.of(CampaignClock.getOffset().isNegative()
+						? "war.admin.time.removed-behind" : "war.admin.time.removed",
+				"duration", formatOffset(duration).substring(1),
+				"offset", formatOffset(CampaignClock.getOffset()),
+				"time", paris,
+				"updated", updated(ticked)));
 	}
 
 	public static CampaignTimeResult reset() {
 		CampaignClock.reset();
 		applyClockChange();
-		return CampaignTimeResult.ok("§aCampaign time reset to real time.");
+		return CampaignTimeResult.ok(Reply.of("war.admin.time.reset"));
 	}
 
 	/**
@@ -97,10 +89,10 @@ public final class CampaignTimeCommandService {
 	 */
 	public static CampaignTimeResult skipToBattleDay(War war) {
 		if (war == null) {
-			return CampaignTimeResult.error("§cUnknown war id.");
+			return CampaignTimeResult.error(Reply.of("war.admin.time.no-war"));
 		}
 		if (war.getBattleDay() == null) {
-			return CampaignTimeResult.error("§cWar has no battle day set.");
+			return CampaignTimeResult.error(Reply.of("war.admin.time.no-battle-day"));
 		}
 		Instant target = BattleWindowService.campaignDayStart(war.getBattleDay());
 		Duration delta = Duration.between(Instant.now(), target);
@@ -109,16 +101,16 @@ public final class CampaignTimeCommandService {
 		int ticked = applyClockChange();
 
 		if (!BattleScheduleService.battleDayDate(CampaignClock.now()).equals(war.getBattleDay())) {
-			return CampaignTimeResult.error("§cCould not align campaign clock to war battle day.");
+			return CampaignTimeResult.error(Reply.of("war.admin.time.not-aligned"));
 		}
 
 		String paris = CampaignClock.now().atZone(BattleWindowService.SCHEDULE_ZONE).format(SCHEDULE_FORMAT);
-		String message = "§aCampaign time set to battle day §e" + war.getBattleDay()
-				+ "§a (war §e" + war.getId() + "§a). Paris: §e" + paris + "§a.";
-		if (ticked > 0) {
-			message += " §7(" + ticked + " war(s) updated)";
-		}
-		return CampaignTimeResult.ok(message);
+		return CampaignTimeResult.ok(Reply.of("war.admin.time.skipped", "day", war.getBattleDay(), "id", war.getId(),
+				"time", paris, "updated", updated(ticked)));
+	}
+
+	private static Component updated(int wars) {
+		return wars > 0 ? Texts.part("war.admin.time.updated", "count", wars) : Component.empty();
 	}
 
 	private static int applyClockChange() {

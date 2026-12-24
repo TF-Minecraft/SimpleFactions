@@ -583,7 +583,7 @@ public class GovernmentView {
 				}
 				if (CivilWarHostMovementRules.blocksHostGuildStart(f, Members.key(p))) {
 					p.playSound(p, Sound.ENTITY_VILLAGER_NO, 1f, 1f);
-					p.sendMessage(CivilWarCopy.ONE_PROVINCE_HOST_GUILD);
+					CivilWarCopy.ONE_PROVINCE_HOST_GUILD.send(p);
 					return;
 				}
 				gov.startMovement(Members.key(p), proposal);
@@ -635,7 +635,7 @@ public class GovernmentView {
 					}
 					if (CivilWarHostMovementRules.blocksHostGuildStart(f, Members.key(p))) {
 						p.playSound(p, Sound.ENTITY_VILLAGER_NO, 1f, 1f);
-						p.sendMessage(CivilWarCopy.ONE_PROVINCE_HOST_GUILD);
+						CivilWarCopy.ONE_PROVINCE_HOST_GUILD.send(p);
 						return;
 					}
 					gov.startMovement(Members.key(p), proposal);
@@ -944,7 +944,7 @@ public class GovernmentView {
 			}
 			if (CivilWarHostMovementRules.blocksHostGuildStart(f, Members.key(p))) {
 				p.playSound(p, Sound.ENTITY_VILLAGER_NO, 1f, 1f);
-				p.sendMessage(CivilWarCopy.ONE_PROVINCE_HOST_GUILD);
+				CivilWarCopy.ONE_PROVINCE_HOST_GUILD.send(p);
 				return;
 			}
 			gov.startMovement(Members.key(p), proposal);

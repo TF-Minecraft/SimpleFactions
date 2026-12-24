@@ -3,6 +3,7 @@ package net.tfminecraft.simplefactions.war.campaign.runtime;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import net.tfminecraft.simplefactions.testsupport.Said;
 import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.time.Duration;
@@ -206,8 +207,8 @@ class BattleAutoresolveCoverageTest {
     assertWounded(defender, 3, 3);
     assertFalse(war.isAutoresolveProposedByAttacker());
     assertFalse(war.isAutoresolveProposedByDefender());
-    verify(bob).sendMessage("§aAutoresolve accepted.");
-    verify(alice).sendMessage(defender.getName() + " §aaccepted autoresolve");
+    Said.worked(bob, "Autoresolve accepted.");
+    Said.worked(alice, defender.getName() + " accepted autoresolve");
     assertEquals(1, new Database().loadWars().getFirst().getCampaignBattlesFought());
   }
 
@@ -228,7 +229,7 @@ class BattleAutoresolveCoverageTest {
         () -> assertEquals(0, replacement.getCampaignBattlesFought()),
         () -> assertEquals(10, attacker.getMilitary().getRegiment("guard").getCurrentSlots()),
         () -> assertEquals(6, defender.getMilitary().getRegiment("guard").getCurrentSlots()),
-        () -> verify(bob, never()).sendMessage("§aAutoresolve accepted."));
+        () -> Said.times(0, bob, "Autoresolve accepted."));
     assertSame(replacement, WarManager.getById(0));
   }
 
@@ -258,7 +259,7 @@ class BattleAutoresolveCoverageTest {
     assertEquals(0, war.getCampaignBattlesFought());
     assertEquals(10, attacker.getMilitary().getRegiment("guard").getCurrentSlots());
     assertEquals(6, defender.getMilitary().getRegiment("guard").getCurrentSlots());
-    verify(bob, never()).sendMessage("§aAutoresolve accepted.");
+    Said.times(0, bob, "Autoresolve accepted.");
     assertFalse(RequestManager.hasRequest(bob));
   }
 
@@ -308,12 +309,14 @@ class BattleAutoresolveCoverageTest {
         BattleAutoresolveService.sendProposeRequest(bob, war, BelligerentRole.DEFENDER));
     when(bob.isOnline()).thenReturn(false);
     clearInvocations(bob);
+    Said.clear();
 
     RequestManager.accept(alice);
 
     assertEquals(1, war.getCampaignBattlesFought());
-    verify(alice).sendMessage("§aAutoresolve accepted.");
+    Said.worked(alice, "Autoresolve accepted.");
     verify(bob, never()).sendMessage(anyString());
+    Said.nothing(bob);
     assertFalse(RequestManager.hasRequest(alice));
   }
 
@@ -377,7 +380,7 @@ class BattleAutoresolveCoverageTest {
 
     assertTrue(BattleAutoresolveService.resolve(war));
 
-    verify(alice).sendMessage(contains("§eAttacker §7won"));
+    Said.part(alice, "Attacker won");
     assertWounded(attacker, 2, 8);
     assertWounded(defender, 3, 3);
   }
@@ -450,7 +453,7 @@ class BattleAutoresolveCoverageTest {
     assertTrue(BattleAutoresolveService.resolve(war, new Random(1)));
 
     // Each side's pool is capped at the largest int, so the two armies meet as equals.
-    verify(alice).sendMessage(contains("§e" + defender.getName() + " §7won"));
+    Said.part(alice, defender.getName() + " won");
     assertWounded(attacker, 10, 0);
     assertWounded(defender, 6, 0);
     assertEquals(1, war.getCampaignBattlesFought());

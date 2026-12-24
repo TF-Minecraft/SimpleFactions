@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import net.tfminecraft.simplefactions.testsupport.Said;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -98,7 +99,7 @@ class WarDeclareCodeServiceTest {
 				WarDeclareCodeService.validate("AAAA-BBBB-CCCC", "rhun", "arnor");
 
 		assertFalse(result.ok);
-		assertTrue(result.error.contains("connection refused"), result.error);
+		assertTrue(Said.text(result.error).contains("connection refused"), Said.text(result.error));
 	}
 
 	@Test
@@ -109,18 +110,18 @@ class WarDeclareCodeServiceTest {
 				WarDeclareCodeService.validate("AAAA-BBBB-CCCC", "rhun", "arnor");
 
 		assertFalse(result.ok);
-		assertEquals("§cThis code has already been used", result.error);
+		assertEquals("This code has already been used", Said.text(result.error));
 	}
 
 	@Test
 	void aMissingOrBlankReasonFallsBackToAGenericMessage() {
 		gateway.reply = null;
-		assertEquals("§cCould not reach the war code service.",
+		Said.refusal("Could not reach the war code service.",
 				WarDeclareCodeService.validate("A", "rhun", "arnor").error);
 		gateway.reply = GatewayClient.Result.fail(" ");
-		assertEquals("§cCould not reach the war code service.",
+		Said.refusal("Could not reach the war code service.",
 				WarDeclareCodeService.validate("A", "rhun", "arnor").error);
-		assertEquals("Could not check the code", WarDeclareCodeService.Result.fail(null).error);
+		Said.refusal("Could not check the code", WarDeclareCodeService.Result.fail(null).error);
 	}
 
 	@Test
@@ -129,7 +130,7 @@ class WarDeclareCodeServiceTest {
 			gateway.reply = GatewayClient.Result.success(reply);
 			WarDeclareCodeService.Result result = WarDeclareCodeService.validate("A", "rhun", "arnor");
 			assertFalse(result.ok, String.valueOf(reply));
-			assertEquals("§cThe war code service gave an answer this server cannot read.", result.error);
+			Said.refusal("The war code service gave an answer this server cannot read.", result.error);
 		}
 	}
 
@@ -138,13 +139,13 @@ class WarDeclareCodeServiceTest {
 		gateway.reply = GatewayClient.Result.success("{\"kind\":\"coalition_offensive\"}");
 		WarDeclareCodeService.Result war = WarDeclareCodeService.validate("A", "rhun", "arnor");
 		assertFalse(war.ok);
-		assertEquals("§cThat code is a coalition code, not a war declaration code.", war.error);
+		Said.refusal("That code is a coalition code, not a war declaration code.", war.error);
 
 		gateway.reply = GatewayClient.Result.success("{\"kind\":\"war_declare\"}");
 		WarDeclareCodeService.Result coalition = WarDeclareCodeService.validate(
 				"A", "rhun", "arnor", WarDeclareCodeService.Kind.COALITION_OFFENSIVE);
 		assertFalse(coalition.ok);
-		assertEquals("§cThat code is a war declaration code, not a coalition code.", coalition.error);
+		Said.refusal("That code is a war declaration code, not a coalition code.", coalition.error);
 		assertEquals("coalition_offensive", gateway.lastBody().get("kind").getAsString());
 
 		// A backend from before kinds only knew war codes, so it can never approve a coalition code.
@@ -162,7 +163,7 @@ class WarDeclareCodeServiceTest {
 		assertFalse(WarDeclareCodeService.validate("A", null, "arnor").ok);
 		assertFalse(WarDeclareCodeService.validate("A", "rhun", null).ok);
 		assertFalse(WarDeclareCodeService.redeem(" ", "rhun", "arnor", 1).ok);
-		assertEquals("§cThat is not a valid war code.",
+		Said.refusal("That is not a valid war code.",
 				WarDeclareCodeService.redeemCoalition(null, "rhun", "arnor").error);
 
 		assertTrue(gateway.paths.isEmpty());

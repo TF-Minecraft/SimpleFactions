@@ -1,39 +1,41 @@
 package net.tfminecraft.simplefactions.war.campaign.raid;
 
+import net.kyori.adventure.text.Component;
+import net.tfminecraft.simplefactions.messages.Texts;
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.objects.Faction;
-import net.tfminecraft.simplefactions.war.battle.campaign.warband.CampaignWarbandSideLock;
 import net.tfminecraft.simplefactions.war.campaign.raid.CampaignRaidResults.JoinResult;
 import net.tfminecraft.simplefactions.war.campaign.raid.CampaignRaidResults.LaunchResult;
 import net.tfminecraft.simplefactions.war.campaign.raid.CampaignRaidResults.ValidateLaunchResult;
 import net.tfminecraft.simplefactions.installation.Installation;
 
 public final class CampaignRaidMessages {
-	public static final String NOT_LEADER = "§cOnly your faction leader can launch a campaign raid.";
-	public static final String OUTSIDE_WINDOW =
-			"§cCampaign raids can only be called between 19:00 and 20:00 on battle day.";
-	public static final String SIDE_QUOTA_SPENT =
-			"§cYour side has already launched its raid for this battle day.";
-	public static final String RAID_IN_PROGRESS = "§cAnother campaign raid is already in progress.";
-	public static final String INVALID_SOURCE = "§cThat installation cannot be used as a raid source.";
-	public static final String INVALID_TARGET = "§cThat installation cannot be targeted.";
-	public static final String KIND_MISMATCH =
-			"§cSource and target installation types do not match for a campaign raid.";
-	public static final String WAR_INACTIVE = "§cWar not found.";
-	public static final String NOT_PARTICIPANT = "§cYou are not a belligerent in this war.";
-	public static final String INVALID_INPUT = "§cCould not launch campaign raid.";
-	public static final String IN_WARBAND = "§cLeave your warband before joining a campaign raid.";
-	public static final String OTHER_SIDE = "§c" + CampaignWarbandSideLock.OTHER_SIDE;
-	public static final String NOT_MUSTER = "§cCampaign raid muster has ended.";
-	public static final String NOT_ATTACKER_COALITION = "§cOnly the attacking side can join this raid.";
-	public static final String RAID_NOT_FOUND = "§cNo active campaign raid with that id.";
-	public static final String JOINED = "§aJoined the campaign raid muster.";
-	public static final String ALREADY_JOINED = "§7You are already in this campaign raid muster.";
-	public static final String MOUNTED_ON_VEHICLE = "§cYou cannot join a raid while mounted on a vehicle.";
-	public static final String INTRUDER = "§cYou are not part of this raid. Leave the area!";
+	public static final Reply NOT_LEADER = Reply.of("raid.not-leader");
+	public static final Reply OUTSIDE_WINDOW =
+			Reply.of("raid.outside-window");
+	public static final Reply SIDE_QUOTA_SPENT =
+			Reply.of("raid.side-quota");
+	public static final Reply RAID_IN_PROGRESS = Reply.of("raid.in-progress");
+	public static final Reply INVALID_SOURCE = Reply.of("raid.invalid-source");
+	public static final Reply INVALID_TARGET = Reply.of("raid.invalid-target");
+	public static final Reply KIND_MISMATCH =
+			Reply.of("raid.kind-mismatch");
+	public static final Reply WAR_INACTIVE = Reply.of("raid.no-war");
+	public static final Reply NOT_PARTICIPANT = Reply.of("raid.not-participant");
+	public static final Reply INVALID_INPUT = Reply.of("raid.not-launched");
+	public static final Reply IN_WARBAND = Reply.of("raid.in-warband");
+	public static final Reply OTHER_SIDE = Reply.of("raid.other-side");
+	public static final Reply NOT_MUSTER = Reply.of("raid.muster-over");
+	public static final Reply NOT_ATTACKER_COALITION = Reply.of("raid.attackers-only");
+	public static final Reply RAID_NOT_FOUND = Reply.of("raid.unknown");
+	public static final Reply JOINED = Reply.of("raid.joined");
+	public static final Reply ALREADY_JOINED = Reply.of("raid.already-joined");
+	public static final Reply MOUNTED_ON_VEHICLE = Reply.of("raid.on-vehicle");
+	public static final Reply INTRUDER = Reply.of("raid.intruder");
 
 	private CampaignRaidMessages() {}
 
-	public static String messageForLaunchResult(LaunchResult result) {
+	public static Reply messageForLaunchResult(LaunchResult result) {
 		if (result == null) {
 			return null;
 		}
@@ -48,7 +50,7 @@ public final class CampaignRaidMessages {
 		};
 	}
 
-	public static String messageForValidateResult(ValidateLaunchResult result) {
+	public static Reply messageForValidateResult(ValidateLaunchResult result) {
 		if (result == null) {
 			return null;
 		}
@@ -65,34 +67,35 @@ public final class CampaignRaidMessages {
 		};
 	}
 
-	public static String buildRaidCalledMessage(Faction launcher, Installation target, String raidJoinId) {
-		String factionName = launcher != null ? launcher.getName() : "A faction";
-		String targetName = target != null ? target.getName() : "an installation";
-		String joinId = raidJoinId != null ? raidJoinId : "";
-		int musterSeconds = net.tfminecraft.simplefactions.Cache.campaignRaidMusterSeconds;
-		return "§e" + factionName + " raid called on §c" + targetName
-				+ "§e! §7/raid join " + joinId + " §e(" + musterSeconds + "s)";
+	public static Reply buildRaidCalledMessage(Faction launcher, Installation target, String raidJoinId) {
+		return Reply.of("raid.called",
+				"faction", launcher != null ? Texts.name(launcher.getName()) : Texts.word("raid.called-by-nobody"),
+				"target", target != null ? Texts.name(target.getName()) : Texts.word("raid.called-on-nothing"),
+				"id", raidJoinId != null ? raidJoinId : "",
+				"seconds", net.tfminecraft.simplefactions.Cache.campaignRaidMusterSeconds);
 	}
 
-	public static String buildRaidStartedMessage(Installation target, String displayName) {
-		String raidName = displayName != null && !displayName.isBlank()
-				? displayName
-				: (target != null ? target.getName() + " Raid" : "Campaign raid");
-		return "§c" + raidName + " §cis underway!";
+	public static Reply buildRaidStartedMessage(Installation target, String displayName) {
+		return Reply.of("raid.started", "raid", raidName(target, displayName, "raid.name-started"));
 	}
 
-	public static String buildRaidEndedMessage(Installation target, String displayName) {
-		String raidName = displayName != null && !displayName.isBlank()
-				? displayName
-				: (target != null ? "Campaign raid at " + target.getName() : "Campaign raid");
-		return "§7" + raidName + " §7has ended.";
+	public static Reply buildRaidEndedMessage(Installation target, String displayName) {
+		return Reply.of("raid.ended", "raid", raidName(target, displayName, "raid.name-ended"));
 	}
 
-	public static String buildRaidEndedMessage(Installation target) {
+	public static Reply buildRaidEndedMessage(Installation target) {
 		return buildRaidEndedMessage(target, null);
 	}
 
-	public static String messageForJoinResult(JoinResult result) {
+	private static Component raidName(Installation target, String displayName, String targetKey) {
+		if (displayName != null && !displayName.isBlank()) {
+			return Texts.name(displayName);
+		}
+		return Component.text(target != null
+				? Texts.word(targetKey, "target", Texts.name(target.getName())) : Texts.word("raid.name"));
+	}
+
+	public static Reply messageForJoinResult(JoinResult result) {
 		if (result == null) {
 			return null;
 		}

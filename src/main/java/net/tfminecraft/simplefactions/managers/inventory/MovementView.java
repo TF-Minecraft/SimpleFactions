@@ -1,5 +1,6 @@
 package net.tfminecraft.simplefactions.managers.inventory;
 
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.identity.Members;
 
 import java.util.ArrayList;
@@ -442,9 +443,9 @@ public class MovementView {
         // Send demands button
         else if (slot == 19) {
             if (movement.isLeader(Members.key(p)) && movement.getOrganization() >= 100) {
-                String cooldown = CivilWarStartService.cooldownError(f);
+                Reply cooldown = CivilWarStartService.cooldownError(f);
                 if (cooldown != null) {
-                    p.sendMessage(cooldown);
+                    cooldown.send(p);
                     p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1, 1);
                     return;
                 }
@@ -477,9 +478,9 @@ public class MovementView {
             if (!Members.is(p, f.getLeader())) {
                 return;
             }
-            String cooldown = CivilWarStartService.cooldownError(f);
+            Reply cooldown = CivilWarStartService.cooldownError(f);
             if (cooldown != null) {
-                p.sendMessage(cooldown);
+                cooldown.send(p);
                 p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1, 1);
                 return;
             }
@@ -684,9 +685,9 @@ public class MovementView {
                         movement.getId(),
                         f.getId(),
                         movement.getPower());
-                String error = CivilWarStartService.start(movement);
+                Reply error = CivilWarStartService.start(movement);
                 if (error != null) {
-                    p.sendMessage(error);
+                    error.send(p);
                     p.playSound(p.getLocation(), "entity.villager.no", 1, 1f);
                     return;
                 }
@@ -733,9 +734,9 @@ public class MovementView {
                     movement.getId(),
                     f.getId(),
                     movement.getPower());
-            String error = CivilWarStartService.start(movement);
+            Reply error = CivilWarStartService.start(movement);
             if (error != null) {
-                p.sendMessage(error);
+                error.send(p);
                 p.playSound(p.getLocation(), "entity.villager.no", 1, 1f);
                 return;
             }

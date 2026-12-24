@@ -3,6 +3,8 @@ package net.tfminecraft.simplefactions.managers;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -172,10 +174,10 @@ class WarManagerCoverageTest {
     Faction attacker = fixture.saved("attacker", "Alice");
     Faction defender = fixture.saved("defender", "Bob");
     assertNull(WarManager.declareWar(attacker, defender, WarGoalType.WAR, null, null));
-    assertEquals(Cache.PROVINCES_DISABLED_MESSAGE, WarManager.getLastDeclareError());
+    assertEquals(Reply.of("common.provinces-disabled"), WarManager.getLastDeclareError());
     fixture.provincesEnabled(true);
     assertNull(WarManager.declareWar(attacker, attacker, WarGoalType.WAR, null, null));
-    assertTrue(WarManager.getLastDeclareError().contains("own faction"));
+    assertTrue(Said.text(WarManager.getLastDeclareError()).contains("own faction"));
     assertTrue(WarManager.get().isEmpty());
   }
 
@@ -189,7 +191,7 @@ class WarManagerCoverageTest {
 
     assertNull(WarManager.declareWar(attacker, defender, WarGoalType.WAR, null, null));
 
-    assertTrue(WarManager.getLastDeclareError().contains("offensive regiment"));
+    assertTrue(Said.text(WarManager.getLastDeclareError()).contains("offensive regiment"));
     assertTrue(WarManager.get().isEmpty());
   }
 
@@ -204,7 +206,7 @@ class WarManagerCoverageTest {
 
     assertNull(WarManager.declareWar(attacker, defender, WarGoalType.WAR, null, null));
 
-    assertTrue(WarManager.getLastDeclareError().contains("no campaign route"));
+    assertTrue(Said.text(WarManager.getLastDeclareError()).contains("no campaign route"));
     assertTrue(WarManager.get().isEmpty());
     assertFalse(Files.exists(files.root.resolve("Wars/war_0.json")));
   }
@@ -257,7 +259,7 @@ class WarManagerCoverageTest {
             leadershipId,
             settlementId);
 
-    assertNotNull(war, WarManager.getLastDeclareError());
+    assertNotNull(war, () -> Said.text(WarManager.getLastDeclareError()));
     assertNull(WarManager.getLastDeclareError());
     assertSame(war, WarManager.getById(0));
     assertEquals(goal, war.getGoal());
@@ -297,7 +299,7 @@ class WarManagerCoverageTest {
 
     War war = WarManager.declareWar(attacker, defender, WarGoalType.WAR, null, null);
 
-    assertNotNull(war, WarManager.getLastDeclareError());
+    assertNotNull(war, () -> Said.text(WarManager.getLastDeclareError()));
     assertEquals(BattleSchedulePhase.VOTING, war.getBattleSchedulePhase());
     assertFalse(war.isBuildupFrozen());
     assertNull(war.getBattleDay());
@@ -356,6 +358,7 @@ class WarManagerCoverageTest {
     woundBattle(war, "attacker", "guard", 10);
     assertEquals(2, WarWounds.woundedSlots(attacker, guard));
     clearInvocations(alice, bob, unrelated);
+    Said.clear();
     war.getAvailability().putBattleDay(
         net.tfminecraft.simplefactions.war.campaign.availability.LockedBattleDay.open(
             java.time.LocalDate.of(2026, 11, 20), false));
@@ -372,14 +375,14 @@ class WarManagerCoverageTest {
     assertFalse(Files.exists(files.root.resolve("Wars/war_39.json")));
     String message =
         switch (reason) {
-          case WHITE_PEACE -> "§7The war has ended in white peace.";
-          case ATTACKER_VICTORY -> "§7The war has ended. The attacking side wins.";
-          case DEFENDER_VICTORY -> "§7The war has ended. The defending side wins.";
-          default -> "§7The war has ended.";
+          case WHITE_PEACE -> "The war has ended in white peace.";
+          case ATTACKER_VICTORY -> "The war has ended. The attacking side wins.";
+          case DEFENDER_VICTORY -> "The war has ended. The defending side wins.";
+          default -> "The war has ended.";
         };
-    verify(alice).sendMessage(message);
-    verify(bob, never()).sendMessage(anyString());
-    verify(unrelated, never()).sendMessage(anyString());
+    Said.told(alice, message);
+    Said.nothing(bob);
+    Said.nothing(unrelated);
   }
 
   @Test
@@ -443,8 +446,8 @@ class WarManagerCoverageTest {
 
     assertNull(war);
     assertTrue(
-        WarManager.getLastDeclareError().toLowerCase(java.util.Locale.ROOT).contains("port"),
-        WarManager.getLastDeclareError());
+        Said.text(WarManager.getLastDeclareError()).toLowerCase(java.util.Locale.ROOT).contains("port"),
+        Said.text(WarManager.getLastDeclareError()));
     assertTrue(WarManager.get().isEmpty());
   }
 
@@ -455,7 +458,7 @@ class WarManagerCoverageTest {
     assertNull(
         WarManager.startCivilWar(
             attacker, defender, WarGoalType.CHANGE_LAW, "movement", null, null, null));
-    assertEquals(Cache.PROVINCES_DISABLED_MESSAGE, WarManager.getLastDeclareError());
+    assertEquals(Reply.of("common.provinces-disabled"), WarManager.getLastDeclareError());
     fixture.provincesEnabled(true);
     assertNull(
         WarManager.startCivilWar(
@@ -464,7 +467,7 @@ class WarManagerCoverageTest {
         WarManager.startCivilWar(
             attacker, null, WarGoalType.CHANGE_LAW, "movement", null, null, null));
     assertNull(WarManager.startCivilWar(attacker, defender, null, "movement", null, null, null));
-    assertTrue(WarManager.getLastDeclareError().contains("Could not start"));
+    assertTrue(Said.text(WarManager.getLastDeclareError()).contains("Could not start"));
     assertTrue(WarManager.get().isEmpty());
   }
 
@@ -498,7 +501,7 @@ class WarManagerCoverageTest {
             Arrays.asList(null, incomplete, attacker, extra, backer, backer),
             snapshot);
 
-    assertNotNull(war, WarManager.getLastDeclareError());
+    assertNotNull(war, () -> Said.text(WarManager.getLastDeclareError()));
     assertEquals(
         List.of(attacker, extra),
         war.getAttackers().getMainParticipants().stream().map(p -> p.getLeader()).toList());
@@ -537,7 +540,7 @@ class WarManagerCoverageTest {
 
     War war = WarManager.declareWar(attacker, defender, WarGoalType.DE_JURE_ANNEX, "border", null);
 
-    assertNotNull(war, WarManager.getLastDeclareError());
+    assertNotNull(war, () -> Said.text(WarManager.getLastDeclareError()));
     assertEquals("border", war.getTargetTitleId());
     assertEquals("border", new Database().loadWars().getFirst().getTargetTitleId());
     assertFalse(attacker.ownsProvince(2));
@@ -553,11 +556,11 @@ class WarManagerCoverageTest {
     Faction defender = fixture.saved("defender", "Bob");
     when(fixture.ui.plugin.getProvinceManager()).thenReturn(null);
     assertNull(WarManager.declareWar(attacker, defender, WarGoalType.WAR, null, null));
-    assertTrue(WarManager.getLastDeclareError().contains("no campaign route"));
+    assertTrue(Said.text(WarManager.getLastDeclareError()).contains("no campaign route"));
     assertNull(
         WarManager.startCivilWar(
             attacker, defender, WarGoalType.CHANGE_LAW, "movement", null, null, null));
-    assertTrue(WarManager.getLastDeclareError().contains("no campaign route"));
+    assertTrue(Said.text(WarManager.getLastDeclareError()).contains("no campaign route"));
     War candidate = new War(90, attacker, defender);
     var previousCampaign = candidate.getCampaignProvinces();
     SimpleFactions.plugin = null;

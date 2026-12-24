@@ -13,6 +13,7 @@ import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.when;
 
+import net.tfminecraft.simplefactions.testsupport.Said;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
@@ -99,14 +100,16 @@ class WarScheduleAdminServiceTest {
 		WarScheduleAdminResult result = WarScheduleAdminService.skipDay(war);
 		assertTrue(result.success());
 		assertEquals("Skipped battle day " + BATTLE_DAY + ". Next battle day: " + BATTLE_DAY.plusDays(2) + ". "
-				+ WarScheduleAdminService.NEW_DAY_CLEARED, result.message());
+				+ "Installation commitments were cleared (a naval defender's port is recommitted automatically), any"
+				+ " running raid was ended and each side's raid for the day is available again. Leaders must commit"
+				+ " their installations again.", Said.text(result.message()));
 		// The message is true: commitments and the day's raid allowance are reset.
 		assertTrue(war.getBattleInstallationPicks().isEmpty());
 		assertTrue(war.getCampaignRaidsUsed().isEmpty());
 		assertEquals(BATTLE_DAY.plusDays(2), war.getBattleDay());
-		assertTrue(WarScheduleAdminService.skipDay(war).message().contains("Next battle day: none yet."));
+		assertTrue(Said.text(WarScheduleAdminService.skipDay(war).message()).contains("Next battle day: none yet."));
 		assertNull(war.getBattleDay());
-		assertEquals("War has no battle day to skip.", WarScheduleAdminService.skipDay(war).message());
+		Said.refusal("War has no battle day to skip.", WarScheduleAdminService.skipDay(war).message());
 	}
 
 	@Test
@@ -116,7 +119,7 @@ class WarScheduleAdminServiceTest {
 		when(running.hasStarted()).thenReturn(true);
 		try (MockedStatic<BattleManager> battles = mockStatic(BattleManager.class)) {
 			battles.when(() -> BattleManager.getByWarId(war.getId())).thenReturn(running);
-			assertEquals("Cannot skip the battle day while its battle is running.",
+			Said.refusal("Cannot skip the battle day while its battle is running.",
 					WarScheduleAdminService.skipDay(war).message());
 		}
 		assertTrue(WarScheduleAdminService.skipDay(war).success());
@@ -134,19 +137,19 @@ class WarScheduleAdminServiceTest {
 		try {
 			Cache.warBuildupEnabled = true;
 			Cache.warAvailabilityDayLockHours = 48;
-			assertEquals("War 1 is not in its buildup.",
+			Said.refusal("War 1 is not in its buildup.",
 					WarScheduleAdminService.setEarliestDay(war, "2026-08-26", now).message());
 			assertTrue(net.tfminecraft.simplefactions.war.campaign.buildup.BuildupService.start(war, now));
-			assertEquals(WarScheduleAdminService.DAY_FORMAT,
+			Said.refusal("Day must be yyyy-MM-dd (e.g. 2026-11-07).",
 					WarScheduleAdminService.setEarliestDay(war, "soon", now).message());
-			assertEquals("That day's vote has already closed.",
+			Said.refusal("That day's vote has already closed.",
 					WarScheduleAdminService.setEarliestDay(war, "2026-08-22", now).message());
 			WarScheduleAdminResult moved = WarScheduleAdminService.setEarliestDay(war, "2026-08-26", now);
-			assertTrue(moved.success(), moved.message());
-			assertEquals("War 1 can now be fought from 2026-08-26.", moved.message());
+			assertTrue(moved.success(), Said.text(moved.message()));
+			assertEquals("War 1 can now be fought from 2026-08-26.", Said.text(moved.message()));
 			assertEquals(LocalDate.of(2026, 8, 26), war.getAvailability().getEarliestBattleDay());
 			war.getAvailability().putBattleDay(LockedBattleDay.open(LocalDate.of(2026, 8, 27), false));
-			assertEquals("Battle day 2026-08-27 is before that. Unlock it first with /war admin schedule 1 unlockday"
+			Said.refusal("Battle day 2026-08-27 is before that. Unlock it first with /war admin schedule 1 unlockday"
 					+ " 2026-08-27.", WarScheduleAdminService.setEarliestDay(war, "2026-08-28", now).message());
 			assertEquals(LocalDate.of(2026, 8, 26), war.getAvailability().getEarliestBattleDay());
 			assertTrue(WarScheduleAdminService.setEarliestDay(war, "2026-08-27", now).success());
@@ -163,17 +166,17 @@ class WarScheduleAdminServiceTest {
 		War war = votingWar();
 		Instant now = Instant.parse("2026-08-21T10:00:00Z");
 		WarScheduleAdminResult locked = WarScheduleAdminService.lockDay(war, "2026-08-24", now);
-		assertTrue(locked.success(), locked.message());
+		assertTrue(locked.success(), Said.text(locked.message()));
 		assertEquals("Battle day 2026-08-24 locked. Its start time is decided 2026-08-23T18:00:00Z unless you set"
-				+ " it with sethour.", locked.message());
+				+ " it with sethour.", Said.text(locked.message()));
 		assertNotNull(war.getAvailability().battleDay(LocalDate.of(2026, 8, 24)));
-		assertEquals("That day is already a battle day.", WarScheduleAdminService.lockDay(war, "2026-08-24", now).message());
-		assertEquals("That day is in the past.", WarScheduleAdminService.lockDay(war, "2026-08-20", now).message());
-		assertEquals(WarScheduleAdminService.DAY_FORMAT, WarScheduleAdminService.lockDay(war, "24/08", now).message());
+		Said.refusal("That day is already a battle day.", WarScheduleAdminService.lockDay(war, "2026-08-24", now).message());
+		Said.refusal("That day is in the past.", WarScheduleAdminService.lockDay(war, "2026-08-20", now).message());
+		Said.refusal("Day must be yyyy-MM-dd (e.g. 2026-11-07).", WarScheduleAdminService.lockDay(war, "24/08", now).message());
 		assertTrue(WarScheduleAdminService.unlockDay(war, "2026-08-24").success());
 		assertNull(war.getAvailability().battleDay(LocalDate.of(2026, 8, 24)));
-		assertEquals("That day is not a battle day.", WarScheduleAdminService.unlockDay(war, "2026-08-24").message());
-		assertEquals(WarScheduleAdminService.DAY_FORMAT, WarScheduleAdminService.unlockDay(war, null).message());
+		Said.refusal("That day is not a battle day.", WarScheduleAdminService.unlockDay(war, "2026-08-24").message());
+		Said.refusal("Day must be yyyy-MM-dd (e.g. 2026-11-07).", WarScheduleAdminService.unlockDay(war, null).message());
 		// Unlocking the next battle day calls its battle off.
 		War scheduled = scheduledWar();
 		assertTrue(WarScheduleAdminService.unlockDay(scheduled, BATTLE_DAY.toString()).success());
@@ -184,7 +187,7 @@ class WarScheduleAdminServiceTest {
 		Instant late = Instant.parse("2026-08-21T21:30:00Z");
 		War unlocked = votingWar();
 		unlocked.getAvailability().clearBattleDays();
-		assertEquals("That day's battle window has closed.",
+		Said.refusal("That day's battle window has closed.",
 				WarScheduleAdminService.lockDay(unlocked, "2026-08-21", late).message());
 	}
 
@@ -192,15 +195,15 @@ class WarScheduleAdminServiceTest {
 	void lockDayAndUnlockDay_refuseABattleBeingFoughtOrAutoresolved() {
 		War war = votingWar();
 		war.setBattleSchedulePhase(BattleSchedulePhase.AUTORESOLVE_PENDING);
-		assertEquals("That day's battle is being autoresolved.",
+		Said.refusal("That day's battle is being autoresolved.",
 				WarScheduleAdminService.unlockDay(war, BATTLE_DAY.toString()).message());
 		Battle running = mock(Battle.class);
 		when(running.hasStarted()).thenReturn(true);
 		try (MockedStatic<BattleManager> battles = mockStatic(BattleManager.class)) {
 			battles.when(() -> BattleManager.getByWarId(war.getId())).thenReturn(running);
-			assertEquals("That day's battle is being fought.",
+			Said.refusal("That day's battle is being fought.",
 					WarScheduleAdminService.unlockDay(war, BATTLE_DAY.toString()).message());
-			assertEquals("That day's battle is being fought.",
+			Said.refusal("That day's battle is being fought.",
 					WarScheduleAdminService.setHour(war, 21, null, Instant.parse("2026-08-21T10:00:00Z")).message());
 		}
 		assertNotNull(war.getAvailability().battleDay(BATTLE_DAY));
@@ -209,23 +212,23 @@ class WarScheduleAdminServiceTest {
 	@Test
 	void staffToolsRejectMissingEndedAndUnscheduledWars() {
 		Instant now = Instant.parse("2026-08-21T10:00:00Z");
-		assertEquals("War not found.", WarScheduleAdminService.lockDay(null, "2026-08-24", now).message());
-		assertEquals("War not found.", WarScheduleAdminService.setHour(null, 21, null, now).message());
+		Said.refusal("War not found.", WarScheduleAdminService.lockDay(null, "2026-08-24", now).message());
+		Said.refusal("War not found.", WarScheduleAdminService.setHour(null, 21, null, now).message());
 		War ended = votingWar();
 		ended.end(WarEndReason.ADMIN_END);
-		assertEquals("War is not active.", WarScheduleAdminService.unlockDay(ended, "2026-08-24").message());
-		assertEquals("War is not active.", WarScheduleAdminService.castVote(ended, "2026-08-24", 21, "both").message());
+		Said.refusal("War is not active.", WarScheduleAdminService.unlockDay(ended, "2026-08-24").message());
+		Said.refusal("War is not active.", WarScheduleAdminService.castVote(ended, "2026-08-24", 21, "both").message());
 		War idle = votingWar();
 		idle.setBattleSchedulePhase(BattleSchedulePhase.IDLE);
-		assertEquals("War has no battle schedule.", WarScheduleAdminService.availability(idle, now).message());
+		Said.refusal("War has no battle schedule.", WarScheduleAdminService.availability(idle, now).message());
 		War dayless = votingWar();
 		dayless.getAvailability().clearBattleDays();
 		dayless.setBattleDay(null);
-		assertEquals("War has no battle day. Use lockday first.",
+		Said.refusal("War has no battle day. Use lockday first.",
 				WarScheduleAdminService.setHour(dayless, 21, null, now).message());
-		assertEquals(WarScheduleAdminService.DAY_FORMAT,
+		Said.refusal("Day must be yyyy-MM-dd (e.g. 2026-11-07).",
 				WarScheduleAdminService.setHour(dayless, 21, "tomorrow", now).message());
-		assertEquals("That day is not a battle day.",
+		Said.refusal("That day is not a battle day.",
 				WarScheduleAdminService.setHour(dayless, 21, "2026-08-24", now).message());
 	}
 
@@ -234,7 +237,7 @@ class WarScheduleAdminServiceTest {
 		War war = votingWar();
 		WarScheduleAdminResult result = WarScheduleAdminService.castVote(war, "2026-08-24", 21, "both");
 		assertTrue(result.success());
-		assertEquals("Marked 2026-08-24 21:00 CET for 4 test accounts.", result.message());
+		assertEquals("Marked 2026-08-24 21:00 CET for 4 test accounts.", Said.text(result.message()));
 		assertEquals(4, war.getAvailability().marks().size());
 		assertFalse(WarScheduleAdminService.castVote(war, "2026-08-24", 15, "both").success());
 	}
@@ -256,11 +259,11 @@ class WarScheduleAdminServiceTest {
 		WarScheduleAdminService.castVote(war, "2026-08-23", 21, "attacker");
 		WarScheduleAdminResult result = WarScheduleAdminService.availability(war, Instant.parse("2026-08-21T10:00:00Z"));
 		assertTrue(result.success());
-		assertTrue(result.message().contains("Battle day 2026-08-21§7: time open"), result.message());
-		assertTrue(result.message().contains("Battle day 2026-08-22§7: 21:00 CET, forced, autoresolved"), result.message());
-		assertTrue(result.message().contains("2026-08-23 §7open: 20:00 0/0 21:00 2/0 22:00 0/0 23:00 0/0"),
-				result.message());
-		assertTrue(result.message().contains("Next lock:"), result.message());
+		String details = String.join("\n", Said.texts(result.details()));
+		assertTrue(details.contains("Battle day 2026-08-21: time open"), details);
+		assertTrue(details.contains("Battle day 2026-08-22: 21:00 CET, forced, autoresolved"), details);
+		assertTrue(details.contains("2026-08-23 open: 20:00 0/0 21:00 2/0 22:00 0/0 23:00 0/0"), details);
+		assertTrue(details.contains("Next lock:"), details);
 	}
 
 	@Test
@@ -270,9 +273,9 @@ class WarScheduleAdminServiceTest {
 		withMockBossBar(() -> {
 			WarScheduleAdminResult result =
 					WarScheduleAdminService.setHour(war, 1, null, Instant.parse("2026-08-21T14:00:00Z"));
-			assertTrue(result.success(), result.message());
+			assertTrue(result.success(), Said.text(result.message()));
 			// 16:00 CEST: the picks have locked, so the battle is set at once.
-			assertEquals("Battle day 2026-08-21 starts at 01:00 CET (province 20).", result.message());
+			assertEquals("Battle day 2026-08-21 starts at 01:00 CET (province 20).", Said.text(result.message()));
 			assertEquals(BattleSchedulePhase.SCHEDULED, war.getBattleSchedulePhase());
 			assertEquals(Instant.parse("2026-08-21T23:00:00Z"), war.getScheduledBattleAt());
 			assertEquals(BATTLE_DAY, war.getBattleDay());
@@ -287,7 +290,7 @@ class WarScheduleAdminServiceTest {
 		WarScheduleAdminResult result =
 				WarScheduleAdminService.setHour(war, 22, later.toString(), Instant.parse("2026-08-21T10:00:00Z"));
 		assertEquals("Battle day 2026-08-22 starts at 22:00 CET. It is set on its province from 16:00 CET that day.",
-				result.message());
+				Said.text(result.message()));
 		assertEquals(22, war.getAvailability().battleDay(later).hour());
 		assertEquals(BattleSchedulePhase.VOTING, war.getBattleSchedulePhase());
 	}
@@ -296,7 +299,7 @@ class WarScheduleAdminServiceTest {
 	void setHour_rejectsHourAlreadyPassedOrOutsideTheWindow() {
 		War war = votingWar();
 		WarScheduleAdminResult result = WarScheduleAdminService.setHour(war, 21, null, Instant.parse("2026-08-21T20:00:00Z"));
-		assertEquals("That time has already passed.", result.message());
+		Said.refusal("That time has already passed.", result.message());
 		assertEquals(BattleSchedulePhase.VOTING, war.getBattleSchedulePhase());
 		assertFalse(WarScheduleAdminService.setHour(war, 1, null, Instant.parse("2026-08-21T10:00:00Z")).success());
 	}
@@ -330,7 +333,7 @@ class WarScheduleAdminServiceTest {
 		war.setInitiativeAttacker(0);
 		WarScheduleAdminResult result = WarScheduleAdminService.battleCreate(war);
 		assertFalse(result.success());
-		assertTrue(result.message().contains("single next battle province"));
+		assertTrue(Said.text(result.message()).contains("single next battle province"));
 	}
 
 	@Test
@@ -388,7 +391,7 @@ class WarScheduleAdminServiceTest {
 
 			WarScheduleAdminResult result = WarScheduleAdminService.battleDelete(war);
 			assertTrue(result.success());
-			assertTrue(result.message().contains("Reset campaign battle"));
+			assertTrue(Said.text(result.message()).contains("Reset campaign battle"));
 			battle = BattleManager.getByWarId(war.getId());
 			assertNotNull(battle);
 			assertNotNull(WarbandManager.getByString(attackerWarbandId));
@@ -403,7 +406,7 @@ class WarScheduleAdminServiceTest {
 	void devModeReminderLines_disabledWhenDevmodeOff() {
 		net.tfminecraft.simplefactions.war.core.WarDevMode.resetForTests();
 		assertEquals(1, WarScheduleAdminService.devModeReminderLines().size());
-		assertTrue(WarScheduleAdminService.devModeReminderLines().get(0).contains("disabled"));
+		assertTrue(Said.text(WarScheduleAdminService.devModeReminderLines().get(0)).contains("disabled"));
 	}
 
 	@Test
@@ -426,7 +429,7 @@ class WarScheduleAdminServiceTest {
 				assertTrue(WarScheduleAdminService.battleStart(war).success());
 				WarScheduleAdminResult result = WarScheduleAdminService.battleDelete(war);
 				assertFalse(result.success());
-				assertTrue(result.message().contains("running"));
+				assertTrue(Said.text(result.message()).contains("running"));
 			});
 		}
 	}
@@ -462,8 +465,8 @@ class WarScheduleAdminServiceTest {
 
 			WarScheduleAdminResult result = WarScheduleAdminService.winBattle(war, BelligerentRole.ATTACKER);
 			assertTrue(result.success());
-			assertTrue(result.message().contains("attacker victory"));
-			assertFalse(result.message().toLowerCase().contains("white peace"));
+			assertTrue(Said.text(result.message()).contains("attacker victory"));
+			assertFalse(Said.text(result.message()).toLowerCase().contains("white peace"));
 		}
 	}
 
@@ -476,7 +479,7 @@ class WarScheduleAdminServiceTest {
 
 		WarScheduleAdminResult result = WarScheduleAdminService.winBattle(war, BelligerentRole.DEFENDER);
 		assertFalse(result.success());
-		assertTrue(result.message().contains("Post-battle choice pending"));
+		assertTrue(Said.text(result.message()).contains("Post-battle choice pending"));
 	}
 
 	@Test
@@ -558,13 +561,13 @@ class WarScheduleAdminServiceTest {
 
 	@Test
 	void appliedChoiceMessagesDescribeEachAcceptedAdministrativeAction() {
-		assertTrue(WarScheduleAdminService.appliedChoiceMessage("push").message().contains("Winner pushes"));
-		assertTrue(WarScheduleAdminService.appliedChoiceMessage("hold").message().contains("Winner holds"));
-		assertTrue(WarScheduleAdminService.appliedChoiceMessage("attack").message().contains("Loser attacks"));
+		assertTrue(Said.text(WarScheduleAdminService.appliedChoiceMessage("push").message()).contains("Winner pushes"));
+		assertTrue(Said.text(WarScheduleAdminService.appliedChoiceMessage("hold").message()).contains("Winner holds"));
+		assertTrue(Said.text(WarScheduleAdminService.appliedChoiceMessage("attack").message()).contains("Loser attacks"));
 		for (String choice : java.util.List.of("accept", "peace", "acceptpeace", "accept-peace")) {
 			var result = WarScheduleAdminService.appliedChoiceMessage(choice);
 			assertTrue(result.success());
-			assertEquals("Loser accepted white peace.", result.message());
+			assertEquals("Loser accepted white peace.", Said.text(result.message()));
 		}
 	}
 

@@ -5,6 +5,8 @@ import java.util.EnumSet;
 import java.util.List;
 import java.util.Set;
 
+import net.tfminecraft.simplefactions.messages.Texts;
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.diplomacy.RelationType;
 import net.tfminecraft.simplefactions.loaders.RelationLoader;
 import net.tfminecraft.simplefactions.managers.FactionManager;
@@ -56,12 +58,12 @@ public final class WarDemandRules {
 			WarGoalType.OPEN_MARKET,
 			WarGoalType.CHANGE_GOVERNMENT);
 
-	public static final String LOCKED = "§cWar demands are locked once the first battle begins.";
-	public static final String NOT_LEADER = "§cOnly the side's leading nation can set its war demands.";
-	public static final String NO_FIRST_DEMAND = "§cSet a counter goal before adding a second demand.";
-	public static final String NOT_AVAILABLE = "§cThis war cannot carry a second demand.";
-	public static final String REBEL_DEMANDS = "§cIn a civil war the rebels' demands are the movement's causes.";
-	public static final String NO_REBEL_VASSALS = "§cNo vassal backed the rebellion, so there is no one to make demands of.";
+	public static final Reply LOCKED = Reply.of("war.demand.locked");
+	public static final Reply NOT_LEADER = Reply.of("war.demand.not-leader");
+	public static final Reply NO_FIRST_DEMAND = Reply.of("war.demand.no-first");
+	public static final Reply NOT_AVAILABLE = Reply.of("war.demand.not-available");
+	public static final Reply REBEL_DEMANDS = Reply.of("war.demand.rebels");
+	public static final Reply NO_REBEL_VASSALS = Reply.of("war.demand.no-rebel-vassals");
 
 	private WarDemandRules() {}
 
@@ -205,7 +207,7 @@ public final class WarDemandRules {
 	}
 
 	/** Null when the editor may change this side's second demand now, else the reason. */
-	public static String editBlock(War war, Faction editor, boolean attackerSide) {
+	public static Reply editBlock(War war, Faction editor, boolean attackerSide) {
 		if (war == null || !war.isActive() || war.getWarType() == WarType.RAID) {
 			return NOT_AVAILABLE;
 		}
@@ -236,26 +238,26 @@ public final class WarDemandRules {
 			return WarValidationResult.fail(NOT_AVAILABLE);
 		}
 		if (!isDemandable(request.getGoal())) {
-			return WarValidationResult.fail("§cThat goal cannot be a second demand.");
+			return WarValidationResult.fail(Reply.of("war.demand.wrong-goal"));
 		}
 		if (!contains(beneficiaries(war, attackerSide), request.getAttacker())) {
-			return WarValidationResult.fail("§c" + request.getAttacker().getName()
-					+ " §cis not fighting on your side.");
+			return WarValidationResult.fail(Reply.of("war.demand.not-on-side",
+					"faction", Texts.name(request.getAttacker().getName())));
 		}
 		boolean civilWar = isCivilWar(war);
 		if (!contains(targets(war, attackerSide), request.getDefender())) {
 			return WarValidationResult.fail(civilWar
-					? "§cDemands can only be made of a vassal that backed the rebellion."
+					? Reply.of("war.demand.only-rebel-vassals")
 					: attackerSide
-							? "§cDemands can only be made of the defending side."
-							: "§cDemands can only be made of the attackers.");
+							? Reply.of("war.demand.only-defenders")
+							: Reply.of("war.demand.only-attackers"));
 		}
 		if (civilWar) {
 			return validateCivilWarGoal(war, request);
 		}
 		if (conflicts(firstDemand(war, attackerSide), WarDemand.fromRequest(request))) {
-			return WarValidationResult.fail("§cThat clashes with your first demand on "
-					+ request.getDefender().getName() + "§c.");
+			return WarValidationResult.fail(Reply.of("war.demand.clashes",
+					"faction", Texts.name(request.getDefender().getName())));
 		}
 		return new WarGoalValidator().validate(request.asDemand());
 	}
@@ -269,7 +271,7 @@ public final class WarDemandRules {
 		Faction ruler = request.getAttacker();
 		Faction vassal = request.getDefender();
 		if (!isCivilWarGoal(request.getGoal())) {
-			return WarValidationResult.fail("§cThat goal cannot be made of your own vassal.");
+			return WarValidationResult.fail(Reply.of("war.demand.not-of-vassal"));
 		}
 		if (inAnotherCivilWar(war, vassal)) {
 			return WarValidationResult.fail(CivilWarCopy.DECLARE_VS_CIVIL_WAR);
@@ -284,17 +286,17 @@ public final class WarDemandRules {
 	private static WarValidationResult validateNewSubjectType(War war, Faction ruler, Faction vassal, String typeId) {
 		RelationType type = typeId == null ? null : RelationLoader.getType(typeId);
 		if (type == null || !type.isVassalage()) {
-			return WarValidationResult.fail("§cSpecify a subject type.");
+			return WarValidationResult.fail(Reply.of("war.declare.subject-type-missing"));
 		}
 		CivilWarWartimeVassalEnd end = vassalEnd(war, vassal, ruler);
 		if (end == null) {
-			return WarValidationResult.fail("§cOnly your direct vassals can be given a new subject type.");
+			return WarValidationResult.fail(Reply.of("war.demand.not-direct-vassal"));
 		}
 		if (type.getId().equalsIgnoreCase(end.relationTypeId())) {
-			return WarValidationResult.fail("§cThey are already your " + type.getName() + "§c.");
+			return WarValidationResult.fail(Reply.of("war.demand.same-type", "type", Texts.name(type.getName())));
 		}
 		if (overLimitAfterWar(war, ruler, type, vassal.getId())) {
-			return WarValidationResult.fail("§cYou have reached the limit for this relation type.");
+			return WarValidationResult.fail(Reply.of("war.declare.relation-limit"));
 		}
 		return WarValidationResult.ok();
 	}
@@ -303,14 +305,15 @@ public final class WarDemandRules {
 		Faction subject = subjectId == null ? null : FactionManager.getByString(subjectId);
 		Faction liege = subject == null ? null : FactionManager.getByString(RelationManager.getOverlord(subject));
 		if (liege == null || !RelationManager.isOnOverlordPath(subject, vassal)) {
-			return WarValidationResult.fail("§cThat faction is not a subject of " + vassal.getName() + "§c.");
+			return WarValidationResult.fail(Reply.of("war.demand.not-their-subject",
+					"faction", Texts.name(vassal.getName())));
 		}
 		if (inAnotherCivilWar(war, subject)) {
 			return WarValidationResult.fail(CivilWarCopy.DECLARE_VS_CIVIL_WAR);
 		}
 		RelationType type = liege.getRelation(subject.getId()).getType();
 		if (overLimitAfterWar(war, ruler, type, null)) {
-			return WarValidationResult.fail("§cYou have reached the limit for this relation type.");
+			return WarValidationResult.fail(Reply.of("war.declare.relation-limit"));
 		}
 		return WarValidationResult.ok();
 	}

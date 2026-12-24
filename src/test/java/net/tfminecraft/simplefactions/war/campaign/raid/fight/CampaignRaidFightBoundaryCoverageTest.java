@@ -3,6 +3,7 @@ package net.tfminecraft.simplefactions.war.campaign.raid.fight;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import net.tfminecraft.simplefactions.testsupport.Said;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -180,7 +181,7 @@ class CampaignRaidFightBoundaryCoverageTest {
     battle.setDisplayName(" ");
     CampaignRaidBossBarService.update(battle, raid);
     assertTrue(
-        rig.bars.stream().anyMatch(b -> b.isVisible() && b.getTitle().startsWith(battle.getId())));
+        rig.bars.stream().anyMatch(b -> b.isVisible() && Said.plain(b.getTitle()).startsWith(battle.getId())));
     var bars = rig.bars.stream().filter(org.bukkit.boss.BossBar::isVisible).toList();
     raid.setState(CampaignRaidState.MUSTER);
     CampaignRaidBossBarService.tickCampaignRaid(battle);

@@ -2,6 +2,7 @@ package net.tfminecraft.simplefactions.war.campaign.raid;
 
 import static org.junit.jupiter.api.Assertions.*;
 
+import net.tfminecraft.simplefactions.testsupport.Said;
 import com.google.gson.Gson;
 import java.time.Instant;
 import java.util.List;
@@ -423,31 +424,24 @@ class CampaignRaidBoundaryCoverageTest {
     assertNull(CampaignRaidMessages.messageForJoinResult(JoinResult.OK));
     assertNull(CampaignRaidMessages.messageForValidateResult(null));
     assertTrue(
-        CampaignRaidMessages.messageForValidateResult(ValidateLaunchResult.REJECTED_WAR_INACTIVE)
-            .contains("War not found"));
+        Said.text(CampaignRaidMessages.messageForValidateResult(ValidateLaunchResult.REJECTED_WAR_INACTIVE)).contains("War not found"));
     assertTrue(
-        CampaignRaidMessages.messageForValidateResult(ValidateLaunchResult.REJECTED_OUTSIDE_WINDOW)
-            .contains("19:00"));
+        Said.text(CampaignRaidMessages.messageForValidateResult(ValidateLaunchResult.REJECTED_OUTSIDE_WINDOW)).contains("19:00"));
     assertTrue(
-        CampaignRaidMessages.messageForValidateResult(ValidateLaunchResult.REJECTED_QUOTA_SPENT)
-            .contains("already launched"));
+        Said.text(CampaignRaidMessages.messageForValidateResult(ValidateLaunchResult.REJECTED_QUOTA_SPENT)).contains("already launched"));
     assertTrue(
-        CampaignRaidMessages.messageForValidateResult(
-                ValidateLaunchResult.REJECTED_RAID_IN_PROGRESS)
-            .contains("already in progress"));
+        Said.text(CampaignRaidMessages.messageForValidateResult(
+                ValidateLaunchResult.REJECTED_RAID_IN_PROGRESS)).contains("already in progress"));
     assertTrue(
-        CampaignRaidMessages.messageForJoinResult(JoinResult.REJECTED_NOT_MUSTER)
-            .contains("muster has ended"));
+        Said.text(CampaignRaidMessages.messageForJoinResult(JoinResult.REJECTED_NOT_MUSTER)).contains("muster has ended"));
     assertTrue(
-        CampaignRaidMessages.messageForJoinResult(JoinResult.REJECTED_IN_WARBAND)
-            .contains("Leave your warband"));
+        Said.text(CampaignRaidMessages.messageForJoinResult(JoinResult.REJECTED_IN_WARBAND)).contains("Leave your warband"));
     assertTrue(
-        CampaignRaidMessages.buildRaidStartedMessage(rig.target, null)
-            .contains(rig.target.getName()));
-    assertTrue(CampaignRaidMessages.buildRaidStartedMessage(null, null).contains("Campaign raid"));
+        Said.text(CampaignRaidMessages.buildRaidStartedMessage(rig.target, null)).contains(rig.target.getName()));
+    assertTrue(Said.text(CampaignRaidMessages.buildRaidStartedMessage(null, null)).contains("Campaign raid"));
     assertTrue(
-        CampaignRaidMessages.buildRaidEndedMessage(rig.target).contains(rig.target.getName()));
-    assertTrue(CampaignRaidMessages.buildRaidEndedMessage(null).contains("has ended"));
+        Said.text(CampaignRaidMessages.buildRaidEndedMessage(rig.target)).contains(rig.target.getName()));
+    assertTrue(Said.text(CampaignRaidMessages.buildRaidEndedMessage(null)).contains("has ended"));
   }
 
   @Test

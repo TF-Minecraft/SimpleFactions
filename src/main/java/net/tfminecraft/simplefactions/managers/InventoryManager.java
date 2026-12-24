@@ -599,7 +599,7 @@ public class InventoryManager implements Listener{
 			}
 			if (net.tfminecraft.simplefactions.war.civilwar.CivilWarHostMovementRules.blocksHostGuildStart(f, Members.key(p))) {
 				p.playSound(p, Sound.ENTITY_VILLAGER_NO, 1f, 1f);
-				p.sendMessage(net.tfminecraft.simplefactions.war.civilwar.CivilWarCopy.ONE_PROVINCE_HOST_GUILD);
+				net.tfminecraft.simplefactions.war.civilwar.CivilWarCopy.ONE_PROVINCE_HOST_GUILD.send(p);
 				return;
 			}
 			gov.startMovement(Members.key(p), proposal);

@@ -1,5 +1,7 @@
 package net.tfminecraft.simplefactions.war.core;
 
+import net.tfminecraft.simplefactions.messages.Texts;
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.diplomacy.coalition.CoalitionWars;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.war.campaign.runtime.BattleSideMembers;
@@ -7,20 +9,20 @@ import net.tfminecraft.simplefactions.war.declare.InterVassalQueries;
 import net.tfminecraft.simplefactions.war.truce.TruceService;
 
 public final class CallToArmsEligibility {
-	public static final String ALREADY_IN_WAR = "§cTarget faction is already part of the war";
-	public static final String CANNOT_CALL = "§cYou cannot call that faction to arms.";
-	public static final String OVERLORD = "§cYou cannot call the overlord into this war.";
-	public static final String BOUND_TO_ENEMY = "§cThat faction is bound to the enemy.";
-	public static final String LIEGE_ALREADY_MAIN = "§cYou cannot call a vassal of a nation already in this war.";
+	public static final Reply ALREADY_IN_WAR = Reply.of("war.call.already-in-war");
+	public static final Reply CANNOT_CALL = Reply.of("war.call.cannot-call");
+	public static final Reply OVERLORD = Reply.of("war.call.overlord");
+	public static final Reply BOUND_TO_ENEMY = Reply.of("war.call.bound-to-enemy");
+	public static final Reply LIEGE_ALREADY_MAIN = Reply.of("war.call.liege-in-war");
 
 	private CallToArmsEligibility() {}
 
-	public record Result(boolean allowed, String message) {
+	public record Result(boolean allowed, Reply message) {
 		public static Result allow() {
 			return new Result(true, null);
 		}
 
-		public static Result deny(String message) {
+		public static Result deny(Reply message) {
 			return new Result(false, message);
 		}
 	}
@@ -36,7 +38,7 @@ public final class CallToArmsEligibility {
 		if (war.isParticipating(target)) {
 			return Result.deny(ALREADY_IN_WAR);
 		}
-		String lateAlly = CallToArmsService.notCallableReason(war, target);
+		Reply lateAlly = CallToArmsService.notCallableReason(war, target);
 		if (lateAlly != null) {
 			return Result.deny(lateAlly);
 		}
@@ -55,7 +57,7 @@ public final class CallToArmsEligibility {
 		}
 		String coalitionBlock = CoalitionWars.enemyCoalitionBlock(war, caller, target);
 		if (coalitionBlock != null) {
-			return Result.deny(coalitionBlock);
+			return Result.deny(Reply.finished(coalitionBlock));
 		}
 		if (!isUnjoinedAlly(participant, target) && !CoalitionWars.canCallMember(war, caller, target)) {
 			return Result.deny(CANNOT_CALL);
@@ -65,8 +67,9 @@ public final class CallToArmsEligibility {
 			for (Faction defender : BattleSideMembers.collectParticipatingFactions(war.getDefenders())) {
 				java.time.Duration truce = TruceService.remaining(target, defender);
 				if (!truce.isZero()) {
-					return Result.deny("§c" + target.getName() + " §chas a truce with " + defender.getName()
-							+ " §cfor another " + TruceService.formatRemaining(truce) + ".");
+					return Result.deny(Reply.of("war.call.truce",
+							"faction", Texts.name(target.getName()), "enemy", Texts.name(defender.getName()),
+							"time", TruceService.formatRemaining(truce)));
 				}
 			}
 		}

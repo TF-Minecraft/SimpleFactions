@@ -10,6 +10,8 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
+import net.tfminecraft.simplefactions.messages.Texts;
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.Cache;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.utils.Permissions;
@@ -47,8 +49,8 @@ public final class WarDeclareCodeService {
 	 * War is no longer offered: every decisive war already ends in reparations from the
 	 * loser. Wars declared with it before keep loading and resolving.
 	 */
-	public static final String RETIRED_WAR_GOAL =
-			"§cWar is no longer a war goal. The loser of every war now pays war reparations.";
+	public static final Reply RETIRED_WAR_GOAL =
+			Reply.of("war.declare.goal-retired");
 
 	private WarDeclareCodeService() {}
 
@@ -91,9 +93,9 @@ public final class WarDeclareCodeService {
 
 	public static final class Result {
 		public final boolean ok;
-		public final String error;
+		public final Reply error;
 
-		private Result(boolean ok, String error) {
+		private Result(boolean ok, Reply error) {
 			this.ok = ok;
 			this.error = error;
 		}
@@ -102,8 +104,8 @@ public final class WarDeclareCodeService {
 			return new Result(true, null);
 		}
 
-		public static Result fail(String error) {
-			return new Result(false, error == null ? "Could not check the code" : error);
+		public static Result fail(Reply error) {
+			return new Result(false, error == null ? Reply.of("war.code.unchecked") : error);
 		}
 	}
 
@@ -148,7 +150,7 @@ public final class WarDeclareCodeService {
 
 	private static Result call(String path, JsonObject body, Kind kind) {
 		if (body == null) {
-			return Result.fail("§cThat is not a valid war code.");
+			return Result.fail(Reply.of("war.code.invalid"));
 		}
 		GatewayClient.Result response = gateway.post(path, body.toString());
 		if (response == null || !response.ok) {
@@ -156,7 +158,7 @@ public final class WarDeclareCodeService {
 		}
 		JsonObject answer = parse(response.body);
 		if (answer == null) {
-			return Result.fail("§cThe war code service gave an answer this server cannot read.");
+			return Result.fail(Reply.of("war.code.unreadable"));
 		}
 		return kindMatches(answer, kind) ? Result.success() : Result.fail(wrongKind(kind));
 	}
@@ -172,10 +174,10 @@ public final class WarDeclareCodeService {
 		return kind.json().equalsIgnoreCase(answer.get("kind").getAsString());
 	}
 
-	private static String wrongKind(Kind kind) {
+	private static Reply wrongKind(Kind kind) {
 		return kind == Kind.WAR_DECLARE
-				? "§cThat code is a coalition code, not a war declaration code."
-				: "§cThat code is a war declaration code, not a coalition code.";
+				? Reply.of("war.code.is-coalition")
+				: Reply.of("war.code.is-declaration");
 	}
 
 	public static void openSession(Player player, Session session) {
@@ -240,10 +242,10 @@ public final class WarDeclareCodeService {
 		}
 	}
 
-	private static String reason(GatewayClient.Result response) {
+	private static Reply reason(GatewayClient.Result response) {
 		if (response == null || response.error == null || response.error.isBlank()) {
-			return "§cCould not reach the war code service.";
+			return Reply.of("war.code.unreachable");
 		}
-		return "§c" + response.error;
+		return Reply.of("war.code.refused", "reason", Texts.name(response.error));
 	}
 }

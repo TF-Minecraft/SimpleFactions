@@ -2,6 +2,7 @@ package net.tfminecraft.simplefactions.war.campaign.progression;
 
 
 
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.war.campaign.progression.CampaignSideService.CampaignSideRole;
 import net.tfminecraft.simplefactions.war.campaign.progression.postbattle.CampaignPostBattleChoiceService;
 import net.tfminecraft.simplefactions.war.campaign.progression.postbattle.CampaignPostBattleChoiceService.PostBattleChoicePhase;
@@ -48,7 +49,7 @@ class CampaignNavyGateTest {
 		War war = warWithSchedule(CampaignBattleKind.NAVAL, false);
 		WarValidationResult result = CampaignNavyGate.validateDeclareAfterPopulate(war);
 		assertFalse(result.isValid());
-		assertEquals(CampaignUiCopy.navyBlockadeDeclareMessage(), result.getMessage());
+		Said.refusal(CampaignUiCopy.navyBlockadeDeclareMessage(), result.getMessage());
 	}
 
 	@Test
@@ -133,7 +134,7 @@ class CampaignNavyGateTest {
 		war.setPillageNaturalNavyRequired(true);
 		WarValidationResult result = CampaignNavyGate.validateDeclareAfterPopulate(war);
 		assertFalse(result.isValid());
-		assertEquals(CampaignUiCopy.navyBlockadeDeclareMessage(), result.getMessage());
+		Said.refusal(CampaignUiCopy.navyBlockadeDeclareMessage(), result.getMessage());
 	}
 
 	@Test

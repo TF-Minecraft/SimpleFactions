@@ -4,6 +4,8 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -123,6 +125,7 @@ class RaidCommandsCoverageTest {
     assertTrue(
         commands.onCommand(console, command, "raid", new String[] {"join", "iron-port-raid"}));
     verifyNoInteractions(console);
+    Said.nothing(console);
     for (String[] args :
         List.of(
             new String[0],
@@ -131,7 +134,7 @@ class RaidCommandsCoverageTest {
             new String[] {"join", "id", "extra"})) {
       assertTrue(run(args));
     }
-    verify(alice, times(4)).sendMessage("§a[Raid]§c Usage: /raid join <raid>");
+    Said.times(4, alice, "Usage: /raid join <raid>");
     assertTrue(WarManager.get().isEmpty());
     assertTrue(WarbandManager.get().isEmpty());
   }
@@ -140,9 +143,9 @@ class RaidCommandsCoverageTest {
   void nonFactionPlayersAndUnknownRaidIdsReceiveSpecificErrorsWithoutStateChanges() {
     Player visitor = fixture.player("Visitor");
     assertTrue(commands.onCommand(visitor, command, "raid", new String[] {"join", "missing"}));
-    verify(visitor).sendMessage(CampaignRaidMessages.NOT_PARTICIPANT);
+    Said.told(visitor, CampaignRaidMessages.NOT_PARTICIPANT);
     assertTrue(run("join", "missing"));
-    verify(alice).sendMessage(CampaignRaidMessages.RAID_NOT_FOUND);
+    Said.told(alice, CampaignRaidMessages.RAID_NOT_FOUND);
     assertTrue(WarbandManager.get().isEmpty());
     assertTrue(WarManager.get().isEmpty());
   }
@@ -161,7 +164,7 @@ class RaidCommandsCoverageTest {
     assertEquals(1, band.getRealMemberCount());
     assertSame(band, WarbandManager.getByPlayer(alice));
     assertEquals(before + 1, writes(war));
-    verify(alice).sendMessage(CampaignRaidMessages.JOINED);
+    Said.told(alice, CampaignRaidMessages.JOINED);
   }
 
   @Test
@@ -177,8 +180,8 @@ class RaidCommandsCoverageTest {
     assertEquals(
         java.util.Set.of(alice.getUniqueId().toString()),
         war.getActiveCampaignRaid().getMusterParticipantIds());
-    verify(alice).sendMessage(CampaignRaidMessages.ALREADY_JOINED);
-    verify(alice, never()).sendMessage(CampaignRaidMessages.IN_WARBAND);
+    Said.told(alice, CampaignRaidMessages.ALREADY_JOINED);
+    Said.never(alice, CampaignRaidMessages.IN_WARBAND);
   }
 
   @ParameterizedTest
@@ -186,7 +189,7 @@ class RaidCommandsCoverageTest {
   void rejectedJoinLeavesRosterAndPersistenceUnchanged(String reason) {
     War war = raid("iron-port-raid");
     Player caller = alice;
-    String message;
+    Reply message;
     switch (reason) {
       case "fighting" -> {
         war.getActiveCampaignRaid().setState(CampaignRaidState.FIGHTING);
@@ -215,7 +218,7 @@ class RaidCommandsCoverageTest {
     long before = writes(war);
     assertTrue(
         commands.onCommand(caller, command, "raid", new String[] {"join", "iron-port-raid"}));
-    verify(caller).sendMessage(message);
+    Said.told(caller, message);
     assertTrue(war.getActiveCampaignRaid().getMusterParticipantIds().isEmpty());
     assertEquals(beforeBands, WarbandManager.get());
     assertEquals(before, writes(war));

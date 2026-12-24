@@ -1,6 +1,7 @@
 package net.tfminecraft.simplefactions.war.campaign.raid.fight;
 
 
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.identity.Members;
 import net.tfminecraft.simplefactions.war.campaign.raid.CampaignRaid;
 import net.tfminecraft.simplefactions.war.campaign.raid.CampaignRaidService;
@@ -58,16 +59,16 @@ public final class CampaignRaidLaunchService {
 
 	private static void broadcastRaidStarted(War war, CampaignRaid raid) {
 		Installation target = CampaignRaidEligibilityService.resolveTargetInstallation(war, raid);
-		String message = CampaignRaidMessages.buildRaidStartedMessage(target, raid.getDisplayName());
+		Reply message = CampaignRaidMessages.buildRaidStartedMessage(target, raid.getDisplayName());
 		broadcastToSide(war.getAttackers(), message);
 		broadcastToSide(war.getDefenders(), message);
 	}
 
-	private static void broadcastToSide(Side side, String message) {
+	private static void broadcastToSide(Side side, Reply message) {
 		for (String memberName : BattleSideMembers.collectEligibleMemberNames(side)) {
 			Player player = Members.player(memberName);
 			if (player != null && player.isOnline()) {
-				player.sendMessage(message);
+				message.send(player);
 			}
 		}
 	}

@@ -117,8 +117,8 @@ class WarGoalPreviewTest {
 
     var options =
         List.of(
-            new PillageEligibility.PillageSettlementOption(poorTown, true, null),
-            new PillageEligibility.PillageSettlementOption(richTown, false, "§cToo far"));
+            new PillageEligibility.PillageSettlementOption(poorTown, true, null, null),
+            new PillageEligibility.PillageSettlementOption(richTown, false, "§cToo far", null));
     assertEquals("§7Best loot: §e70.00d §7from Poortown", WarGoalPreview.bestPillage(options));
     assertNull(WarGoalPreview.bestPillage(List.of(options.get(1))));
   }

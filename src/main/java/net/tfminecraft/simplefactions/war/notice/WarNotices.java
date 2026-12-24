@@ -9,6 +9,9 @@ import java.util.regex.Pattern;
 
 import org.bukkit.entity.Player;
 
+import net.tfminecraft.tlibs.feedback.Message;
+import net.tfminecraft.simplefactions.messages.Texts;
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.Cache;
 import net.tfminecraft.simplefactions.SimpleFactions;
 import net.tfminecraft.simplefactions.database.JsonUtil;
@@ -29,6 +32,7 @@ public final class WarNotices {
 	/** Stored form of one notice. */
 	public static final class Notice {
 		public long at;
+		/** Finished text with section codes, as every version of the plugin has stored it. */
 		public String text;
 	}
 
@@ -41,17 +45,21 @@ public final class WarNotices {
 	}
 
 	/** Tells the character now when it is being played, otherwise keeps it for its next session. */
-	public static void send(String memberKey, String text) {
-		if (memberKey == null || text == null) {
+	public static void send(String memberKey, Reply news) {
+		if (memberKey == null || news == null) {
 			return;
 		}
 		Player online = Members.player(memberKey);
 		if (online != null) {
-			online.sendMessage(text);
+			news.send(online);
 			return;
 		}
 		File file = file(memberKey);
 		if (file == null) {
+			return;
+		}
+		Message message = news.message();
+		if (Texts.isBlank(message)) {
 			return;
 		}
 		Inbox inbox = read(file);
@@ -60,7 +68,7 @@ public final class WarNotices {
 		inbox.notices.removeIf(old -> old == null || old.at < cutoff);
 		Notice notice = new Notice();
 		notice.at = System.currentTimeMillis();
-		notice.text = text;
+		notice.text = message.legacy();
 		inbox.notices.add(notice);
 		write(file, inbox);
 	}
@@ -88,7 +96,7 @@ public final class WarNotices {
 		if (fresh.isEmpty()) {
 			return;
 		}
-		player.sendMessage("§6§lWar news while you were away:");
+		Texts.send(player, "war.news.away-heading");
 		for (String text : fresh) {
 			player.sendMessage(text);
 		}

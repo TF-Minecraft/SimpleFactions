@@ -8,6 +8,7 @@ import java.util.Map;
 import java.util.OptionalInt;
 import java.util.Set;
 
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.Cache;
 import net.tfminecraft.simplefactions.managers.FactionManager;
 import net.tfminecraft.simplefactions.managers.ProvinceManager;
@@ -20,7 +21,8 @@ import net.tfminecraft.simplefactions.settlement.Settlement;
 public final class PillageEligibility {
 	private PillageEligibility() {}
 
-	public record PillageSettlementOption(Settlement settlement, boolean eligible, String blockReason) {}
+	public record PillageSettlementOption(Settlement settlement, boolean eligible, String blockReason,
+			Reply refusal) {}
 
 	public static List<PillageSettlementOption> options(Faction attacker, Faction defender) {
 		return options(provinceManager(), attacker, defender);
@@ -51,7 +53,8 @@ public final class PillageEligibility {
 		}
 		for (Settlement settlement : byId.values()) {
 			options.add(ambiguousIds.contains(settlement.getId())
-					? blocked(settlement, "§cMore than one settlement in their realm uses this id.")
+					? blocked(settlement, "§cMore than one settlement in their realm uses this id.",
+					Reply.of("war.declare.settlement-same-id"))
 					: evaluate(provinceManager, attacker, defender, settlement, realm));
 		}
 		return options;
@@ -104,14 +107,17 @@ public final class PillageEligibility {
 			Settlement settlement,
 			Set<Integer> realm) {
 		if (settlement == null) {
-			return new PillageSettlementOption(null, false, "§cThat settlement does not exist.");
+			return new PillageSettlementOption(null, false, "§cThat settlement does not exist.",
+					Reply.of("war.declare.settlement-unknown"));
 		}
 		int center = settlement.getCenterProvince();
 		if (attacker != null && attacker.ownsProvince(center)) {
-			return blocked(settlement, "§cYou cannot pillage your own settlement.");
+			return blocked(settlement, "§cYou cannot pillage your own settlement.",
+					Reply.of("war.declare.settlement-own"));
 		}
 		if (realm == null || !realm.contains(center)) {
-			return blocked(settlement, "§cThat settlement is not in their realm.");
+			return blocked(settlement, "§cThat settlement is not in their realm.",
+					Reply.of("war.declare.settlement-other-realm"));
 		}
 		Faction owner = landOwner(center);
 		if (owner == null) {
@@ -120,7 +126,7 @@ public final class PillageEligibility {
 		int range = Cache.pillageRangeProvinces;
 		if (PillageRangeQueries.canPillageSettlement(
 				provinceManager, attacker, settlement, owner, realm, range)) {
-			return new PillageSettlementOption(settlement, true, null);
+			return new PillageSettlementOption(settlement, true, null, null);
 		}
 		OptionalInt coast = provinceManager == null
 				? OptionalInt.empty()
@@ -128,13 +134,15 @@ public final class PillageEligibility {
 		boolean seaLinked = provinceManager != null
 				&& SeaConnectivity.hasSeaConnection(provinceManager, attacker, owner);
 		if (coast.isPresent() && coast.getAsInt() <= range && !seaLinked) {
-			return blocked(settlement, "§cNo sea connection to that settlement.");
+			return blocked(settlement, "§cNo sea connection to that settlement.",
+					Reply.of("war.declare.settlement-no-sea"));
 		}
-		return blocked(settlement, "§cThat settlement is out of pillage range.");
+		return blocked(settlement, "§cThat settlement is out of pillage range.",
+					Reply.of("war.declare.settlement-out-of-range"));
 	}
 
-	private static PillageSettlementOption blocked(Settlement settlement, String reason) {
-		return new PillageSettlementOption(settlement, false, reason);
+	private static PillageSettlementOption blocked(Settlement settlement, String reason, Reply refusal) {
+		return new PillageSettlementOption(settlement, false, reason, refusal);
 	}
 
 	private static Set<Integer> realmProvinces(Faction defender) {

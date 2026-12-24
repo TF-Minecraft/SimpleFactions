@@ -1,6 +1,7 @@
 package net.tfminecraft.simplefactions;
 
 
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.vehicles.maintenance.VehicleHealthDecayApi.Vf;
 import java.io.File;
 import java.util.ArrayList;
@@ -312,9 +313,10 @@ public class SimpleFactions extends JavaPlugin{
 		try {
 			net.tfminecraft.tlibs.character.Characters.legacyHeirsReady();
 			net.tfminecraft.tlibs.character.Characters.deathId(new java.util.UUID(0L, 0L));
+			net.tfminecraft.tlibs.feedback.MessageType.values();
 		} catch (LinkageError error) {
 			incompatibleCharacterApi = true;
-			getLogger().severe("SimpleFactions requires TLibs 2.4.1 or newer; disabling.");
+			getLogger().severe("SimpleFactions requires TLibs 2.9.0 or newer; disabling.");
 			getServer().getPluginManager().disablePlugin(this);
 			return;
 		}
@@ -328,6 +330,7 @@ public class SimpleFactions extends JavaPlugin{
 		FactionManager.inv = inventoryManager;
 		createFolders();
 		createConfigs();
+		Texts.load(this);
 		try {
 			loadConfigs();
 		} catch (RuntimeException error) {
@@ -833,6 +836,7 @@ public class SimpleFactions extends JavaPlugin{
 		// loadConfigs rebuilds every Title, so point factions at the new copies or hasTitle stops matching.
 		FactionManager.reloadTitles();
 		FactionManager.updateAllPrestigeConverged();
+		Texts.load(plugin);
 	}
 
 	public static SimpleFactions getInstance() {

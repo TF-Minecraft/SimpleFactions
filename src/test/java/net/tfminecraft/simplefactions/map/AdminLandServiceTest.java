@@ -93,13 +93,13 @@ class AdminLandServiceTest {
 	@Test
 	void forceClaimRespectsCivilWarLocks() {
 		lockStatic.when(() -> CivilWarBorderLock.isLocked(village)).thenReturn(true);
-		assertEquals(List.of(CivilWarCopy.CANNOT_CLAIM), AdminLandService.forceClaim(village, 5));
+		assertEquals(List.of(CivilWarCopy.CANNOT_CLAIM.legacy()), AdminLandService.forceClaim(village, 5));
 
 		lockStatic.when(() -> CivilWarBorderLock.isLocked(village)).thenReturn(false);
 		Faction owner = mock(Faction.class);
 		factionsStatic.when(() -> FactionManager.getByProvince(5)).thenReturn(owner);
 		lockStatic.when(() -> CivilWarBorderLock.isLocked(owner)).thenReturn(true);
-		assertEquals(List.of(CivilWarCopy.CANNOT_STEAL), AdminLandService.forceClaim(village, 5));
+		assertEquals(List.of(CivilWarCopy.CANNOT_STEAL.legacy()), AdminLandService.forceClaim(village, 5));
 		verify(village, never()).addProvince(anyInt());
 	}
 
@@ -154,7 +154,7 @@ class AdminLandServiceTest {
 		Guild guild = guild(5);
 		lockStatic.when(() -> CivilWarBorderLock.isLocked(village)).thenReturn(true);
 
-		assertEquals(List.of(CivilWarCopy.CANNOT_UNCLAIM), AdminLandService.forceRemoveCapital(guild));
+		assertEquals(List.of(CivilWarCopy.CANNOT_UNCLAIM.legacy()), AdminLandService.forceRemoveCapital(guild));
 		verify(guild, never()).setCapital(anyInt());
 	}
 

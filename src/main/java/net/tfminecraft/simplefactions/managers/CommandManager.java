@@ -1,5 +1,6 @@
 package net.tfminecraft.simplefactions.managers;
 
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.admin.StaffAdminCommand;
 import net.tfminecraft.simplefactions.guild.MemberDepartures;
 import net.tfminecraft.simplefactions.map.AdminLandService;
@@ -1883,6 +1884,9 @@ public class CommandManager implements Listener, CommandExecutor{
 				try {
 					SimpleFactions.reloadConfigs();
 					p.sendMessage("§eReloaded configs!");
+					if (Texts.hasProblems()) {
+						Texts.send(p, "common.admin.texts-problem");
+					}
 				} catch (RuntimeException error) {
 					p.sendMessage("§cCould not reload configs: " + error.getMessage());
 					Bukkit.getLogger().log(java.util.logging.Level.WARNING, "SimpleFactions configuration reload failed", error);

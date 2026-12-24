@@ -12,6 +12,7 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
+import net.tfminecraft.simplefactions.testsupport.Said;
 import java.lang.reflect.Field;
 import java.time.Duration;
 import java.util.List;
@@ -161,7 +162,7 @@ class CoalitionWarsTest extends CoalitionTestBase {
 		CallToArmsEligibility.Result result = CallToArmsEligibility.canCall(war, raider, bog);
 
 		assertFalse(result.allowed());
-		assertEquals("§cThat faction is in a coalition with your enemy.", result.message());
+		assertEquals("That faction is in a coalition with your enemy.", Said.text(result.message()));
 		assertNull(CoalitionWars.enemyCoalitionBlock(war, thalendor, bog));
 	}
 
@@ -228,7 +229,7 @@ class CoalitionWarsTest extends CoalitionTestBase {
 		CallToArms call = war.getCallsToArms().get("bog");
 		assertTrue(call.isCoalitionCall());
 		assertEquals(league.getId(), call.coalitionId());
-		verify(bea).sendMessage(contains("as a fellow member of the Grand League"));
+		Said.part(bea, "as a fellow member of the Grand League");
 		CallToArms stored = WarMapper.fromData(WarMapper.toData(war)).getCallsToArms().get("bog");
 		assertEquals(call, stored);
 
@@ -236,7 +237,7 @@ class CoalitionWarsTest extends CoalitionTestBase {
 
 		assertTrue(war.getParticipant(thalendor).hasCoalitionAlly(bog));
 		assertTrue(war.getCallsToArms().isEmpty());
-		verify(tom).sendMessage("bog §aaccepted your call to arms: " + war.getName() + "§a.");
+		Said.worked(tom, "bog accepted your call to arms: " + war.getName() + ".");
 		War restored = WarMapper.fromData(WarMapper.toData(war));
 		assertTrue(restored.getParticipant(thalendor).hasCoalitionAlly(bog));
 		assertTrue(restored.isParticipating(bog));
@@ -265,7 +266,7 @@ class CoalitionWarsTest extends CoalitionTestBase {
 		verify(government).addStabilityModifier(captor.capture());
 		assertEquals(Cache.warDeclinedCoalitionStabilityPenalty, captor.getValue().getModifier());
 		verify(tom).sendMessage("bog §cdeclined a coalition call to arms from fig§c.");
-		verify(finn).sendMessage("bog §cdeclined your call to arms: " + war.getName() + "§c.");
+		Said.told(finn, "bog declined your call to arms: " + war.getName() + ".");
 
 		// The leader calling needs no second notice.
 		War second = war(90, holy, thalendor);
@@ -283,7 +284,7 @@ class CoalitionWarsTest extends CoalitionTestBase {
 		league();
 		WarManager.addWar(war);
 		CallToArmsService.send(fixture.player("Rex"), raider, holy, war);
-		verify(hana).sendMessage("§cAccepting will let the Grand League §ccoalition, which targets you, join this war.");
+		Said.told(hana, "Accepting will let the Grand League coalition, which targets you, join this war.");
 		assertFalse(war.getCallsToArms().get("holy").isCoalitionCall());
 
 		CallToArmsService.accept(hana, war);
@@ -306,14 +307,14 @@ class CoalitionWarsTest extends CoalitionTestBase {
 		assertFalse(result.allowed());
 		assertEquals(CallToArmsService.NOT_ALLIED_AT_DECLARATION, result.message());
 		CallToArmsService.send(tom, thalendor, bog, war);
-		verify(tom).sendMessage(CallToArmsService.NOT_ALLIED_AT_DECLARATION);
+		Said.told(tom, CallToArmsService.NOT_ALLIED_AT_DECLARATION);
 		assertTrue(war.getCallsToArms().isEmpty());
 	}
 
 	@Test
 	void membersCannotDeclareWarOnEachOther() {
 		league();
-		assertEquals("§cYou cannot declare war on a member of your coalition.",
+		Said.refusal("You cannot declare war on a member of your coalition.",
 				new WarGoalValidator().validate(WarDeclareRequest.of(bog, fig, WarGoalType.TRIBUTARY)).getMessage());
 	}
 }

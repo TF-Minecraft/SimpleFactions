@@ -2,6 +2,7 @@ package net.tfminecraft.simplefactions.war.civilwar.wartime;
 
 
 
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.war.civilwar.CivilWarCopy;
 import net.tfminecraft.simplefactions.war.civilwar.CivilWarStartService;
 import net.tfminecraft.simplefactions.war.civilwar.CivilWarSnapshot;
@@ -115,7 +116,7 @@ public final class CivilWarBorderLock {
 		return false;
 	}
 
-	public static String refuseStart(Movement movement, Faction host) {
+	public static Reply refuseStart(Movement movement, Faction host) {
 		if (host == null) {
 			return CivilWarCopy.COULD_NOT_START;
 		}

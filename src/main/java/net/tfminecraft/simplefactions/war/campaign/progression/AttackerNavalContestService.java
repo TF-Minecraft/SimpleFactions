@@ -2,6 +2,8 @@ package net.tfminecraft.simplefactions.war.campaign.progression;
 
 
 
+import net.tfminecraft.tlibs.feedback.Message;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.identity.Members;
 import net.tfminecraft.simplefactions.war.history.BattleResolution;
 import net.tfminecraft.simplefactions.war.campaign.progression.CampaignSideService.CampaignSideRole;
@@ -21,7 +23,6 @@ import net.tfminecraft.simplefactions.war.battle.persistence.BattlePersistenceSe
 import net.tfminecraft.simplefactions.war.campaign.runtime.pick.BattleInstallationInPlayService;
 import net.tfminecraft.simplefactions.war.campaign.runtime.BattleSideMembers;
 import net.tfminecraft.simplefactions.war.campaign.schedule.CampaignScheduleService;
-import net.tfminecraft.simplefactions.war.campaign.ui.CampaignUiCopy;
 import net.tfminecraft.simplefactions.war.core.Side;
 import net.tfminecraft.simplefactions.war.core.War;
 import net.tfminecraft.simplefactions.installation.Installation;
@@ -158,17 +159,17 @@ public final class AttackerNavalContestService {
 		if (Bukkit.getServer() == null) {
 			return;
 		}
-		String message = CampaignUiCopy.navalAutoLossBroadcast();
+		Message message = Texts.get("war.forfeit.naval");
 		for (String memberName : BattleSideMembers.collectEligibleMemberNames(war.getAttackers())) {
 			Player player = Members.player(memberName);
 			if (player != null && player.isOnline()) {
-				player.sendMessage(message);
+				message.send(player);
 			}
 		}
 		for (String memberName : BattleSideMembers.collectEligibleMemberNames(war.getDefenders())) {
 			Player player = Members.player(memberName);
 			if (player != null && player.isOnline()) {
-				player.sendMessage(message);
+				message.send(player);
 			}
 		}
 	}

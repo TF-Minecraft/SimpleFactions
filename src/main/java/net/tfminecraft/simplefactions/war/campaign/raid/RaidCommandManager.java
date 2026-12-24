@@ -1,5 +1,7 @@
 package net.tfminecraft.simplefactions.war.campaign.raid;
 
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.identity.Members;
 
 import org.bukkit.command.Command;
@@ -23,11 +25,11 @@ public class RaidCommandManager implements CommandExecutor {
 			return true;
 		}
 		if (args.length < 1) {
-			player.sendMessage("§a[Raid]§c Usage: /raid join <raid>");
+			Texts.send(player, "raid.usage");
 			return true;
 		}
 		if (!args[0].equalsIgnoreCase("join") || args.length != 2) {
-			player.sendMessage("§a[Raid]§c Usage: /raid join <raid>");
+			Texts.send(player, "raid.usage");
 			return true;
 		}
 
@@ -36,28 +38,28 @@ public class RaidCommandManager implements CommandExecutor {
 			faction = FactionManager.getByLeader(Members.key(player));
 		}
 		if (faction == null) {
-			player.sendMessage(CampaignRaidMessages.NOT_PARTICIPANT);
+			CampaignRaidMessages.NOT_PARTICIPANT.send(player);
 			return true;
 		}
 
 		War war = CampaignRaidJoinService.findWarByRaidId(args[1]);
 		if (war == null) {
-			player.sendMessage(CampaignRaidMessages.RAID_NOT_FOUND);
+			CampaignRaidMessages.RAID_NOT_FOUND.send(player);
 			return true;
 		}
 
 		JoinResult result = CampaignRaidJoinService.join(
 				war, player.getUniqueId(), Members.key(player), faction, args[1], CampaignClock.now());
 		if (result != JoinResult.OK) {
-			String message = CampaignRaidMessages.messageForJoinResult(result);
+			Reply message = CampaignRaidMessages.messageForJoinResult(result);
 			if (message != null) {
-				player.sendMessage(message);
+				message.send(player);
 			}
 			return true;
 		}
 
 		WarManager.persist(war);
-		player.sendMessage(CampaignRaidMessages.JOINED);
+		CampaignRaidMessages.JOINED.send(player);
 		return true;
 	}
 }

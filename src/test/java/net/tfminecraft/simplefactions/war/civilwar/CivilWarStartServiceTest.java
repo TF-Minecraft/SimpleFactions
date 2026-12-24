@@ -1,6 +1,8 @@
 package net.tfminecraft.simplefactions.war.civilwar;
 
 
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.war.civilwar.wartime.CivilWarBorderLock;
 import net.tfminecraft.simplefactions.war.civilwar.wartime.CivilWarSeaPortGate;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -65,7 +67,7 @@ class CivilWarStartServiceTest {
 		Movement movement = baseMovement(Action.DISSOLVE, Member.GUILD_LEADER);
 		when(movement.isFrozen()).thenReturn(false);
 
-		String error = CivilWarStartService.start(movement);
+		Reply error = CivilWarStartService.start(movement);
 
 		assertEquals(CivilWarCopy.UNMAPPABLE_CAUSE, error);
 		verify(movement, never()).setFrozen(true);
@@ -76,10 +78,10 @@ class CivilWarStartServiceTest {
 		Movement movement = baseMovement(Action.CHANGE_LEADER, Member.GUILD_LEADER);
 		TruceService.recordCivilWarCooldown("host", Instant.now().plus(Duration.ofDays(4)).plusSeconds(60), 3);
 
-		String error = CivilWarStartService.start(movement);
+		Reply error = CivilWarStartService.start(movement);
 
 		assertEquals(CivilWarCopy.cooldown("4d 0h"), error);
-		assertEquals("§cThis faction fought a civil war too recently. It can start another in 4d 0h.", error);
+		Said.refusal("This faction fought a civil war too recently. It can start another in 4d 0h.", error);
 		verify(movement, never()).setFrozen(true);
 	}
 
@@ -96,14 +98,14 @@ class CivilWarStartServiceTest {
 	@Test
 	void whitePeaceCause_isNotUnmappable() {
 		Movement movement = baseMovement(Action.WHITE_PEACE, Member.GUILD_LEADER);
-		String error = CivilWarStartService.start(movement);
+		Reply error = CivilWarStartService.start(movement);
 		assertNotEquals(CivilWarCopy.UNMAPPABLE_CAUSE, error);
 	}
 
 	@Test
 	void surrenderCause_isNotUnmappable() {
 		Movement movement = baseMovement(Action.SURRENDER, Member.GUILD_LEADER);
-		String error = CivilWarStartService.start(movement);
+		Reply error = CivilWarStartService.start(movement);
 		assertNotEquals(CivilWarCopy.UNMAPPABLE_CAUSE, error);
 	}
 
@@ -122,7 +124,7 @@ class CivilWarStartServiceTest {
 		try (MockedStatic<CivilWarSeaPortGate> gate = mockStatic(CivilWarSeaPortGate.class)) {
 			gate.when(() -> CivilWarSeaPortGate.rebelsWouldHaveRequiredPort(eq(host), any()))
 					.thenReturn(false);
-			String error = CivilWarStartService.start(movement);
+			Reply error = CivilWarStartService.start(movement);
 			assertEquals(CivilWarCopy.NO_PORT_ON_SEA, error);
 			verify(movement, never()).setFrozen(true);
 		}
@@ -187,7 +189,7 @@ class CivilWarStartServiceTest {
 					any(),
 					any())).thenReturn(war);
 
-			String error = CivilWarStartService.start(movement);
+			Reply error = CivilWarStartService.start(movement);
 
 			assertNull(error);
 			verify(movement).setFrozen(true);
@@ -277,7 +279,7 @@ class CivilWarStartServiceTest {
 					any(),
 					any())).thenReturn(war);
 
-			String error = CivilWarStartService.start(movement);
+			Reply error = CivilWarStartService.start(movement);
 
 			assertNull(error);
 			relations.verify(() -> RelationManager.setRelationForced(
@@ -327,7 +329,7 @@ class CivilWarStartServiceTest {
 					snapshot.capture())).thenReturn(war);
 			relations.when(() -> RelationManager.endVassalage(eq(vassal), eq(host), eq(false))).thenReturn(true);
 
-			String error = CivilWarStartService.start(movement);
+			Reply error = CivilWarStartService.start(movement);
 
 			assertNull(error);
 			verify(movement).setFrozen(true);
@@ -398,11 +400,11 @@ class CivilWarStartServiceTest {
 					any(),
 					any(),
 					any())).thenReturn(null);
-			wars.when(WarManager::getLastDeclareError).thenReturn("populate failed");
+			wars.when(WarManager::getLastDeclareError).thenReturn(Reply.finished("populate failed"));
 
-			String error = CivilWarStartService.start(movement);
+			Reply error = CivilWarStartService.start(movement);
 
-			assertEquals("populate failed", error);
+			assertEquals("populate failed", Said.text(error));
 			verify(movement, never()).setFrozen(true);
 			verify(government, never()).endMovement(any());
 			assertEquals(10, hostProfessional.getCurrentSlots());
@@ -419,7 +421,7 @@ class CivilWarStartServiceTest {
 		try (MockedStatic<CivilWarBorderLock> lock = mockStatic(CivilWarBorderLock.class)) {
 			lock.when(() -> CivilWarBorderLock.refuseStart(movement, host))
 					.thenReturn(CivilWarCopy.ALREADY_IN_CIVIL_WAR);
-			String error = CivilWarStartService.start(movement);
+			Reply error = CivilWarStartService.start(movement);
 			assertEquals(CivilWarCopy.ALREADY_IN_CIVIL_WAR, error);
 			verify(movement, never()).setFrozen(true);
 		}
@@ -432,7 +434,7 @@ class CivilWarStartServiceTest {
 		try (MockedStatic<CivilWarBorderLock> lock = mockStatic(CivilWarBorderLock.class)) {
 			lock.when(() -> CivilWarBorderLock.refuseStart(movement, host))
 					.thenReturn(CivilWarCopy.HOST_IS_WAR_PAYLOAD);
-			String error = CivilWarStartService.start(movement);
+			Reply error = CivilWarStartService.start(movement);
 			assertEquals(CivilWarCopy.HOST_IS_WAR_PAYLOAD, error);
 			verify(movement, never()).setFrozen(true);
 		}

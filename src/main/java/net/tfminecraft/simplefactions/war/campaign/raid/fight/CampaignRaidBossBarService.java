@@ -1,6 +1,9 @@
 package net.tfminecraft.simplefactions.war.campaign.raid.fight;
 
 
+import net.tfminecraft.simplefactions.messages.LiveText;
+import net.tfminecraft.simplefactions.messages.Texts;
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.war.campaign.raid.CampaignRaid;
 import net.tfminecraft.simplefactions.war.campaign.raid.CampaignRaidService;
 import net.tfminecraft.simplefactions.war.campaign.raid.CampaignRaidState;
@@ -53,10 +56,10 @@ public final class CampaignRaidBossBarService {
 			}
 		}
 
-		String label = battle.getDisplayName();
-		BossBar timeBar = Bukkit.createBossBar(label, BarColor.BLUE, BarStyle.SOLID);
-		BossBar raidersBar = Bukkit.createBossBar("Raiders remaining: " + rosterSize, BarColor.RED, BarStyle.SOLID);
-		BARS.put(battle.getId(), new RaidBossBars(timeBar, raidersBar, rosterSize, totalSeconds));
+		BossBar timeBar = Bukkit.createBossBar("", BarColor.BLUE, BarStyle.SOLID);
+		BossBar raidersBar = Bukkit.createBossBar("", BarColor.RED, BarStyle.SOLID);
+		BARS.put(battle.getId(), new RaidBossBars(
+				timeBar, raidersBar, new LiveText(), new LiveText(), rosterSize, totalSeconds));
 		update(battle, raid);
 	}
 
@@ -80,14 +83,15 @@ public final class CampaignRaidBossBarService {
 		}
 		double timeProgress = Math.min(1.0, Math.max(0.0, (double) remainingSeconds / (double) bars.totalSeconds()));
 		bars.timeBar().setProgress(timeProgress);
-		bars.timeBar().setTitle(battle.getDisplayName() + " - "
-				+ formatRemaining(remainingSeconds));
+		bars.timeBar().setTitle(bars.timeTitle().legacy(Reply.of("raid.bar-time",
+				"raid", Texts.name(battle.getDisplayName()), "time", formatRemaining(remainingSeconds))));
 
 		int remainingRaiders = RaidAttackerEliminationService.countActiveAttackers(battle);
 		double raiderProgress = Math.min(1.0, Math.max(0.0,
 				(double) remainingRaiders / (double) bars.initialRaiders()));
 		bars.raidersBar().setProgress(raiderProgress);
-		bars.raidersBar().setTitle("Raiders remaining: " + remainingRaiders);
+		bars.raidersBar().setTitle(bars.raidersTitle().legacy(
+				Reply.of("raid.bar-raiders", "count", remainingRaiders)));
 	}
 
 	public static void clear(Battle battle) {
@@ -131,6 +135,8 @@ public final class CampaignRaidBossBarService {
 	private record RaidBossBars(
 			BossBar timeBar,
 			BossBar raidersBar,
+			LiveText timeTitle,
+			LiveText raidersTitle,
 			int initialRaiders,
 			long totalSeconds) {
 

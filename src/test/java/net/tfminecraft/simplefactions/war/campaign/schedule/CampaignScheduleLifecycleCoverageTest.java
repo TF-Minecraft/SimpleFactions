@@ -3,6 +3,8 @@ package net.tfminecraft.simplefactions.war.campaign.schedule;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import java.lang.reflect.Field;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -46,7 +48,6 @@ import net.tfminecraft.simplefactions.war.campaign.schedule.CampaignScheduleServ
 import net.tfminecraft.simplefactions.war.campaign.ui.CampaignPushTarget;
 import net.tfminecraft.simplefactions.war.campaign.ui.CampaignScheduleCountdown;
 import net.tfminecraft.simplefactions.war.campaign.ui.CampaignScheduleLogger;
-import net.tfminecraft.simplefactions.war.campaign.ui.CampaignUiCopy;
 import net.tfminecraft.simplefactions.war.campaign.availability.AvailabilityScheduler;
 import net.tfminecraft.simplefactions.war.campaign.availability.LockedBattleDay;
 import net.tfminecraft.simplefactions.war.campaign.zoc.FortZocIndex;
@@ -641,8 +642,8 @@ class CampaignScheduleLifecycleCoverageTest {
     assertEquals(4, rig.war.getInitiativeAttacker());
     assertEquals(1, rig.war.getCampaignBattlesFought());
     assertEquals(CampaignSideRole.DEFENDER, rig.war.getPostBattleWinnerCoalition());
-    verify(rig.alice, times(online ? 1 : 0)).sendMessage(CampaignUiCopy.navalAutoLossBroadcast());
-    verify(rig.bob, times(online ? 1 : 0)).sendMessage(CampaignUiCopy.navalAutoLossBroadcast());
+    Said.times(online ? 1 : 0, rig.alice, Reply.of("war.forfeit.naval"));
+    Said.times(online ? 1 : 0, rig.bob, Reply.of("war.forfeit.naval"));
     assertFalse(
         AttackerNavalContestService.applyIfAttackerHasNoBerthedNavy(rig.war, 30),
         "A pending post-battle decision must prevent a second outcome");

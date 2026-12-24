@@ -3,6 +3,7 @@ package net.tfminecraft.simplefactions.government.movement.admin;
 import java.util.ArrayList;
 import java.util.List;
 
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.database.Database;
 import net.tfminecraft.simplefactions.guild.Guild;
 import net.tfminecraft.simplefactions.identity.Members;
@@ -110,9 +111,9 @@ public final class MovementAdminService {
 					movement.getId(),
 					movement.getFaction() != null ? movement.getFaction().getId() : "-",
 					movement.getPower());
-			String error = CivilWarStartService.start(movement, true);
+			Reply error = CivilWarStartService.start(movement, true);
 			if (error != null) {
-				return new Result(false, error);
+				return new Result(false, error.legacy());
 			}
 			persist(movement);
 			return new Result(true, "§aRejected demands for " + movement.getId() + " (organization bypassed). Civil war started.");

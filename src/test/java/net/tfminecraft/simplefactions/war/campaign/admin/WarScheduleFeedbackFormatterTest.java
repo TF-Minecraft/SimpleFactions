@@ -1,6 +1,7 @@
 package net.tfminecraft.simplefactions.war.campaign.admin;
 
 
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.war.campaign.ui.CampaignPushTarget;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -69,7 +70,7 @@ class WarScheduleFeedbackFormatterTest {
 				new ScheduledCampaignBattle(14, CampaignBattleKind.NAVAL_INVASION, false, null)));
 		war.setCampaignScheduleIndex(0);
 
-		List<String> lines = WarScheduleFeedbackFormatter.format("lockday", war);
+		List<String> lines = Said.texts(WarScheduleFeedbackFormatter.format("lockday", war));
 		String combined = stripColorCodes(String.join("\n", lines));
 		assertTrue(combined.contains("province 12"));
 		assertTrue(combined.contains("kind naval"));
@@ -89,7 +90,7 @@ class WarScheduleFeedbackFormatterTest {
 		war.setCampaignScheduleIndex(0);
 		war.setPushTarget(net.tfminecraft.simplefactions.war.campaign.ui.CampaignPushTarget.TOWARD_AGGRESSOR_CAPITAL);
 
-		List<String> lines = WarScheduleFeedbackFormatter.format("lockday", war);
+		List<String> lines = Said.texts(WarScheduleFeedbackFormatter.format("lockday", war));
 		String combined = stripColorCodes(String.join("\n", lines));
 		assertTrue(combined.contains("Invasion schedule"));
 		assertTrue(combined.contains("Counter schedule"));
@@ -105,7 +106,7 @@ class WarScheduleFeedbackFormatterTest {
 				new ScheduledCampaignBattle(18, CampaignBattleKind.SIEGE, false, "fort_a")));
 		war.setCampaignScheduleIndex(1);
 
-		List<String> lines = WarScheduleFeedbackFormatter.format("lockday", war);
+		List<String> lines = Said.texts(WarScheduleFeedbackFormatter.format("lockday", war));
 		String combined = stripColorCodes(String.join("\n", lines));
 		assertTrue(combined.contains("province 20"));
 		assertTrue(combined.contains("kind field"));
@@ -119,7 +120,7 @@ class WarScheduleFeedbackFormatterTest {
 	@Test
 	void lockday_showsPhase() {
 		War war = votingWar();
-		List<String> lines = WarScheduleFeedbackFormatter.format("lockday", war);
+		List<String> lines = Said.texts(WarScheduleFeedbackFormatter.format("lockday", war));
 		String combined = String.join(" ", lines);
 		assertTrue(combined.contains("voting"));
 		assertTrue(combined.contains("2026-08-21"));
@@ -132,18 +133,18 @@ class WarScheduleFeedbackFormatterTest {
 		war.getAvailability().putBattleDay(LockedBattleDay.open(LocalDate.of(2026, 8, 21), false).withHour(21, false));
 		war.getAvailability().putBattleDay(LockedBattleDay.open(LocalDate.of(2026, 8, 22), false));
 		for (String tool : List.of("skipday", "unlockday", "sethour")) {
-			String combined = String.join(" ", WarScheduleFeedbackFormatter.format(tool, war));
-			assertTrue(combined.contains("Battle days: §e2026-08-21 21:00 CET, 2026-08-22"), combined);
+			String combined = String.join(" ", Said.texts(WarScheduleFeedbackFormatter.format(tool, war)));
+			assertTrue(combined.contains("Battle days: 2026-08-21 21:00 CET, 2026-08-22"), combined);
 		}
 		war.getAvailability().clearBattleDays();
-		assertTrue(String.join(" ", WarScheduleFeedbackFormatter.format("lockday", war)).contains("Battle days: §e-"));
+		assertTrue(String.join(" ", Said.texts(WarScheduleFeedbackFormatter.format("lockday", war))).contains("Battle days: -"));
 		assertTrue(WarScheduleFeedbackFormatter.format("availability", war).isEmpty());
 	}
 
 	@Test
 	void setscheduled_showsPhaseAndProvince() {
 		War war = scheduledWar();
-		List<String> lines = WarScheduleFeedbackFormatter.format("setscheduled", war);
+		List<String> lines = Said.texts(WarScheduleFeedbackFormatter.format("setscheduled", war));
 		String combined = String.join(" ", lines);
 		assertTrue(combined.contains("scheduled"));
 		assertTrue(combined.contains("20"));
@@ -156,7 +157,7 @@ class WarScheduleFeedbackFormatterTest {
 		War war = votingWar();
 		war.setPostBattleChoicePhase(PostBattleChoicePhase.WINNER_PUSH_HOLD);
 		war.setPostBattleChoiceResolved(false);
-		List<String> lines = WarScheduleFeedbackFormatter.format("winbattle", war);
+		List<String> lines = Said.texts(WarScheduleFeedbackFormatter.format("winbattle", war));
 		assertTrue(String.join(" ", lines).contains("Post-battle choice pending"));
 	}
 
@@ -168,7 +169,7 @@ class WarScheduleFeedbackFormatterTest {
 			battle.setWarId(war.getId());
 			BattleManager.addBattle(battle);
 
-			List<String> lines = WarScheduleFeedbackFormatter.format("setscheduled", war);
+			List<String> lines = Said.texts(WarScheduleFeedbackFormatter.format("setscheduled", war));
 			assertTrue(lines.stream().anyMatch(line -> line.contains("campaign_w1_p20")));
 		});
 	}

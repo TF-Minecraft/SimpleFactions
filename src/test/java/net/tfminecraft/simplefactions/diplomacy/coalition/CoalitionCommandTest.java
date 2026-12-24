@@ -11,6 +11,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -186,7 +188,7 @@ class CoalitionCommandTest extends CoalitionTestBase {
 		fixture.ui.asyncTasks.removeFirst().run();
 		fixture.ui.runTasks();
 		assertEquals(1, gatewayCalls.size());
-		verify(tom).sendMessage("§cThat code is a war declaration code, not a coalition code.");
+		Said.refused(tom, "That code is a war declaration code, not a coalition code.");
 		assertFalse(league.isOffensive());
 	}
 
@@ -194,8 +196,8 @@ class CoalitionCommandTest extends CoalitionTestBase {
 	void aRejectedOrStaleCodeChangesNothing() {
 		Coalition league = league();
 		CoalitionCodePrompt.Pending state = new CoalitionCodePrompt.Pending(league.getId(), "thalendor", "holy");
-		CoalitionCodePrompt.apply(tom, state, WarDeclareCodeService.Result.fail("§cThat code has already been used"));
-		verify(tom).sendMessage("§cThat code has already been used");
+		CoalitionCodePrompt.apply(tom, state, WarDeclareCodeService.Result.fail(Reply.finished("§cThat code has already been used")));
+		Said.told(tom, "That code has already been used");
 		assertFalse(league.isOffensive());
 
 		CoalitionCodePrompt.Pending stale = new CoalitionCodePrompt.Pending(league.getId(), "bog", "holy");
@@ -208,9 +210,9 @@ class CoalitionCommandTest extends CoalitionTestBase {
 		assertFalse(league.isOffensive());
 
 		when(tom.isOnline()).thenReturn(false);
-		CoalitionCodePrompt.apply(tom, state, WarDeclareCodeService.Result.fail("§cNope"));
+		CoalitionCodePrompt.apply(tom, state, WarDeclareCodeService.Result.fail(Reply.finished("§cNope")));
 		CoalitionCodePrompt.apply(tom, stale, WarDeclareCodeService.Result.success());
-		verify(tom, never()).sendMessage("§cNope");
+		Said.times(0, tom, "Nope");
 	}
 
 	@Test

@@ -37,7 +37,7 @@ public final class AdminLandService {
 			return lines;
 		}
 		if (CivilWarBorderLock.isLocked(to)) {
-			lines.add(CivilWarCopy.CANNOT_CLAIM);
+			lines.add(CivilWarCopy.CANNOT_CLAIM.legacy());
 			return lines;
 		}
 		Faction owner = FactionManager.getByProvince(province);
@@ -48,7 +48,7 @@ public final class AdminLandService {
 				return lines;
 			}
 			if (CivilWarBorderLock.isLocked(owner)) {
-				lines.add(CivilWarCopy.CANNOT_STEAL);
+				lines.add(CivilWarCopy.CANNOT_STEAL.legacy());
 				return lines;
 			}
 			InstallationTransferService.transfer(owner, to, province);
@@ -82,7 +82,7 @@ public final class AdminLandService {
 			return lines;
 		}
 		if (CivilWarBorderLock.isLocked(faction)) {
-			lines.add(CivilWarCopy.CANNOT_UNCLAIM);
+			lines.add(CivilWarCopy.CANNOT_UNCLAIM.legacy());
 			return lines;
 		}
 		List<Integer> before = new ArrayList<>(faction.getProvinces());

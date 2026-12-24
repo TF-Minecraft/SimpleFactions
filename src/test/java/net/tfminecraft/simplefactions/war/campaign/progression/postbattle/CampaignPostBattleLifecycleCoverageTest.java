@@ -3,6 +3,7 @@ package net.tfminecraft.simplefactions.war.campaign.progression.postbattle;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import net.tfminecraft.simplefactions.testsupport.Said;
 import java.util.List;
 import net.tfminecraft.simplefactions.Cache;
 import net.tfminecraft.simplefactions.army.Regiment;
@@ -392,8 +393,8 @@ class CampaignPostBattleLifecycleCoverageTest {
     assertEquals(1, rig.war.getCampaignBattlesFought());
     assertEquals(4, rig.war.getInitiativeAttacker());
     assertEquals(CampaignSideRole.DEFENDER, rig.war.getPostBattleWinnerCoalition());
-    verify(rig.alice).sendMessage(contains("wins by forfeit"));
-    verify(rig.bob).sendMessage(contains("wins by forfeit"));
+    Said.part(rig.alice, "wins by forfeit");
+    Said.part(rig.bob, "wins by forfeit");
     long writes = rig.warWrites();
     assertFalse(CampaignOffensiveForfeitService.applyIfBattleOffensiveCannotAttack(rig.war, 12));
     assertFalse(CampaignOffensiveForfeitService.applyIfBattleOffensiveCannotAttack(null, 12));

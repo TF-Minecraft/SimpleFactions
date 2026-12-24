@@ -1,5 +1,6 @@
 package net.tfminecraft.simplefactions.managers.inventory;
 
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.identity.Members;
 
 
@@ -312,19 +313,19 @@ public class CampaignView {
 				viewerFaction = FactionManager.getByMember(Members.key(player));
 			}
 			if (viewerFaction == null || !war.isParticipating(viewerFaction)) {
-				player.sendMessage(CampaignRaidMessages.NOT_PARTICIPANT);
+				CampaignRaidMessages.NOT_PARTICIPANT.send(player);
 				return;
 			}
 			if (!viewerFaction.isLeader(Members.key(player))) {
-				player.sendMessage(CampaignRaidMessages.NOT_LEADER);
+				CampaignRaidMessages.NOT_LEADER.send(player);
 				return;
 			}
 			Instant now = CampaignClock.now();
 			LaunchResult launch = CampaignRaidService.canLaunch(war, viewerFaction, now);
 			if (launch != LaunchResult.STARTED) {
-				String message = CampaignRaidMessages.messageForLaunchResult(launch);
+				Reply message = CampaignRaidMessages.messageForLaunchResult(launch);
 				if (message != null) {
-					player.sendMessage(message);
+					message.send(player);
 				}
 				return;
 			}

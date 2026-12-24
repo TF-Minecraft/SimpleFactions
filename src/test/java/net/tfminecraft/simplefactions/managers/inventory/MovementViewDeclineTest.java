@@ -8,6 +8,8 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import net.tfminecraft.simplefactions.testsupport.Said;
+import net.tfminecraft.simplefactions.messages.Reply;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.entity.Player;
@@ -41,7 +43,7 @@ class MovementViewDeclineTest {
 		clickDecline(CivilWarCopy.COULD_NOT_START);
 	}
 
-	private static void clickDecline(String startError) {
+	private static void clickDecline(Reply startError) {
 		InventoryManager inventoryManager = mock(InventoryManager.class);
 		MovementView view = new MovementView(inventoryManager);
 		Movement movement = mock(Movement.class);
@@ -80,7 +82,7 @@ class MovementViewDeclineTest {
 
 			verify(government, never()).endMovement(any());
 			if (startError != null) {
-				verify(player).sendMessage(startError);
+				Said.told(player, startError);
 				verify(player, never()).closeInventory();
 			} else {
 				verify(player).closeInventory();

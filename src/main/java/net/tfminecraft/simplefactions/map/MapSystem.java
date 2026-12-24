@@ -318,7 +318,7 @@ public class MapSystem {
 			p.sendMessage("§cYour faction already owns this province!");
 			return;
 		} else if (CivilWarBorderLock.isLocked(f)) {
-			p.sendMessage(CivilWarCopy.CANNOT_CLAIM);
+			CivilWarCopy.CANNOT_CLAIM.send(p);
 			return;
 		} else {
 			Province province = SimpleFactions.getInstance().getProvinceManager().get(pid);
@@ -336,7 +336,7 @@ public class MapSystem {
 		if (owner != null) {
 			if(TitleManager.overProvinceCap(owner)) {
 				if (CivilWarBorderLock.isLocked(owner)) {
-					p.sendMessage(CivilWarCopy.CANNOT_STEAL);
+					CivilWarCopy.CANNOT_STEAL.send(p);
 					return;
 				}
 				stolen = true;
@@ -409,7 +409,7 @@ public class MapSystem {
 			return;
 		}
 		if (p != null && CivilWarBorderLock.isLocked(f)) {
-			p.sendMessage(CivilWarCopy.CANNOT_UNCLAIM);
+			CivilWarCopy.CANNOT_UNCLAIM.send(p);
 			return;
 		}
 		if(p != null) p.sendMessage("§aSuccessfully  unclaimed province "+province);

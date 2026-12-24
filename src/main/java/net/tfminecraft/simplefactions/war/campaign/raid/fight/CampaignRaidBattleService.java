@@ -1,6 +1,7 @@
 package net.tfminecraft.simplefactions.war.campaign.raid.fight;
 
 
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.identity.Members;
 import net.tfminecraft.simplefactions.war.campaign.raid.CampaignRaid;
 import net.tfminecraft.simplefactions.war.campaign.raid.CampaignRaidService;
@@ -233,8 +234,6 @@ public final class CampaignRaidBattleService {
 		}
 	}
 
-	// Keep the existing legacy text representation, formatting, and exact-string comparisons.
-	@SuppressWarnings("deprecation")
 	private static void alertDefenders(War war, CampaignRaid raid, Installation target) {
 		CampaignSideRole defendingCoalition = raid.getAttackerCoalition().opposing();
 		Side defendingSide = defendingCoalition == CampaignSideRole.AGGRESSOR
@@ -244,7 +243,8 @@ public final class CampaignRaidBattleService {
 		for (String memberName : BattleSideMembers.collectEligibleMemberNames(defendingSide)) {
 			Player player = Members.player(memberName);
 			if (player != null && player.isOnline()) {
-				player.sendTitle("§cRAID INCOMING", "§eDefend " + targetName, 10, 120, 10);
+				Texts.title(player, Texts.part("raid.incoming-title"),
+						Texts.part("raid.incoming-subtitle", "target", Texts.name(targetName)), 10, 120, 10);
 				player.playSound(player, Sound.ITEM_GOAT_HORN_SOUND_2, SoundCategory.MASTER, 10f, 0.6f);
 			}
 		}
