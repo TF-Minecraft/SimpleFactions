@@ -48,11 +48,13 @@ import org.bukkit.persistence.PersistentDataType;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.MockedStatic;
 
+@ExtendWith(Said.class)
 class InstallationMenusCoverageTest {
   private FactionDomainFixture fixture;
   private Faction faction;
@@ -463,7 +465,7 @@ class InstallationMenusCoverageTest {
     Inventory old = top();
     view.click(fixture.ui.click(leader, 0), old, leader);
     verify(unberth).unberth(faction, leaderRef(), fort, "tank-1");
-    verify(leader).sendMessage(InstallationVehicleUnberthService.messageFor(outcome));
+    Said.told(leader, InstallationVehicleUnberthService.messageFor(outcome));
     assertEquals(1, registry.getAll().size());
     if (result == InstallationVehicleUnberthService.UnberthResult.OK) {
       assertEquals(

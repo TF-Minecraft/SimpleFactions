@@ -1,5 +1,6 @@
 package net.tfminecraft.simplefactions.vehicles.berth;
 
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.managers.WarManager;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.war.battle.engine.core.Battle;
@@ -7,8 +8,7 @@ import net.tfminecraft.simplefactions.war.battle.engine.core.BattleManager;
 import net.tfminecraft.simplefactions.war.core.War;
 
 public final class FactionCampaignBattleLock {
-    public static final String BLOCKED =
-            "§cYou cannot take or give faction vehicles while your faction is in a campaign battle.";
+    public static final Reply BLOCKED = Reply.of("vehicle.release.in-battle");
 
     private FactionCampaignBattleLock() {}
 

@@ -18,10 +18,12 @@ import net.tfminecraft.simplefactions.war.campaign.raid.CampaignRaidService;
 import net.tfminecraft.simplefactions.war.core.War;
 import org.bukkit.entity.Player;
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.*;
 
 /** Command transitions use the real session stores and current faction/installation state. */
+@ExtendWith(Said.class)
 class VehicleCommandsCoverageTest {
   private FactionDomainFixture fixture;
   private PersistenceFilesFixture files;
@@ -93,7 +95,7 @@ class VehicleCommandsCoverageTest {
     }
     assertSame(pending, transfer.get(other.getUniqueId()));
     assertNotNull(handover.get(other.getUniqueId()));
-    verify(other).sendMessage(anyString());
+    Said.total(1, other);
   }
 
   @ParameterizedTest
@@ -105,7 +107,7 @@ class VehicleCommandsCoverageTest {
     VehicleFactionCommands.armTransfer(leader, installation);
     assertSame(pending, transfer.get(leader.getUniqueId()));
     assertNotNull(release.get(leader.getUniqueId()));
-    verify(leader).sendMessage(anyString());
+    Said.total(1, leader);
   }
 
   @ParameterizedTest
@@ -132,7 +134,7 @@ class VehicleCommandsCoverageTest {
     var pending = transfer.get(leader.getUniqueId());
     VehicleFactionCommands.armTransfer(leader, "harbor");
     assertSame(pending, transfer.get(leader.getUniqueId()));
-    verify(leader).sendMessage(VehicleInstallationLockService.BERTH_BLOCKED);
+    Said.told(leader, VehicleInstallationLockService.BERTH_BLOCKED);
     when(leader.hasPermission("simplefactions.admin")).thenReturn(true);
     VehicleFactionCommands.armTransfer(leader, "harbor");
     only(leader, "transfer");
@@ -161,10 +163,10 @@ class VehicleCommandsCoverageTest {
     seed(other);
     VehicleFactionCommands.disarm(leader);
     only(leader, "none");
-    verify(leader).sendMessage(VehicleTransferMessages.clickModeCancelled());
+    Said.told(leader, VehicleTransferMessages.clickModeCancelled());
     assertNotNull(transfer.get(other.getUniqueId()));
     VehicleFactionCommands.disarm(leader);
-    verify(leader).sendMessage(VehicleTransferMessages.noClickMode());
+    Said.told(leader, VehicleTransferMessages.noClickMode());
   }
 
   @Test
@@ -178,7 +180,7 @@ class VehicleCommandsCoverageTest {
   void disableAlsoEndsTheStaffForceVehicleMode() {
     net.tfminecraft.simplefactions.vehicles.battle.BattleForcedVehicles.arm(leader.getUniqueId(), "b1", "attacker");
     VehicleFactionCommands.disarm(leader);
-    verify(leader).sendMessage(VehicleTransferMessages.clickModeCancelled());
+    Said.told(leader, VehicleTransferMessages.clickModeCancelled());
     assertNull(net.tfminecraft.simplefactions.vehicles.battle.BattleForcedVehicles.get(leader.getUniqueId()));
   }
 
@@ -187,7 +189,7 @@ class VehicleCommandsCoverageTest {
     seed(leader);
     VehicleFactionCommands.disarm(leader);
     only(leader, "none");
-    verify(leader).sendMessage(VehicleTransferMessages.clickModeCancelled());
+    Said.told(leader, VehicleTransferMessages.clickModeCancelled());
   }
 
   @Test

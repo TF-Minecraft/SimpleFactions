@@ -7,7 +7,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
-import static org.mockito.ArgumentMatchers.startsWith;
 import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
@@ -25,6 +24,7 @@ import org.bukkit.entity.Player;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.MockedStatic;
 
@@ -35,6 +35,7 @@ import net.tfminecraft.simplefactions.loaders.VehiclesConfigLoader;
 import net.tfminecraft.simplefactions.managers.FactionManager;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.testsupport.NameKeyedMembers;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.vehicles.VehicleFactionCommands;
 import net.tfminecraft.simplefactions.vehicles.maintenance.VehicleMaintenanceStore;
 import net.tfminecraft.simplefactions.vehicles.owners.FakeOwnerApi;
@@ -49,6 +50,7 @@ import net.tfminecraft.tlibs.character.CharacterRef;
 import net.tfminecraft.vehicleframework.VehicleFramework;
 import net.tfminecraft.vehicleframework.managers.VehicleManager;
 
+@ExtendWith(Said.class)
 class UpkeepVehicleCommandsTest {
     private static final String SMITHS = UUID.randomUUID().toString();
     @TempDir Path folder;
@@ -178,10 +180,10 @@ class UpkeepVehicleCommandsTest {
         var session = UpkeepClickSessions.get(lea.getUniqueId());
         assertEquals(Mode.ADD, session.mode());
         assertEquals(realmHolder(), session.holder());
-        verify(lea).sendMessage(contains("upkeep-only vehicle of Realm"));
+        Said.part(lea, "upkeep-only vehicle of Realm");
         clicks.verify(() -> VehicleFactionCommands.clearFactionClickModes(lea));
         assertTrue(run(alice, "faction", "vehicle", "transfer", "upkeep"));
-        verify(alice).sendMessage(UpkeepVehicleMessages.notLeader(Kind.FACTION));
+        Said.told(alice, UpkeepVehicleMessages.notLeader(Kind.FACTION));
         assertTrue(run(carl, "guild", "vehicle", "transfer", "upkeep"));
         assertEquals(new UpkeepHolder(Kind.GUILD, SMITHS), UpkeepClickSessions.get(carl.getUniqueId()).holder());
     }
@@ -194,17 +196,17 @@ class UpkeepVehicleCommandsTest {
         assertTrue(run(carl, "guild", "vehicle"));
         assertTrue(run(carl, "guild", "vehicle", "fly"));
         assertTrue(run(lea, "faction", "vehicle", "upkeep", "bogus"));
-        verify(carl, org.mockito.Mockito.times(2)).sendMessage(UpkeepVehicleMessages.usage(Kind.GUILD));
-        verify(lea).sendMessage(UpkeepVehicleMessages.usage(Kind.FACTION));
+        Said.times(2, carl, UpkeepVehicleMessages.usage(Kind.GUILD));
+        Said.told(lea, UpkeepVehicleMessages.usage(Kind.FACTION));
     }
 
     @Test
     void membersRequestLeadersAddAndOutsidersAreRefused() {
         assertTrue(run(alice, "guild", "vehicle", "upkeep", "request"));
-        verify(alice).sendMessage(UpkeepVehicleMessages.notMember(Kind.GUILD));
+        Said.told(alice, UpkeepVehicleMessages.notMember(Kind.GUILD));
         assertTrue(run(alice, "faction", "vehicle", "upkeep", "request"));
         assertEquals(Mode.REQUEST, UpkeepClickSessions.get(alice.getUniqueId()).mode());
-        verify(alice).sendMessage(contains("ask the leader of Realm"));
+        Said.part(alice, "ask the leader of Realm");
         assertTrue(run(lea, "faction", "vehicle", "upkeep", "request"));
         assertEquals(Mode.ADD, UpkeepClickSessions.get(lea.getUniqueId()).mode());
     }
@@ -212,45 +214,45 @@ class UpkeepVehicleCommandsTest {
     @Test
     void giveNeedsTheLeaderAndAMember() {
         assertTrue(run(alice, "faction", "vehicle", "upkeep", "give", "Lea"));
-        verify(alice).sendMessage(UpkeepVehicleMessages.notLeader(Kind.FACTION));
+        Said.told(alice, UpkeepVehicleMessages.notLeader(Kind.FACTION));
         assertTrue(run(lea, "faction", "vehicle", "upkeep", "give"));
-        verify(lea).sendMessage(UpkeepVehicleMessages.usage(Kind.FACTION));
+        Said.told(lea, UpkeepVehicleMessages.usage(Kind.FACTION));
         assertTrue(run(lea, "faction", "vehicle", "upkeep", "give", " "));
         assertTrue(run(lea, "faction", "vehicle", "upkeep", "give", "Zed"));
-        verify(lea).sendMessage(contains("matches Zed"));
+        Said.part(lea, "matches Zed");
         assertNull(UpkeepClickSessions.get(lea.getUniqueId()));
         assertTrue(run(lea, "faction", "vehicle", "upkeep", "give", "Alice"));
         var session = UpkeepClickSessions.get(lea.getUniqueId());
         assertEquals(Mode.GIVE, session.mode());
         assertEquals("Alice", session.recipient());
-        verify(lea).sendMessage(contains("give it to Alice"));
+        Said.part(lea, "give it to Alice");
     }
 
     @Test
     void theListShowsVehiclesTheCapUpkeepAndRequests() {
         assertTrue(run(dana, "faction", "vehicle", "upkeep"));
-        verify(dana).sendMessage(UpkeepVehicleMessages.notMember(Kind.FACTION));
+        Said.told(dana, UpkeepVehicleMessages.notMember(Kind.FACTION));
         assertTrue(run(lea, "faction", "vehicle", "upkeep", "list"));
-        verify(lea).sendMessage(contains("0/6"));
-        verify(lea).sendMessage(UpkeepVehicleMessages.none());
+        Said.part(lea, "0/6");
+        Said.told(lea, UpkeepVehicleMessages.none());
         for (int i = 0; i < 7; i++) registry.register(realmHolder().row(null, "boat-" + i, "sloop"));
         maintenance.markUnpaid("boat-0", 1);
         request("aliceboat", alice, Awaiting.LEADER, null);
         request("leasboat", lea, Awaiting.OWNER, "Lea");
         assertTrue(run(lea, "faction", "vehicle", "upkeep", "info"));
-        verify(lea).sendMessage(contains("7/6"));
-        verify(lea).sendMessage(UpkeepVehicleMessages.overCap());
-        verify(lea).sendMessage(contains("70.00d"));
-        verify(lea).sendMessage(contains("unpaid"));
-        verify(lea, org.mockito.Mockito.atLeastOnce()).sendMessage(contains("location unknown"));
-        verify(lea).sendMessage(UpkeepVehicleMessages.pendingHeader());
-        verify(lea).sendMessage(contains("from Alice"));
-        verify(lea, org.mockito.Mockito.times(2)).sendMessage(UpkeepVehicleMessages.leaderHelp(Kind.FACTION));
+        Said.part(lea, "7/6");
+        Said.told(lea, UpkeepVehicleMessages.overCap());
+        Said.part(lea, "70.00d");
+        Said.part(lea, "unpaid");
+        Said.parts(7, lea, "location unknown");
+        Said.told(lea, UpkeepVehicleMessages.pendingHeader());
+        Said.part(lea, "from Alice");
+        Said.times(2, lea, UpkeepVehicleMessages.leaderHelp(Kind.FACTION));
         assertTrue(run(alice, "faction", "vehicle", "upkeep"));
-        verify(alice).sendMessage(contains("from Alice"));
-        verify(alice, never()).sendMessage(contains("from Lea"));
-        verify(alice, never()).sendMessage(UpkeepVehicleMessages.leaderHelp(Kind.FACTION));
-        verify(alice, never()).sendMessage(contains("location"));
+        Said.part(alice, "from Alice");
+        Said.parts(0, alice, "from Lea");
+        Said.never(alice, UpkeepVehicleMessages.leaderHelp(Kind.FACTION));
+        Said.parts(0, alice, "location");
     }
 
     @Test
@@ -258,17 +260,17 @@ class UpkeepVehicleCommandsTest {
         online(lea, alice);
         Pending pending = request("aliceboat", alice, Awaiting.LEADER, null);
         assertTrue(run(lea, "faction", "vehicle", "upkeep", "approve"));
-        verify(lea).sendMessage(UpkeepVehicleMessages.noPending());
+        Said.told(lea, UpkeepVehicleMessages.noPending());
         assertTrue(run(dana, "faction", "vehicle", "upkeep", "approve", pending.shortId()));
         assertTrue(run(alice, "faction", "vehicle", "upkeep", "approve", pending.shortId()));
-        verify(dana).sendMessage(UpkeepVehicleMessages.notWaitingForYou());
-        verify(alice).sendMessage(UpkeepVehicleMessages.notWaitingForYou());
+        Said.told(dana, UpkeepVehicleMessages.notWaitingForYou());
+        Said.told(alice, UpkeepVehicleMessages.notWaitingForYou());
         assertTrue(run(lea, "faction", "vehicle", "upkeep", "approve", pending.shortId()));
         PlayerVehicleRecord row = registry.getByVehicleUuid("aliceboat").orElseThrow();
         assertEquals(OwnershipMode.UPKEEP, row.getMode());
         assertEquals(NameKeyedMembers.characterOf("Alice"), row.getPlayerUuid());
-        verify(alice).sendMessage(contains("Your sloop is now kept by Realm"));
-        verify(lea).sendMessage(contains("sloop is now an upkeep-only vehicle of Realm"));
+        Said.part(alice, "Your sloop is now kept by Realm");
+        Said.part(lea, "sloop is now an upkeep-only vehicle of Realm");
         assertNull(UpkeepRequests.find("aliceboat"));
     }
 
@@ -276,13 +278,13 @@ class UpkeepVehicleCommandsTest {
     void theOwnerApprovesALeadersMoveWhileTheLeaderStillLeads() {
         Pending pending = request("aliceboat", alice, Awaiting.OWNER, "Lea");
         assertTrue(run(lea, "faction", "vehicle", "upkeep", "approve", pending.shortId()));
-        verify(lea).sendMessage(UpkeepVehicleMessages.notWaitingForYou());
+        Said.told(lea, UpkeepVehicleMessages.notWaitingForYou());
         assertTrue(run(alice, "faction", "vehicle", "upkeep", "approve", "aliceboat"));
         assertEquals(OwnershipMode.UPKEEP, registry.getByVehicleUuid("aliceboat").orElseThrow().getMode());
 
         request("second", alice, Awaiting.OWNER, "Former");
         assertTrue(run(alice, "faction", "vehicle", "upkeep", "approve", "second"));
-        verify(alice).sendMessage(contains("expired or was cancelled"));
+        Said.part(alice, "expired or was cancelled");
         assertTrue(registry.getByVehicleUuid("second").isEmpty());
     }
 
@@ -291,13 +293,13 @@ class UpkeepVehicleCommandsTest {
         online(lea, alice);
         request("one", alice, Awaiting.LEADER, null);
         assertTrue(run(dana, "faction", "vehicle", "upkeep", "deny", "one"));
-        verify(dana).sendMessage(UpkeepVehicleMessages.notWaitingForYou());
+        Said.told(dana, UpkeepVehicleMessages.notWaitingForYou());
         assertTrue(run(lea, "faction", "vehicle", "upkeep", "deny", "one"));
-        verify(lea).sendMessage(UpkeepVehicleMessages.youDeclined());
-        verify(alice).sendMessage(contains("Lea declined"));
+        Said.told(lea, UpkeepVehicleMessages.youDeclined());
+        Said.part(alice, "Lea declined");
         request("two", alice, Awaiting.LEADER, null);
         assertTrue(run(alice, "faction", "vehicle", "upkeep", "deny", "two"));
-        verify(lea).sendMessage(contains("Alice declined"));
+        Said.part(lea, "Alice declined");
         assertNull(UpkeepRequests.find("two"));
         assertTrue(registry.getAll().isEmpty());
     }
@@ -308,18 +310,18 @@ class UpkeepVehicleCommandsTest {
         request("sold", alice, Awaiting.LEADER, null);
         api.stored("sold", "sloop", "char_" + UUID.randomUUID());
         assertTrue(run(lea, "faction", "vehicle", "upkeep", "approve", "sold"));
-        verify(alice).sendMessage(UpkeepVehicleMessages.ownerChanged());
-        verify(lea).sendMessage(UpkeepVehicleMessages.ownerChanged());
+        Said.told(alice, UpkeepVehicleMessages.ownerChanged());
+        Said.told(lea, UpkeepVehicleMessages.ownerChanged());
 
         request("pooled", alice, Awaiting.LEADER, null);
         registry.register(new PlayerVehicleRecord(null, "pooled", "sloop", OwnershipMode.POOL, null, "realm"));
         assertTrue(run(lea, "faction", "vehicle", "upkeep", "approve", "pooled"));
-        verify(lea).sendMessage(contains("faction vehicle pool"));
+        Said.part(lea, "faction vehicle pool");
 
         request("gone", alice, Awaiting.LEADER, null);
         api.vehicles.remove("gone");
         assertTrue(run(lea, "faction", "vehicle", "upkeep", "approve", "gone"));
-        verify(lea).sendMessage(contains("could not be found"));
+        Said.part(lea, "could not be found");
 
         assertNull(UpkeepRequests.find("pooled"), "a vehicle in the pool will not come back by itself");
         assertNull(UpkeepRequests.find("sold"));
@@ -327,13 +329,13 @@ class UpkeepVehicleCommandsTest {
         request("unsaved", alice, Awaiting.LEADER, null);
         saves = false;
         assertTrue(run(lea, "faction", "vehicle", "upkeep", "approve", "unsaved"));
-        verify(alice).sendMessage(UpkeepVehicleMessages.saveFailed());
+        Said.told(alice, UpkeepVehicleMessages.saveFailed());
         assertTrue(registry.getByVehicleUuid("unsaved").isEmpty());
         assertTrue(UpkeepRequests.find("unsaved") != null, "a failed save keeps the request to try again");
         saves = true;
         for (int i = 0; i < 6; i++) registry.register(realmHolder().row(null, "full-" + i, "sloop"));
         assertTrue(run(lea, "faction", "vehicle", "upkeep", "approve", "unsaved"));
-        verify(lea).sendMessage(contains("already keeps 6/6"));
+        Said.part(lea, "already keeps 6/6");
         assertTrue(UpkeepRequests.find("unsaved") != null, "a full cap may free up, so the request stays");
     }
 
@@ -359,7 +361,7 @@ class UpkeepVehicleCommandsTest {
                 new String[] {"vehicle", "upkeep", "give", ""}).isEmpty());
         assertTrue(UpkeepVehicleCommands.complete(lea, Kind.FACTION,
                 new String[] {"vehicle", "upkeep", "list", ""}).isEmpty());
-        verify(lea, never()).sendMessage(startsWith("§c"));
+        Said.refusals(0, lea);
     }
 
     @Test
@@ -367,9 +369,9 @@ class UpkeepVehicleCommandsTest {
         request("abc111-1", alice, Awaiting.LEADER, null);
         request("abc222-2", alice, Awaiting.LEADER, null);
         assertTrue(run(lea, "faction", "vehicle", "upkeep", "approve", "abc"));
-        verify(lea).sendMessage(contains("More than one pending request starts with abc"));
+        Said.part(lea, "More than one pending request starts with abc");
         assertTrue(run(lea, "faction", "vehicle", "upkeep", "deny", "abc111"));
-        verify(lea).sendMessage(UpkeepVehicleMessages.youDeclined());
+        Said.told(lea, UpkeepVehicleMessages.youDeclined());
         assertFalse(UpkeepRequests.ambiguous("abc222-2"));
         assertFalse(UpkeepRequests.ambiguous(null));
         assertFalse(UpkeepRequests.ambiguous(" "));

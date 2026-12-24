@@ -32,6 +32,7 @@ import org.bukkit.entity.Player;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -46,6 +47,7 @@ import net.tfminecraft.simplefactions.loaders.VehiclesConfigLoader;
 import net.tfminecraft.simplefactions.managers.FactionManager;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.testsupport.NameKeyedMembers;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.vehicles.fees.VehicleFeeConfirmations;
 import net.tfminecraft.simplefactions.vehicles.fees.VehicleFeeMessages;
 import net.tfminecraft.simplefactions.vehicles.fees.VehicleFeeService;
@@ -66,6 +68,7 @@ import net.tfminecraft.vehicleframework.events.VehicleOwnershipEditCheckEvent;
 import net.tfminecraft.vehicleframework.events.VehiclePreInteractEvent;
 import net.tfminecraft.vehicleframework.vehicles.ActiveVehicle;
 
+@ExtendWith(Said.class)
 class VehicleOwnershipGateTest {
     @TempDir Path folder;
     private final PlayerVehicleRegistry registry = new PlayerVehicleRegistry();
@@ -145,7 +148,7 @@ class VehicleOwnershipGateTest {
         gate.onChange(event);
 
         assertTrue(event.isCancelled());
-        verify(player).sendMessage(VehicleRegistryClaimListener.FACTION_VEHICLE);
+        Said.told(player, VehicleRegistryClaimListener.FACTION_VEHICLE);
     }
 
     @ParameterizedTest
@@ -159,6 +162,7 @@ class VehicleOwnershipGateTest {
 
         assertFalse(event.isCancelled());
         verifyNoInteractions(player);
+        Said.nothing(player);
     }
 
     @Test
@@ -175,6 +179,7 @@ class VehicleOwnershipGateTest {
         assertFalse(takeover.isCancelled());
         assertFalse(claim.isCancelled());
         verifyNoInteractions(player);
+        Said.nothing(player);
     }
 
     @Test
@@ -207,7 +212,7 @@ class VehicleOwnershipGateTest {
         VehicleOwnershipChangeEvent absent = change(OwnershipReason.CLAIM, false);
         gate.onChange(absent);
         assertTrue(absent.isCancelled());
-        verify(player, times(4)).sendMessage(VehicleOwnershipGate.PAYMENT_UNAVAILABLE);
+        Said.times(4, player, VehicleOwnershipGate.PAYMENT_UNAVAILABLE);
     }
 
     @Test
@@ -221,7 +226,7 @@ class VehicleOwnershipGateTest {
         VehicleOwnershipChangeEvent full = change(OwnershipReason.CLAIM, false);
         gate.onChange(full);
         assertTrue(full.isCancelled());
-        verify(player).sendMessage(startsWith("§cYou already have the maximum number of ship"));
+        Said.part(player, "§cYou already have the maximum number of ship");
     }
 
     @Test
@@ -235,7 +240,7 @@ class VehicleOwnershipGateTest {
 
         assertTrue(high.isCancelled());
         assertTrue(highest.isCancelled());
-        verify(player, times(2)).sendMessage(VehicleOwnershipGate.FAILED);
+        Said.times(2, player, VehicleOwnershipGate.FAILED);
         verify(logger, times(2)).log(eq(Level.SEVERE), contains("refused"), any(IllegalStateException.class));
     }
 
@@ -257,7 +262,7 @@ class VehicleOwnershipGateTest {
         VehicleOwnershipChangeEvent first = change(OwnershipReason.CLAIM, false);
         gate.onClaimFee(first);
         assertTrue(first.isCancelled());
-        verify(player).sendMessage(VehicleFeeMessages.claimConfirm(quote, Members.display("Previous")));
+        Said.told(player, VehicleFeeMessages.claimConfirm(quote, Members.display("Previous")));
         verify(payments, never()).charge(anyString(), anyString(), any(), any());
 
         VehicleOwnershipChangeEvent second = change(OwnershipReason.CLAIM, false);
@@ -265,7 +270,7 @@ class VehicleOwnershipGateTest {
                 .thenReturn(Result.APPLIED);
         gate.onClaimFee(second);
         assertFalse(second.isCancelled());
-        verify(player).sendMessage(VehicleFeeMessages.claimPaid(quote));
+        Said.told(player, VehicleFeeMessages.claimPaid(quote));
 
         gate.onChanged(changed(true, OwnershipReason.CLAIM, second.getOperationId(), false, actor));
         verify(payments).personal("ship-1", "ship", actor.characterId(), actor.ownerId());
@@ -284,7 +289,7 @@ class VehicleOwnershipGateTest {
         gate.onClaimFee(second);
 
         assertTrue(second.isCancelled());
-        verify(player).sendMessage(VehicleFeeMessages.claimUnaffordable(quote));
+        Said.told(player, VehicleFeeMessages.claimUnaffordable(quote));
     }
 
     @Test
@@ -322,7 +327,7 @@ class VehicleOwnershipGateTest {
         gate.onChanged(changed(false, OwnershipReason.CLAIM, paid.getOperationId(), false, actor));
 
         verify(payments, times(1)).refund("claim:ship-1");
-        verify(player).sendMessage("§aThe claim did not go through, so the transfer fee was refunded.");
+        Said.worked(player, "§aThe claim did not go through, so the transfer fee was refunded.");
         verify(logger, never()).warning(anyString());
         verify(payments, never()).personal(anyString(), anyString(), any(), any());
 
@@ -378,13 +383,13 @@ class VehicleOwnershipGateTest {
 
         verify(logger).warning("Transfer fee refund short by 15.0 for " + actor.characterId() + " from faction realm");
         verify(logger).warning("Transfer fee refund short by 40.0 for " + actor.characterId() + " from faction realm");
-        verify(player).sendMessage(VehicleFeeMessages.claimRefundedPart(25));
-        verify(player).sendMessage(VehicleFeeMessages.claimRefundShort(15));
-        verify(player).sendMessage(VehicleFeeMessages.claimRefundShort(40));
-        verify(player, never()).sendMessage(VehicleFeeMessages.claimRefundedPart(0));
-        verify(player, never()).sendMessage(VehicleFeeMessages.claimRefunded());
-        assertTrue(VehicleFeeMessages.claimRefundShort(15).contains("15")
-                && VehicleFeeMessages.claimRefundedPart(25).contains("25"));
+        Said.told(player, VehicleFeeMessages.claimRefundedPart(25));
+        Said.told(player, VehicleFeeMessages.claimRefundShort(15));
+        Said.told(player, VehicleFeeMessages.claimRefundShort(40));
+        Said.never(player, VehicleFeeMessages.claimRefundedPart(0));
+        Said.never(player, VehicleFeeMessages.claimRefunded());
+        assertTrue(Said.text(VehicleFeeMessages.claimRefundShort(15)).contains("15")
+                && Said.text(VehicleFeeMessages.claimRefundedPart(25)).contains("25"));
     }
 
     @Test
@@ -534,7 +539,7 @@ class VehicleOwnershipGateTest {
         VehicleOwnershipChangeEvent event = change(reason, false);
         gate.onChange(event);
         assertTrue(event.isCancelled());
-        verify(player).sendMessage(VehicleRegistryClaimListener.FACTION_VEHICLE);
+        Said.told(player, VehicleRegistryClaimListener.FACTION_VEHICLE);
     }
 
     @Test
@@ -606,7 +611,7 @@ class VehicleOwnershipGateTest {
         gate.onChange(staff);
 
         assertTrue(claim.isCancelled());
-        verify(player).sendMessage(VehicleOwnershipGate.HELD);
+        Said.told(player, VehicleOwnershipGate.HELD);
         assertFalse(staff.isCancelled());
     }
 

@@ -1,5 +1,7 @@
 package net.tfminecraft.simplefactions.vehicles.berth;
 
+import net.tfminecraft.simplefactions.messages.Texts;
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.identity.Members;
 
 
@@ -64,9 +66,9 @@ public final class VehicleTransferConsentService {
                 vehicle.getUUID(), vehicle.getId(), characters.owner(), characters.leader(), false);
         RequestManager.addRequest(leader, owner, request);
         if (RequestManager.getRequest(owner) != request) return false;
-        owner.sendMessage(VehicleTransferMessages.consentPrompt(
-                Members.name(leader), vehicle.getId(), installation.getName()));
-        leader.sendMessage(VehicleTransferMessages.consentSent(Members.name(owner)));
+        VehicleTransferMessages.consentPrompt(
+                Members.name(leader), vehicle.getId(), installation.getName()).send(owner);
+        VehicleTransferMessages.consentSent(Members.name(owner)).send(leader);
         return true;
     }
 
@@ -85,8 +87,8 @@ public final class VehicleTransferConsentService {
                 vehicle.getId(), characters.owner(), characters.leader(), true);
         RequestManager.addRequest(leader, owner, request);
         if (RequestManager.getRequest(owner) != request) return false;
-        owner.sendMessage(VehicleTransferMessages.poolConsentPrompt(Members.name(leader), vehicle.getId()));
-        leader.sendMessage(VehicleTransferMessages.consentSent(Members.name(owner)));
+        VehicleTransferMessages.poolConsentPrompt(Members.name(leader), vehicle.getId()).send(owner);
+        VehicleTransferMessages.consentSent(Members.name(owner)).send(leader);
         return true;
     }
 
@@ -96,11 +98,11 @@ public final class VehicleTransferConsentService {
         }
 
         if (!owner.getUniqueId().equals(req.getOwnerUuid())) {
-            owner.sendMessage("§cYou cannot accept this request.");
+            Texts.send(owner, "vehicle.request.not-yours");
             return;
         }
         if (!Members.session(owner).map(session -> session.ref()).filter(req.getOwnerCharacter()::equals).isPresent()) {
-            owner.sendMessage("§cThis request belongs to another character.");
+            Texts.send(owner, "vehicle.request.other-character");
             return;
         }
 
@@ -111,7 +113,7 @@ public final class VehicleTransferConsentService {
 
         Faction faction = resolveProposerFaction(req);
         if (faction == null) {
-            owner.sendMessage(VehicleTransferMessages.consentExpired());
+            VehicleTransferMessages.consentExpired().send(owner);
             return;
         }
 
@@ -122,7 +124,7 @@ public final class VehicleTransferConsentService {
 
         Installation installation = faction.getInstallationHandler().getById(req.getInstallationId());
         if (installation == null) {
-            owner.sendMessage(VehicleTransferMessages.unknownInstallation());
+            VehicleTransferMessages.unknownInstallation().send(owner);
             return;
         }
 
@@ -135,13 +137,13 @@ public final class VehicleTransferConsentService {
         CanRegisterResult result = installationVehicleService.canRegister(installation, vehicle);
         if (result != CanRegisterResult.OK) {
             String typeId = activeVehicle != null ? activeVehicle.getId() : req.getVehicleTypeId();
-            String message = VehicleTransferMessages.forResult(
+            Reply message = VehicleTransferMessages.forResult(
                     result,
                     installation,
                     activeVehicle,
                     typeId);
             if (message != null) {
-                owner.sendMessage(message);
+                message.send(owner);
             }
             notifyProposer(req, message);
             return;
@@ -149,15 +151,15 @@ public final class VehicleTransferConsentService {
 
         if (!installationVehicleService.tryRegister(
                 installation, vehicle, faction, req.getOwnerCharacter().characterId())) {
-            String message = VehicleTransferMessages.saveFailed();
-            owner.sendMessage(message);
+            Reply message = VehicleTransferMessages.saveFailed();
+            message.send(owner);
             notifyProposer(req, message);
             return;
         }
         sessionManager.clear(req.getProposerLeaderUuid());
 
-        String success = VehicleTransferMessages.berthSuccess(installation);
-        owner.sendMessage(success);
+        Reply success = VehicleTransferMessages.berthSuccess(installation);
+        success.send(owner);
         notifyProposer(req, success);
     }
 
@@ -170,23 +172,23 @@ public final class VehicleTransferConsentService {
         CanAddResult result = poolService.canAdd(faction, vehicle);
         if (result != CanAddResult.OK) {
             String typeId = activeVehicle != null ? activeVehicle.getId() : req.getVehicleTypeId();
-            String message = VehicleTransferMessages.forPoolResult(result, typeId, faction);
+            Reply message = VehicleTransferMessages.forPoolResult(result, typeId, faction);
             if (message != null) {
-                owner.sendMessage(message);
+                message.send(owner);
             }
             notifyProposer(req, message);
             return;
         }
 
         if (!poolService.tryRegister(faction, vehicle, req.getOwnerCharacter().characterId())) {
-            String message = VehicleTransferMessages.saveFailed();
-            owner.sendMessage(message);
+            Reply message = VehicleTransferMessages.saveFailed();
+            message.send(owner);
             notifyProposer(req, message);
             return;
         }
         sessionManager.clear(req.getProposerLeaderUuid());
-        String success = VehicleTransferMessages.poolSuccess();
-        owner.sendMessage(success);
+        Reply success = VehicleTransferMessages.poolSuccess();
+        success.send(owner);
         notifyProposer(req, success);
     }
 
@@ -197,8 +199,8 @@ public final class VehicleTransferConsentService {
             // An unloaded or unowned vehicle is reported by the validation that follows.
             return false;
         }
-        String message = VehicleTransferMessages.ownerChanged();
-        owner.sendMessage(message);
+        Reply message = VehicleTransferMessages.ownerChanged();
+        message.send(owner);
         notifyProposer(req, message);
         return true;
     }
@@ -207,9 +209,9 @@ public final class VehicleTransferConsentService {
         if (req == null) {
             return;
         }
-        String message = VehicleTransferMessages.consentExpired();
+        Reply message = VehicleTransferMessages.consentExpired();
         if (owner != null && owner.isOnline()) {
-            owner.sendMessage(message);
+            message.send(owner);
         }
         notifyProposer(req, message);
     }
@@ -292,7 +294,7 @@ public final class VehicleTransferConsentService {
         var leaderCharacter = Members.session(leader).map(session -> session.ref()).orElse(null);
         var ownerCharacter = Members.session(owner).map(session -> session.ref()).orElse(null);
         if (leaderCharacter == null || ownerCharacter == null) {
-            leader.sendMessage(VehicleTransferMessages.ownerOffline());
+            VehicleTransferMessages.ownerOffline().send(leader);
             return null;
         }
         return new Parties(leaderCharacter, ownerCharacter);
@@ -300,10 +302,10 @@ public final class VehicleTransferConsentService {
 
     private record Parties(CharacterRef leader, CharacterRef owner) {}
 
-    private static void notifyProposer(VehicleTransferConsentRequest req, String message) {
+    private static void notifyProposer(VehicleTransferConsentRequest req, Reply message) {
         Player proposer = Bukkit.getPlayer(req.getProposerLeaderUuid());
         if (proposer != null && proposer.isOnline()) {
-            proposer.sendMessage(message);
+            message.send(proposer);
         }
     }
 }

@@ -40,6 +40,9 @@ public final class PreparationFreeze {
 	public record Freeze(Reason reason, Instant until) {
 	}
 
+	/** The {@code what} of a vehicle that cannot be built or taken on. */
+	public static final Reply VEHICLES = Reply.of("war.freeze.vehicles");
+
 	private static Supplier<Collection<War>> activeWars = WarManager::getActive;
 
 	private PreparationFreeze() {
@@ -111,7 +114,7 @@ public final class PreparationFreeze {
 	}
 
 	/** Why something new cannot be started while frozen, or null when it may; {@code what} is a word or a reply. */
-	private static Reply block(Freeze freeze, Object what, Instant now) {
+	public static Reply block(Freeze freeze, Object what, Instant now) {
 		if (freeze == null) {
 			return null;
 		}

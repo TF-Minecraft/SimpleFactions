@@ -84,7 +84,7 @@ record AirborneBattleExit(Battle battle, Player player, ActiveVehicle vehicle, P
 
     private void finish(BattleVehicleEligibilityResult result) {
         if (vehicle.isPassenger(player, true)) vehicle.dismountPassenger(player, false);
-        player.sendMessage(BattleVehicleEligibilityService.Messages.forResult(result));
+        BattleVehicleEligibilityService.Messages.forResult(result).send(player);
     }
 
     /** Require clear body space and a full, non-hazardous floor. Never load a chunk to look. */

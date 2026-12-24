@@ -8,11 +8,12 @@ import org.bukkit.event.Listener;
 import org.bukkit.plugin.Plugin;
 import org.bukkit.plugin.PluginManager;
 
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.utils.Permissions;
 
 /** Registers a claim guard without loading listener types absent from the installed provider. */
 public final class VehicleClaimGuards {
-    public static final String MESSAGE = "§cClaiming vehicles is off until VehicleFramework is updated.";
+    public static final Reply MESSAGE = Reply.of("vehicle.claim.turned-off");
     static final String CLAIM_EVENT = "net.tfminecraft.vehicleframework.events.VehicleOwnershipChangeEvent";
     /** The claim event of VehicleFramework before 2.13; 2.14 removed it, so it is only named, never linked. */
     static final String LEGACY_CLAIM_EVENT = "net.tfminecraft.vehicleframework.events.VehicleOwnerClaimedEvent";
@@ -56,6 +57,6 @@ public final class VehicleClaimGuards {
     static void refuse(Player player, Cancellable event) {
         if (player == null || Permissions.isAdmin(player)) return;
         event.setCancelled(true);
-        player.sendMessage(MESSAGE);
+        MESSAGE.send(player);
     }
 }

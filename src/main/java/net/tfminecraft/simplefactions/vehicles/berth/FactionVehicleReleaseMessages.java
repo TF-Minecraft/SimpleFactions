@@ -1,5 +1,6 @@
 package net.tfminecraft.simplefactions.vehicles.berth;
 
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.loaders.VehiclesConfigLoader;
 import net.tfminecraft.simplefactions.vehicles.berth.FactionVehicleReleaseService.Outcome;
 import net.tfminecraft.simplefactions.vehicles.berth.FactionVehicleReleaseService.Status;
@@ -8,82 +9,80 @@ import net.tfminecraft.simplefactions.vehicles.berth.VehicleSlotGuard.CanBuildRe
 public final class FactionVehicleReleaseMessages {
     private FactionVehicleReleaseMessages() {}
 
-    public static String notLeader() {
-        return "§cYou need to be a faction leader to take or give faction vehicles.";
+    public static Reply notLeader() {
+        return Reply.of("vehicle.release.not-leader");
     }
 
-    public static String takeArmed() {
-        return "§aRight-click a faction pool or installation vehicle to take it as your personal vehicle.";
+    public static Reply takeArmed() {
+        return Reply.of("vehicle.release.take-armed");
     }
 
-    public static String giveArmed(String playerName) {
-        return "§aRight-click a faction pool or installation vehicle to give it to " + playerName
-                + ". They must accept with /faction accept.";
+    public static Reply giveArmed(String playerName) {
+        return Reply.of("vehicle.release.give-armed", "player", playerName);
     }
 
-    public static String giveUsage() {
-        return "§cUsage: §e/faction vehicle give <player>";
+    public static Reply giveUsage() {
+        return Reply.of("vehicle.usage.give");
     }
 
-    public static String giveSelf() {
-        return "§cUse /faction vehicle take to take a vehicle yourself.";
+    public static Reply giveSelf() {
+        return Reply.of("vehicle.release.give-self");
     }
 
-    public static String recipientOffline(String playerName) {
-        return "§c" + playerName + " must be online to receive a vehicle.";
+    public static Reply recipientOffline(String playerName) {
+        return Reply.of("vehicle.release.recipient-offline", "player", playerName);
     }
 
-    public static String notFactionVehicle() {
-        return "§cThat vehicle is not in your faction pool or berthed at your installation.";
+    public static Reply notFactionVehicle() {
+        return Reply.of("vehicle.release.not-faction-vehicle");
     }
 
-    public static String giveBlocked() {
-        return "§cCannot give vehicles from this installation during battle or raid embargo.";
+    public static Reply giveBlocked() {
+        return Reply.of("vehicle.release.give-locked");
     }
 
-    public static String saveFailed() {
-        return "§cThe vehicle registry could not be saved, so nothing changed. Tell staff.";
+    public static Reply saveFailed() {
+        return Reply.of("vehicle.release.save-failed");
     }
 
-    public static String ownershipUnavailable() {
-        return "§cCould not assign that vehicle. Try again while it is spawned.";
+    public static Reply ownershipUnavailable() {
+        return Reply.of("vehicle.release.not-assigned");
     }
 
-    public static String takenOut() {
-        return "§aVehicle taken out as your personal vehicle.";
+    public static Reply takenOut() {
+        return Reply.of("vehicle.release.taken");
     }
 
-    public static String giveSuccessLeader(String playerName) {
-        return "§aGave the vehicle to " + playerName + ".";
+    public static Reply giveSuccessLeader(String playerName) {
+        return Reply.of("vehicle.release.gave", "player", playerName);
     }
 
-    public static String giveSuccessRecipient(String leaderName) {
-        return "§a" + leaderName + " gave you a faction vehicle. It is now your personal vehicle.";
+    public static Reply giveSuccessRecipient(String leaderName) {
+        return Reply.of("vehicle.release.received", "player", leaderName);
     }
 
-    public static String givePrompt(String leaderName, String vehicleTypeId) {
+    public static Reply givePrompt(String leaderName, String vehicleTypeId) {
         String type = vehicleTypeId == null || vehicleTypeId.isBlank() ? "vehicle" : vehicleTypeId;
-        return "§e" + leaderName + " wants to give you the faction's " + type
-                + ". It will become your personal vehicle. §7/faction accept";
+        return Reply.of("vehicle.release.asks", "player", leaderName, "vehicle", VehicleFindMessages.typeName(type));
     }
 
-    public static String giveSent(String playerName) {
-        return "§aSent vehicle gift request to " + playerName + ".";
+    public static Reply giveSent(String playerName) {
+        return Reply.of("vehicle.release.sent", "player", playerName);
     }
 
-    public static String giveExpired() {
-        return "§cVehicle gift request expired or was cancelled.";
+    public static Reply giveExpired() {
+        return Reply.of("vehicle.release.expired");
     }
 
-    public static String forTake(Outcome outcome) {
+    public static Reply forTake(Outcome outcome) {
         return forOutcome(outcome, true, null);
     }
 
-    public static String forGive(Outcome outcome, String recipientName) {
+    public static Reply forGive(Outcome outcome, String recipientName) {
         return forOutcome(outcome, false, recipientName);
     }
 
-    private static String forOutcome(Outcome outcome, boolean self, String recipientName) {
+    private static Reply forOutcome(Outcome outcome, boolean self, String recipientName) {
         if (outcome == null) {
             return notFactionVehicle();
         }
@@ -109,27 +108,26 @@ public final class FactionVehicleReleaseMessages {
         };
     }
 
-    public static String personalRoom(CanBuildResult slot, String vehicleTypeId, String otherPlayer) {
+    public static Reply personalRoom(CanBuildResult slot, String vehicleTypeId, String otherPlayer) {
         if (otherPlayer == null || otherPlayer.isBlank()) {
             return VehicleConstructionMessages.forResult(slot, vehicleTypeId);
         }
         if (slot == null) {
-            return "§c" + otherPlayer + " has no room for another personal vehicle.";
+            return Reply.of("vehicle.limit.no-room-other", "player", otherPlayer);
         }
         return switch (slot) {
             case OK -> null;
-            case TRANSPORT_LIMIT -> VehiclesConfigLoader.transportFull(otherPlayer);
-            case TOTAL_LIMIT -> "§c" + otherPlayer + " has reached their personal vehicle limit ("
-                    + VehiclesConfigLoader.getPersonalSlotLimit() + ").";
-            case PER_TYPE_LIMIT -> "§c" + otherPlayer + " already has the maximum number of "
-                    + typeName(vehicleTypeId) + " vehicles ("
-                    + VehiclesConfigLoader.getPerPersonLimit(vehicleTypeId) + ").";
-            case UNKNOWN_TYPE -> "§cThis vehicle type is not registered for faction upkeep.";
+            case TRANSPORT_LIMIT -> VehicleConstructionMessages.civilianLimit(otherPlayer);
+            case TOTAL_LIMIT -> Reply.of("vehicle.limit.total-other", "player", otherPlayer,
+                    "limit", VehiclesConfigLoader.getPersonalSlotLimit());
+            case PER_TYPE_LIMIT -> Reply.of("vehicle.limit.of-type-other", "player", otherPlayer,
+                    "vehicle", typeName(vehicleTypeId), "limit", VehiclesConfigLoader.getPerPersonLimit(vehicleTypeId));
+            case UNKNOWN_TYPE -> VehicleConstructionMessages.UNKNOWN_TYPE;
             case UNAVAILABLE -> VehicleConstructionMessages.UNAVAILABLE;
         };
     }
 
     private static String typeName(String vehicleTypeId) {
-        return vehicleTypeId == null || vehicleTypeId.isBlank() ? "that" : vehicleTypeId;
+        return vehicleTypeId == null || vehicleTypeId.isBlank() ? "that" : VehicleFindMessages.typeName(vehicleTypeId);
     }
 }

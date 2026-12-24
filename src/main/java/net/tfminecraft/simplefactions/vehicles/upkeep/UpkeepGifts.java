@@ -2,6 +2,7 @@ package net.tfminecraft.simplefactions.vehicles.upkeep;
 
 import org.bukkit.entity.Player;
 
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.SimpleFactions;
 import net.tfminecraft.simplefactions.identity.Members;
 import net.tfminecraft.simplefactions.managers.RequestManager;
@@ -31,20 +32,20 @@ public final class UpkeepGifts {
         GiveOutcome check = self ? service.give(holder, leaderKey, recipient, vehicle)
                 : service.evaluateGive(holder, leaderKey, recipient, vehicle);
         if (check.status() != GiveStatus.OK) {
-            leader.sendMessage(UpkeepVehicleMessages.forGive(check, holder, name));
+            UpkeepVehicleMessages.forGive(check, holder, name).send(leader);
             return check.status() == GiveStatus.NOT_LEADER;
         }
         if (self) {
             SimpleFactions plugin = SimpleFactions.getInstance();
             if (plugin != null) plugin.recordVehicleOwner(vehicle, recipientKey);
-            leader.sendMessage(UpkeepVehicleMessages.forGive(check, holder, name));
+            UpkeepVehicleMessages.forGive(check, holder, name).send(leader);
             return true;
         }
         Player online = Members.online(recipientKey).orElse(null);
         CharacterRef leaderRef = Members.session(leader).map(session -> session.ref()).orElse(null);
         CharacterRef playing = online == null ? null : Members.session(online).map(session -> session.ref()).orElse(null);
         if (leaderRef == null || playing == null || !playing.equals(recipient)) {
-            leader.sendMessage(FactionVehicleReleaseMessages.recipientOffline(name));
+            FactionVehicleReleaseMessages.recipientOffline(name).send(leader);
             return false;
         }
         Faction faction = holder.faction();
@@ -54,8 +55,8 @@ public final class UpkeepGifts {
         RequestManager.addRequest(leader, online, request);
         // addRequest refuses (and tells the leader) while the member is considering another request.
         if (RequestManager.getRequest(online) != request) return false;
-        online.sendMessage(UpkeepVehicleMessages.givePrompt(holder, Members.name(leader), check.vehicleTypeId()));
-        leader.sendMessage(FactionVehicleReleaseMessages.giveSent(name));
+        UpkeepVehicleMessages.givePrompt(holder, Members.name(leader), check.vehicleTypeId()).send(online);
+        FactionVehicleReleaseMessages.giveSent(name).send(leader);
         return true;
     }
 
@@ -63,22 +64,22 @@ public final class UpkeepGifts {
     public static void accept(Player recipient, VehicleGiveConsentRequest request) {
         UpkeepHolder holder = request.getUpkeepHolder();
         if (!holder.isLeader(request.getLeaderName())) {
-            String expired = FactionVehicleReleaseMessages.giveExpired();
-            recipient.sendMessage(expired);
+            Reply expired = FactionVehicleReleaseMessages.giveExpired();
+            expired.send(recipient);
             FactionVehicleGiveService.notifyLeader(request, expired);
             return;
         }
         GiveOutcome outcome = SimpleFactions.getInstance().getUpkeepVehicleService()
                 .give(holder, request.getLeaderName(), request.getRecipientCharacter(), request.getVehicleUuid());
-        String result = UpkeepVehicleMessages.forGive(outcome, holder, Members.name(recipient));
+        Reply result = UpkeepVehicleMessages.forGive(outcome, holder, Members.name(recipient));
         if (outcome.status() != GiveStatus.OK) {
-            recipient.sendMessage(result);
+            result.send(recipient);
             FactionVehicleGiveService.notifyLeader(request, result);
             return;
         }
         SimpleFactions.getInstance().recordVehicleOwner(request.getVehicleUuid(), Members.key(request.getRecipientCharacter()));
-        recipient.sendMessage(UpkeepVehicleMessages.received(holder, Members.display(request.getLeaderName()),
-                outcome.vehicleTypeId()));
+        UpkeepVehicleMessages.received(holder, Members.display(request.getLeaderName()),
+                outcome.vehicleTypeId()).send(recipient);
         FactionVehicleGiveService.notifyLeader(request, result);
     }
 }

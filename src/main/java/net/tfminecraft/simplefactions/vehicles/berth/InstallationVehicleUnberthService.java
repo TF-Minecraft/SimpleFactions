@@ -1,5 +1,6 @@
 package net.tfminecraft.simplefactions.vehicles.berth;
 
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.installation.Installation;
 import net.tfminecraft.simplefactions.vehicles.berth.FactionVehicleReleaseService.Outcome;
@@ -65,14 +66,14 @@ public final class InstallationVehicleUnberthService {
         };
     }
 
-    public static String messageFor(UnberthOutcome outcome) {
+    public static Reply messageFor(UnberthOutcome outcome) {
         if (outcome == null) {
-            return "§cThat vehicle is not berthed at this installation.";
+            return Reply.of("vehicle.release.not-berthed-here");
         }
         return switch (outcome.result()) {
             case OK -> FactionVehicleReleaseMessages.takenOut();
             case NOT_LEADER -> FactionVehicleReleaseMessages.notLeader();
-            case NOT_BERTHED -> "§cThat vehicle is not berthed at this installation.";
+            case NOT_BERTHED -> Reply.of("vehicle.release.not-berthed-here");
             case EMBARGO -> VehicleInstallationLockService.UNBERTH_BLOCKED;
             case IN_BATTLE -> FactionCampaignBattleLock.BLOCKED;
             case NO_PERSONAL_ROOM, UNKNOWN_TYPE -> FactionVehicleReleaseMessages.personalRoom(

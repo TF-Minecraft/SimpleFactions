@@ -1,13 +1,13 @@
 package net.tfminecraft.simplefactions.vehicles.registry;
 
 
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.vehicles.registry.VehicleRegistryClaimService;
 import net.tfminecraft.simplefactions.vehicles.registry.VehicleRegistryClaimListener;
 import net.tfminecraft.simplefactions.vehicles.berth.VehicleSlotGuard.CanBuildResult;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.verify;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -17,10 +17,12 @@ import org.bukkit.entity.Player;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import net.tfminecraft.simplefactions.loaders.VehiclesConfigLoader;
 import net.tfminecraft.vehicleframework.events.VehiclePreInteractEvent;
 
+@ExtendWith(Said.class)
 class VehicleRegistryClaimListenerTest {
     private Path tempDir;
 
@@ -62,7 +64,7 @@ class VehicleRegistryClaimListenerTest {
                 VehicleRegistryClaimService.ClaimRegisterResult.failSlotLimit(CanBuildResult.TOTAL_LIMIT));
 
         assertTrue(event.isCancelled());
-        verify(player).sendMessage("§cYou have reached your personal vehicle limit (2).");
+        Said.refused(player, "§cYou have reached your personal vehicle limit (2).");
     }
 
     @Test

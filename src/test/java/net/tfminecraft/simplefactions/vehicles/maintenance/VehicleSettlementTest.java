@@ -1,5 +1,6 @@
 package net.tfminecraft.simplefactions.vehicles.maintenance;
 
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.vehicles.owners.FakeOwnerApi;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
@@ -28,9 +29,11 @@ import net.tfminecraft.simplefactions.vehicles.registry.*;
 import net.tfminecraft.tlibs.character.*;
 import org.bukkit.entity.Player;
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.MockedStatic;
 
+@ExtendWith(Said.class)
 class VehicleSettlementTest {
     @TempDir Path folder;
     final CharacterRef payer = new CharacterRef(UUID.randomUUID(), UUID.randomUUID());
@@ -238,7 +241,7 @@ class VehicleSettlementTest {
         VehicleSettlement.apply(changes.vehicleChanges, folder, maintenance);
         assertEquals(Map.of("v", 1000L), maintenance.snapshot());
         assertEquals(1000, DurableJson.read(folder.resolve("Cache/vehicle_maintenance.json"), JsonObject.class).get("v").getAsLong());
-        verify(online, times(2)).sendMessage(contains("insufficient bank"));
+        Said.parts(2, online, "insufficient bank");
         denars.verify(() -> Denars.post(anyString(), anyString(), anyList()), never());
     }
 
@@ -270,7 +273,7 @@ class VehicleSettlementTest {
             factions.when(() -> FactionManager.getByString("realm")).thenReturn(faction);
             VehicleSettlement.calculate(balances, legs, changes);
             VehicleSettlement.apply(changes.vehicleChanges);
-            verify(player).sendMessage(contains("insufficient bank"));
+            Said.part(player, "insufficient bank");
         }
     }
 
@@ -349,10 +352,10 @@ class VehicleSettlementTest {
             var carl = mock(Player.class);
             members.when(() -> Members.online("Carl")).thenReturn(Optional.of(carl));
             VehicleSettlement.apply(changes.vehicleChanges, folder, maintenance);
-            verify(carl).sendMessage(contains("insufficient bank"));
+            Said.part(carl, "insufficient bank");
             factions.when(() -> FactionManager.getGuildByString("poor")).thenReturn(null);
             VehicleSettlement.apply(changes.vehicleChanges, folder, maintenance);
-            verify(carl).sendMessage(contains("insufficient bank"));
+            Said.part(carl, "insufficient bank");
         }
     }
 }

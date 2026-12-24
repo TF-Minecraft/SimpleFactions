@@ -1,5 +1,6 @@
 package net.tfminecraft.simplefactions.vehicles.berth;
 
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.identity.Members;
 
 
@@ -63,7 +64,7 @@ public final class VehicleTransferListener implements Listener {
         Faction faction = FactionManager.getByLeader(Members.key(leader));
         if (faction == null) {
             sessionManager.clear(leader.getUniqueId());
-            leader.sendMessage(VehicleTransferMessages.notLeader());
+            VehicleTransferMessages.notLeader().send(leader);
             event.setCancelled(true);
             return;
         }
@@ -76,7 +77,7 @@ public final class VehicleTransferListener implements Listener {
         Installation installation = faction.getInstallationHandler().getById(session.getInstallationId());
         if (installation == null) {
             sessionManager.clear(leader.getUniqueId());
-            leader.sendMessage(VehicleTransferMessages.unknownInstallation());
+            VehicleTransferMessages.unknownInstallation().send(leader);
             event.setCancelled(true);
             return;
         }
@@ -89,7 +90,7 @@ public final class VehicleTransferListener implements Listener {
         if (isBerthedAt(installation, vehicle)) {
             // Nothing to transfer: end the click mode and let this click mount the vehicle.
             sessionManager.clear(leader.getUniqueId());
-            leader.sendMessage(VehicleTransferMessages.alreadyBerthedHere(installation));
+            VehicleTransferMessages.alreadyBerthedHere(installation).send(leader);
             return;
         }
 
@@ -101,10 +102,10 @@ public final class VehicleTransferListener implements Listener {
 
         CanRegisterResult result = installationVehicleService.canRegister(installation, vehicle);
         if (result != CanRegisterResult.OK) {
-            String message = VehicleTransferMessages.forResult(
+            Reply message = VehicleTransferMessages.forResult(
                     result, installation, vehicle, vehicle.getId());
             if (message != null) {
-                leader.sendMessage(message);
+                message.send(leader);
             }
             event.setCancelled(true);
             return;
@@ -112,12 +113,12 @@ public final class VehicleTransferListener implements Listener {
 
         if (!installationVehicleService.tryRegister(
                 installation, vehicle, faction, VehicleOwnershipQueries.characterId(leader))) {
-            leader.sendMessage(VehicleTransferMessages.saveFailed());
+            VehicleTransferMessages.saveFailed().send(leader);
             event.setCancelled(true);
             return;
         }
         sessionManager.clear(leader.getUniqueId());
-        leader.sendMessage(VehicleTransferMessages.berthSuccess(installation));
+        VehicleTransferMessages.berthSuccess(installation).send(leader);
         event.setCancelled(true);
     }
 
@@ -130,7 +131,7 @@ public final class VehicleTransferListener implements Listener {
             VehiclePreInteractEvent event) {
         Player owner = Members.online(Members.key(ownerCharacter)).orElse(null);
         if (owner == null || !owner.isOnline()) {
-            leader.sendMessage(VehicleTransferMessages.ownerOffline());
+            VehicleTransferMessages.ownerOffline().send(leader);
             event.setCancelled(true);
             return;
         }
@@ -143,17 +144,17 @@ public final class VehicleTransferListener implements Listener {
         if (vehicle.getLocation() == null
                 || !java.util.Objects.equals(owner.getLocation().getWorld(), vehicle.getLocation().getWorld())
                 || distance > proximityBlocks) {
-            leader.sendMessage(VehicleTransferMessages.ownerTooFar(proximityBlocks));
+            VehicleTransferMessages.ownerTooFar(proximityBlocks).send(leader);
             event.setCancelled(true);
             return;
         }
 
         CanRegisterResult result = installationVehicleService.canRegister(installation, vehicle);
         if (result != CanRegisterResult.OK) {
-            String message = VehicleTransferMessages.forResult(
+            Reply message = VehicleTransferMessages.forResult(
                     result, installation, vehicle, vehicle.getId());
             if (message != null) {
-                leader.sendMessage(message);
+                message.send(leader);
             }
             event.setCancelled(true);
             return;
@@ -182,21 +183,21 @@ public final class VehicleTransferListener implements Listener {
 
         CanAddResult result = poolService.canAdd(faction, vehicle);
         if (result != CanAddResult.OK) {
-            String message = VehicleTransferMessages.forPoolResult(result, vehicle.getId(), faction);
+            Reply message = VehicleTransferMessages.forPoolResult(result, vehicle.getId(), faction);
             if (message != null) {
-                leader.sendMessage(message);
+                message.send(leader);
             }
             event.setCancelled(true);
             return;
         }
 
         if (!poolService.tryRegister(faction, vehicle, VehicleOwnershipQueries.characterId(leader))) {
-            leader.sendMessage(VehicleTransferMessages.saveFailed());
+            VehicleTransferMessages.saveFailed().send(leader);
             event.setCancelled(true);
             return;
         }
         sessionManager.clear(leader.getUniqueId());
-        leader.sendMessage(VehicleTransferMessages.poolSuccess());
+        VehicleTransferMessages.poolSuccess().send(leader);
         event.setCancelled(true);
     }
 
@@ -208,7 +209,7 @@ public final class VehicleTransferListener implements Listener {
             VehiclePreInteractEvent event) {
         Player owner = Members.online(Members.key(ownerCharacter)).orElse(null);
         if (owner == null || !owner.isOnline()) {
-            leader.sendMessage(VehicleTransferMessages.ownerOffline());
+            VehicleTransferMessages.ownerOffline().send(leader);
             event.setCancelled(true);
             return;
         }
@@ -221,16 +222,16 @@ public final class VehicleTransferListener implements Listener {
         if (vehicle.getLocation() == null
                 || !java.util.Objects.equals(owner.getLocation().getWorld(), vehicle.getLocation().getWorld())
                 || distance > proximityBlocks) {
-            leader.sendMessage(VehicleTransferMessages.ownerTooFar(proximityBlocks));
+            VehicleTransferMessages.ownerTooFar(proximityBlocks).send(leader);
             event.setCancelled(true);
             return;
         }
 
         CanAddResult result = poolService.canAdd(faction, vehicle);
         if (result != CanAddResult.OK) {
-            String message = VehicleTransferMessages.forPoolResult(result, vehicle.getId(), faction);
+            Reply message = VehicleTransferMessages.forPoolResult(result, vehicle.getId(), faction);
             if (message != null) {
-                leader.sendMessage(message);
+                message.send(leader);
             }
             event.setCancelled(true);
             return;

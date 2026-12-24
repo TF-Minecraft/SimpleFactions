@@ -1,6 +1,7 @@
 package net.tfminecraft.simplefactions.vehicles.maintenance;
 
 
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.vehicles.maintenance.VehicleMaintenancePaySessionManager.VehicleMaintenancePaySession;
 import net.tfminecraft.simplefactions.vehicles.maintenance.VehicleMaintenancePayService.VehicleMaintenancePayResult;
 import org.bukkit.entity.Player;
@@ -46,7 +47,7 @@ public final class VehicleMaintenancePayListener implements Listener {
 
     void pay(Player leader, VehicleMaintenancePaySession session, String vehicleUuid, String vehicleTypeId) {
         if (!Members.isCurrent(session.getCharacter())) {
-            sessionManager.clear(leader.getUniqueId()); leader.sendMessage("§cThis payment belongs to an earlier character session."); return;
+            sessionManager.clear(leader.getUniqueId()); Texts.send(leader, "vehicle.maintenance.other-session"); return;
         }
         VehicleMaintenancePayResult result = payService.tryPay(
                 session.getOperationId(), session.getCharacter().ref(),
@@ -62,13 +63,13 @@ public final class VehicleMaintenancePayListener implements Listener {
                 if (plugin != null) {
                     plugin.saveVehicleRegistry();
                 }
-                leader.sendMessage(VehicleMaintenanceMessages.paySuccess());
+                VehicleMaintenanceMessages.paySuccess().send(leader);
             }
-            case NOT_UNPAID -> leader.sendMessage(VehicleMaintenanceMessages.notUnpaid());
-            case INSUFFICIENT_POUCH -> leader.sendMessage(VehicleMaintenanceMessages.insufficientPouch());
-            case INSUFFICIENT_BANK -> leader.sendMessage(VehicleMaintenanceMessages.insufficientBank());
-            case UNAVAILABLE -> leader.sendMessage("§cVehicle payment is unavailable pending recovery.");
-            case UNKNOWN_TYPE -> leader.sendMessage(VehicleMaintenanceMessages.unknownType());
+            case NOT_UNPAID -> VehicleMaintenanceMessages.notUnpaid().send(leader);
+            case INSUFFICIENT_POUCH -> VehicleMaintenanceMessages.insufficientPouch().send(leader);
+            case INSUFFICIENT_BANK -> VehicleMaintenanceMessages.insufficientBank().send(leader);
+            case UNAVAILABLE -> Texts.send(leader, "vehicle.maintenance.unavailable");
+            case UNKNOWN_TYPE -> VehicleMaintenanceMessages.unknownType().send(leader);
         }
     }
 }

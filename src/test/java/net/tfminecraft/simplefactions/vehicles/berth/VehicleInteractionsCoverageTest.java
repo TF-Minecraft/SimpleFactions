@@ -31,6 +31,7 @@ import net.tfminecraft.simplefactions.managers.FactionManager;
 import net.tfminecraft.simplefactions.managers.RequestManager;
 import net.tfminecraft.simplefactions.managers.WarManager;
 import net.tfminecraft.simplefactions.map.ProvinceGrid;
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.objects.Bracket;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.objects.request.Request;
@@ -108,12 +109,14 @@ import org.bukkit.entity.Player;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 
 /** Public interaction events and request acceptance with real ownership and transfer services. */
+@ExtendWith(Said.class)
 class VehicleInteractionsCoverageTest {
   private FactionDomainFixture fixture;
   private PersistenceFilesFixture files;
@@ -327,7 +330,7 @@ class VehicleInteractionsCoverageTest {
     assertFalse(RequestManager.hasRequest(owner), "Another world is not within consent range");
     assertNotNull(sessions.get(leader.getUniqueId()));
     assertPersonalOwnershipUnchanged();
-    verify(leader).sendMessage(VehicleTransferMessages.ownerTooFar(20));
+    Said.told(leader, VehicleTransferMessages.ownerTooFar(20));
   }
 
   @Test
@@ -382,8 +385,8 @@ class VehicleInteractionsCoverageTest {
     assertSame(prior, RequestManager.getRequest(owner));
     assertNotNull(sessions.get(leader.getUniqueId()));
     Said.part(leader, "already considering another request");
-    verify(leader, never()).sendMessage(VehicleTransferMessages.consentSent("Owner"));
-    verify(owner, never()).sendMessage(contains("It will become a faction vehicle"));
+    Said.never(leader, VehicleTransferMessages.consentSent("Owner"));
+    Said.parts(0, owner, "It will become a faction vehicle");
     assertPersonalOwnershipUnchanged();
   }
 
@@ -402,7 +405,7 @@ class VehicleInteractionsCoverageTest {
     RequestManager.accept(owner);
     assertFalse(RequestManager.hasRequest(owner));
     assertPersonalOwnershipUnchanged();
-    verify(owner).sendMessage(VehicleTransferMessages.consentExpired());
+    Said.told(owner, VehicleTransferMessages.consentExpired());
     verify(fixture.ui.plugin, never()).saveVehicleRegistry();
   }
 
@@ -500,7 +503,7 @@ class VehicleInteractionsCoverageTest {
     assertSame(originalRecord, registry.getByVehicleUuid("vehicle-1").orElseThrow());
     assertEquals(previousOwner, ownerData.getOwner());
     assertEquals(count, registry.getAll().size());
-    verify(leader).sendMessage(startsWith("§c"));
+    Said.refusals(1, leader);
     verify(fixture.ui.plugin, never()).saveVehicleRegistry();
   }
 
@@ -523,8 +526,8 @@ class VehicleInteractionsCoverageTest {
     assertEquals(!here, event.isCancelled());
     assertEquals(here, sessions.get(leader.getUniqueId()) == null);
     assertSame(berthed, registry.getByVehicleUuid("vehicle-1").orElseThrow());
-    if (here) verify(leader).sendMessage(VehicleTransferMessages.alreadyBerthedHere(port));
-    else verify(leader).sendMessage(startsWith("§c"));
+    if (here) Said.told(leader, VehicleTransferMessages.alreadyBerthedHere(port));
+    else Said.refusals(1, leader);
     verify(fixture.ui.plugin, never()).saveVehicleRegistry();
   }
 
@@ -538,7 +541,7 @@ class VehicleInteractionsCoverageTest {
     assertNotNull(sessions.get(leader.getUniqueId()));
     assertSame(originalRecord, registry.getByVehicleUuid("vehicle-1").orElseThrow());
     assertEquals(tag("Leader"), ownerData.getOwner());
-    verify(leader).sendMessage(contains("not registered for faction upkeep"));
+    Said.part(leader, "not registered for faction upkeep");
     verify(fixture.ui.plugin, never()).saveVehicleRegistry();
   }
 
@@ -574,7 +577,7 @@ class VehicleInteractionsCoverageTest {
     assertFalse(RequestManager.hasRequest(owner));
     assertSame(originalRecord, registry.getByVehicleUuid("vehicle-1").orElseThrow());
     assertEquals(previousOwner, ownerData.getOwner());
-    verify(owner, atLeastOnce()).sendMessage(startsWith("§c"));
+    assertTrue(Said.messages(owner).stream().anyMatch(Said::refuses), Said.all(owner)::toString);
     verify(fixture.ui.plugin, never()).saveVehicleRegistry();
   }
 
@@ -596,7 +599,7 @@ class VehicleInteractionsCoverageTest {
             false);
     RequestManager.addRequest(leader, owner, request);
     consent.acceptRequest(owner);
-    verify(owner).sendMessage("§cYou cannot accept this request.");
+    Said.refused(owner, "§cYou cannot accept this request.");
     assertSame(request, RequestManager.getRequest(owner));
     assertNull(consent.resolveVehicle(null));
     assertNull(consent.resolveBerthTarget("missing"));
@@ -620,15 +623,15 @@ class VehicleInteractionsCoverageTest {
             ref(leader),
             false);
     consent.notifyExpired(null, owner);
-    verify(owner, never()).sendMessage(anyString());
+    Said.nothing(owner);
     consent.notifyExpired(request, owner);
-    verify(owner).sendMessage(VehicleTransferMessages.consentExpired());
-    verify(leader).sendMessage(VehicleTransferMessages.consentExpired());
+    Said.told(owner, VehicleTransferMessages.consentExpired());
+    Said.told(leader, VehicleTransferMessages.consentExpired());
     when(owner.isOnline()).thenReturn(false);
     when(leader.isOnline()).thenReturn(false);
     consent.notifyExpired(request, owner);
-    verify(owner, times(1)).sendMessage(anyString());
-    verify(leader, times(1)).sendMessage(anyString());
+    Said.total(1, owner);
+    Said.total(1, leader);
     assertPersonalOwnershipUnchanged();
   }
 
@@ -636,6 +639,8 @@ class VehicleInteractionsCoverageTest {
   @ValueSource(strings = {"berth_leader", "pool_leader", "berth_consent", "pool_consent"})
   void aFailedRegistrySavePreservesBothTheOriginalRecordAndTheFrameworkOwner(String route) {
     arm(route.startsWith("pool_"));
+    Reply pooled = route.startsWith("pool_")
+        ? Reply.of("vehicle.transfer.pooled") : VehicleTransferMessages.berthSuccess(port);
     boolean awaitingConsent = route.endsWith("consent");
     if (awaitingConsent) {
       click();
@@ -653,8 +658,7 @@ class VehicleInteractionsCoverageTest {
         "A failed save must preserve the original ownership record");
     assertEquals(priorOwner, ownerData.getOwner());
     assertEquals(1, registry.getAll().size());
-    verify(leader, never()).sendMessage(startsWith("§aVehicle"));
-    verify(owner, never()).sendMessage(startsWith("§aVehicle"));
+    for (Player told : List.of(leader, owner)) Said.never(told, pooled);
   }
 
   @ParameterizedTest
@@ -677,7 +681,7 @@ class VehicleInteractionsCoverageTest {
     RequestManager.accept(owner);
     assertFalse(RequestManager.hasRequest(owner));
     assertPersonalOwnershipUnchanged();
-    verify(owner).sendMessage(VehicleTransferMessages.consentExpired());
+    Said.told(owner, VehicleTransferMessages.consentExpired());
     verify(fixture.ui.plugin, never()).saveVehicleRegistry();
   }
 
@@ -694,7 +698,7 @@ class VehicleInteractionsCoverageTest {
     assertEquals("home", request.getDestinationFactionId());
     assertEquals("vehicle-1", request.getVehicleUuid());
     assertEquals(owner.getUniqueId(), request.getOwnerUuid());
-    verify(leader).sendMessage(VehicleTransferMessages.consentSent("Owner"));
+    Said.told(leader, VehicleTransferMessages.consentSent("Owner"));
     assertPersonalOwnershipUnchanged();
   }
 
@@ -835,7 +839,7 @@ class VehicleInteractionsCoverageTest {
     assertSame(before, registry.getByVehicleUuid("vehicle-1").orElseThrow());
     assertEquals(tag("Leader"), ownerData.getOwner());
     assertEquals(state.equals("battle"), releases.get(leader.getUniqueId()) == null);
-    verify(leader).sendMessage(startsWith("§c"));
+    Said.refusals(1, leader);
     verify(fixture.ui.plugin, never()).recordVehicleOwner(anyString(), anyString());
   }
 
@@ -992,7 +996,7 @@ class VehicleInteractionsCoverageTest {
     assertSame(originalRecord, registry.getByVehicleUuid("vehicle-1").orElseThrow());
     assertNull(feeStore.getLastOwner("vehicle-1"));
     assertFalse(RequestManager.hasRequest(recipient));
-    verify(recipient).sendMessage(startsWith("§c"));
+    Said.refusals(1, recipient);
   }
 
   @Test
@@ -1036,8 +1040,8 @@ class VehicleInteractionsCoverageTest {
     assertEquals("Owner", feeStore.getLastOwner("vehicle-1"));
     assertEquals(0, saves.get());
     assertArrayEquals(savedFees, Files.readAllBytes(feesFile));
-    verify(recipient).sendMessage(VehicleHandoverMessages.feeChanged());
-    verify(owner).sendMessage(VehicleHandoverMessages.feeChanged());
+    Said.told(recipient, VehicleHandoverMessages.feeChanged());
+    Said.told(owner, VehicleHandoverMessages.feeChanged());
   }
 
   @Test
@@ -1091,9 +1095,7 @@ class VehicleInteractionsCoverageTest {
     assertFalse(RequestManager.hasRequest(recipient));
     assertSame(priorRecord, registry.getByVehicleUuid("vehicle-1").orElseThrow());
     assertEquals(priorOwner, ownerData.getOwner());
-    verify(recipient)
-        .sendMessage(
-            gift ? FactionVehicleReleaseMessages.giveExpired() : VehicleHandoverMessages.expired());
+    Said.told(recipient, gift ? FactionVehicleReleaseMessages.giveExpired() : VehicleHandoverMessages.expired());
     verify(fixture.ui.plugin, never()).saveVehicleRegistry();
   }
 
@@ -1114,7 +1116,7 @@ class VehicleInteractionsCoverageTest {
     assertFalse(RequestManager.hasRequest(owner));
     assertSame(priorRecord, registry.getByVehicleUuid("vehicle-1").orElseThrow());
     assertEquals(tag("Leader"), ownerData.getOwner());
-    verify(owner).sendMessage(startsWith("§c"));
+    Said.refusals(1, owner);
     verify(fixture.ui.plugin, never()).saveVehicleRegistry();
   }
 
@@ -1128,7 +1130,7 @@ class VehicleInteractionsCoverageTest {
     giveService.acceptRequest(owner);
     giveService.notifyExpired(null, owner);
     assertPersonalOwnershipUnchanged();
-    verify(owner, never()).sendMessage(anyString());
+    Said.nothing(owner);
     var orphaned =
         new VehicleGiveConsentRequest(
             faction.getOrCreateMainGuild(),
@@ -1140,8 +1142,8 @@ class VehicleInteractionsCoverageTest {
             ref(leader),
             ref(owner));
     giveService.notifyExpired(orphaned, owner);
-    verify(owner).sendMessage(FactionVehicleReleaseMessages.giveExpired());
-    verify(leader, never()).sendMessage(anyString());
+    Said.told(owner, FactionVehicleReleaseMessages.giveExpired());
+    Said.nothing(leader);
   }
 
   @ParameterizedTest
@@ -1261,7 +1263,7 @@ class VehicleInteractionsCoverageTest {
     assertEquals(1000.0, faction.getBank().getWealth());
     if (second != null) assertEquals(500.0, second.getBank().getWealth());
     assertNull(feeStore.getLastOwner("vehicle-1"));
-    verify(recipient).sendMessage(VehicleHandoverMessages.feeChanged());
+    Said.told(recipient, VehicleHandoverMessages.feeChanged());
   }
 
   @Test
@@ -1474,7 +1476,7 @@ class VehicleInteractionsCoverageTest {
     integration.onBeginVehicleConstruction(event);
     boolean denied = List.of("unknown", "missing_blueprint", "per_type_full").contains(state);
     assertEquals(denied, event.isCancelled());
-    if (denied) verify(owner).sendMessage(startsWith("§c"));
+    if (denied) Said.refusals(1, owner);
     if (state.equals("per_type_full")) assertSame(originalRecord, registry.getByVehicleUuid("vehicle-1").orElseThrow());
     assertEquals(tag("Owner"), ownerData.getOwner());
   }
@@ -1667,8 +1669,8 @@ class VehicleInteractionsCoverageTest {
         recordBefore,
         registry.getByVehicleUuid("vehicle-1").map(VehicleInteractionsCoverageTest::ownership));
     if (expected.isDenied())
-      verify(actor).sendMessage(BattleVehicleEligibilityService.Messages.forResult(expected));
-    else verify(actor, never()).sendMessage(anyString());
+      Said.told(actor, BattleVehicleEligibilityService.Messages.forResult(expected));
+    else Said.nothing(actor);
   }
 
   private static List<Object> ownership(PlayerVehicleRecord record) {
@@ -1761,8 +1763,8 @@ class VehicleInteractionsCoverageTest {
     assertEquals(denied, clicked.isCancelled());
     assertSame(before, registry.getByVehicleUuid("vehicle-1").orElseThrow());
     assertEquals(state.equals("already_owned") ? tag("Owner") : "none", ownerData.getOwner());
-    if (denied) verify(owner).sendMessage(startsWith("§c"));
-    if (state.equals("faction_owned")) verify(owner).sendMessage(VehicleRegistryClaimListener.FACTION_VEHICLE);
+    if (denied) Said.refusals(1, owner);
+    if (state.equals("faction_owned")) Said.told(owner, VehicleRegistryClaimListener.FACTION_VEHICLE);
     verify(fixture.ui.plugin, never()).saveVehicleRegistry();
     assertEquals(
         InstallationVehicleService.TryRegisterResult.SKIP,
@@ -1776,16 +1778,16 @@ class VehicleInteractionsCoverageTest {
   void vehicleSearchSeparatesPersonalPoolAndForeignVehicles() {
     registry.unregister("vehicle-1");
     VehicleFindMessages.sendPersonalVehicles(owner);
-    verify(owner).sendMessage("§7You have no personal vehicles.");
+    Said.told(owner, "§7You have no personal vehicles.");
     VehicleFindMessages.sendPoolVehicles(leader, "home");
-    verify(leader).sendMessage("§7No vehicles in the faction pool.");
+    Said.told(leader, "§7No vehicles in the faction pool.");
     storeOwned("own", "ironclad", "Owner");
     storeOwned("foreign", "ironclad", "Leader");
     registry.register(new PlayerVehicleRecord(null, "foreign-pool", "ironclad", OwnershipMode.POOL, null, "other"));
     registry.register(new PlayerVehicleRecord(null, "unassigned", "ironclad", OwnershipMode.PERSONAL, null, null));
     factionVehicle(true);
     VehicleFindMessages.sendPersonalVehicles(owner);
-    verify(owner).sendMessage("§eown §7- §7location unknown (stored)");
+    Said.told(owner, "■ own - location unknown (stored)");
     VehicleFindMessages.sendPoolVehicles(leader, "home");
     verify(VehicleFramework.getVehicleManager()).getOfflineLocation("vehicle-1");
     verify(VehicleFramework.getVehicleManager(), never()).getOfflineLocation("foreign");
@@ -1799,7 +1801,7 @@ class VehicleInteractionsCoverageTest {
     when(vehicle.getName()).thenReturn("Named ship");
     when(fixture.ui.world.getName()).thenReturn("world");
     VehicleFindMessages.sendInstallationVehicles(leader, port);
-    verify(leader).sendMessage("§7No vehicles berthed at Harbor.");
+    Said.told(leader, "§7No vehicles berthed at Harbor.");
     factionVehicle(false);
     when(manager.getOfflineLocation("vehicle-1"))
         .thenReturn(Optional.of(new Location(fixture.ui.world, 4, 64, 8)));
@@ -1812,7 +1814,7 @@ class VehicleInteractionsCoverageTest {
             "harbor",
             "other-faction"));
     VehicleFindMessages.sendInstallationVehicles(leader, port);
-    verify(leader).sendMessage("§eNamed ship §7- §fworld 4, 64, 8");
+    Said.told(leader, "■ Named ship - world 4, 64, 8");
     verify(manager, never()).get("foreign");
     loaded.clear();
     when(manager.readStoredVehicle("vehicle-1"))
@@ -2041,17 +2043,15 @@ class VehicleInteractionsCoverageTest {
           default -> InstallationVehicleUnberthService.UnberthResult.SAVE_FAILED;
         };
     assertEquals(expected, outcome.result());
-    String message = InstallationVehicleUnberthService.messageFor(outcome);
-    assertTrue(message.startsWith(state.equals("success") ? "§a" : "§c"));
+    Reply message = InstallationVehicleUnberthService.messageFor(outcome);
+    assertEquals(!state.equals("success"), Said.refuses(message));
     if (state.equals("success")) assertEquals(OwnershipMode.PERSONAL, registry.getByVehicleUuid("vehicle-1").orElseThrow().getMode());
     else
       assertSame(
           state.equals("not_berthed") ? originalRecord : before,
           registry.getByVehicleUuid("vehicle-1").orElseThrow());
     assertEquals(tag("Leader"), ownerData.getOwner());
-    assertEquals(
-        "§cThat vehicle is not berthed at this installation.",
-        InstallationVehicleUnberthService.messageFor(null));
+    Said.refusal("§cThat vehicle is not berthed at this installation.", InstallationVehicleUnberthService.messageFor(null));
   }
 
   @Test
@@ -2262,7 +2262,7 @@ class VehicleInteractionsCoverageTest {
         new VehicleRegistryClaimService(registry), feeStore, new VehicleFeeConfirmations(), feeStore::save,
         java.util.logging.Logger.getAnonymousLogger()).onChange(claim);
     assertTrue(claim.isCancelled());
-    verify(owner).sendMessage(net.tfminecraft.simplefactions.vehicles.owners.VehicleOwnershipGate.PAYMENT_UNAVAILABLE);
+    Said.told(owner, net.tfminecraft.simplefactions.vehicles.owners.VehicleOwnershipGate.PAYMENT_UNAVAILABLE);
     ownerData.setOwner(tag("Owner"));
     assertEquals(tag("Owner"), ownerData.getOwner());
   }
@@ -2289,7 +2289,7 @@ class VehicleInteractionsCoverageTest {
       when(station.hasBlueprint()).thenReturn(true);
       fees.onBeginVehicleConstruction(build);
       assertTrue(build.isCancelled());
-      verify(owner).sendMessage("§cThis station is already constructing a vehicle.");
+      Said.refused(owner, "§cThis station is already constructing a vehicle.");
       assertEquals(building, feeStore.buildOwner("world:6:64:7"));
       return;
     }
@@ -2304,7 +2304,7 @@ class VehicleInteractionsCoverageTest {
       fees.onBeginVehicleConstruction(build);
     }
     assertFalse(build.isCancelled());
-    verify(owner, never()).sendMessage("§cVehicle payment needs staff review or recovery.");
+    Said.times(0, owner, "§cVehicle payment needs staff review or recovery.");
     VehicleFeeStore persisted = new VehicleFeeStore();
     persisted.bind(files.root.toFile());
     persisted.load();
@@ -2324,7 +2324,7 @@ class VehicleInteractionsCoverageTest {
     try (var members = mockStatic(net.tfminecraft.simplefactions.identity.Members.class, CALLS_REAL_METHODS)) {
       members.when(() -> net.tfminecraft.simplefactions.identity.Members.session(recipient)).thenReturn(Optional.empty());
       handoverListener.onVehiclePreInteract(new VehiclePreInteractEvent(owner, vehicle));
-      verify(owner).sendMessage(VehicleHandoverMessages.NEED_CHARACTERS);
+      Said.told(owner, VehicleHandoverMessages.NEED_CHARACTERS);
       assertNull(handovers.get(owner.getUniqueId()));
       assertFalse(RequestManager.hasRequest(recipient));
     }
@@ -2348,13 +2348,13 @@ class VehicleInteractionsCoverageTest {
     try (var members = mockStatic(net.tfminecraft.simplefactions.identity.Members.class, CALLS_REAL_METHODS)) {
       members.when(() -> net.tfminecraft.simplefactions.identity.Members.session(recipient)).thenReturn(Optional.empty());
       handoverService.acceptRequest(recipient);
-      verify(recipient).sendMessage("§cThis request belongs to another character.");
+      Said.refused(recipient, "§cThis request belongs to another character.");
       handoverService.offer(owner, recipient, "vehicle-1", "ironclad");
-      verify(owner).sendMessage("§cBoth players must select a living character.");
+      Said.refused(owner, "§cBoth players must select a living character.");
     }
     net.tfminecraft.simplefactions.vehicles.fees.VehiclePayments.stop();
     handoverService.acceptRequest(recipient);
-    verify(recipient).sendMessage("§cVehicle payment needs staff review or recovery.");
+    Said.refused(recipient, "§cVehicle payment needs staff review or recovery.");
     assertEquals(tag("Owner"), ownerData.getOwner());
   }
 
@@ -2383,26 +2383,25 @@ class VehicleInteractionsCoverageTest {
 
   @Test
   void publicVehicleMessagesRenderAbsentOptionalDetailsAndDoNotReportSuccessfulHandoversAsErrors() {
-    assertEquals("§cUsage: §e/faction findvehicles <pool|personal|installation id>", VehicleFindMessages.usage());
-    assertEquals("§cUnknown installation id.", VehicleFindMessages.unknownInstallation());
-    assertEquals(
-        "§cYou need to be a faction leader to find faction vehicles.", VehicleFindMessages.notLeader());
+    assertEquals("Usage: /faction findvehicles <pool|personal|installation id>", Said.text(VehicleFindMessages.usage()));
+    Said.refusal("§cUnknown installation id.", VehicleFindMessages.unknownInstallation());
+    Said.refusal("§cYou need to be a faction leader to find faction vehicles.", VehicleFindMessages.notLeader());
     assertNull(VehicleHandoverMessages.forOutcome(null, "Leader"));
     var permitted = handoverService.evaluate(ref(owner), leader.getUniqueId(), "vehicle-1");
     assertEquals(VehicleHandoverService.Status.OK, permitted.status());
     assertNull(VehicleHandoverMessages.forOutcome(permitted, "Leader"));
+    Said.refusal(
+        "§cLeader has reached their personal vehicle limit for that vehicle.",
+        VehicleHandoverMessages.forOutcome(
+            new VehicleHandoverService.Outcome(VehicleHandoverService.Status.NO_ROOM, null, "ironclad"), "Leader"));
     var unknown =
         new InstallationVehicleUnberthService.UnberthOutcome(
             InstallationVehicleUnberthService.UnberthResult.UNKNOWN_TYPE, null, "missing");
     var noRoom =
         new InstallationVehicleUnberthService.UnberthOutcome(
             InstallationVehicleUnberthService.UnberthResult.NO_PERSONAL_ROOM, null, "ironclad");
-    assertEquals(
-        "§cThis vehicle type is not registered for faction upkeep.",
-        InstallationVehicleUnberthService.messageFor(unknown));
-    assertEquals(
-        "§cYou have reached your personal vehicle limit (3).",
-        InstallationVehicleUnberthService.messageFor(noRoom));
+    Said.refusal("§cThis vehicle type is not registered for faction upkeep.", InstallationVehicleUnberthService.messageFor(unknown));
+    Said.refusal("§cYou have reached your personal vehicle limit (3).", InstallationVehicleUnberthService.messageFor(noRoom));
     assertPersonalOwnershipUnchanged();
   }
 
@@ -2590,8 +2589,8 @@ class VehicleInteractionsCoverageTest {
 
     assertEquals(tag("Owner"), ownerData.getOwner());
     assertEquals(List.of(), framework.writes);
-    verify(recipient).sendMessage(VehicleHandoverMessages.ownershipUnavailable());
-    verify(owner).sendMessage(VehicleHandoverMessages.ownershipUnavailable());
+    Said.told(recipient, VehicleHandoverMessages.ownershipUnavailable());
+    Said.told(owner, VehicleHandoverMessages.ownershipUnavailable());
   }
 
   @Test
@@ -2603,7 +2602,7 @@ class VehicleInteractionsCoverageTest {
           .when(() -> net.tfminecraft.simplefactions.identity.Members.session(owner))
           .thenReturn(Optional.empty());
       assertFalse(consent.trySendConsentRequest(leader, owner, faction, port, vehicle));
-      verify(leader).sendMessage(VehicleTransferMessages.ownerOffline());
+      Said.told(leader, VehicleTransferMessages.ownerOffline());
     }
     assertTrue(click().isCancelled());
     assertInstanceOf(VehicleTransferConsentRequest.class, RequestManager.getRequest(owner));
@@ -2619,7 +2618,7 @@ class VehicleInteractionsCoverageTest {
           .thenReturn(otherCharacter);
       consent.acceptRequest(owner);
     }
-    verify(owner).sendMessage("§cThis request belongs to another character.");
+    Said.refused(owner, "§cThis request belongs to another character.");
     assertPersonalOwnershipUnchanged();
     assertEquals(List.of(), framework.writes);
   }

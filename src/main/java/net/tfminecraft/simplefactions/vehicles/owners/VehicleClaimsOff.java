@@ -13,8 +13,6 @@ import net.tfminecraft.vehicleframework.events.VehicleOwnershipChangeEvent;
  * Load this listener only after probing the modern ownership event.
  */
 public final class VehicleClaimsOff implements Listener {
-    public static final String MESSAGE = VehicleClaimGuards.MESSAGE;
-
     @EventHandler(priority = EventPriority.LOWEST, ignoreCancelled = true)
     public void onClaim(VehicleOwnershipChangeEvent event) {
         if (event.getReason() == OwnershipReason.CLAIM) {

@@ -5,7 +5,6 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
@@ -25,10 +24,10 @@ import org.bukkit.entity.Player;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.MockedStatic;
 
-import net.kyori.adventure.text.Component;
 import net.tfminecraft.simplefactions.SimpleFactions;
 import net.tfminecraft.simplefactions.identity.Members;
 import net.tfminecraft.simplefactions.loaders.VehiclesConfigLoader;
@@ -49,6 +48,7 @@ import net.tfminecraft.vehicleframework.data.OwnerData;
 import net.tfminecraft.vehicleframework.events.VehiclePreInteractEvent;
 import net.tfminecraft.vehicleframework.vehicles.ActiveVehicle;
 
+@ExtendWith(Said.class)
 class UpkeepVehicleListenerTest {
     @TempDir Path folder;
     private final PlayerVehicleRegistry registry = new PlayerVehicleRegistry();
@@ -157,7 +157,7 @@ class UpkeepVehicleListenerTest {
         VehiclePreInteractEvent event = click(lea, "boat", owner("Lea"));
         verify(event).setCancelled(true);
         assertEquals(OwnershipMode.UPKEEP, registry.getByVehicleUuid("boat").orElseThrow().getMode());
-        verify(lea).sendMessage(contains("is now an upkeep-only vehicle of Realm"));
+        Said.part(lea, "is now an upkeep-only vehicle of Realm");
         assertNull(UpkeepClickSessions.get(lea.getUniqueId()));
     }
 
@@ -165,10 +165,10 @@ class UpkeepVehicleListenerTest {
     void aRefusedOrUnsavedMoveKeepsTheClickModeArmed() {
         arm(lea, Mode.ADD, null);
         click(lea, "unowned", "none");
-        verify(lea).sendMessage(contains("must be owned by a player"));
+        Said.part(lea, "must be owned by a player");
         saves = false;
         click(lea, "boat", owner("Lea"));
-        verify(lea).sendMessage(UpkeepVehicleMessages.saveFailed());
+        Said.told(lea, UpkeepVehicleMessages.saveFailed());
         assertNotNull(UpkeepClickSessions.get(lea.getUniqueId()));
     }
 
@@ -176,7 +176,7 @@ class UpkeepVehicleListenerTest {
     void someoneWhoNoLongerLeadsLosesTheClickMode() {
         arm(alice, Mode.ADD, null);
         click(alice, "boat", owner("Alice"));
-        verify(alice).sendMessage(UpkeepVehicleMessages.notLeader(Kind.FACTION));
+        Said.told(alice, UpkeepVehicleMessages.notLeader(Kind.FACTION));
         assertNull(UpkeepClickSessions.get(alice.getUniqueId()));
         arm(alice, Mode.GIVE, "Alice");
         click(alice, "boat", owner("Alice"));
@@ -187,29 +187,29 @@ class UpkeepVehicleListenerTest {
     void aMembersVehicleWaitsForItsOwnerWhoMustBeOnlineAndNear() {
         arm(lea, Mode.ADD, null);
         click(lea, "boat", owner("Alice"));
-        verify(lea).sendMessage(contains("owner must be online"));
+        Said.part(lea, "owner must be online");
         members.when(() -> Members.online("Alice")).thenReturn(Optional.of(alice));
         click(lea, "boat", owner("Alice"));
-        verify(lea, org.mockito.Mockito.times(2)).sendMessage(contains("owner must be online"));
+        Said.parts(2, lea, "owner must be online");
         CharacterRef ref = new CharacterRef(alice.getUniqueId(), NameKeyedMembers.characterOf("Alice"));
         members.when(() -> Members.ref("Alice")).thenReturn(Optional.of(ref));
         when(alice.getLocation()).thenReturn(new Location(world, 500, 64, 0));
         click(lea, "boat", owner("Alice"));
-        verify(lea).sendMessage(contains("within 20 blocks"));
+        Said.part(lea, "within 20 blocks");
         when(alice.getLocation()).thenReturn(new Location(otherWorld, 0, 64, 0));
         click(lea, "boat", owner("Alice"));
-        verify(lea, org.mockito.Mockito.times(2)).sendMessage(contains("within 20 blocks"));
+        Said.parts(2, lea, "within 20 blocks");
         when(alice.getLocation()).thenReturn(new Location(world, 5, 64, 0));
         click(lea, "boat", owner("Alice"));
-        verify(alice).sendMessage(any(Component.class));
-        verify(lea).sendMessage(contains("Asked Alice"));
+        Said.part(alice, "[Approve] [Deny]");
+        Said.part(lea, "Asked Alice");
         var pending = UpkeepRequests.find("boat");
         assertEquals(Awaiting.OWNER, pending.awaiting());
         assertEquals("Lea", pending.leaderKey());
         assertTrue(registry.getByVehicleUuid("boat").isEmpty(), "nothing moves before the owner agrees");
         arm(lea, Mode.ADD, null);
         click(lea, "boat", owner("Alice"));
-        verify(lea).sendMessage(UpkeepVehicleMessages.alreadyPending());
+        Said.told(lea, UpkeepVehicleMessages.alreadyPending());
     }
 
     @Test
@@ -229,28 +229,28 @@ class UpkeepVehicleListenerTest {
         when(event.getPlayer()).thenReturn(lea);
         when(event.getVehicle()).thenReturn(active);
         listener.onVehiclePreInteract(event);
-        verify(lea).sendMessage(contains("within 20 blocks"));
+        Said.part(lea, "within 20 blocks");
     }
 
     @Test
     void anOwnersRequestWaitsForTheLeader() {
         arm(alice, Mode.REQUEST, null);
         click(alice, "boat", owner("Lea"));
-        verify(alice).sendMessage(UpkeepVehicleMessages.notYourVehicle());
+        Said.told(alice, UpkeepVehicleMessages.notYourVehicle());
         registry.register(new PlayerVehicleRecord(null, "pooled", "sloop", OwnershipMode.POOL, null, "realm"));
         click(alice, "pooled", owner("Alice"));
-        verify(alice).sendMessage(contains("faction vehicle pool"));
+        Said.part(alice, "faction vehicle pool");
         click(alice, "boat", owner("Alice"));
-        verify(alice).sendMessage(contains("the leader is offline"));
+        Said.part(alice, "the leader is offline");
         assertNull(UpkeepClickSessions.get(alice.getUniqueId()));
         assertEquals(Awaiting.LEADER, UpkeepRequests.find("boat").awaiting());
         members.when(() -> Members.online("Lea")).thenReturn(Optional.of(lea));
         arm(alice, Mode.REQUEST, null);
         click(alice, "boat", owner("Alice"));
-        verify(alice).sendMessage(UpkeepVehicleMessages.alreadyPending());
+        Said.told(alice, UpkeepVehicleMessages.alreadyPending());
         click(alice, "other", owner("Alice"));
-        verify(lea).sendMessage(any(Component.class));
-        verify(alice).sendMessage(contains("lapses in 10 minutes."));
+        Said.part(lea, "[Approve] [Deny]");
+        Said.part(alice, "lapses in 10 minutes.");
     }
 
     @Test
@@ -259,7 +259,7 @@ class UpkeepVehicleListenerTest {
         when(stranger.getUniqueId()).thenReturn(UUID.randomUUID());
         arm(stranger, Mode.REQUEST, null);
         click(stranger, "boat", owner("Alice"));
-        verify(stranger).sendMessage(UpkeepVehicleMessages.notYourVehicle());
+        Said.told(stranger, UpkeepVehicleMessages.notYourVehicle());
     }
 
     @Test
@@ -272,10 +272,10 @@ class UpkeepVehicleListenerTest {
         members.when(() -> Members.ref("Alice")).thenReturn(Optional.of(aliceRef));
         arm(lea, Mode.GIVE, "Alice");
         click(lea, "elsewhere", owner("Lea"));
-        verify(lea).sendMessage(contains("not an upkeep-only vehicle of Realm"));
+        Said.part(lea, "not an upkeep-only vehicle of Realm");
         assertNotNull(UpkeepClickSessions.get(lea.getUniqueId()));
         click(lea, "boat", "char_none");
-        verify(lea).sendMessage(contains("Alice must be online to receive"));
+        Said.part(lea, "Alice must be online to receive");
         assertNotNull(UpkeepClickSessions.get(lea.getUniqueId()), "an offline member keeps the click mode armed");
 
         members.when(() -> Members.online("Alice")).thenReturn(Optional.of(alice));
@@ -284,7 +284,7 @@ class UpkeepVehicleListenerTest {
             click(lea, "boat", "char_none");
             assertEquals(OwnershipMode.UPKEEP, registry.getByVehicleUuid("boat").orElseThrow().getMode(),
                     "nothing moves before the member accepts");
-            verify(alice).sendMessage(contains("Lea wants to give you the sloop from Realm"));
+            Said.part(alice, "Lea wants to give you the sloop from Realm");
             assertNull(UpkeepClickSessions.get(lea.getUniqueId()));
             var request = (net.tfminecraft.simplefactions.objects.request.VehicleGiveConsentRequest)
                     net.tfminecraft.simplefactions.managers.RequestManager.getRequest(alice);
@@ -293,7 +293,7 @@ class UpkeepVehicleListenerTest {
         } finally {
             net.tfminecraft.simplefactions.managers.RequestManager.remove(alice);
         }
-        verify(alice).sendMessage(contains("Lea gave you the sloop from Realm"));
+        Said.part(alice, "Lea gave you the sloop from Realm");
         verify(plugin).recordVehicleOwner("boat", "Alice");
         assertEquals(OwnershipMode.PERSONAL, registry.getByVehicleUuid("boat").orElseThrow().getMode());
     }
@@ -327,15 +327,15 @@ class UpkeepVehicleListenerTest {
         var stale = new net.tfminecraft.simplefactions.objects.request.VehicleGiveConsentRequest(null, "realm", "boat",
                 "sloop", alice.getUniqueId(), lea.getUniqueId(), aliceRef, aliceRef, holder);
         UpkeepGifts.accept(alice, stale);
-        verify(alice).sendMessage(contains("expired"));
+        Said.part(alice, "expired");
         var gone = new net.tfminecraft.simplefactions.objects.request.VehicleGiveConsentRequest(null, "realm", "gone",
                 "sloop", alice.getUniqueId(), lea.getUniqueId(), leaRef, aliceRef, holder);
         try (var sf = mockStatic(SimpleFactions.class)) {
             sf.when(SimpleFactions::getInstance).thenReturn(plugin);
             UpkeepGifts.accept(alice, gone);
         }
-        verify(alice).sendMessage(contains("not an upkeep-only vehicle of Realm"));
-        verify(lea).sendMessage(contains("not an upkeep-only vehicle of Realm"));
+        Said.part(alice, "not an upkeep-only vehicle of Realm");
+        Said.part(lea, "not an upkeep-only vehicle of Realm");
     }
 
     @Test
@@ -349,7 +349,7 @@ class UpkeepVehicleListenerTest {
             sf.when(SimpleFactions::getInstance).thenReturn(plugin);
             click(lea, "boat", "char_none");
         }
-        verify(lea).sendMessage(contains("Gave the sloop to Lea"));
+        Said.part(lea, "Gave the sloop to Lea");
         verify(plugin).recordVehicleOwner("boat", "Lea");
         assertEquals(OwnershipMode.PERSONAL, registry.getByVehicleUuid("boat").orElseThrow().getMode());
         assertNull(UpkeepClickSessions.get(lea.getUniqueId()));

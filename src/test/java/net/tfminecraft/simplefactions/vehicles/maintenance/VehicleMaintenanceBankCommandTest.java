@@ -9,11 +9,14 @@ import java.util.UUID;
 import org.bukkit.command.Command;
 import org.bukkit.entity.Player;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.MockedStatic;
 
 import net.tfminecraft.simplefactions.SimpleFactions;
 import net.tfminecraft.simplefactions.managers.CommandManager;
 import net.tfminecraft.simplefactions.managers.FactionManager;
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.utils.TabCompletion;
 import net.tfminecraft.simplefactions.vehicles.berth.VehicleTransferSessionManager;
 import net.tfminecraft.simplefactions.vehicles.berth.VehicleReleaseSessionManager;
@@ -21,6 +24,7 @@ import net.tfminecraft.simplefactions.vehicles.berth.VehicleTransferSessionManag
 import net.tfminecraft.simplefactions.vehicles.maintenance.VehicleMaintenancePayService.PaymentSource;
 import net.tfminecraft.vehicleframework.events.VehiclePreInteractEvent;
 
+@ExtendWith(Said.class)
 class VehicleMaintenanceBankCommandTest {
     @Test
     void ordinaryPlayerCanArmBankPayment() {
@@ -49,7 +53,7 @@ class VehicleMaintenanceBankCommandTest {
             assertEquals(PaymentSource.BANK, sessions.get(payer).getPaymentSource());
             assertNull(transfers.get(payer));
             factions.verifyNoInteractions();
-            verify(player).sendMessage(VehicleMaintenanceMessages.payArmed(PaymentSource.BANK));
+            Said.told(player, VehicleMaintenanceMessages.payArmed(PaymentSource.BANK));
         }
     }
 
@@ -59,7 +63,7 @@ class VehicleMaintenanceBankCommandTest {
         when(player.getName()).thenReturn("OrdinaryPlayer");
         try (MockedStatic<FactionManager> factions = mockStatic(FactionManager.class)) {
             net.tfminecraft.simplefactions.vehicles.VehicleFactionCommands.armMaintenancePay(player);
-            verify(player).sendMessage(VehicleMaintenanceMessages.notLeader());
+            Said.told(player, VehicleMaintenanceMessages.notLeader());
         }
     }
 
@@ -99,17 +103,17 @@ class VehicleMaintenanceBankCommandTest {
                     new String[] {"vehicle", "maintenance", "pay", "100", "bnak"})) {
                 assertTrue(commands.onCommand(player, command, "faction", args));
             }
-            verify(player, times(2)).sendMessage(VehicleMaintenanceMessages.payUsage());
+            Said.times(2, player, VehicleMaintenanceMessages.payUsage());
             assertNull(sessions.get(payer));
         }
     }
 
     @Test
     void usageMessagesSpellOutBankWithoutBrackets() {
-        for (String usage : List.of(
+        for (Reply usage : List.of(
                 VehicleMaintenanceMessages.payUsage(), VehicleMaintenanceMessages.vehicleUsage())) {
-            assertTrue(usage.contains("/faction vehicle maintenance pay bank"), usage);
-            assertFalse(usage.contains("[bank]"), usage);
+            assertTrue(Said.text(usage).contains("/faction vehicle maintenance pay bank"), Said.text(usage));
+            assertFalse(Said.text(usage).contains("[bank]"), Said.text(usage));
         }
     }
 
@@ -144,7 +148,7 @@ class VehicleMaintenanceBankCommandTest {
         var listener = new VehicleMaintenancePayListener(sessions, service);
 
         listener.pay(player, session, "vehicle-uuid", "cog");
-        verify(player).sendMessage(VehicleMaintenanceMessages.notUnpaid());
+        Said.told(player, VehicleMaintenanceMessages.notUnpaid());
         assertNull(sessions.get(payer));
 
         var nextClick = new VehiclePreInteractEvent(player, null);

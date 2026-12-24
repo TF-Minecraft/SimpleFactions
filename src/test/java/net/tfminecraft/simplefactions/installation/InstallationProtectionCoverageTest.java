@@ -76,6 +76,7 @@ import org.bukkit.inventory.ItemStack;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EmptySource;
 import org.junit.jupiter.params.provider.NullSource;
@@ -83,6 +84,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.MockedStatic;
 
 /** Protection follows the actual installation, province, and game world. */
+@ExtendWith(Said.class)
 class InstallationProtectionCoverageTest {
   private FactionDomainFixture fixture;
   private PersistenceFilesFixture files;
@@ -560,7 +562,7 @@ class InstallationProtectionCoverageTest {
     war.getActiveCampaignRaid().setBattleDay(war.getBattleDay());
     Player attacker = fixture.player("Attacker");
     VehicleFactionCommands.armTransfer(attacker, "harbor");
-    verify(attacker).sendMessage(VehicleInstallationLockService.BERTH_BLOCKED);
+    Said.told(attacker, VehicleInstallationLockService.BERTH_BLOCKED);
     verify(fixture.ui.plugin, never()).getVehicleTransferSessionManager();
   }
 

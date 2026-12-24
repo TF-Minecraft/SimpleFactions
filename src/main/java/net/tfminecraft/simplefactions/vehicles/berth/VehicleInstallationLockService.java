@@ -2,6 +2,7 @@ package net.tfminecraft.simplefactions.vehicles.berth;
 
 import java.time.Instant;
 
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.managers.WarManager;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.war.campaign.raid.CampaignRaidService;
@@ -14,10 +15,8 @@ import net.tfminecraft.simplefactions.installation.InstallationLookup;
 import net.tfminecraft.simplefactions.installation.InstallationOwners;
 
 public final class VehicleInstallationLockService {
-	public static final String BERTH_BLOCKED =
-			"§cCannot berth vehicles at this installation during battle or raid embargo.";
-	public static final String UNBERTH_BLOCKED =
-			"§cCannot unberth vehicles at this installation during battle or raid embargo.";
+	public static final Reply BERTH_BLOCKED = Reply.of("vehicle.transfer.berth-locked");
+	public static final Reply UNBERTH_BLOCKED = Reply.of("vehicle.transfer.unberth-locked");
 
 	private VehicleInstallationLockService() {}
 

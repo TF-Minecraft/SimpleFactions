@@ -1,5 +1,6 @@
 package net.tfminecraft.simplefactions.vehicles.battle;
 
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.identity.Members;
 import net.tfminecraft.simplefactions.vehicles.CivilianVehicles;
 import net.tfminecraft.simplefactions.vehicles.VehicleRemovals;
@@ -190,28 +191,27 @@ public final class BattleVehicleEligibilityService {
 	public static final class Messages {
 		private Messages() {}
 
-		public static String forResult(BattleVehicleEligibilityResult result) {
+		public static Reply forResult(BattleVehicleEligibilityResult result) {
 			if (result == null) {
 				return null;
 			}
 			return switch (result) {
 				case DENIED_PRE_BATTLE_WARBAND ->
-						"§c" + WarbandVehicleRules.VEHICLE_BLOCKED_PRE_BATTLE;
+						WarbandVehicleRules.VEHICLE_BLOCKED_PRE_BATTLE;
 				case DENIED_SERVER_UNASSIGNED ->
-						"§cStaff have not assigned this server vehicle to a side in this battle.";
+						Reply.of("vehicle.battle.server-unassigned");
 				case DENIED_NOT_BERTHED ->
-						"§cThis vehicle must be berthed at a committed installation for this battle.";
+						Reply.of("vehicle.battle.not-berthed");
 				case DENIED_NOT_COMMITTED ->
-						"§cThis vehicle is berthed at an installation not committed for this battle.";
+						Reply.of("vehicle.battle.not-committed");
 				case DENIED_NOT_FACTION_VEHICLE ->
-						"§cOnly faction pool and installation vehicles can be used in a campaign battle.";
+						Reply.of("vehicle.battle.not-faction-vehicle");
 				case DENIED_POOL_SIDE ->
-						"§cThis pool vehicle belongs to a faction that is not on your side.";
+						Reply.of("vehicle.battle.other-pool");
 				case DENIED_FORCED_OTHER_SIDE ->
-						"§cStaff assigned this vehicle to the other side for this battle.";
+						Reply.of("vehicle.battle.other-side");
 				case DENIED_UPKEEP_ONLY ->
-						"§cThis is an upkeep-only vehicle and cannot be used in battles. Its leader can move it"
-								+ " to the faction pool or berth it at an installation to fight.";
+						Reply.of("vehicle.battle.upkeep-only");
 				case ALLOWED, NOT_CAMPAIGN_BATTLE -> null;
 			};
 		}
@@ -245,7 +245,7 @@ public final class BattleVehicleEligibilityService {
 					new AirborneBattleExit(battle, player, vehicle, registry).start(result);
 				} else {
 					vehicle.dismountPassenger(player, false);
-					player.sendMessage(Messages.forResult(result));
+					Messages.forResult(result).send(player);
 				}
 			}
 		}
@@ -263,9 +263,9 @@ public final class BattleVehicleEligibilityService {
 				return;
 			}
 
-			String message = Messages.forResult(result);
+			Reply message = Messages.forResult(result);
 			if (message != null) {
-				player.sendMessage(message);
+				message.send(player);
 			}
 			event.setCancelled(true);
 		}

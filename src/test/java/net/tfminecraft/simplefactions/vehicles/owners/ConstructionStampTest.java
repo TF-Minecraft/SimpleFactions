@@ -6,7 +6,6 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
-import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
@@ -24,12 +23,14 @@ import org.bukkit.World;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 import org.junit.jupiter.api.io.TempDir;
 import org.mockito.MockedStatic;
 
 import net.tfminecraft.simplefactions.SimpleFactions;
 import net.tfminecraft.simplefactions.government.proposal.FeeKind;
 import net.tfminecraft.simplefactions.testsupport.NameKeyedMembers;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.vehicles.fees.VehicleFeeConfirmations;
 import net.tfminecraft.simplefactions.vehicles.fees.VehicleFeeStore;
 import net.tfminecraft.simplefactions.vehicles.fees.VehiclePayments;
@@ -42,6 +43,7 @@ import net.tfminecraft.vfbuilders.core.ActiveStation;
 import net.tfminecraft.vfbuilders.core.Blueprint;
 import net.tfminecraft.vfbuilders.events.VehicleConstructEvent;
 
+@ExtendWith(Said.class)
 class ConstructionStampTest {
     private World world;
     @TempDir Path folder;
@@ -212,7 +214,7 @@ class ConstructionStampTest {
         listener.onBeginVehicleConstruction(begin);
 
         assertTrue(begin.isCancelled());
-        verify(builder).sendMessage(VehicleRegistrationFeeListener.OWNERSHIP_STARTING);
+        Said.told(builder, VehicleRegistrationFeeListener.OWNERSHIP_STARTING);
         verify(payments, never()).charge(anyString(), anyString(), any(), any());
     }
 }

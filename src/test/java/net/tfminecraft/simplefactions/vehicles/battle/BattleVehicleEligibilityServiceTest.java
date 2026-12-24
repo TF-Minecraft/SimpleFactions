@@ -1,6 +1,8 @@
 package net.tfminecraft.simplefactions.vehicles.battle;
 
 
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.vehicles.registry.PlayerVehicleRecord;
 import net.tfminecraft.simplefactions.vehicles.registry.OwnershipMode;
 import net.tfminecraft.simplefactions.vehicles.battle.BattleVehicleEligibilityService;
@@ -22,6 +24,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
 
 import net.tfminecraft.simplefactions.loaders.InstallationConfigLoader;
 import net.tfminecraft.simplefactions.loaders.VehiclesConfigLoader;
@@ -41,6 +44,7 @@ import net.tfminecraft.simplefactions.installation.Installation;
 import net.tfminecraft.simplefactions.installation.InstallationKind;
 import net.tfminecraft.simplefactions.installation.handler.InstallationHandler;
 
+@ExtendWith(Said.class)
 class BattleVehicleEligibilityServiceTest {
 	private static final LocalDate BATTLE_DAY = LocalDate.of(2026, 8, 21);
 	private static final UUID PLAYER_UUID = UUID.randomUUID();
@@ -110,10 +114,10 @@ class BattleVehicleEligibilityServiceTest {
 		assertEquals(BattleVehicleEligibilityService.BattleVehicleEligibilityResult.DENIED_UPKEEP_ONLY,
 				BattleVehicleEligibilityService.decide(war, "atk", "ironclad", faction));
 		assertTrue(BattleVehicleEligibilityService.BattleVehicleEligibilityResult.DENIED_UPKEEP_ONLY.isDenied());
-		String message = BattleVehicleEligibilityService.Messages.forResult(
+		Reply message = BattleVehicleEligibilityService.Messages.forResult(
 				BattleVehicleEligibilityService.BattleVehicleEligibilityResult.DENIED_UPKEEP_ONLY);
-		assertTrue(message.contains("upkeep-only vehicle and cannot be used in battles"));
-		assertTrue(message.contains("faction pool or berth it at an installation"));
+		assertTrue(Said.text(message).contains("upkeep-only vehicle and cannot be used in battles"));
+		assertTrue(Said.text(message).contains("faction pool or berth it at an installation"));
 	}
 
 	@Test
@@ -140,17 +144,11 @@ class BattleVehicleEligibilityServiceTest {
 				"atk");
 
 		assertFalse(BattleVehicleEligibilityService.isEligible(war, "def", record));
-		assertEquals(
-				"§cThis pool vehicle belongs to a faction that is not on your side.",
-				BattleVehicleEligibilityService.Messages.forResult(
+		Said.refusal("§cThis pool vehicle belongs to a faction that is not on your side.", BattleVehicleEligibilityService.Messages.forResult(
 						BattleVehicleEligibilityService.BattleVehicleEligibilityResult.DENIED_POOL_SIDE));
-		assertEquals(
-				"§cOnly faction pool and installation vehicles can be used in a campaign battle.",
-				BattleVehicleEligibilityService.Messages.forResult(
+		Said.refusal("§cOnly faction pool and installation vehicles can be used in a campaign battle.", BattleVehicleEligibilityService.Messages.forResult(
 						BattleVehicleEligibilityService.BattleVehicleEligibilityResult.DENIED_NOT_FACTION_VEHICLE));
-		assertEquals(
-				"§cStaff assigned this vehicle to the other side for this battle.",
-				BattleVehicleEligibilityService.Messages.forResult(
+		Said.refusal("§cStaff assigned this vehicle to the other side for this battle.", BattleVehicleEligibilityService.Messages.forResult(
 						BattleVehicleEligibilityService.BattleVehicleEligibilityResult.DENIED_FORCED_OTHER_SIDE));
 		assertTrue(BattleVehicleEligibilityService.BattleVehicleEligibilityResult.DENIED_FORCED_OTHER_SIDE.isDenied());
 	}

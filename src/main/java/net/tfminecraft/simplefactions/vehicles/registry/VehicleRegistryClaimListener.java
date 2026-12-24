@@ -1,6 +1,7 @@
 package net.tfminecraft.simplefactions.vehicles.registry;
 
 
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.vehicles.berth.VehicleConstructionMessages;
 import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
@@ -12,8 +13,7 @@ import net.tfminecraft.vehicleframework.events.VehiclePreInteractEvent;
 import net.tfminecraft.vehicleframework.vehicles.ActiveVehicle;
 
 public final class VehicleRegistryClaimListener implements Listener {
-    public static final String FACTION_VEHICLE =
-            "§cThis vehicle belongs to a faction; its leader manages it with /faction vehicle.";
+    public static final Reply FACTION_VEHICLE = Reply.of("vehicle.claim.faction-vehicle");
     private final VehicleRegistryClaimService claimService;
 
     public VehicleRegistryClaimListener(VehicleRegistryClaimService claimService) {
@@ -44,17 +44,17 @@ public final class VehicleRegistryClaimListener implements Listener {
         switch (result.status()) {
             case FAIL_UNKNOWN_TYPE, FAIL_SLOT_LIMIT -> {
                 event.setCancelled(true);
-                String message = VehicleConstructionMessages.forResult(
+                Reply message = VehicleConstructionMessages.forResult(
                         result.buildFailure(),
                         vehicleTypeId);
                 if (message != null) {
-                    player.sendMessage(message);
+                    message.send(player);
                     VehicleConstructionMessages.suggestFindingVehicles(player, result.buildFailure());
                 }
             }
             case FAIL_FACTION_VEHICLE -> {
                 event.setCancelled(true);
-                player.sendMessage(FACTION_VEHICLE);
+                FACTION_VEHICLE.send(player);
             }
             case SKIP, ALLOWED -> {
                 // allow VF to continue

@@ -8,6 +8,7 @@ import java.util.UUID;
 
 import org.bukkit.entity.Player;
 
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.SimpleFactions;
 import net.tfminecraft.simplefactions.identity.Members;
 import net.tfminecraft.simplefactions.loaders.InstallationConfigLoader;
@@ -54,7 +55,7 @@ public final class UpkeepVehicleCommands {
         } else if (sub.equals("disable") || sub.equals("cancel")) {
             VehicleFactionCommands.disarm(player);
         } else if (!sub.equals("upkeep")) {
-            player.sendMessage(UpkeepVehicleMessages.usage(kind));
+            UpkeepVehicleMessages.usage(kind).send(player);
         } else {
             String action = args.length >= 3 ? args[2].toLowerCase(Locale.ROOT) : "list";
             String rest = args.length >= 4 ? String.join(" ", Arrays.copyOfRange(args, 3, args.length)) : null;
@@ -64,7 +65,7 @@ public final class UpkeepVehicleCommands {
                 case "approve" -> decide(player, rest, true);
                 case "deny" -> decide(player, rest, false);
                 case "give" -> armGive(player, kind, rest);
-                default -> player.sendMessage(UpkeepVehicleMessages.usage(kind));
+                default -> UpkeepVehicleMessages.usage(kind).send(player);
             }
         }
         return true;
@@ -88,18 +89,18 @@ public final class UpkeepVehicleCommands {
     static void armAdd(Player player, Kind kind) {
         UpkeepHolder holder = UpkeepHolder.ledBy(Members.key(player), kind);
         if (holder == null) {
-            player.sendMessage(UpkeepVehicleMessages.notLeader(kind));
+            UpkeepVehicleMessages.notLeader(kind).send(player);
             return;
         }
         arm(player, new Session(Mode.ADD, holder, null, expiry()));
-        player.sendMessage(UpkeepVehicleMessages.addArmed(holder));
+        UpkeepVehicleMessages.addArmed(holder).send(player);
     }
 
     static void armRequest(Player player, Kind kind) {
         String key = Members.key(player);
         UpkeepHolder holder = UpkeepHolder.memberOf(key, kind);
         if (holder == null) {
-            player.sendMessage(UpkeepVehicleMessages.notMember(kind));
+            UpkeepVehicleMessages.notMember(kind).send(player);
             return;
         }
         if (holder.isLeader(key)) {
@@ -108,69 +109,69 @@ public final class UpkeepVehicleCommands {
             return;
         }
         arm(player, new Session(Mode.REQUEST, holder, null, expiry()));
-        player.sendMessage(UpkeepVehicleMessages.requestArmed(holder));
+        UpkeepVehicleMessages.requestArmed(holder).send(player);
     }
 
     static void armGive(Player player, Kind kind, String member) {
         UpkeepHolder holder = UpkeepHolder.ledBy(Members.key(player), kind);
         if (holder == null) {
-            player.sendMessage(UpkeepVehicleMessages.notLeader(kind));
+            UpkeepVehicleMessages.notLeader(kind).send(player);
             return;
         }
         if (member == null || member.isBlank()) {
-            player.sendMessage(UpkeepVehicleMessages.usage(kind));
+            UpkeepVehicleMessages.usage(kind).send(player);
             return;
         }
         String recipient = Members.find(holder.members(), member);
         if (recipient == null) {
-            player.sendMessage(UpkeepVehicleMessages.notAMemberNamed(holder, member));
+            UpkeepVehicleMessages.notAMemberNamed(holder, member).send(player);
             return;
         }
         arm(player, new Session(Mode.GIVE, holder, recipient, expiry()));
-        player.sendMessage(UpkeepVehicleMessages.giveArmed(holder, Members.display(recipient)));
+        UpkeepVehicleMessages.giveArmed(holder, Members.display(recipient)).send(player);
     }
 
     static void info(Player player, Kind kind) {
         String key = Members.key(player);
         UpkeepHolder holder = UpkeepHolder.memberOf(key, kind);
         if (holder == null) {
-            player.sendMessage(UpkeepVehicleMessages.notMember(kind));
+            UpkeepVehicleMessages.notMember(kind).send(player);
             return;
         }
         SimpleFactions plugin = SimpleFactions.getInstance();
         var registry = plugin.getUpkeepVehicleService().registry();
         List<PlayerVehicleRecord> vehicles = holder.vehicles(registry);
-        player.sendMessage(UpkeepVehicleMessages.header(holder, vehicles.size()));
-        if (vehicles.size() > holder.cap()) player.sendMessage(UpkeepVehicleMessages.overCap());
-        player.sendMessage(UpkeepVehicleMessages.daily(holder, UpkeepVehicleService.dailyUpkeep(registry, holder)));
-        if (vehicles.isEmpty()) player.sendMessage(UpkeepVehicleMessages.none());
+        UpkeepVehicleMessages.header(holder, vehicles.size()).send(player);
+        if (vehicles.size() > holder.cap()) UpkeepVehicleMessages.overCap().send(player);
+        UpkeepVehicleMessages.daily(holder, UpkeepVehicleService.dailyUpkeep(registry, holder)).send(player);
+        if (vehicles.isEmpty()) UpkeepVehicleMessages.none().send(player);
         boolean leader = holder.isLeader(key);
         for (PlayerVehicleRecord record : vehicles) {
             // Locations are for the leader only, as for the faction pool.
-            String location = !leader ? null : VehicleFindMessages.formatLocation(
+            Reply location = !leader ? null : VehicleFindMessages.location(
                     VehicleFramework.getVehicleManager().getOfflineLocation(record.getVehicleUuid()));
-            player.sendMessage(UpkeepVehicleMessages.line(record.getVehicleTypeId(),
+            UpkeepVehicleMessages.line(record.getVehicleTypeId(),
                     Pending.shortId(record.getVehicleUuid()), location,
-                    plugin.getVehicleMaintenanceStore().isUnpaid(record.getVehicleUuid())));
+                    plugin.getVehicleMaintenanceStore().isUnpaid(record.getVehicleUuid())).send(player);
         }
         List<Pending> pending = new ArrayList<>();
         UUID character = VehicleOwnershipQueries.characterId(player);
         for (Pending each : UpkeepRequests.forHolder(holder)) {
             if (leader || each.owner().characterId().equals(character)) pending.add(each);
         }
-        if (!pending.isEmpty()) player.sendMessage(UpkeepVehicleMessages.pendingHeader());
+        if (!pending.isEmpty()) UpkeepVehicleMessages.pendingHeader().send(player);
         for (Pending each : pending) {
-            player.sendMessage(UpkeepVehicleMessages.pendingLine(each, Members.display(Members.key(each.owner()))));
+            UpkeepVehicleMessages.pendingLine(each, Members.display(Members.key(each.owner()))).send(player);
         }
-        if (leader) player.sendMessage(UpkeepVehicleMessages.leaderHelp(holder.kind()));
+        if (leader) UpkeepVehicleMessages.leaderHelp(holder.kind()).send(player);
     }
 
     /** Approve or deny a pending request: by the side it waits for, or (deny only) by the other side. */
     static void decide(Player player, String id, boolean approve) {
         Pending pending = UpkeepRequests.find(id);
         if (pending == null) {
-            player.sendMessage(UpkeepRequests.ambiguous(id) ? UpkeepVehicleMessages.ambiguous(id)
-                    : UpkeepVehicleMessages.noPending());
+            (UpkeepRequests.ambiguous(id) ? UpkeepVehicleMessages.ambiguous(id)
+                    : UpkeepVehicleMessages.noPending()).send(player);
             return;
         }
         UpkeepHolder holder = pending.holder();
@@ -179,21 +180,21 @@ public final class UpkeepVehicleCommands {
         boolean awaited = pending.awaiting() == Awaiting.LEADER ? leader : owner;
         if (!approve) {
             if (!leader && !owner) {
-                player.sendMessage(UpkeepVehicleMessages.notWaitingForYou());
+                UpkeepVehicleMessages.notWaitingForYou().send(player);
                 return;
             }
             UpkeepRequests.remove(pending.vehicle());
-            player.sendMessage(UpkeepVehicleMessages.youDeclined());
+            UpkeepVehicleMessages.youDeclined().send(player);
             notifyOther(pending, leader, UpkeepVehicleMessages.declined(Members.name(player), pending.typeId()));
             return;
         }
         if (!awaited) {
-            player.sendMessage(UpkeepVehicleMessages.notWaitingForYou());
+            UpkeepVehicleMessages.notWaitingForYou().send(player);
             return;
         }
         if (pending.awaiting() == Awaiting.OWNER && !holder.isLeader(pending.leaderKey())) {
             UpkeepRequests.remove(pending.vehicle());
-            player.sendMessage(VehicleTransferMessages.consentExpired());
+            VehicleTransferMessages.consentExpired().send(player);
             return;
         }
         UpkeepTarget target = UpkeepTarget.read(pending.vehicle());
@@ -217,20 +218,20 @@ public final class UpkeepVehicleCommands {
         }
         UpkeepRequests.remove(pending.vehicle());
         Members.online(Members.key(pending.owner())).ifPresent(online ->
-                online.sendMessage(UpkeepVehicleMessages.addedForOwner(holder, target.typeId())));
+                UpkeepVehicleMessages.addedForOwner(holder, target.typeId()).send(online));
         Members.online(holder.leader()).ifPresent(online ->
-                online.sendMessage(UpkeepVehicleMessages.addedForLeader(holder, target.typeId())));
+                UpkeepVehicleMessages.addedForLeader(holder, target.typeId()).send(online));
     }
 
     /** Tells the leader and the owner, whoever of them is online. */
-    private static void both(Pending pending, String message) {
-        Members.online(Members.key(pending.owner())).ifPresent(online -> online.sendMessage(message));
-        Members.online(pending.holder().leader()).ifPresent(online -> online.sendMessage(message));
+    private static void both(Pending pending, Reply message) {
+        Members.online(Members.key(pending.owner())).ifPresent(online -> message.send(online));
+        Members.online(pending.holder().leader()).ifPresent(online -> message.send(online));
     }
 
-    private static void notifyOther(Pending pending, boolean byLeader, String message) {
+    private static void notifyOther(Pending pending, boolean byLeader, Reply message) {
         String other = byLeader ? Members.key(pending.owner()) : pending.holder().leader();
-        Members.online(other).ifPresent(online -> online.sendMessage(message));
+        Members.online(other).ifPresent(online -> message.send(online));
     }
 
     /**

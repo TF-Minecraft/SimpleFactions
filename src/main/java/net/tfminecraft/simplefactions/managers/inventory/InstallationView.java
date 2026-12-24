@@ -313,7 +313,7 @@ public class InstallationView {
         InstallationVehicleUnberthService.UnberthOutcome outcome =
                 service.unberth(faction, Members.session(player).map(session -> session.ref()).orElse(null),
                         installation, vehicleUuid);
-        player.sendMessage(InstallationVehicleUnberthService.messageFor(outcome));
+        InstallationVehicleUnberthService.messageFor(outcome).send(player);
         if (outcome.result() == InstallationVehicleUnberthService.UnberthResult.OK) {
             installationDetailView(player, faction, installationId);
             player.playSound(player, Sound.BLOCK_NOTE_BLOCK_BIT, 1f, 1f);

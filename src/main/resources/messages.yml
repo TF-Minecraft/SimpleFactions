@@ -87,6 +87,7 @@ war:
     companies: { type: info, text: "<val>mercenary companies" }
     company-upgrades: { type: info, text: "<val>company upgrades" }
     company-slots: { type: info, text: "<val>company slots" }
+    vehicles: { type: info, text: "<val>vehicles" }
 
   # Why a war cannot be declared, or a demand made.
   declare:
@@ -884,6 +885,10 @@ warband:
     closed: { type: staff, text: "Warband <val>{warband}</val> is now <error>invite only" }
     opened: { type: staff, text: "Warband <val>{warband}</val> is now <success>open" }
     usage-forcevehicle: { type: usage, text: "Usage: <accent>/warband forcevehicle <warband>|disable" }
+    forcevehicle-on: { type: staff, text: "Force-vehicle mode on: right-click vehicles to let <val>{side}</val> use them in <val>{battle}</val>. Click one again to undo. <accent>/warband forcevehicle disable</accent> to stop." }
+    forcevehicle-assigned: { type: staff, text: "Vehicle <val>{vehicle}</val> can now be used by <val>{side}</val> in <val>{battle}</val>." }
+    forcevehicle-released: { type: staff, text: "Vehicle <val>{vehicle}</val> is no longer forced to <val>{side}</val> in <val>{battle}</val>; the normal vehicle rules apply." }
+    forcevehicle-gone: { type: staff, text: "<error>That battle or side is gone. Force-vehicle mode off." }
     forcevehicle-off: { type: staff, text: "Force-vehicle mode off." }
     forcevehicle-not-on: { type: staff, text: "Force-vehicle mode was not on." }
     forcevehicle-no-battle: { type: staff, text: "<error>Warband {warband} is not on a side of a campaign battle, so there is no battle to assign vehicles to." }
@@ -1652,10 +1657,243 @@ name:
   keep-command: { type: info, text: "Run the same command again to keep this name anyway." }
 
 vehicle:
+  no-character: { type: error, sound: none, text: "Select a living character first." }
+  unknown-type: { type: error, sound: none, text: "This vehicle type is not registered for faction upkeep." }
+  unknown: { type: error, sound: none, text: "This vehicle is not registered for faction upkeep." }
+
+  # A right-click mode is on after commands such as /faction vehicle take, until the vehicle is clicked.
+  click:
+    cancelled: { type: success, text: "Vehicle click mode cancelled." }
+    none: { type: info, text: "No vehicle click mode was active." }
+
+  # The answer to an offer that waits for /faction accept.
+  request:
+    not-yours: { type: error, sound: none, text: "You cannot accept this request." }
+    other-character: { type: error, sound: none, text: "This request belongs to another character." }
+
+  usage:
+    all: { type: usage, text: "Usage: <accent>/faction vehicle transfer <installation id|pool></accent>, <accent>/faction vehicle take</accent>, <accent>/faction vehicle give <player></accent>, <accent>/faction vehicle handover <player></accent>, <accent>/faction vehicle maintenance pay bank</accent>, or <accent>/faction vehicle disable</accent> (stops right-click mode)" }
+    transfer: { type: usage, text: "Usage: <accent>/faction vehicle transfer <installation id|pool>" }
+    give: { type: usage, text: "Usage: <accent>/faction vehicle give <player>" }
+    handover: { type: usage, text: "Usage: <accent>/faction vehicle handover <player>" }
+    pay: { type: usage, text: "Usage: <accent>/faction vehicle maintenance pay bank</accent>, then right-click the vehicle. No amount needed; it pays one day of the vehicle's upkeep." }
+    find: { type: usage, text: "Usage: <accent>/faction findvehicles <pool|personal|installation id>" }
+
+  # /faction findvehicles. The last two are the {location} of a vehicle, also in the list of upkeep-only vehicles.
+  find:
+    not-leader: { type: error, sound: none, text: "You need to be a faction leader to find faction vehicles." }
+    header-personal: { type: list, text: "<header>Your personal vehicles:" }
+    header-pool: { type: list, text: "<header>Vehicles in the faction pool:" }
+    header-installation: { type: list, text: "<header>Vehicles at {installation}:" }
+    none-personal: { type: info, text: "You have no personal vehicles." }
+    none-pool: { type: info, text: "No vehicles in the faction pool." }
+    none-installation: { type: info, text: "No vehicles berthed at <val>{installation}</val>." }
+    line: { type: list, text: "<bullet><accent>{vehicle}</accent> - {location}" }
+    at: { type: info, text: "<val>{world} {x}, {y}, {z}" }
+    stored: { type: info, text: "location unknown (stored)" }
+
+  # No room for another vehicle: for the player's own, and for someone else who would get one.
+  limit:
+    unavailable: { type: error, sound: none, text: "Vehicle limits cannot be checked right now. Try again later." }
+    total: { type: error, sound: none, text: "You have reached your personal vehicle limit (<val>{limit}</val>)." }
+    of-type: { type: error, sound: none, text: "You already have the maximum number of <val>{vehicle}</val> vehicles (<val>{limit}</val>)." }
+    total-other: { type: error, sound: none, text: "<val>{player}</val> has reached their personal vehicle limit (<val>{limit}</val>)." }
+    of-type-other: { type: error, sound: none, text: "<val>{player}</val> already has the maximum number of <val>{vehicle}</val> vehicles (<val>{limit}</val>)." }
+    no-room-other: { type: error, sound: none, text: "<val>{player}</val> has no room for another personal vehicle." }
+    this-vehicle-other: { type: error, sound: none, text: "<val>{player}</val> has reached their personal vehicle limit for that vehicle." }
+    # The words are transport-full and transport-recipient-full in vehicles.yml.
+    civilian: { type: error, sound: none, text: "{text}" }
+    find: { type: tip, text: "Lost a vehicle? Use <click:run_command:'/vf findvehicles'><accent>/vf findvehicles</accent></click> to locate it or permanently delete it from anywhere." }
+
+  # Moving a vehicle to an installation or the faction pool.
+  transfer:
+    not-leader: { type: error, sound: none, text: "You need to be a faction leader to transfer vehicles." }
+    unknown-installation: { type: error, sound: none, text: "Unknown installation id." }
+    armed: { type: prompt, text: "Right-click the vehicle to transfer it to <val>{installation}</val>. <text>(<accent>/faction vehicle disable</accent> to stop)" }
+    armed-pool: { type: prompt, text: "Right-click the vehicle to transfer it to the faction vehicle pool. <text>(<accent>/faction vehicle disable</accent> to stop)" }
+    asks: { type: prompt, text: "<val>{player}</val> wants to berth your <val>{vehicle}</val> at <val>{installation}</val>. It will become a faction vehicle. <text>Type <accent>/faction accept</accent> to accept." }
+    asks-pool: { type: prompt, text: "<val>{player}</val> wants to add your <val>{vehicle}</val> to the faction vehicle pool. It will become a faction vehicle. <text>Type <accent>/faction accept</accent> to accept." }
+    sent: { type: success, text: "Sent vehicle transfer request to <val>{player}</val>." }
+    expired: { type: error, sound: none, text: "Vehicle transfer request expired or was cancelled." }
+    berthed: { type: success, text: "Vehicle berthed at <val>{installation}</val>." }
+    pooled: { type: success, text: "Vehicle added to the faction vehicle pool." }
+    already-here: { type: info, text: "This vehicle is already berthed at <val>{installation}</val>." }
+    already-berthed: { type: error, sound: none, text: "This vehicle is already berthed at an installation." }
+    already-pooled: { type: error, sound: none, text: "This vehicle is already in a faction vehicle pool." }
+    no-owner: { type: error, sound: none, text: "This vehicle must be owned by a player before it can be berthed." }
+    no-owner-pool: { type: error, sound: none, text: "This vehicle must be owned by a player before it can join the faction pool." }
+    must-berth: { type: error, sound: none, text: "Ships, aircraft and fort vehicles cannot join the faction pool. To fight in battles they must be berthed at a port, airport or fort (<accent>/faction vehicle transfer <installation></accent>). To keep it without fighting, make it upkeep-only instead (<accent>/faction vehicle transfer upkeep</accent>)." }
+    must-berth-upkeep: { type: error, sound: none, text: "Ships, aircraft and fort vehicles cannot join the faction pool. To fight in battles, berth it at a port, airport or fort (<accent>/faction vehicle transfer <installation></accent>); until then it stays upkeep-only." }
+    frozen: { type: error, sound: none, text: "Your faction cannot take on vehicles right now." }
+    no-artillery-slot: { type: error, sound: none, text: "The faction pool has no free artillery slot (<val>{used}/{slots}</val> used)." }
+    unsupported: { type: error, sound: none, text: "This installation does not support <val>{category}</val> vehicles." }
+    no-space: { type: error, sound: none, text: "<val>{installation}</val> has no space for <val>{category}</val> (<val>{used}/{slots}</val> used)." }
+    too-far: { type: error, sound: none, text: "Vehicle must be within <val>{blocks}</val> blocks of <val>{installation}</val> (currently <val>{distance}</val>)." }
+    owner-offline: { type: error, sound: none, text: "The vehicle owner must be online to transfer this vehicle." }
+    owner-too-far: { type: error, sound: none, text: "The vehicle owner must be within <val>{blocks}</val> blocks of the vehicle." }
+    owner-changed: { type: error, sound: none, text: "This vehicle changed owner after the request was sent. Ask again." }
+    save-failed: { type: error, sound: none, text: "Could not save the vehicle transfer. Ownership has not changed. Please try again." }
+    berth-locked: { type: error, sound: none, text: "Cannot berth vehicles at this installation during battle or raid embargo." }
+    unberth-locked: { type: error, sound: none, text: "Cannot unberth vehicles at this installation during battle or raid embargo." }
+
+  # A leader taking a faction vehicle, or giving it to someone.
+  release:
+    not-leader: { type: error, sound: none, text: "You need to be a faction leader to take or give faction vehicles." }
+    take-armed: { type: prompt, text: "Right-click a faction pool or installation vehicle to take it as your personal vehicle. <text>(<accent>/faction vehicle disable</accent> to stop)" }
+    give-armed: { type: prompt, text: "Right-click a faction pool or installation vehicle to give it to <val>{player}</val>. They must accept with <accent>/faction accept</accent>. <text>(<accent>/faction vehicle disable</accent> to stop)" }
+    give-self: { type: error, sound: none, text: "Use <accent>/faction vehicle take</accent> to take a vehicle yourself." }
+    recipient-offline: { type: error, sound: none, text: "<val>{player}</val> must be online to receive a vehicle." }
+    not-faction-vehicle: { type: error, sound: none, text: "That vehicle is not in your faction pool or berthed at your installation." }
+    not-berthed-here: { type: error, sound: none, text: "That vehicle is not berthed at this installation." }
+    give-locked: { type: error, sound: none, text: "Cannot give vehicles from this installation during battle or raid embargo." }
+    in-battle: { type: error, sound: none, text: "You cannot take or give faction vehicles while your faction is in a campaign battle." }
+    save-failed: { type: error, sound: none, text: "The vehicle registry could not be saved, so nothing changed. Tell staff." }
+    not-assigned: { type: error, sound: none, text: "Could not assign that vehicle. Try again while it is spawned." }
+    taken: { type: success, text: "Vehicle taken out as your personal vehicle." }
+    gave: { type: success, text: "Gave the vehicle to <val>{player}</val>." }
+    received: { type: success, text: "<val>{player}</val> gave you a faction vehicle. It is now your personal vehicle." }
+    asks: { type: prompt, text: "<val>{player}</val> wants to give you the faction's <val>{vehicle}</val>. It will become your personal vehicle. <text>Type <accent>/faction accept</accent> to accept." }
+    sent: { type: success, text: "Sent vehicle gift request to <val>{player}</val>." }
+    expired: { type: error, sound: none, text: "Vehicle gift request expired or was cancelled." }
+
+  # A player handing a personal vehicle to another player.
+  handover:
+    need-characters: { type: error, sound: none, text: "Both players must select a living character." }
+    self: { type: error, sound: none, text: "You already own your vehicles." }
+    armed: { type: prompt, text: "Right-click one of your personal vehicles to hand it over to <val>{player}</val>. They must accept with <accent>/faction accept</accent>. <text>(<accent>/faction vehicle disable</accent> to stop)" }
+    asks: { type: prompt, text: "<val>{player}</val> wants to hand you their <val>{vehicle}</val>. <text>Type <accent>/faction accept</accent> to take it or <accent>/faction decline</accent>." }
+    sent: { type: success, text: "Handover offered to <val>{player}</val>. Waiting for them to accept." }
+    expired: { type: error, sound: none, text: "The vehicle handover request expired." }
+    done: { type: success, text: "Handed the vehicle over to <val>{player}</val>." }
+    received: { type: success, text: "You now own the vehicle <val>{player}</val> handed over." }
+    not-assigned: { type: error, sound: none, text: "Could not hand over that vehicle. Try again while it is spawned." }
+    fee-changed: { type: error, sound: none, text: "The vehicle handover fee changed. Please make a new offer and confirm the current fee." }
+    not-owner: { type: error, sound: none, text: "That is not one of your personal vehicles." }
+    in-battle: { type: error, sound: none, text: "You cannot hand over vehicles while your faction is in a battle." }
+
+  # Registration and transfer fees. {rate} is a percentage or a number of times the upkeep.
+  fee:
+    needs-staff: { type: error, sound: none, text: "Vehicle payment needs staff review or recovery." }
+    station-busy: { type: error, sound: none, text: "This station is already constructing a vehicle." }
+    ownership-starting: { type: error, sound: none, text: "Vehicle ownership is not running yet, so nothing can be built." }
+    registration-ask: { type: confirm, text: "Registering a <val>{vehicle}</val> costs <val>{amount}d</val> <text>(<val>{rate}</val>, <val>{faction}</val>)</text>. Left-click again to confirm and pay from your bank." }
+    registration-paid: { type: success, text: "Paid a registration fee of <val>{amount}d</val>." }
+    registration-too-dear: { type: error, sound: none, text: "You cannot afford the registration fee of <val>{amount}d</val> from your bank." }
+    registration-refunded: { type: success, text: "Your construction was cancelled, so <val>{amount}d</val> of registration fee was refunded to your bank." }
+    registration-refund-short: { type: error, sound: none, text: "<val>{amount}d</val> of your registration fee could not be refunded. Ask staff to look into it." }
+    claim-ask: { type: confirm, text: "This vehicle was last owned by <val>{player}</val>, so claiming it is a transfer. The transfer fee is <val>{amount}d</val> <text>(<val>{rate}</val>, <val>{faction}</val>)</text>. Right-click again to confirm and pay from your bank." }
+    claim-refunded: { type: success, text: "The claim did not go through, so the transfer fee was refunded." }
+    claim-refunded-part: { type: success, text: "The claim did not go through, so <val>{amount}d</val> of the transfer fee was refunded to your bank." }
+    claim-refund-short: { type: error, sound: none, text: "<val>{amount}d</val> of your transfer fee could not be refunded. Ask staff to look into it." }
+    handover-ask: { type: confirm, text: "Handing this vehicle to <val>{player}</val> costs you <val>{amount}d</val> <text>(<val>{rate}</val>, <val>{faction}</val>)</text>. Right-click it again to confirm." }
+    transfer-paid: { type: success, text: "Paid a transfer fee of <val>{amount}d</val>." }
+    transfer-too-dear: { type: error, sound: none, text: "You cannot afford the transfer fee of <val>{amount}d</val> from your bank." }
+
+  # Claiming a vehicle nobody owns.
+  claim:
+    needs-staff: { type: error, sound: none, text: "Vehicle payment needs a living character or staff recovery." }
+    failed: { type: error, sound: none, text: "Vehicle ownership could not be checked, so nothing changed." }
+    held: { type: error, sound: none, text: "This vehicle is held for staff; ask them to assign its owner." }
+    turned-off: { type: error, sound: none, text: "Claiming vehicles is off until the server's vehicles are updated." }
+    faction-vehicle: { type: error, sound: none, text: "This vehicle belongs to a faction; its leader manages it with <accent>/faction vehicle</accent>." }
+
+  # Paying the unpaid upkeep of one vehicle.
+  maintenance:
+    repair-blocked: { type: error, sound: none, text: "Maintenance unpaid. Use <accent>/faction vehicle maintenance pay bank</accent>, then right-click the vehicle to pay from your bank." }
+    armed-bank: { type: prompt, text: "Right-click the vehicle to pay one day of maintenance from your bank. <text>(The amount is the vehicle's daily upkeep. <accent>/faction vehicle disable</accent> to stop.)" }
+    armed-pouch: { type: prompt, text: "Right-click the vehicle to pay one day of maintenance from your pouch. <text>(The amount is the vehicle's daily upkeep. <accent>/faction vehicle disable</accent> to stop.)" }
+    paid: { type: success, text: "Paid vehicle maintenance." }
+    not-unpaid: { type: error, sound: none, text: "This vehicle has no unpaid maintenance." }
+    pouch-short: { type: error, sound: none, text: "Insufficient pouch balance to pay vehicle maintenance." }
+    bank-short: { type: error, sound: none, text: "Insufficient bank balance to pay vehicle maintenance." }
+    not-leader: { type: error, sound: none, text: "Only faction leaders can pay from their pouch. Use <accent>/faction vehicle maintenance pay bank</accent> to pay from your own bank." }
+    unavailable: { type: error, sound: none, text: "Vehicle payment is unavailable pending recovery." }
+    other-session: { type: error, sound: none, text: "This payment belongs to an earlier character session." }
+
+  # Why a vehicle cannot be used in a battle.
+  battle:
+    signed-up: { type: error, sound: none, text: "You cannot use vehicles while signed up for a battle that has not started yet." }
+    server-unassigned: { type: error, sound: none, text: "Staff have not assigned this server vehicle to a side in this battle." }
+    not-berthed: { type: error, sound: none, text: "This vehicle must be berthed at a committed installation for this battle." }
+    not-committed: { type: error, sound: none, text: "This vehicle is berthed at an installation not committed for this battle." }
+    not-faction-vehicle: { type: error, sound: none, text: "Only faction pool and installation vehicles can be used in a campaign battle." }
+    other-pool: { type: error, sound: none, text: "This pool vehicle belongs to a faction that is not on your side." }
+    other-side: { type: error, sound: none, text: "Staff assigned this vehicle to the other side for this battle." }
+    upkeep-only: { type: error, sound: none, text: "This is an upkeep-only vehicle and cannot be used in battles. Its leader can move it to the faction pool or berth it at an installation to fight." }
+
   upkeep:
+    # Each vehicle whose upkeep could not be paid. Several of one kind repeat at once, so it is not type: error.
+    unpaid: { type: warning, text: "<error>Could not pay vehicle upkeep (<val>{vehicle}</val>): insufficient bank balance." }
     # Every five minutes while the bank cannot pay for the next day: the sum, the dearest vehicles, the rest, the tip.
     short: { type: warning, text: "Your vehicles cost <val>{total}</val> denars a day and your bank holds <val>{bank}</val>. Put <val>{shortfall}</val> more in it within <val>{time}</val>. <text>They are paid from the bank, not your pouch: <accent>/deco deposit" }
     short-vehicle: { type: list, text: "<bullet><accent>{vehicle}</accent>: <val>{cost}</val> denars a day" }
     short-taxed: { type: list, text: "<bullet><accent>{vehicle}</accent>: <val>{cost}</val> denars a day, <val>{tax}</val> of it tax" }
     short-more: { type: list, text: "<bullet>and <val>{count}</val> more: <val>{cost}</val> denars a day" }
     short-find: { type: tip, text: "<accent>/vf findvehicles</accent> shows where they are and lets you give them up." }
+
+  # Vehicles a faction or guild keeps only for their upkeep. {holder} is that faction or guild, {command} is faction or guild.
+  upkeep-only:
+    usage: { type: usage, text: "Usage: <accent>/{command} vehicle upkeep</accent> (list), <accent>/{command} vehicle transfer upkeep</accent>, <accent>/{command} vehicle upkeep request</accent>, <accent>/{command} vehicle upkeep approve|deny <vehicle id></accent>, <accent>/{command} vehicle upkeep give <member>" }
+    help-leader: { type: list, text: "Leader: <accent>/{command} vehicle transfer upkeep</accent>, <accent>/{command} vehicle upkeep give <member></accent>, <accent>/{command} vehicle upkeep approve|deny <id>" }
+    not-faction-leader: { type: error, sound: none, text: "You need to be a faction leader to manage upkeep-only vehicles." }
+    not-guild-leader: { type: error, sound: none, text: "You need to lead a guild to manage its upkeep-only vehicles." }
+    no-faction: { type: error, sound: none, text: "You need to be in a faction to ask for an upkeep-only vehicle." }
+    no-guild: { type: error, sound: none, text: "You need to be in a guild (not a realm's main guild) to ask for an upkeep-only vehicle." }
+    add-armed: { type: prompt, text: "Right-click the vehicle to make it an upkeep-only vehicle of <val>{holder}</val>. <text>(<accent>/{command} vehicle disable</accent> to stop)" }
+    request-armed: { type: prompt, text: "Right-click your vehicle to ask the leader of <val>{holder}</val> to keep it as an upkeep-only vehicle. <text>(<accent>/{command} vehicle disable</accent> to stop)" }
+    give-armed: { type: prompt, text: "Right-click an upkeep-only vehicle of <val>{holder}</val> to give it to <val>{player}</val>. <text>(<accent>/{command} vehicle disable</accent> to stop)" }
+    no-member: { type: error, sound: none, text: "No member of <val>{holder}</val> matches <val>{name}</val>." }
+    not-your-vehicle: { type: error, sound: none, text: "You can only ask for your own vehicle. Its owner has to ask, or the leader can move it in." }
+
+    # Why a vehicle cannot become upkeep-only.
+    holder-gone: { type: error, sound: none, text: "That faction or guild no longer exists." }
+    not-found: { type: error, sound: none, text: "That vehicle could not be found." }
+    no-owner: { type: error, sound: none, text: "This vehicle must be owned by a player before it can be made upkeep-only." }
+    owner-not-member: { type: error, sound: none, text: "Only vehicles owned by members of <val>{holder}</val> can be made upkeep-only." }
+    already: { type: error, sound: none, text: "This vehicle is already an upkeep-only vehicle." }
+    in-pool: { type: error, sound: none, text: "This vehicle is in a faction vehicle pool. Take it out first (<accent>/faction vehicle take</accent>)." }
+    berthed: { type: error, sound: none, text: "This vehicle is berthed at an installation. Take it out first (<accent>/faction vehicle take</accent>)." }
+    unknown: { type: error, sound: none, text: "This vehicle is not registered for upkeep." }
+    unknown-type: { type: error, sound: none, text: "This vehicle type is not registered for upkeep." }
+    full: { type: error, sound: none, text: "<val>{holder}</val> already keeps <val>{count}/{cap}</val> upkeep-only vehicles (<val>{each}</val> per member)." }
+
+    # Who pays, for {payer}.
+    payer-faction: "the faction's main guild bank"
+    payer-guild: "the guild bank"
+    added: { type: success, text: "The <val>{vehicle}</val> is now an upkeep-only vehicle of <val>{holder}</val>. It costs <val>{upkeep}d</val> a day from {payer}; it cannot be used in battles." }
+    added-yours: { type: success, text: "Your <val>{vehicle}</val> is now kept by <val>{holder}</val> as an upkeep-only vehicle. From now on only its leader decides what happens to it." }
+
+    # Requests: the leader or the owner has to agree.
+    pending: { type: error, sound: none, text: "This vehicle already has a pending upkeep-only request." }
+    request-sent: { type: success, text: "Asked the leader of <val>{holder}</val> to keep your <val>{vehicle}</val> as an upkeep-only vehicle. The request lapses in <val>10</val> minutes." }
+    request-sent-offline: { type: success, text: "Asked the leader of <val>{holder}</val> to keep your <val>{vehicle}</val> as an upkeep-only vehicle. The request lapses in <val>10</val> minutes; the leader is offline and sees it in <accent>/{command} vehicle upkeep</accent>." }
+    owner-asked: { type: success, text: "Asked <val>{player}</val> to agree. The request lapses in <val>10</val> minutes." }
+    ask-leader: { type: confirm, text: "<val>{player}</val> asks <val>{holder}</val> to keep their <val>{vehicle}</val> <muted>#{id}</muted> as an upkeep-only vehicle (<val>{upkeep}d</val> a day from {payer}). {approve} {deny}" }
+    ask-owner: { type: confirm, text: "<val>{player}</val> wants <val>{holder}</val> to keep your <val>{vehicle}</val> <muted>#{id}</muted> as an upkeep-only vehicle. You would no longer control it; only the leader would. {approve} {deny}" }
+    # The buttons {approve} and {deny}.
+    button-approve: "<click:run_command:'/{command} vehicle upkeep approve {id}'><hover:show_text:'<text>/{command} vehicle upkeep approve {id}'><success><bold>[Approve]</bold></success></hover></click>"
+    button-deny: "<click:run_command:'/{command} vehicle upkeep deny {id}'><hover:show_text:'<text>/{command} vehicle upkeep deny {id}'><error><bold>[Deny]</bold></error></hover></click>"
+    no-pending: { type: error, sound: none, text: "No pending upkeep-only request matches that vehicle. <text>See <accent>/faction vehicle upkeep</accent>." }
+    ambiguous: { type: error, sound: none, text: "More than one pending request starts with <val>{id}</val>. Use the [Approve]/[Deny] buttons or more of the vehicle id." }
+    not-waiting: { type: error, sound: none, text: "This upkeep-only request is not waiting for you." }
+    declined: { type: info, text: "<val>{player}</val> <error>declined</error> the upkeep-only request for the <val>{vehicle}</val>." }
+    declined-yours: { type: info, text: "You declined the upkeep-only request." }
+
+    # The leader giving one to a member.
+    gave: { type: success, text: "Gave the <val>{vehicle}</val> to <val>{player}</val> as their personal vehicle." }
+    received: { type: success, text: "<val>{player}</val> gave you the <val>{vehicle}</val> from <val>{holder}</val>. It is now your personal vehicle and you pay its upkeep." }
+    ask-give: { type: prompt, text: "<val>{player}</val> wants to give you the <val>{vehicle}</val> from <val>{holder}</val> as your personal vehicle. You would pay its upkeep. <text>Type <accent>/faction accept</accent> to accept." }
+    not-kept: { type: error, sound: none, text: "This is not an upkeep-only vehicle of <val>{holder}</val>." }
+    not-member: { type: error, sound: none, text: "<val>{player}</val> is not a member of <val>{holder}</val>." }
+
+    # /faction vehicle upkeep. {unpaid} and {place} are empty when there is nothing to say; only the leader sees the place.
+    header: { type: list, text: "<header>Upkeep-only vehicles of {holder}:</header> <val>{count}/{cap}</val> (<val>{each}</val> per member)" }
+    over-cap: { type: warning, text: "Over the cap: nothing new can be added until members join or vehicles leave." }
+    daily: { type: list, text: "Daily upkeep: <val>{total}d</val> from {payer}. Never used in battles." }
+    none: { type: info, text: "None yet." }
+    line: { type: list, text: "<bullet><accent>{vehicle}</accent> <muted>#{id}</muted> <val>{upkeep}d</val>/day{unpaid}{place}" }
+    line-unpaid: " <error>unpaid"
+    line-place: " - {location}"
+    pending-header: { type: list, text: "<header>Pending requests:" }
+    waits-for-leader: { type: list, text: "<bullet><accent>{vehicle}</accent> <muted>#{id}</muted> from <val>{player}</val> - waiting for the leader" }
+    waits-for-owner: { type: list, text: "<bullet><accent>{vehicle}</accent> <muted>#{id}</muted> from <val>{player}</val> - waiting for the owner" }
