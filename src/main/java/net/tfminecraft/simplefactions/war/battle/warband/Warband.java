@@ -19,6 +19,7 @@ import org.bukkit.entity.Player;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.war.core.Side;
 import net.tfminecraft.simplefactions.war.core.War;
+import net.tfminecraft.simplefactions.messages.MenuText;
 
 public class Warband {
 	private String id;
@@ -334,7 +335,7 @@ public class Warband {
 		}
 		UUID leader = leaderId;
 		if (leader != null && !isPendingLeader() && hasMember(leader)) {
-			names.add(getMemberDisplayName(leader) + " (leader)");
+			names.add(getMemberDisplayName(leader) + MenuText.word("menu.warband.leader-mark"));
 		}
 		for (UUID memberId : memberIds) {
 			if (names.size() >= maxNames) {
@@ -385,7 +386,7 @@ public class Warband {
 
 	public String getLeaderDisplayName() {
 		if (isPendingLeader()) {
-			return "Pending signup";
+			return MenuText.word("menu.warband.pending");
 		}
 		return getMemberDisplayName(leaderId);
 	}

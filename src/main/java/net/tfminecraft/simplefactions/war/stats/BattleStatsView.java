@@ -17,6 +17,7 @@ import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.war.battle.ui.BattlePermissions;
 import net.tfminecraft.tlibs.feedback.Message;
+import net.tfminecraft.simplefactions.messages.MenuText;
 
 /**
  * The {@code /battle stats} command, the one-line notice when a battle ends, the staff
@@ -123,10 +124,12 @@ public final class BattleStatsView {
 	/** For the menu, per class: fighters, share of damage, share of healing, kills. */
 	static List<String> classShares(BattleRecord record) {
 		List<String> lines = new ArrayList<>();
-		lines.add("§6Classes §7(fighters, damage share, healing share, kills):");
+		MenuText.add(lines, "menu.stats.classes");
 		for (ClassShare share : shares(record)) {
-			lines.add(" §f" + (share.name() == null ? "No class" : share.name()) + " §7" + share.fighters()
-					+ " §e" + share.damage() + " §a" + share.healing() + " §7" + share.kills() + "/" + share.allKills());
+			MenuText.add(lines, "menu.stats.class",
+					"class", share.name() == null ? MenuText.word("battle.admin.stats.no-class") : share.name(),
+					"fighters", share.fighters(), "damage", share.damage(), "healing", share.healing(),
+					"kills", share.kills(), "all-kills", share.allKills());
 		}
 		return lines;
 	}
@@ -149,19 +152,26 @@ public final class BattleStatsView {
 	}
 
 	static String kind(BattleRecord record) {
-		String type = record.type == null ? "Battle" : record.type.charAt(0) + record.type.substring(1).toLowerCase(Locale.ROOT);
-		return (record.naval ? "Naval " + type.toLowerCase(Locale.ROOT) : type) + (record.raid ? " raid" : "");
+		String type = switch (record.type == null ? "" : record.type) {
+			case "" -> MenuText.word("menu.stats.kind-battle");
+			case "FIELD" -> MenuText.word("menu.stats.kind-field");
+			case "SIEGE" -> MenuText.word("menu.stats.kind-siege");
+			case "RAID" -> MenuText.word("menu.stats.kind-raid");
+			default -> record.type.charAt(0) + record.type.substring(1).toLowerCase(Locale.ROOT);
+		};
+		if (record.naval) type = MenuText.word("menu.stats.kind-naval", "kind", type.toLowerCase(Locale.ROOT));
+		return record.raid ? MenuText.word("menu.stats.kind-in-raid", "kind", type) : type;
 	}
 
 	static String reason(String endReason) {
 		return switch (endReason == null ? "" : endReason) {
-			case "SIDE_WIN" -> "side won";
-			case "RETREAT" -> "retreat";
-			case "TIMER" -> "time ran out";
-			case "CONTROL" -> "control of the field";
-			case "WAR_ENDED" -> "the war ended";
-			case "RAID_CLEARED" -> "the raid was called off";
-			default -> "ended";
+			case "SIDE_WIN" -> MenuText.word("menu.stats.reason-won");
+			case "RETREAT" -> MenuText.word("menu.stats.reason-retreat");
+			case "TIMER" -> MenuText.word("menu.stats.reason-time");
+			case "CONTROL" -> MenuText.word("menu.stats.reason-control");
+			case "WAR_ENDED" -> MenuText.word("menu.stats.reason-war-ended");
+			case "RAID_CLEARED" -> MenuText.word("menu.stats.reason-raid-over");
+			default -> MenuText.word("menu.stats.reason-other");
 		};
 	}
 

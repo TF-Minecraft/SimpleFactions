@@ -23,6 +23,10 @@ import org.bukkit.inventory.meta.ItemMeta;
 
 import net.tfminecraft.simplefactions.identity.Members;
 import net.tfminecraft.simplefactions.war.battle.ui.BattlePermissions;
+import net.kyori.adventure.text.Component;
+import net.kyori.adventure.text.JoinConfiguration;
+import net.tfminecraft.simplefactions.messages.MenuText;
+import net.tfminecraft.simplefactions.messages.Texts;
 
 /**
  * The {@code /battle stats} menu: your record over every battle, your battles, one
@@ -73,7 +77,7 @@ public final class BattleStatsMenu implements Listener {
 			return false;
 		}
 		viewer.closeInventory();
-		viewer.sendMessage("§cChoose a character to see your battle stats.");
+		Texts.send(viewer, "battle.stats.no-character");
 		return true;
 	}
 
@@ -84,9 +88,10 @@ public final class BattleStatsMenu implements Listener {
 		if (noViewer(viewer, key, staff)) return;
 		List<BattleStatsArchive.Summary> battles = BattleStatsArchive.list(staff ? null : key);
 		Holder holder = new Holder();
-		Inventory inventory = create(holder, staff ? "§8Battle stats (all battles)" : "§8Your battle stats");
+		Inventory inventory = create(holder,
+				staff ? MenuText.title("menu.stats.all-title") : MenuText.title("menu.stats.title"));
 		inventory.setItem(4, record(key));
-		set(holder, 8, item(Material.FILLED_MAP, "§eWars", List.of("§7Your totals in each war")), p -> wars(p, 1));
+		set(holder, 8, item(Material.FILLED_MAP, MenuText.name("menu.stats.wars"), MenuText.lines("menu.stats.wars-lore")), p -> wars(p, 1));
 		int pages = Math.max(1, (battles.size() + PER_PAGE - 1) / PER_PAGE);
 		int shown = Math.max(1, Math.min(page, pages));
 		List<BattleStatsArchive.Summary> slice = battles.subList((shown - 1) * PER_PAGE, Math.min(battles.size(), shown * PER_PAGE));
@@ -95,13 +100,14 @@ public final class BattleStatsMenu implements Listener {
 			set(holder, FIRST_LIST_SLOT + i, battleItem(summary, key), p -> openBattle(p, summary.id(), shown));
 		}
 		if (battles.isEmpty()) {
-			inventory.setItem(22, item(Material.PAPER, "§7No battles yet", List.of("§7Fight in a battle to see your stats here.")));
+			inventory.setItem(22, item(Material.PAPER, MenuText.name("menu.stats.no-battles"), MenuText.lines("menu.stats.no-battles-lore")));
 		}
 		if (shown > 1) {
-			set(holder, BACK_SLOT, item(Material.ARROW, "§ePrevious page", List.of()), p -> home(p, shown - 1));
+			set(holder, BACK_SLOT, item(Material.ARROW, MenuText.name("menu.previous-page"), List.of()), p -> home(p, shown - 1));
 		}
 		if (shown < pages) {
-			set(holder, NEXT_SLOT, item(Material.ARROW, "§eNext page", List.of("§7Page " + (shown + 1) + " of " + pages)), p -> home(p, shown + 1));
+			set(holder, NEXT_SLOT, item(Material.ARROW, MenuText.name("menu.next-page"),
+					MenuText.lines("menu.stats.page", "page", shown + 1, "pages", pages)), p -> home(p, shown + 1));
 		}
 		viewer.openInventory(inventory);
 	}
@@ -110,14 +116,14 @@ public final class BattleStatsMenu implements Listener {
 	static void battle(Player viewer, BattleRecord record, int backPage) {
 		String key = Members.key(viewer);
 		Holder holder = new Holder();
-		Inventory inventory = create(holder, "§8Battle report");
+		Inventory inventory = create(holder, MenuText.title("menu.stats.battle-title"));
 		List<String> info = new ArrayList<>();
-		info.add("§7" + BattleStatsView.kind(record) + ", " + BattleStatsView.duration(record.endedAt - record.startedAt));
-		info.add("§7" + BattleStatsView.DATE.format(Instant.ofEpochMilli(record.endedAt)));
-		if (record.warName != null) info.add("§7War: §f" + record.warName);
-		info.add(record.winner == null ? "§7No winner §8(" + BattleStatsView.reason(record.endReason) + ")"
-				: "§aWinner: §e" + record.winner + " §8(" + BattleStatsView.reason(record.endReason) + ")");
-		inventory.setItem(4, item(Material.BOOK, "§6" + record.name, info));
+		MenuText.add(info, "menu.stats.kind", "kind", BattleStatsView.kind(record), "duration", BattleStatsView.duration(record.endedAt - record.startedAt));
+		MenuText.add(info, "menu.stats.date", "date", BattleStatsView.DATE.format(Instant.ofEpochMilli(record.endedAt)));
+		if (record.warName != null) MenuText.add(info, "menu.stats.in-war", "war", Texts.name(record.warName));
+		if (record.winner == null) MenuText.add(info, "menu.stats.no-winner-reason", "reason", BattleStatsView.reason(record.endReason));
+		else MenuText.add(info, "menu.stats.winner", "side", record.winner, "reason", BattleStatsView.reason(record.endReason));
+		inventory.setItem(4, item(Material.BOOK, MenuText.name("menu.stats.battle-name", "battle", Texts.name(record.name)), info));
 		int[] sideSlots = sideSlots(record.sides.size());
 		for (int i = 0; i < sideSlots.length; i++) {
 			BattleRecord.SideRecord side = record.sides.get(i);
@@ -125,17 +131,18 @@ public final class BattleStatsMenu implements Listener {
 		}
 		FighterStats own = key == null ? null : record.fighter(key);
 		if (own != null) {
-			inventory.setItem(31, ownItem(record.fighters, own, "§bYou §7(" + own.name + ", " + own.side + BattleStatsView.classSuffix(own) + ")"));
+			inventory.setItem(31, ownItem(record.fighters, own, MenuText.name("menu.stats.you",
+					"character", Texts.name(own.name), "side", own.side, "class", BattleStatsView.classSuffix(own))));
 		}
 		if (BattlePermissions.isAdmin(viewer)) {
 			List<String> shares = new ArrayList<>(BattleStatsView.classShares(record));
-			shares.add("§eClick for every fighter's line in chat");
-			set(holder, 40, item(Material.WRITABLE_BOOK, "§6Staff: fighters and classes", shares), p -> {
+			MenuText.add(shares, "menu.stats.click-table");
+			set(holder, 40, item(Material.WRITABLE_BOOK, MenuText.name("menu.stats.staff-table"), shares), p -> {
 				p.closeInventory();
 				BattleStatsView.fighterTable(p, record);
 			});
 		}
-		set(holder, BACK_SLOT, item(Material.ARROW, "§eBack", List.of()), p -> home(p, backPage));
+		set(holder, BACK_SLOT, item(Material.ARROW, MenuText.button("back"), List.of()), p -> home(p, backPage));
 		viewer.openInventory(inventory);
 	}
 
@@ -151,7 +158,7 @@ public final class BattleStatsMenu implements Listener {
 			}
 		}
 		Holder holder = new Holder();
-		Inventory inventory = create(holder, "§8Wars");
+		Inventory inventory = create(holder, MenuText.title("menu.stats.wars-title"));
 		List<Map.Entry<String, List<BattleStatsArchive.Summary>>> list = new ArrayList<>(wars.entrySet());
 		int pages = Math.max(1, (list.size() + PER_PAGE - 1) / PER_PAGE);
 		int shown = Math.max(1, Math.min(page, pages));
@@ -160,16 +167,17 @@ public final class BattleStatsMenu implements Listener {
 		for (int i = 0; i < slice.size(); i++) {
 			Map.Entry<String, List<BattleStatsArchive.Summary>> war = slice.get(i);
 			List<BattleStatsArchive.Summary> battles = war.getValue();
-			set(holder, FIRST_LIST_SLOT + i, item(Material.FILLED_MAP, "§e" + battles.get(0).warName(),
-					List.of("§7" + battles.size() + " battles", "§eClick for the war's totals")), p -> war(p, war.getKey()));
+			set(holder, FIRST_LIST_SLOT + i, item(Material.FILLED_MAP,
+					MenuText.name("menu.stats.war-name", "war", Texts.name(battles.get(0).warName())),
+					MenuText.lines("menu.stats.war-lore", "battles", battles.size())), p -> war(p, war.getKey()));
 		}
 		if (list.isEmpty()) {
-			inventory.setItem(22, item(Material.PAPER, "§7No war battles yet", List.of()));
+			inventory.setItem(22, item(Material.PAPER, MenuText.name("menu.stats.no-war-battles"), List.of()));
 		}
 		if (shown < pages) {
-			set(holder, NEXT_SLOT, item(Material.ARROW, "§eNext page", List.of()), p -> wars(p, shown + 1));
+			set(holder, NEXT_SLOT, item(Material.ARROW, MenuText.name("menu.next-page"), List.of()), p -> wars(p, shown + 1));
 		}
-		set(holder, BACK_SLOT, item(Material.ARROW, "§eBack", List.of()), p -> home(p, 1));
+		set(holder, BACK_SLOT, item(Material.ARROW, MenuText.button("back"), List.of()), p -> home(p, 1));
 		viewer.openInventory(inventory);
 	}
 
@@ -190,11 +198,11 @@ public final class BattleStatsMenu implements Listener {
 			}
 		}
 		if (!fought) {
-			viewer.sendMessage("§cNo battle stats for that war that you fought in.");
+			Texts.send(viewer, "battle.stats.unknown-war");
 			return;
 		}
 		Holder holder = new Holder();
-		Inventory inventory = create(holder, "§8War report");
+		Inventory inventory = create(holder, MenuText.title("menu.stats.war-title"));
 		Map<String, Integer> wins = new LinkedHashMap<>();
 		Map<String, FighterStats> totals = new LinkedHashMap<>();
 		for (BattleStatsArchive.Summary battle : battles) {
@@ -204,30 +212,33 @@ public final class BattleStatsMenu implements Listener {
 			}
 		}
 		List<String> info = new ArrayList<>();
-		info.add("§7" + battles.size() + " battles");
-		wins.forEach((side, count) -> info.add("§7Won by §e" + side + "§7: §f" + count));
-		inventory.setItem(4, item(Material.FILLED_MAP, "§6" + battles.get(0).warName(), info));
+		MenuText.add(info, "menu.stats.battles", "battles", battles.size());
+		wins.forEach((side, count) -> MenuText.add(info, "menu.stats.wins", "side", side, "battles", count));
+		inventory.setItem(4, item(Material.FILLED_MAP, MenuText.name("menu.stats.war-name", "war", Texts.name(battles.get(0).warName())), info));
 		FighterStats own = key == null ? null : totals.get(key);
 		if (own != null) {
-			inventory.setItem(13, ownItem(new ArrayList<>(totals.values()), own, "§bYou in this war"));
+			inventory.setItem(13, ownItem(new ArrayList<>(totals.values()), own, MenuText.name("menu.stats.you-in-war")));
 		}
 		for (int i = 0; i < Math.min(battles.size(), 27); i++) {
 			BattleStatsArchive.Summary summary = battles.get(i);
 			if (staff || summary.fighters().containsKey(key)) {
 				set(holder, 18 + i, battleItem(summary, key), p -> openBattle(p, summary.id(), 1));
 			} else {
-				inventory.setItem(18 + i, item(Material.PAPER, "§7" + summary.name(),
-						List.of(summary.winner() == null ? "§7No winner" : "§7Won by §e" + summary.winner(), "§8You did not fight here")));
+				List<String> lore = winner(summary);
+				MenuText.add(lore, "menu.stats.not-there");
+				inventory.setItem(18 + i, item(Material.PAPER,
+						MenuText.name("menu.stats.other-battle", "battle", Texts.name(summary.name())), lore));
 			}
 		}
-		set(holder, BACK_SLOT, item(Material.ARROW, "§eBack", List.of()), p -> wars(p, 1));
+		set(holder, BACK_SLOT, item(Material.ARROW, MenuText.button("back"), List.of()), p -> wars(p, 1));
 		viewer.openInventory(inventory);
 	}
 
 	/** Battle sides can swap between battles, so a war counts wins by the war's attackers and defenders. */
 	static String winnerLabel(BattleStatsArchive.Summary battle) {
 		String role = battle.winnerRole();
-		return role == null ? battle.winner() : "ATTACKER".equals(role) ? "the war's attackers" : "the war's defenders";
+		return role == null ? battle.winner() : "ATTACKER".equals(role)
+				? MenuText.word("menu.stats.war-attackers") : MenuText.word("menu.stats.war-defenders");
 	}
 
 	private static void openBattle(Player viewer, String id, int backPage) {
@@ -235,8 +246,8 @@ public final class BattleStatsMenu implements Listener {
 		// The menus only offer battles the viewer fought (all for staff); this is the safety net.
 		boolean closed = record != null && !BattlePermissions.isAdmin(viewer) && record.fighter(Members.key(viewer)) == null;
 		if (record == null || closed) {
-			viewer.sendMessage(closed ? "§cYou did not fight in that battle, so its report stays closed."
-					: "§cThat battle's stats could not be read.");
+			if (closed) Texts.send(viewer, "battle.stats.not-yours");
+			else Texts.send(viewer, "battle.stats.unreadable");
 			return;
 		}
 		battle(viewer, record, backPage);
@@ -257,9 +268,9 @@ public final class BattleStatsMenu implements Listener {
 			add(sum, own);
 		}
 		List<String> lore = new ArrayList<>();
-		lore.add("§7Battles: §f" + battles + " §8(§a" + won + " won§8, §c" + lost + " lost§8, §7" + (battles - won - lost) + " no result§8)");
+		MenuText.add(lore, "menu.stats.record-battles", "battles", battles, "won", won, "lost", lost, "rest", battles - won - lost);
 		lore.addAll(lines(sum));
-		return item(Material.NETHER_STAR, "§6Your battle record", lore);
+		return item(Material.NETHER_STAR, MenuText.name("menu.stats.record"), lore);
 	}
 
 	private static ItemStack battleItem(BattleStatsArchive.Summary summary, String key) {
@@ -267,16 +278,21 @@ public final class BattleStatsMenu implements Listener {
 		Material icon = own == null || summary.winner() == null ? Material.STONE_SWORD
 				: summary.winner().equalsIgnoreCase(own.side) ? Material.GOLDEN_SWORD : Material.IRON_SWORD;
 		List<String> lore = new ArrayList<>();
-		lore.add("§7" + BattleStatsView.DATE.format(Instant.ofEpochMilli(summary.endedAt())));
-		if (summary.warName() != null) lore.add("§7War: §f" + summary.warName());
-		lore.add(summary.winner() == null ? "§7No winner" : "§7Won by §e" + summary.winner());
+		MenuText.add(lore, "menu.stats.date", "date", BattleStatsView.DATE.format(Instant.ofEpochMilli(summary.endedAt())));
+		if (summary.warName() != null) MenuText.add(lore, "menu.stats.in-war", "war", Texts.name(summary.warName()));
+		lore.addAll(winner(summary));
 		if (own != null) {
-			lore.add("§bYou: §f" + own.kills + " kills, " + own.assists + " assists, " + own.deaths + " deaths");
-			lore.add("§f" + BattleStatsView.round(own.damage) + " damage, " + BattleStatsView.round(own.healing) + " healing, "
-					+ BattleStatsView.round(own.cc) + "s CC");
+			MenuText.add(lore, "menu.stats.battle-own", "kills", own.kills, "assists", own.assists, "deaths", own.deaths,
+					"damage", BattleStatsView.round(own.damage), "healing", BattleStatsView.round(own.healing),
+					"cc", BattleStatsView.round(own.cc));
 		}
-		lore.add("§eClick for the report");
-		return item(icon, "§e" + summary.name(), lore);
+		MenuText.add(lore, "menu.stats.click-report");
+		return item(icon, MenuText.name("menu.stats.battle-name", "battle", Texts.name(summary.name())), lore);
+	}
+
+	private static List<String> winner(BattleStatsArchive.Summary summary) {
+		return summary.winner() == null ? MenuText.lines("menu.stats.no-winner")
+				: MenuText.lines("menu.stats.won-by", "side", summary.winner());
 	}
 
 	private static ItemStack sideItem(BattleRecord record, BattleRecord.SideRecord side) {
@@ -291,46 +307,48 @@ public final class BattleStatsMenu implements Listener {
 			}
 		}
 		List<String> lore = new ArrayList<>();
-		lore.add("§7" + fighters + " fighters" + (factions.isEmpty() ? "" : " §8(" + String.join("§8, ", factions) + "§8)"));
-		if (side.maxLives > 0) lore.add("§7Lives left: §f" + side.lives + "/" + side.maxLives);
-		lore.add("§f" + sum.kills + " kills, " + sum.deaths + " deaths");
-		lore.add("§f" + BattleStatsView.round(sum.damage) + " damage, " + BattleStatsView.round(sum.healing) + " healing, "
-				+ BattleStatsView.round(sum.cc) + "s CC");
+		if (factions.isEmpty()) MenuText.add(lore, "menu.stats.fighters", "fighters", fighters);
+		else MenuText.add(lore, "menu.stats.fighters-of", "fighters", fighters, "factions", Component.join(
+				JoinConfiguration.separator(Component.text(", ")), factions.stream().map(Texts::name).toList()));
+		if (side.maxLives > 0) MenuText.add(lore, "menu.stats.lives-left", "lives", side.lives, "max", side.maxLives);
+		MenuText.add(lore, "menu.stats.side-totals", "kills", sum.kills, "deaths", sum.deaths,
+				"damage", BattleStatsView.round(sum.damage), "healing", BattleStatsView.round(sum.healing),
+				"cc", BattleStatsView.round(sum.cc));
 		boolean winner = side.id.equalsIgnoreCase(record.winner);
 		Material banner = side.id.equalsIgnoreCase("attacker") ? Material.RED_BANNER
 				: side.id.equalsIgnoreCase("defender") ? Material.BLUE_BANNER : Material.WHITE_BANNER;
-		return item(banner, (winner ? "§a" : "§e") + side.id + (winner ? " §7(won)" : ""), lore);
+		return item(banner, winner ? MenuText.name("menu.stats.side-won", "side", side.id)
+				: MenuText.name("menu.stats.side", "side", side.id), lore);
 	}
 
 	/** Your numbers, each ranked among everyone in the same list. */
 	private static ItemStack ownItem(List<FighterStats> all, FighterStats own, String title) {
 		int of = all.size();
 		List<String> lore = new ArrayList<>();
-		lore.add("§fKills §e" + own.kills + rank(all, own, f -> f.kills, of) + " §8· §fAssists §e" + own.assists
-				+ rank(all, own, f -> f.assists, of));
-		lore.add("§fDeaths §e" + own.deaths);
-		lore.add("§fDamage §e" + BattleStatsView.round(own.damage) + rank(all, own, f -> f.damage, of)
-				+ " §8· §7taken " + BattleStatsView.round(own.damageTaken));
-		lore.add("§fHealing §a" + BattleStatsView.round(own.healing) + rank(all, own, f -> f.healing, of)
-				+ " §8· §7self " + BattleStatsView.round(own.selfHealing));
-		lore.add("§fCrowd control §b" + BattleStatsView.round(own.cc) + "s" + rank(all, own, f -> f.cc, of)
-				+ " §8· §7taken " + BattleStatsView.round(own.ccTaken) + "s");
-		lore.add("§7Friendly fire: " + BattleStatsView.round(own.friendlyDamage) + " damage, "
-				+ BattleStatsView.round(own.friendlyCc) + "s CC, " + own.teamKills + " team kills");
+		MenuText.add(lore, "menu.stats.own",
+				"kills", own.kills, "kills-rank", rank(all, own, f -> f.kills, of),
+				"assists", own.assists, "assists-rank", rank(all, own, f -> f.assists, of), "deaths", own.deaths,
+				"damage", BattleStatsView.round(own.damage), "damage-rank", rank(all, own, f -> f.damage, of),
+				"damage-taken", BattleStatsView.round(own.damageTaken),
+				"healing", BattleStatsView.round(own.healing), "healing-rank", rank(all, own, f -> f.healing, of),
+				"self-healing", BattleStatsView.round(own.selfHealing),
+				"cc", BattleStatsView.round(own.cc), "cc-rank", rank(all, own, f -> f.cc, of),
+				"cc-taken", BattleStatsView.round(own.ccTaken),
+				"friendly-damage", BattleStatsView.round(own.friendlyDamage),
+				"friendly-cc", BattleStatsView.round(own.friendlyCc), "team-kills", own.teamKills);
 		return item(Material.PLAYER_HEAD, title, lore);
 	}
 
 	private static String rank(List<FighterStats> all, FighterStats own,
 			java.util.function.ToDoubleFunction<FighterStats> value, int of) {
-		return " §7(#" + BattleStatsView.rank(all, own, value) + " of " + of + ")";
+		return MenuText.word("menu.stats.rank", "rank", BattleStatsView.rank(all, own, value), "fighters", of);
 	}
 
 	private static List<String> lines(FighterStats sum) {
-		return List.of(
-				"§fKills §e" + sum.kills + " §8· §fAssists §e" + sum.assists + " §8· §fDeaths §e" + sum.deaths,
-				"§fDamage §e" + BattleStatsView.round(sum.damage) + " §8· §fHealing §a" + BattleStatsView.round(sum.healing),
-				"§fCrowd control §b" + BattleStatsView.round(sum.cc) + "s",
-				"§7Team kills " + sum.teamKills + ", friendly damage " + BattleStatsView.round(sum.friendlyDamage));
+		return MenuText.lines("menu.stats.totals", "kills", sum.kills, "assists", sum.assists, "deaths", sum.deaths,
+				"damage", BattleStatsView.round(sum.damage), "healing", BattleStatsView.round(sum.healing),
+				"cc", BattleStatsView.round(sum.cc), "team-kills", sum.teamKills,
+				"friendly-damage", BattleStatsView.round(sum.friendlyDamage));
 	}
 
 	private static void add(FighterStats sum, FighterStats f) {

@@ -227,7 +227,7 @@ class BattleStatsCoverageTest {
 	}
 
 	private String title(Player player) {
-		return player.getOpenInventory().getTitle();
+		return org.bukkit.ChatColor.stripColor(player.getOpenInventory().getTitle());
 	}
 
 	// The test fixture stores legacy names and lore.
@@ -235,7 +235,7 @@ class BattleStatsCoverageTest {
 	private String text(Player player, int slot) {
 		ItemStack item = open(player).getItem(slot);
 		if (item == null) return null;
-		return item.getItemMeta().getDisplayName() + " | " + String.join(" | ", item.getItemMeta().getLore());
+		return org.bukkit.ChatColor.stripColor(item.getItemMeta().getDisplayName() + " | " + String.join(" | ", item.getItemMeta().getLore()));
 	}
 
 	private void click(Player player, int slot) {
@@ -663,9 +663,9 @@ class BattleStatsCoverageTest {
 		when(battleCommand.getName()).thenReturn("battle");
 		assertTrue(new net.tfminecraft.simplefactions.war.battle.ui.BattleCommandManager()
 				.onCommand(outsider, battleCommand, "battle", new String[] {"stats"}));
-		assertEquals("§8Your battle stats", title(outsider));
+		assertEquals("Your battle stats", title(outsider));
 		assertTrue(text(outsider, 22).contains("No battles yet"));
-		assertTrue(text(outsider, 4).contains("Battles: §f0"));
+		assertTrue(text(outsider, 4).contains("Battles: 0"));
 		BattleStatsView.command(outsider, new String[] {"stats", first.id});
 		assertTrue(has(said(outsider), "No battle stats with that ID"));
 		BattleStatsView.command(outsider, new String[] {"stats", "war"});
@@ -674,44 +674,44 @@ class BattleStatsCoverageTest {
 		assertTrue(has(said(outsider), "No battle stats for that war"));
 
 		BattleStatsView.command(alice, new String[] {"stats"});
-		assertEquals("§8Your battle stats", title(alice));
+		assertEquals("Your battle stats", title(alice));
 		String record = text(alice, 4);
-		assertTrue(record.contains("Battles: §f2 §8(§a1 won§8, §c0 lost§8, §71 no result§8)"), record);
-		assertTrue(record.contains("Kills §e1"), record);
-		assertTrue(record.contains("Healing §a4"), record);
-		assertTrue(text(alice, 9).contains("No winner") && text(alice, 10).contains("Won by §eattacker"));
+		assertTrue(record.contains("Battles: 2 (1 won, 0 lost, 1 no result)"), record);
+		assertTrue(record.contains("Kills 1"), record);
+		assertTrue(record.contains("Healing 4"), record);
+		assertTrue(text(alice, 9).contains("No winner") && text(alice, 10).contains("Won by attacker"));
 		assertEquals(org.bukkit.Material.GOLDEN_SWORD, open(alice).getItem(10).getType());
 		assertNull(open(alice).getItem(BattleStatsMenu.NEXT_SLOT));
 
 		click(alice, 10);
-		assertEquals("§8Battle report", title(alice));
-		assertTrue(text(alice, 4).contains("War: §fRed vs. Blue"));
+		assertEquals("Battle report", title(alice));
+		assertTrue(text(alice, 4).contains("War: Red vs. Blue"));
 		assertTrue(text(alice, 20).contains("fighters"), text(alice, 20));
 		String you = text(alice, 31);
-		assertTrue(you.contains("Kills §e1 §7(#1 of 3)"), you);
-		assertTrue(you.contains("Healing §a4 §7(#1 of 3)"), you);
-		assertTrue(you.contains("Crowd control §b3s §7(#1 of 3)"), you);
+		assertTrue(you.contains("Kills 1 (#1 of 3)"), you);
+		assertTrue(you.contains("Healing 4 (#1 of 3)"), you);
+		assertTrue(you.contains("Crowd control 3s (#1 of 3)"), you);
 		assertNull(open(alice).getItem(40));
 		click(alice, BattleStatsMenu.BACK_SLOT);
-		assertEquals("§8Your battle stats", title(alice));
+		assertEquals("Your battle stats", title(alice));
 		click(alice, 8);
-		assertEquals("§8Wars", title(alice));
+		assertEquals("Wars", title(alice));
 		assertTrue(text(alice, 9).contains("Red vs. Blue"));
 		click(alice, 9);
-		assertEquals("§8War report", title(alice));
-		assertTrue(text(alice, 4).contains("Won by §eattacker§7: §f1"));
-		assertTrue(text(alice, 13).contains("Kills §e1 §7(#1 of 3)"));
+		assertEquals("War report", title(alice));
+		assertTrue(text(alice, 4).contains("Won by attacker: 1"));
+		assertTrue(text(alice, 13).contains("Kills 1 (#1 of 3)"));
 		click(alice, 18);
-		assertEquals("§8Battle report", title(alice));
+		assertEquals("Battle report", title(alice));
 		click(alice, 0);
 		menu.onClick(fixture.ui.click(alice, -1));
 		BattleStatsView.command(alice, new String[] {"stats", "war"});
 		click(alice, BattleStatsMenu.BACK_SLOT);
-		assertEquals("§8Your battle stats", title(alice));
+		assertEquals("Your battle stats", title(alice));
 		BattleStatsView.command(alice, new String[] {"stats", second.id.toUpperCase()});
-		assertTrue(text(alice, 4).contains("No winner §8(the war ended)"));
+		assertTrue(text(alice, 4).contains("No winner (the war ended)"));
 		BattleStatsView.command(alice, new String[] {"stats", "5"});
-		assertEquals("§8Your battle stats", title(alice));
+		assertEquals("Your battle stats", title(alice));
 
 		// A battle of the same war that Bob did not fight still counts in the war's totals, but stays closed to him.
 		BattleRecord other = new BattleRecord();
@@ -729,7 +729,7 @@ class BattleStatsCoverageTest {
 		other.fighters.add(stranger);
 		BattleStatsArchive.save(other);
 		BattleStatsView.command(bob, new String[] {"stats", "war", first.warKey});
-		assertTrue(text(bob, 4).contains("§72 battles"), text(bob, 4));
+		assertTrue(text(bob, 4).contains("2 battles"), text(bob, 4));
 		assertTrue(text(bob, 13).contains("(#3 of 4)"), text(bob, 13));
 		assertTrue(text(bob, 19).contains("You did not fight here"), text(bob, 19));
 		said(bob);
@@ -739,7 +739,7 @@ class BattleStatsCoverageTest {
 		when(outsider.hasPermission("warbands.admin")).thenReturn(true);
 		BattleStatsView.command(outsider, new String[] {"stats", first.id});
 		String staff = text(outsider, 40);
-		assertTrue(staff.contains("No class §73 §e100% §a100%"), staff);
+		assertTrue(staff.contains("No class 3 100% 100%"), staff);
 		assertNull(open(outsider).getItem(31));
 		click(outsider, 40);
 		List<String> table = said(outsider);
@@ -747,7 +747,7 @@ class BattleStatsCoverageTest {
 		BattleStatsView.command(outsider, new String[] {"stats", first.id, "table"});
 		assertTrue(has(said(outsider), "No class 3 100% 100% "));
 		BattleStatsView.command(outsider, new String[] {"stats"});
-		assertEquals("§8Battle stats (all battles)", title(outsider));
+		assertEquals("Battle stats (all battles)", title(outsider));
 		BattleStatsView.command(outsider, new String[] {"stats", "war", first.warKey});
 		assertNull(open(outsider).getItem(13));
 
@@ -784,7 +784,7 @@ class BattleStatsCoverageTest {
 		roled.sides.add(0, unnamed);
 		BattleStatsArchive.save(roled);
 		BattleStatsView.command(alice, new String[] {"stats", "war", "wr-1"});
-		assertTrue(text(alice, 4).contains("Won by §ethe war's defenders§7: §f1"), text(alice, 4));
+		assertTrue(text(alice, 4).contains("Won by the war's defenders: 1"), text(alice, 4));
 		roleSide.warRole = "ATTACKER";
 		assertEquals("the war's attackers", BattleStatsMenu.winnerLabel(new BattleStatsArchive.Summary("x", "X", 0, null, null,
 				"attacker", roled.winnerRole(), Map.of())));
@@ -887,5 +887,52 @@ class BattleStatsCoverageTest {
 		assertEquals(3, BattleStatsView.rank(all, low, f -> f.kills));
 		assertEquals(1, BattleStatsView.rank(all, tie, f -> f.kills));
 		assertEquals("0%", BattleStatsView.percent(1, 0));
+	}
+
+	/** Names are saved with their colours, and the owner's wording never decides what a click does. */
+	@Test
+	void namesKeepTheirOwnColoursAndClicksWorkWhateverTheTextsSay(@TempDir Path folder) {
+		BattleRecord saved = new BattleRecord();
+		saved.id = "coloured";
+		saved.name = "§x§1§1§2§2§3§3Northern Front";
+		saved.warKey = "w1-0";
+		saved.warName = "§x§4§4§5§5§6§6Red vs. Blue";
+		saved.winner = "attacker";
+		BattleRecord.SideRecord side = new BattleRecord.SideRecord();
+		side.id = "attacker";
+		saved.sides.add(side);
+		FighterStats fighter = new FighterStats();
+		fighter.key = "Alice";
+		fighter.name = "§x§7§7§8§8§9§9Alice";
+		fighter.side = "attacker";
+		fighter.faction = "§x§0§0§f§f§0§0Aldmark";
+		saved.fighters.add(fighter);
+		BattleStatsArchive.save(saved);
+		BattleStatsMenu.home(alice, 1);
+		assertTrue(raw(9).contains("§x§1§1§2§2§3§3Northern Front") && raw(9).contains("§x§4§4§5§5§6§6Red vs. Blue"), raw(9));
+		click(alice, 9);
+		assertTrue(raw(4).contains("§x§1§1§2§2§3§3Northern Front") && raw(4).contains("§x§4§4§5§5§6§6Red vs. Blue"), raw(4));
+		assertTrue(raw(31).contains("§x§7§7§8§8§9§9Alice"), raw(31));
+		assertTrue(raw(19).toLowerCase().contains("§x§0§0§f§f§0§0aldmark"), raw(19));
+		BattleStatsMenu.wars(alice, 1);
+		assertTrue(raw(9).contains("§x§4§4§5§5§6§6Red vs. Blue"), raw(9));
+		try (var own = net.tfminecraft.simplefactions.messages.OwnTexts.renamedMenus(folder)) {
+			BattleStatsMenu.home(alice, 1);
+			click(alice, 8);
+			assertNull(open(alice).getItem(8));
+			click(alice, 9);
+			assertNotNull(open(alice).getItem(13));
+			click(alice, 18);
+			assertNotNull(open(alice).getItem(31));
+			click(alice, BattleStatsMenu.BACK_SLOT);
+			assertNotNull(open(alice).getItem(8));
+			assertEquals(net.tfminecraft.simplefactions.messages.OwnTexts.RENAMED, title(alice));
+		}
+	}
+
+	@SuppressWarnings("deprecation")
+	private String raw(int slot) {
+		var meta = open(alice).getItem(slot).getItemMeta();
+		return meta.getDisplayName() + " | " + String.join(" | ", meta.getLore());
 	}
 }

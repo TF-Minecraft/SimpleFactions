@@ -675,6 +675,9 @@ battle:
   stats:
     no-character: { type: error, sound: none, text: "Choose a character to see your battle stats." }
     unknown: { type: error, sound: none, text: "No battle stats with that ID that you fought in." }
+    unknown-war: { type: error, sound: none, text: "No battle stats for that war that you fought in." }
+    not-yours: { type: error, sound: none, text: "You did not fight in that battle, so its report stays closed." }
+    unreadable: { type: error, sound: none, text: "That battle's stats could not be read." }
     # The whole line can be clicked.
     over: { type: broadcast, text: "<click:run_command:'/battle stats {id}'><hover:show_text:'<text>Open your stats for this battle'><accent>⚔</accent> <val>{battle}</val> is over. <text>Click here or use <accent>/battle stats</accent> to see how you did.</hover></click>" }
 
@@ -3351,3 +3354,282 @@ menu:
     loans-taken: "<accent>Loans Taken"
     loans-taken-unknown: "Loans taken: <muted>Unknown"
     loan-records: "<accent>Loan records"
+
+  # The staff menu of a battle, the lists of battles and sides, and the respawn points.
+  battle:
+    title: "Battle View"
+    list-title: "Battle List"
+    join-title: "Side Selection"
+    respawns-title: "Respawn Points"
+    sides-title: "Side View"
+    side-edit-title: "Side Edit"
+    points-title: "Point View"
+    contest-title: "Contest View"
+    raid-target-title: "Raid Target View"
+    templates-title: "Template Selection"
+    # {action} of "Click to {action}".
+    click:
+      toggle: "toggle"
+      delete: "delete"
+      apply: "apply"
+      set-here: "set at your location"
+      change-lives: "change lives"
+      change-template: "change template"
+      delete-battle: "delete this manual battle"
+      cycle-pool: "cycle pool size"
+      cycle-duration: "cycle duration"
+      toggle-respawn: "toggle infinite / lives"
+      view-contest: "view contest setup"
+      view-raid-target: "view the raid target"
+    name: "<accent>{battle}"
+    info: "<accent>Battle: <val>{battle}"
+    id: "Id: <val>{id}"
+    participants: "Participants: <val>{count}"
+    on-hold: "<error>On hold by staff"
+    sides: "<accent>Sides: <val>{count}"
+    side: "<accent>{side}: <val>{soldiers}"
+    side-warband: "<val>{warband}</val>: <val>{soldiers}"
+    attacker: "Attacker"
+    defender: "Defender"
+    spawn: "Spawn: <val>{place}"
+    jail: "Jail: <val>{place}"
+    place: "{place}"
+    coordinates: "x{x}, y{y}, z{z}"
+    set-spawn: "<accent>Set spawn"
+    set-jail: "<accent>Set jail"
+    uses-location: "Uses your current location"
+    current-place: "Current: <val>{place}"
+    current-unset: "Current: <muted>not set"
+    locked: "<error>Locked"
+    locked-lore: "Warbands cannot join sides"
+    unlocked: "<success>Unlocked"
+    unlocked-lore: "Warbands can join sides"
+    locked-after-start: "<muted>Locked after start"
+    # A setting that is on or off.
+    rule-on: "<accent>{rule}: <success>On"
+    rule-off: "<accent>{rule}: <error>Off"
+    friendly-fire: "Friendly Fire"
+    keep-inventory: "Keep Inventory"
+    teleport: "TP on start"
+    loot: "Battle Loot"
+    mana-refill: "Mana Refill on Respawn"
+    sequential-capture: "Sequential capture"
+    control-victory: "Control victory"
+    control-on: |-
+      Holding more capture points than the
+      enemy builds control that wins the battle
+    control-off: |-
+      Lives only: the battle ends when a side
+      runs out of lives or retreats
+    control-config: "<error>Off for every battle in config.yml"
+    all-vehicles: "All vehicles usable"
+    all-vehicles-lore: |-
+      <error>Emergencies only: every vehicle can be
+      <error>used by either side, ignoring
+      <error>installation commitments.
+    switch-on: "<hint>Right-click to switch on"
+    switch-off: "<hint>Right-click to switch off"
+    template: "<accent>Template: <val>{template}"
+    template-name: "<accent>{template}"
+    template-lore: |-
+      Apply this template
+      Applies battle rules only
+      <error>Wipes current battle layout
+    no-template: "<accent>None (base)"
+    no-template-lore: "Reset battle layout to base defaults"
+    # Lives.
+    life-mode: "<accent>Life Mode: <val>Collective"
+    life-mode-lore: "Each side has a common pool of lives"
+    lives: "<accent>Lives"
+    lives-count: "Lives: <val>{lives}"
+    lives-none: "Lives: <val>0</val> <muted>(no regiments can fight)"
+    lives-pool: "<muted>Slots <val>{slots}</val> | Pool <val>{pool}</val> - <val>{soldiers}</val> soldiers"
+    lives-of: "{side} lives: <val>{lives}/{max}"
+    lives-total: "<accent>Lives: <val>{lives}"
+    lives-total-lore: "Collective: Each side has <val>{lives}</val> respawns in total"
+    side-lives-of: "{side}: <val>{lives}/{max}"
+    side-start-lives: "{side}: <val>{lives}"
+    side-lives: "<accent>Side lives: <val>{lives}"
+    side-lives-current: "Current: <val>{lives}/{max}"
+    per-side-lives: "<accent>Per-side lives"
+    per-side-lives-lore: "Configure each side in <accent>Sides"
+    campaign-lives: "<accent>Campaign lives"
+    campaign-lives-lore: "<muted>Computed from war commitment and roster"
+    campaign-side-lives: "{side}: <val>{lives}</val> <muted>({pool} - {soldiers})"
+    war-gone: "<error>War not found"
+    # Capture points.
+    points: "<accent>Capture Points: <val>{count}"
+    point: "<accent>{point}: <val>{side}</val> <muted>({progress}%)"
+    point-chain: "Chain <val>#{number}</val> ({point})"
+    point-order: "Order synced defender to attacker spawns"
+    add-point: "<accent>Add capture point"
+    add-point-lore: "Auto-names next global chain letter (A, B, C...)"
+    # Respawn points, in the colour of who holds them.
+    point-friendly: "<success>{point}"
+    point-contested: "<warning>{point}"
+    point-enemy: "<error>{point}"
+    friendly-control: "<success>Friendly Control"
+    contested: "<warning>Contested"
+    enemy-control: "<error>Enemy Control"
+    # Sieges.
+    contest: "<accent>Contest Area"
+    contest-min: "<accent>Contest Min"
+    contest-max: "<accent>Contest Max"
+    contest-duration: "<accent>Contest duration: <val>{seconds}s"
+    duration-locked: "<muted>Duration locked after start"
+    contest-hold: "<accent>Hold remaining: <val>{seconds}s"
+    corner-unset: "<error>Not set"
+    configured: "<success>Configured"
+    not-configured: "<error>Not configured"
+    # Raids.
+    defender-respawn: "<accent>Defender respawn: <val>{mode}"
+    respawn-infinite: "infinite"
+    respawn-lives: "lives"
+    defender-lives: "<accent>Defender lives: <val>{lives}"
+    raid-target: "<accent>Raid Target: <val>{target}"
+    raid-target-unset: "unset"
+    target-location: "<accent>Target location"
+    target-unset: "<muted>Not set"
+    # Starting, stopping and deleting. {effect} is what the command of the same name warns about.
+    start: "<success>Start Battle"
+    restart: "<warning>Restart Battle"
+    abort: "<warning>Stop Battle (no result)"
+    right-click: "<hint>Right-click:</hint> {effect}"
+    end: "<error>End Battle"
+    end-lore: "<hint>Right-click</hint> to end the battle now with no winner."
+    end-campaign: |-
+      Casualties so far count and voting reopens.
+      To keep everything, use Stop Battle instead.
+    delete: "<error>Delete battle"
+    campaign-battle: "<accent>Campaign battle"
+    campaign-raid: "<accent>Campaign raid"
+    no-delete: "<error>Cannot delete from here"
+    reset-command: |-
+      Use <accent>/war admin schedule {war} battledelete</accent>
+      to reset battle setup and warbands
+    raid-ends: |-
+      Raids end when the timer expires
+      or via war admin teardown
+
+  # Where staff change the lives of a running battle.
+  lives:
+    title: "Lives Edit"
+    side: "<accent>{side}"
+    now: "Lives now: <val>{lives}/{max}"
+    same: "New lives: <val>{lives}"
+    new: "New lives: <val>{lives}</val> <muted>({change})"
+    clicks: |-
+      <hint>Left-click:</hint> <success>+{step}
+      <hint>Right-click:</hint> <error>-{step}
+    apply: "<accent>Apply lives"
+    staged: "{side}: <val>{lives}</val> to <val>{new}"
+    nothing-staged: "<muted>No changes staged."
+    click-again: "<error>Click again to apply"
+    # The next three are shown in lines of about 40 characters.
+    warning: "<warning>{line}"
+    no-regiments: "Lives only limit respawns. Deaths in this battle cost no regiments. At 0 lives a side loses once all its soldiers are dead or jailed."
+    regiments: "Lives only limit respawns. Deaths wound the forces that fought, never more than the lives they brought, so added lives cost nobody: every {wounds} wounded lives wound 1 paid slot until the war ends ({deaths}). Fix a finished battle's deaths with /war admin losses. At 0 lives a side loses once all its soldiers are dead or jailed."
+    deaths: "{side}: {deaths} so far"
+
+  # The list of warbands.
+  warband:
+    list-title: "Warband List"
+    name: "<accent>{warband}"
+    faction: "<accent>Faction Warband"
+    leader: "Leader: <val>{leader}"
+    soldiers: "Soldiers: <val>{soldiers}"
+    online: "Online: <val>{soldiers}"
+    member: "<muted>- {member}"
+    leader-mark: " (leader)"
+    more-members: "<muted>- and {count} more"
+    pending: "Pending signup"
+    open: "<success>Open"
+    locked: "<error>Locked"
+    side: "Side: <val>{side}"
+    side-lives: "Side lives: <val>{lives}"
+    pool: "<muted>Pool <val>{pool}</val> - <val>{soldiers}</val> soldiers"
+    roster: "Soldiers: <val>{soldiers}/{max}"
+    signup-no-day: "<error>Signup closed: no battle day yet"
+    signup-passed: "<error>Signup closed: the battle day has passed"
+    signup-on-day: "<error>Signup opens {day} at {time}"
+    signup-today: "<error>Signup opens at {time}"
+
+  # /battle stats.
+  stats:
+    title: "Your battle stats"
+    all-title: "Battle stats (all battles)"
+    battle-title: "Battle report"
+    wars-title: "Wars"
+    war-title: "War report"
+    page: "Page <val>{page}</val> of <val>{pages}"
+    click-report: "<hint>Click for the report"
+    click-table: "<hint>Click for every fighter's line in chat"
+    record: "<accent>Your battle record"
+    record-battles: "Battles: <val>{battles}</val> <muted>(<success>{won} won</success>, <error>{lost} lost</error>, {rest} no result)"
+    totals: |-
+      Kills <accent>{kills}</accent> <sep>·</sep> Assists <accent>{assists}</accent> <sep>·</sep> Deaths <accent>{deaths}
+      Damage <val>{damage}</val> <sep>·</sep> Healing <success>{healing}
+      Crowd control <working>{cc}s
+      <muted>Team kills {team-kills}, friendly damage {friendly-damage}
+    no-battles: "<muted>No battles yet"
+    no-battles-lore: "Fight in a battle to see your stats here."
+    battle-name: "<accent>{battle}"
+    other-battle: "<text>{battle}"
+    not-there: "<muted>You did not fight here"
+    date: "{date}"
+    in-war: "War: <val>{war}"
+    won-by: "Won by <val>{side}"
+    no-winner: "No winner"
+    battle-own: |-
+      <accent>You:</accent> <val>{kills}</val> kills, <val>{assists}</val> assists, <val>{deaths}</val> deaths
+      <val>{damage}</val> damage, <val>{healing}</val> healing, <val>{cc}s</val> CC
+    # The report of one battle.
+    kind: "{kind}, {duration}"
+    kind-battle: "Battle"
+    kind-field: "Field"
+    kind-siege: "Siege"
+    kind-raid: "Raid"
+    kind-naval: "Naval {kind}"
+    kind-in-raid: "{kind} raid"
+    winner: "<success>Winner:</success> <val>{side}</val> <muted>({reason})"
+    no-winner-reason: "No winner <muted>({reason})"
+    reason-won: "side won"
+    reason-retreat: "retreat"
+    reason-time: "time ran out"
+    reason-control: "control of the field"
+    reason-war-ended: "the war ended"
+    reason-raid-over: "the raid was called off"
+    reason-other: "ended"
+    side: "<accent>{side}"
+    side-won: "<success>{side}</success> <muted>(won)"
+    fighters: "<val>{fighters}</val> fighters"
+    fighters-of: "<val>{fighters}</val> fighters <muted>({factions})"
+    lives-left: "Lives left: <val>{lives}/{max}"
+    side-totals: |-
+      <val>{kills}</val> kills, <val>{deaths}</val> deaths
+      <val>{damage}</val> damage, <val>{healing}</val> healing, <val>{cc}s</val> CC
+    you: "<accent>You</accent> <muted>({character}, {side}{class})"
+    own: |-
+      Kills <accent>{kills}</accent> <muted>{kills-rank}</muted> <sep>·</sep> Assists <accent>{assists}</accent> <muted>{assists-rank}
+      Deaths <accent>{deaths}
+      Damage <val>{damage}</val> <muted>{damage-rank}</muted> <sep>·</sep> taken {damage-taken}
+      Healing <success>{healing}</success> <muted>{healing-rank}</muted> <sep>·</sep> self {self-healing}
+      Crowd control <working>{cc}s</working> <muted>{cc-rank}</muted> <sep>·</sep> taken {cc-taken}s
+      <muted>Friendly fire: {friendly-damage} damage, {friendly-cc}s CC, {team-kills} team kills
+    rank: "(#{rank} of {fighters})"
+    staff-table: "<accent>Staff: fighters and classes"
+    classes: "<accent>Classes</accent> <muted>(fighters, damage share, healing share, kills):"
+    class: " <val>{class}</val> {fighters} <val>{damage}</val> <success>{healing}</success> {kills}/{all-kills}"
+    # A war's battles.
+    wars: "<accent>Wars"
+    wars-lore: "Your totals in each war"
+    war-name: "<accent>{war}"
+    war-lore: |-
+      <val>{battles}</val> battles
+      <hint>Click for the war's totals
+    battles: "<val>{battles}</val> battles"
+    wins: "Won by <val>{side}</val>: <val>{battles}"
+    no-war-battles: "<muted>No war battles yet"
+    you-in-war: "<accent>You in this war"
+    war-attackers: "the war's attackers"
+    war-defenders: "the war's defenders"

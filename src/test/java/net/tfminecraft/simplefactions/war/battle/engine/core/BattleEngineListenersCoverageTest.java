@@ -839,12 +839,12 @@ class BattleEngineListenersCoverageTest {
   }
 
   @ParameterizedTest
-  @CsvSource({"FIELD,23,§7Point View", "SIEGE,23,§7Contest View", "RAID,23,§7Raid Target View", "FIELD,0,§7Side View", "FIELD,7,§7Template Selection"})
+  @CsvSource({"FIELD,23,Point View", "SIEGE,23,Contest View", "RAID,23,Raid Target View", "FIELD,0,Side View", "FIELD,7,Template Selection"})
   void editorNavigationOpensTheRelevantSetupScreenAndBackReturnsToTheSameBattle(BattleType type, int slot, String title) {
     Battle battle = battle("front", type);
     edit(battle);
     click(slot);
-    assertEquals(title, alice.getOpenInventory().getTitle());
+    assertEquals(title, org.bukkit.ChatColor.stripColor(alice.getOpenInventory().getTitle()));
     click(26);
     assertEquals(Kind.BATTLE, menu());
     assertSame(battle, BattleManager.currentBattle.get(alice));
@@ -928,11 +928,11 @@ class BattleEngineListenersCoverageTest {
 
   private String itemName(int slot) {
     ItemStack item = top().getItem(slot);
-    return item == null ? null : item.getItemMeta().getDisplayName();
+    return item == null ? null : org.bukkit.ChatColor.stripColor(item.getItemMeta().getDisplayName());
   }
 
   private List<String> itemLore(int slot) {
-    return top().getItem(slot).getItemMeta().getLore();
+    return top().getItem(slot).getItemMeta().getLore().stream().map(org.bukkit.ChatColor::stripColor).toList();
   }
 
   @Test
@@ -946,9 +946,9 @@ class BattleEngineListenersCoverageTest {
     Battle battle = battle("front", BattleType.FIELD);
     battle.setWarId(31);
     edit(battle);
-    assertEquals("§fAll vehicles usable: §cFALSE", itemName(BattleInventoryManager.ALL_VEHICLES_SLOT));
-    assertEquals(List.of("§cEmergencies only: every vehicle can be", "§cused by either side, ignoring",
-        "§cinstallation commitments.", " ", "§7Right-click to switch on"),
+    assertEquals("All vehicles usable: Off", itemName(BattleInventoryManager.ALL_VEHICLES_SLOT));
+    assertEquals(List.of("Emergencies only: every vehicle can be", "used by either side, ignoring",
+        "installation commitments.", " ", "Right-click to switch on"),
         itemLore(BattleInventoryManager.ALL_VEHICLES_SLOT));
     click(BattleInventoryManager.ALL_VEHICLES_SLOT);
     assertFalse(battle.isAllVehiclesUsable());
@@ -957,8 +957,8 @@ class BattleEngineListenersCoverageTest {
     rightClick(BattleInventoryManager.ALL_VEHICLES_SLOT);
     assertTrue(battle.isAllVehiclesUsable());
     Said.told(alice, "You let either side use every vehicle in " + battle.getDisplayName() + ", ignoring installation commitments.");
-    assertEquals("§fAll vehicles usable: §bTRUE", itemName(BattleInventoryManager.ALL_VEHICLES_SLOT));
-    assertEquals("§7Right-click to switch off", itemLore(BattleInventoryManager.ALL_VEHICLES_SLOT).getLast());
+    assertEquals("All vehicles usable: On", itemName(BattleInventoryManager.ALL_VEHICLES_SLOT));
+    assertEquals("Right-click to switch off", itemLore(BattleInventoryManager.ALL_VEHICLES_SLOT).getLast());
     rightClick(BattleInventoryManager.ALL_VEHICLES_SLOT);
     assertFalse(battle.isAllVehiclesUsable());
     persistence.verify(() -> BattlePersistenceService.persistBattle(battle), times(2));
@@ -973,35 +973,35 @@ class BattleEngineListenersCoverageTest {
     attacker.restoreLives(20, 30);
     defender.restoreLives(3, 30);
     edit(battle);
-    assertNotEquals("§eLives", itemName(3));
+    assertNotEquals("Lives", itemName(3));
     battle.setStarted(true);
     battle.setRecordedSideCasualty("attacker", 7);
     menus.updateView(alice, battle, top());
-    assertEquals("§eLives", itemName(3));
-    assertEquals(List.of("§7attacker: §e20§7/§e30", "§7defender: §e3§7/§e30", " ", "§7Click to change lives"), itemLore(3));
+    assertEquals("Lives", itemName(3));
+    assertEquals(List.of("attacker: 20/30", "defender: 3/30", " ", "Click to change lives"), itemLore(3));
     assertNull(top().getItem(BattleInventoryManager.RUNNING_LIVES_ALT_SLOT));
 
     click(3);
     assertEquals(Kind.LIVES, menu());
-    assertEquals("§fattacker", itemName(BattleLivesEditor.FIRST_SIDE_SLOT));
-    assertEquals("§fdefender", itemName(BattleLivesEditor.FIRST_SIDE_SLOT + 1));
+    assertEquals("attacker", itemName(BattleLivesEditor.FIRST_SIDE_SLOT));
+    assertEquals("defender", itemName(BattleLivesEditor.FIRST_SIDE_SLOT + 1));
     assertNull(top().getItem(BattleLivesEditor.FIRST_SIDE_SLOT + 2));
-    assertTrue(itemLore(BattleLivesEditor.CONFIRM_SLOT).contains("§7No changes staged."));
+    assertTrue(itemLore(BattleLivesEditor.CONFIRM_SLOT).contains("No changes staged."));
     click(BattleLivesEditor.FIRST_SIDE_SLOT);
     click(BattleLivesEditor.FIRST_SIDE_SLOT);
-    assertEquals("§7New lives: §e30 §7(+10)", itemLore(BattleLivesEditor.FIRST_SIDE_SLOT).get(1));
+    assertEquals("New lives: 30 (+10)", itemLore(BattleLivesEditor.FIRST_SIDE_SLOT).get(1));
     rightClick(BattleLivesEditor.FIRST_SIDE_SLOT + 1);
-    assertEquals("§7New lives: §e0 §7(-3)", itemLore(BattleLivesEditor.FIRST_SIDE_SLOT + 1).get(1));
+    assertEquals("New lives: 0 (-3)", itemLore(BattleLivesEditor.FIRST_SIDE_SLOT + 1).get(1));
     click(BattleLivesEditor.FIRST_SIDE_SLOT + 5);
     click(BattleLivesEditor.CONFIRM_SLOT);
     List<String> confirm = itemLore(BattleLivesEditor.CONFIRM_SLOT);
-    assertEquals("§7attacker: §e20 §7to §e30", confirm.get(0));
-    assertEquals("§7defender: §e3 §7to §e0", confirm.get(1));
-    assertEquals("§cClick again to apply", confirm.getLast());
+    assertEquals("attacker: 20 to 30", confirm.get(0));
+    assertEquals("defender: 3 to 0", confirm.get(1));
+    assertEquals("Click again to apply", confirm.getLast());
     assertEquals(20, attacker.getLives());
     // A staged change disarms the confirm again.
     rightClick(BattleLivesEditor.FIRST_SIDE_SLOT);
-    assertEquals("§eClick to apply", itemLore(BattleLivesEditor.CONFIRM_SLOT).getLast());
+    assertEquals("Click to apply", itemLore(BattleLivesEditor.CONFIRM_SLOT).getLast());
     click(BattleLivesEditor.FIRST_SIDE_SLOT);
     click(BattleLivesEditor.CONFIRM_SLOT);
     attacker.tickLife();
@@ -1019,8 +1019,8 @@ class BattleEngineListenersCoverageTest {
     Battle siege = battle("siege", BattleType.SIEGE);
     siege.setStarted(true);
     edit(siege);
-    assertEquals("§eLives", itemName(BattleInventoryManager.RUNNING_LIVES_ALT_SLOT));
-    assertNotEquals("§eLives", itemName(3));
+    assertEquals("Lives", itemName(BattleInventoryManager.RUNNING_LIVES_ALT_SLOT));
+    assertNotEquals("Lives", itemName(3));
     click(BattleInventoryManager.RUNNING_LIVES_ALT_SLOT);
     assertEquals(Kind.LIVES, menu());
     click(BattleLivesEditor.BACK_SLOT);
@@ -1045,7 +1045,7 @@ class BattleEngineListenersCoverageTest {
     click(BattleLivesEditor.FIRST_SIDE_SLOT);
     int before = siege.getSides().get(0).getLives();
     click(BattleLivesEditor.CONFIRM_SLOT);
-    assertEquals("§cClick again to apply", itemLore(BattleLivesEditor.CONFIRM_SLOT).getLast());
+    assertEquals("Click again to apply", itemLore(BattleLivesEditor.CONFIRM_SLOT).getLast());
     siege.setStartedAt(java.time.Instant.EPOCH.plusSeconds(60));
     click(BattleLivesEditor.CONFIRM_SLOT);
     Said.refused(alice, "The battle was restarted, so nothing was changed. Stage the lives again.");
@@ -1466,6 +1466,35 @@ class BattleEngineListenersCoverageTest {
       assertFalse(following.get(i).hasStarted());
       verify(bars.get((i + 1) * 2)).removeAll();
       verify(bars.get((i + 1) * 2 + 1)).removeAll();
+    }
+  }
+
+  /** A whole battle can be set up and run when every title and button says the same. */
+  @ParameterizedTest
+  @ValueSource(strings = {"rules", "raid and siege", "manual battle", "restart and stop", "delete", "sides", "side editor", "contest", "points", "join", "respawn", "vehicles"})
+  void clicksDoNotDependOnWhatTheTextsSay(String flow, @org.junit.jupiter.api.io.TempDir java.nio.file.Path folder) {
+    try (var own = net.tfminecraft.simplefactions.messages.OwnTexts.renamedMenus(folder)) {
+      switch (flow) {
+        case "rules" -> editorRulesToggleAndPersistWithoutChangingTheFixedLifeMode();
+        case "raid and siege" -> editorCyclesSiegeAndRaidSettingsAndSequentialCaptureRules();
+        case "manual battle" -> editorStartRejectsIncompleteSetupAndStartsAndStopsAManualBattle();
+        case "restart and stop" -> restartAndStopButtonsNeedARightClickAndCallTheStaffService();
+        case "delete" -> deletingAManualBattleClearsAllEditorsWhileCampaignDeletionIsDenied();
+        case "sides" -> sideSelectionUsesCurrentIdentifiersWithoutRetargetingRemovedSides();
+        case "side editor" -> sideEditorSavesLocationsCapturePointsAndManualLifePoolsAndRejectsStaleState();
+        case "contest" -> contestEditorStoresBothCornersAndStopsEditingAfterTheBattleStarts();
+        case "points" -> pointEditorRemovesOnlyTheSelectedCurrentPointAndRejectsStartedOrUnidentifiedActions();
+        case "join" -> gameplaySideSelectionHonorsStartedAndLockedStateAndUsesTheJoinService();
+        case "respawn" -> choosingTheSecondRespawnPointTeleportsToThatPointAfterTheCountdown();
+        case "vehicles" -> {
+          Battle campaign = battle("campaign", BattleType.FIELD);
+          campaign.setWarId(12);
+          edit(campaign);
+          rightClick(BattleInventoryManager.ALL_VEHICLES_SLOT);
+          assertTrue(campaign.isAllVehiclesUsable());
+        }
+        default -> fail(flow);
+      }
     }
   }
 }

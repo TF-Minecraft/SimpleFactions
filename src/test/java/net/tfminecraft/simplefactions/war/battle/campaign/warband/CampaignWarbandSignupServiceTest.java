@@ -143,13 +143,13 @@ class CampaignWarbandSignupServiceTest {
 		Instant dayAfter = BattleWindowService.atScheduleHour(BATTLE_DAY.plusDays(1), 12);
 		Instant raidHour = BattleWindowService.atScheduleHour(BATTLE_DAY, 19);
 		Said.refusal("Campaign warband signup opens on the battle day, 2026-08-21, at 20:00.", CampaignWarbandSignupService.signupClosedReason(war, dayBefore));
-		assertEquals("§cSignup opens 2026-08-21 at 20:00", CampaignWarbandSignupService.signupClosedLore(war, dayBefore));
+		assertEquals("Signup opens 2026-08-21 at 20:00", org.bukkit.ChatColor.stripColor(CampaignWarbandSignupService.signupClosedLore(war, dayBefore)));
 		assertTrue(Said.text(CampaignWarbandSignupService.signupClosedReason(war, dayAfter)).contains("(2026-08-21) has passed"));
-		assertEquals("§cSignup closed: the battle day has passed", CampaignWarbandSignupService.signupClosedLore(war, dayAfter));
-		assertEquals("§cSignup opens at 20:00", CampaignWarbandSignupService.signupClosedLore(war, raidHour));
+		assertEquals("Signup closed: the battle day has passed", org.bukkit.ChatColor.stripColor(CampaignWarbandSignupService.signupClosedLore(war, dayAfter)));
+		assertEquals("Signup opens at 20:00", org.bukkit.ChatColor.stripColor(CampaignWarbandSignupService.signupClosedLore(war, raidHour)));
 		war.setBattleDay(null);
 		assertTrue(Said.text(CampaignWarbandSignupService.signupClosedReason(war, dayBefore)).contains("battle vote is still open"));
-		assertEquals("§cSignup closed: no battle day yet", CampaignWarbandSignupService.signupClosedLore(war, dayBefore));
+		assertEquals("Signup closed: no battle day yet", org.bukkit.ChatColor.stripColor(CampaignWarbandSignupService.signupClosedLore(war, dayBefore)));
 	}
 
 	@Test
