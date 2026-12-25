@@ -102,7 +102,7 @@ public final class ReportedMenus {
                 estimate = EffectDisplay.range(key, first, second, levels.isExact() ? String.valueOf(first)
                         : MenuText.word("menu.range", "from", Math.floor(Math.min(first, second)), "to", Math.ceil(Math.max(first, second))));
             }
-            MenuText.add(lore, "menu.effect.value", "effect", key.getName(), "value", estimate);
+            MenuText.add(lore, "menu.effect.value", "effect", MenuText.coloured(key.getName()), "value", estimate);
         }
         return mask(branch.getIconItem(), branch.getName(), lore);
     }

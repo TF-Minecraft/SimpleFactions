@@ -1735,6 +1735,20 @@ class GuildMenusCoverageTest {
     assertLore(creator.createListItem(fixture.player, display), "/guild appoint", false);
   }
 
+  @Test
+  void aColourAnOwnerGivesAModifierShowsInTheMenu(@TempDir Path folder) {
+    StringBuilder yaml = new StringBuilder("menu:\n  modifier:\n");
+    for (var modifier : net.tfminecraft.simplefactions.enums.GuildModifier.values()) {
+      yaml.append("    ").append(modifier.name().toLowerCase().replace('_', '-')).append(": \"<#12ab34>Owned\"\n");
+    }
+    try (OwnTexts own = new OwnTexts(folder, yaml.toString())) {
+      Branch branch = guild.getBranch(0);
+      assertFalse(branch.getModifierKeys().isEmpty());
+      String lore = String.join("\n", creator.createBranchItem(fixture.player, guild, branch).getItemMeta().getLore());
+      assertTrue(lore.toLowerCase().contains("§x§1§2§a§b§3§4owned"), lore);
+    }
+  }
+
   /** An owner may call every title and button the same: menus are told by holder, buttons by tag or slot. */
   @ParameterizedTest
   @ValueSource(strings = {"list", "ledger", "dividends", "branch", "upgrade", "downgrade", "queue"})

@@ -180,7 +180,7 @@ public class Title {
 	        for (String requiredId : titles) {
 	            Title req = TitleLoader.getById(requiredId);
 	            boolean has = ownedTitles.stream().anyMatch(owned -> owned.getId().equalsIgnoreCase(requiredId));
-	            MenuText.add(lore, has ? "menu.title.held" : "menu.title.missing", "title", Texts.name(req.getName()), "tier", MenuText.coloured(req.getTier().getName()));
+	            MenuText.add(lore, has ? "menu.title.held" : "menu.title.missing", "title", MenuText.coloured(req.getName()), "tier", MenuText.coloured(req.getTier().getName()));
 	        }
 	        lore.add(""); // spacer
 	        int percent = (int) Math.round((ownedProvincesCount * 1.0) / (nestedProvinces.size() * 1.0) * 100);

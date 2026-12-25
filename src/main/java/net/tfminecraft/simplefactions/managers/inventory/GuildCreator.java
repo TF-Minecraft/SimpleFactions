@@ -311,7 +311,7 @@ public class GuildCreator {
 				BranchModifier mod = branch.getModifier(m);
 				if (mod == null) continue;
 
-				MenuText.add(lore, "menu.effect.per-level", "effect", m.getName(),
+				MenuText.add(lore, "menu.effect.per-level", "effect", MenuText.coloured(m.getName()),
 						"value", EffectDisplay.value(m, mod.getCurrent(branch.getLevel())), "step", EffectDisplay.value(m, mod.getPerLevel()));
 			}
 		}
@@ -398,7 +398,7 @@ public class GuildCreator {
 			if (effect == null) continue;
 			double change = Math.round((effect.getCurrent(branch.getLevel() - 1)
 					- effect.getCurrent(branch.getLevel())) * 100.0) / 100.0;
-			MenuText.add(lore, "menu.branch.downgrade-effect", "effect", modifier.getName(), "change", EffectDisplay.change(modifier, change));
+			MenuText.add(lore, "menu.branch.downgrade-effect", "effect", MenuText.coloured(modifier.getName()), "change", EffectDisplay.change(modifier, change));
 		}
 		lore.add("");
 		if (!guild.hasCapital()) {
@@ -749,7 +749,7 @@ public class GuildCreator {
 			BranchModifier mod = upgrade.getModifier(m);
 			if (mod == null) continue;
 
-			MenuText.add(lore, "menu.effect.per-level", "effect", m.getName(),
+			MenuText.add(lore, "menu.effect.per-level", "effect", MenuText.coloured(m.getName()),
 					"value", EffectDisplay.value(m, mod.getCurrent(upgrade.getLevel())), "step", EffectDisplay.value(m, mod.getPerLevel()));
 		}
 

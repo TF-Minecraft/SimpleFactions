@@ -96,7 +96,7 @@ public class TierTitleCreator {
 	    ItemStack i = new ItemStack(Material.GREEN_CONCRETE, 1);
 
 	    ItemMeta m = i.getItemMeta();
-	    m.setDisplayName(MenuText.name("menu.title.name", "title", Texts.name(t.getName())));
+	    m.setDisplayName(MenuText.name("menu.title.name", "title", MenuText.coloured(t.getName())));
 
 	    List<String> lore = new ArrayList<>();
 
@@ -121,7 +121,7 @@ public class TierTitleCreator {
 	    else if (t.canBeCreatedBy(f, provinces, titles, f.getGovernment().deJureScore())) i.setType(Material.YELLOW_CONCRETE);
 
 	    ItemMeta m = i.getItemMeta();
-	    m.setDisplayName(MenuText.name("menu.title.name", "title", Texts.name(t.getName())));
+	    m.setDisplayName(MenuText.name("menu.title.name", "title", MenuText.coloured(t.getName())));
 
 	    List<String> lore = new ArrayList<>();
 

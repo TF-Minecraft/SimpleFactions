@@ -91,7 +91,7 @@ public class FactionCreator {
         } else if (!exact) {
             lore.add(StringFormatter.formatHex(net.tfminecraft.simplefactions.espionage.IntelligenceReport.stabilityState(report)));
         }
-		if(f.getTitles().size() > 0) MenuText.add(lore, "menu.faction.primary-title", "title", Texts.name(f.getHighestTitle().getName()));
+		if(f.getTitles().size() > 0) MenuText.add(lore, "menu.faction.primary-title", "title", MenuText.coloured(f.getHighestTitle().getName()));
 		MenuText.add(lore, "menu.faction.tier", "tier", MenuText.coloured(f.getTier().getFormattedName()));
 		MenuText.add(lore, "menu.based-in", "place", Texts.name(HomeSettlementNames.of(f)));
 		int realmSize = TitleManager.getRealmSize(f);
@@ -544,7 +544,7 @@ public class FactionCreator {
 					MenuText.click(lore, "menu.click.view-titles-to-grant", "faction", f.getName());
 				} else {
 					for(Title title : f.getRankedTitles()) {
-						MenuText.add(lore, "menu.title-entry", "title", Texts.name(title.getName()), "tier", MenuText.coloured(title.getTier().getFormattedName()));
+						MenuText.add(lore, "menu.title-entry", "title", MenuText.coloured(title.getName()), "tier", MenuText.coloured(title.getTier().getFormattedName()));
 					}
 				}
 			}

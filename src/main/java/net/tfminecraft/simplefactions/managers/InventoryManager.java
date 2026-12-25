@@ -1108,7 +1108,7 @@ public class InventoryManager implements Listener{
 		factionView.forgetListItems(e.getPlayer().getUniqueId());
 	}
 
-	/** Closes every menu of this plugin: what they show and offer may have changed, or nothing would handle their clicks. */
+	/** Closes the menus {@link #isPluginMenu} knows (not the battle ones, which have no holder yet): what they show and offer may have changed, or nothing would handle their clicks. */
 	public static void closeMenus() {
 		for (Player p : List.copyOf(SimpleFactions.plugin.getServer().getOnlinePlayers())) {
 			if (isMenu(p.getOpenInventory())) p.closeInventory();

@@ -248,6 +248,11 @@ class FactionMenusCoverageTest {
     String lore = String.join("\n", meta.getLore()).toLowerCase();
     assertTrue(lore.contains("§x§0§0§f§f§0§0traders"), lore);
     assertTrue(lore.contains("§x§0§0§0§0§f§ffriends"), lore);
+    var title = mock(net.tfminecraft.simplefactions.tiers.Title.class);
+    when(title.getId()).thenReturn("north");
+    when(title.getName()).thenReturn("#12ab34North");
+    String granted = new TierTitleCreator().createGrantTitleItem(player, other, title).getItemMeta().getDisplayName();
+    assertTrue(granted.toLowerCase().contains("§x§1§2§a§b§3§4north"), granted);
   }
 
   @Test

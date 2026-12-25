@@ -209,7 +209,7 @@ class ReportedMenusCoverageTest {
         new net.tfminecraft.simplefactions.guild.branch.BranchModifier(base, step));
     estimate(IntelligenceLedger.key(guild, "Branch:" + branch.getId()), lower, upper);
     String raw = String.join("\n", ReportedMenus.branch(viewer, guild, branch).getItemMeta().getLore());
-    String expected = net.tfminecraft.tlibs.objects.api.subapi.StringFormatter.formatHex("Trade Upkeep: " + color);
+    String expected = net.tfminecraft.tlibs.objects.api.subapi.StringFormatter.formatHex("Trade Upkeep§7: " + color);
     assertTrue(raw.contains(expected), raw);
     assertFalse(raw.contains("9876"));
   }
