@@ -322,8 +322,8 @@ class CoalitionViewTest extends CoalitionTestBase {
 		warView.participantView(null, tom, war, defence, true);
 		Inventory menu = top(tom);
 		assertEquals("bog", data(menu.getItem(9), "id"));
-		assertTrue(lore(menu.getItem(9)).contains("Coalition member"));
-		assertTrue(lore(menu.getItem(9)).contains("Not Called!"));
+		assertSays(menu.getItem(9), "Coalition member");
+		assertSays(menu.getItem(9), "Not Called!");
 		assertEquals("fig", data(menu.getItem(10), "id"));
 
 		warView.click(fixture.ui.click(tom, 9), menu, tom);
@@ -331,7 +331,7 @@ class CoalitionViewTest extends CoalitionTestBase {
 		CallToArmsService.accept(bea, war);
 		assertTrue(defence.hasCoalitionAlly(bog));
 		warView.participantView(menu, tom, war, defence, false);
-		assertTrue(lore(menu.getItem(9)).contains("Called!"));
+		assertSays(menu.getItem(9), "Called!");
 
 		// Clicking a member the coalition may no longer call does nothing.
 		Faction stranger = faction("stranger", "Stra", 10);
@@ -343,8 +343,7 @@ class CoalitionViewTest extends CoalitionTestBase {
 		warView.click(fixture.ui.click(tom, 20), menu, tom);
 		assertFalse(war.getCallsToArms().containsKey("stranger"));
 
-		String summary = lore(warView.creator.createParticipantItem(tom, defence, "main_defender", war, true, false));
-		assertTrue(summary.contains("Coalition: 1"));
+		assertSays(warView.creator.createParticipantItem(tom, defence, "main_defender", war, true, false), "Coalition: 1");
 	}
 
 	@Test
@@ -397,10 +396,18 @@ class CoalitionViewTest extends CoalitionTestBase {
 		assertNotNull(new SFCombinedInventoryHolder(1, "a", SFGUI.PARTICIPANT_VIEW));
 	}
 
+	private boolean renamed;
+
+	/** The lore holds this text, or the word every text has while they are renamed. */
+	private void assertSays(ItemStack item, String text) {
+		assertTrue(lore(item).contains(renamed ? OwnTexts.RENAMED : text), lore(item));
+	}
+
 	@ParameterizedTest
 	@ValueSource(strings = {"leader buttons", "call to war"})
 	void clicksDoNotDependOnWhatTheTextsSay(String flow, @TempDir Path folder) {
 		try (OwnTexts own = OwnTexts.renamedMenus(folder)) {
+			renamed = true;
 			switch (flow) {
 				case "leader buttons" -> theLeaderActsFromTheMenuAndRiskyActionsNeedASecondClick();
 				case "call to war" -> theWarMenuListsCoalitionMembersAndCallsThemOneByOne();
