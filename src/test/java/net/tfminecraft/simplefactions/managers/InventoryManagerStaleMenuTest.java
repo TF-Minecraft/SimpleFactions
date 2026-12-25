@@ -11,6 +11,7 @@ import net.tfminecraft.simplefactions.managers.inventory.CharacterKeyFixture;
 import net.tfminecraft.simplefactions.managers.inventory.WarView;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.testsupport.GuiTestFixture;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.InventoryClickEvent;
@@ -29,7 +30,7 @@ import org.mockito.MockedStatic;
 /** Menus belong to the character session that opened them. */
 @SuppressWarnings("deprecation")
 class InventoryManagerStaleMenuTest {
-  private static final String STALE = "§cThat menu belonged to your previous character.";
+  private static final String STALE = "That menu belonged to your previous character.";
 
   private GuiTestFixture gui;
   private MockedStatic<FactionManager> factions;
@@ -64,7 +65,7 @@ class InventoryManagerStaleMenuTest {
 
     assertTrue(click.isCancelled());
     verify(player).closeInventory();
-    verify(player).sendMessage(STALE);
+    Said.refused(player, STALE);
     verify(manager.warView, never()).click(any(), any(), any());
   }
 
@@ -77,7 +78,7 @@ class InventoryManagerStaleMenuTest {
     manager.clickButton(gui.click(player, 0));
 
     verify(manager.warView, times(2)).click(any(), any(), eq(player));
-    verify(player, never()).sendMessage(STALE);
+    Said.times(0, player, STALE);
   }
 
   @Test
@@ -88,7 +89,7 @@ class InventoryManagerStaleMenuTest {
 
     manager.clickButton(gui.click(player, 0));
 
-    verify(player).sendMessage(STALE);
+    Said.refused(player, STALE);
     verify(manager.warView, never()).click(any(), any(), any());
   }
 
@@ -98,7 +99,7 @@ class InventoryManagerStaleMenuTest {
 
     manager.clickButton(gui.click(player, 0));
 
-    verify(player).sendMessage(STALE);
+    Said.refused(player, STALE);
     verify(manager.warView, never()).click(any(), any(), any());
   }
 
@@ -112,7 +113,7 @@ class InventoryManagerStaleMenuTest {
 
     characters.play(player, "Bryn");
     manager.clickButton(gui.click(player, 0));
-    verify(player).sendMessage(STALE);
+    Said.refused(player, STALE);
     verify(manager.warView, times(1)).click(any(), any(), any());
   }
 
@@ -130,7 +131,7 @@ class InventoryManagerStaleMenuTest {
     manager.clickButton(gui.click(player, 0));
 
     verify(manager.warView, times(2)).click(any(), any(), eq(player));
-    verify(player, never()).sendMessage(STALE);
+    Said.times(0, player, STALE);
   }
 
   @Test
@@ -142,7 +143,7 @@ class InventoryManagerStaleMenuTest {
     InventoryClickEvent confirm = gui.click(player, 11);
     manager.clickButton(confirm);
     assertTrue(confirm.isCancelled());
-    verify(player).sendMessage(STALE);
+    Said.refused(player, STALE);
 
     Inventory chest = gui.inventory(null, 27, "Chest");
     player.openInventory(chest);
@@ -151,7 +152,7 @@ class InventoryManagerStaleMenuTest {
     InventoryClickEvent ordinary = gui.click(player, 0);
     manager.clickButton(ordinary);
     assertFalse(ordinary.isCancelled());
-    verify(player, times(1)).sendMessage(STALE);
+    Said.times(1, player, STALE);
   }
 
   @Test
@@ -168,7 +169,7 @@ class InventoryManagerStaleMenuTest {
     manager.dragInWarGui(drag);
 
     verify(drag).setCancelled(true);
-    verify(player).sendMessage(STALE);
+    Said.refused(player, STALE);
   }
 
   private Inventory warList() {

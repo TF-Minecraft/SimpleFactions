@@ -57,7 +57,7 @@ class TextsTest {
 		try (var sources = Files.walk(Path.of("src/main/java"))) {
 			for (Path source : sources.filter(path -> path.toString().endsWith(".java")).toList()) {
 				String code = Files.readString(source);
-				if (!code.contains("messages.Texts;") && !code.contains("messages.Reply;")
+				if (!code.contains("messages.Texts;") && !code.contains("messages.Reply;") && !code.contains("messages.MenuText")
 						&& !code.contains("package net.tfminecraft.simplefactions.messages;")) continue;
 				var quoted = KEY.matcher(code);
 				while (quoted.find()) {

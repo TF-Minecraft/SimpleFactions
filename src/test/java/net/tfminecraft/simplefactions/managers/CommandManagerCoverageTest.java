@@ -51,6 +51,7 @@ import net.tfminecraft.simplefactions.laws.LawGroup;
 import net.tfminecraft.simplefactions.loaders.LawLoader;
 import net.tfminecraft.simplefactions.loaders.RelationLoader;
 import net.tfminecraft.simplefactions.loaders.TitleLoader;
+import net.tfminecraft.simplefactions.managers.holder.ConfirmHolder;
 import net.tfminecraft.simplefactions.managers.inventory.InstallationView;
 import net.tfminecraft.simplefactions.map.AdminLandService;
 import net.tfminecraft.simplefactions.map.CedeService;
@@ -184,7 +185,7 @@ class CommandManagerCoverageTest {
   @ValueSource(strings = {"deconstruct", "upgrade"})
   void installationCommandConfirmationIsHandledByTheRegisteredListener(String action) {
     assertTrue(run("faction", action, "fort"));
-    assertEquals("§7Confirm Action", player.getOpenInventory().getTitle());
+    assertInstanceOf(ConfirmHolder.class, player.getOpenInventory().getTopInventory().getHolder());
     registered.clickButton(gui.click(player, 11));
     if (action.equals("deconstruct")) verify(installations).deconstruct("fort");
     else verify(installations).upgrade("fort");
@@ -437,7 +438,7 @@ class CommandManagerCoverageTest {
     admin();
     Military military = mock(Military.class);
     when(faction.getMilitary()).thenReturn(military);
-    when(military.adminAdjustSlots("guards", delta)).thenReturn(new ExpandResult(true, ""));
+    when(military.adminAdjustSlots("guards", delta)).thenReturn(ExpandResult.ok());
     Regiment regiment = mock(Regiment.class);
     when(regiment.getName()).thenReturn("Royal Guards");
     when(military.getRegiment("guards")).thenReturn(regiment);
@@ -463,10 +464,10 @@ class CommandManagerCoverageTest {
     Military military = mock(Military.class);
     when(faction.getMilitary()).thenReturn(military);
     when(military.adminAdjustSlots("guards", 1))
-        .thenReturn(new ExpandResult(false, "Cannot grow levies"));
+        .thenReturn(ExpandResult.deny(Reply.of("regiment.levy")));
     assertTrue(run("faction", "forceregiment", "realm", "give", "guards"));
-    Said.refused(player, "Cannot grow levies");
-    when(military.adminAdjustSlots("guards", 1)).thenReturn(new ExpandResult(true, ""));
+    Said.refused(player, "Levies cannot be adjusted by admins.");
+    when(military.adminAdjustSlots("guards", 1)).thenReturn(ExpandResult.ok());
     assertTrue(run("faction", "forceregiment", "realm", "give", "guards"));
     Said.told(player, "Added 1 slot to guards");
   }
@@ -1938,7 +1939,7 @@ class CommandManagerCoverageTest {
     when(installations.getPendingConstruction()).thenReturn(construction);
     assertTrue(run("faction", "deconstruct", "pending"));
     assertSame(faction, registered.confirming.get(player));
-    assertEquals("§7Confirm Action", player.getOpenInventory().getTitle());
+    assertInstanceOf(ConfirmHolder.class, player.getOpenInventory().getTopInventory().getHolder());
   }
 
   @ParameterizedTest

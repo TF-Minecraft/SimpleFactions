@@ -1,5 +1,6 @@
 package net.tfminecraft.simplefactions.guild.network;
 
+import net.tfminecraft.simplefactions.messages.MenuText;
 import net.tfminecraft.simplefactions.diplomacy.RelationType;
 import net.tfminecraft.simplefactions.loaders.RelationLoader;
 
@@ -9,22 +10,21 @@ public final class InstallationTradeCopy {
 	/** Null when the line should be left off the item. */
 	public static String agreementLine(double viewerAccess, double otherAccess, boolean blocksInstallations) {
 		if (blocksInstallations) {
-			return "Installations: closed both ways";
+			return MenuText.text("menu.diplomacy.installations.closed");
 		}
 		if (near(viewerAccess, 1.0) && near(otherAccess, 1.0)) {
-			return "Installations: full use both ways";
+			return MenuText.text("menu.diplomacy.installations.full");
 		}
 		if (near(viewerAccess, 1.0) && near(otherAccess, 0.5)) {
-			return "Installations: we use theirs fully, they use ours at half";
+			return MenuText.text("menu.diplomacy.installations.they-half");
 		}
 		if (near(viewerAccess, 0.5) && near(otherAccess, 1.0)) {
-			return "Installations: we use theirs at half, they use ours fully";
+			return MenuText.text("menu.diplomacy.installations.we-half");
 		}
 		if (near(viewerAccess, 0) && near(otherAccess, 0)) {
 			return null;
 		}
-		return "Installations: we use theirs at " + percent(viewerAccess)
-				+ "%, they use ours at " + percent(otherAccess) + "%";
+		return MenuText.text("menu.diplomacy.installations.percent", "ours", percent(viewerAccess), "theirs", percent(otherAccess));
 	}
 
 	public static String agreementLine(RelationType type) {

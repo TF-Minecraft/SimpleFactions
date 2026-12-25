@@ -13,6 +13,7 @@ import org.junit.jupiter.api.Test;
 import net.tfminecraft.simplefactions.loaders.RegimentLoader;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.mercenary.company.CompanyFixture;
+import net.tfminecraft.simplefactions.testsupport.Said;
 
 class MilitaryAdminSlotsTest {
 
@@ -59,7 +60,7 @@ class MilitaryAdminSlotsTest {
 		ExpandResult result = military.adminAdjustSlots("militia", -2);
 
 		assertFalse(result.allowed());
-		assertEquals("Not enough slots to remove.", result.reason());
+		Said.refusal("Not enough slots to remove.", result.reason());
 		assertEquals(1, militia.getCurrentSlots());
 	}
 
@@ -70,7 +71,7 @@ class MilitaryAdminSlotsTest {
 		ExpandResult result = military.adminAdjustSlots("levy", 1);
 
 		assertFalse(result.allowed());
-		assertEquals("Levies cannot be adjusted by admins.", result.reason());
+		Said.refusal("Levies cannot be adjusted by admins.", result.reason());
 	}
 
 	@Test
@@ -80,7 +81,7 @@ class MilitaryAdminSlotsTest {
 		ExpandResult result = military.adminAdjustSlots("mercenary", 1);
 
 		assertFalse(result.allowed());
-		assertEquals("Unknown regiment.", result.reason());
+		Said.refusal("Unknown regiment.", result.reason());
 	}
 
 	@Test
@@ -101,7 +102,7 @@ class MilitaryAdminSlotsTest {
 		ExpandResult result = military.adminAdjustSlots("militia", 0);
 
 		assertFalse(result.allowed());
-		assertEquals("Amount must be non-zero.", result.reason());
+		Said.refusal("Amount must be non-zero.", result.reason());
 	}
 
 	private static Regiment levyPrototype() {

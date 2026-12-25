@@ -133,7 +133,7 @@ class FactionEconomicsCoverageTest {
   @Test
   void modifierLoreDistinguishesBeneficialSignsAndFractionalAccess() {
     FactionModifier upkeep = new FactionModifier(FactionModifiers.MILITARY_UPKEEP, -2.5);
-    assertTrue(upkeep.getString().contains(StringFormatter.formatHex("§7(#87d65c-2.5%§7)")));
+    assertTrue(upkeep.getString().contains(StringFormatter.formatHex("(#87d65c-2.5%§7)")));
     FactionModifier access = new FactionModifier(FactionModifiers.INSTALLATION_ACCESS, 0.125);
     assertTrue(
         ChatColor.stripColor(access.getString(null, Region.FOREIGN_TERRITORY))
@@ -144,7 +144,7 @@ class FactionEconomicsCoverageTest {
     assertTrue(
         new FactionModifier(FactionModifiers.PRODUCTION, -1)
             .getString()
-            .contains(StringFormatter.formatHex("§7(#d65c5c-1%§7)")));
+            .contains(StringFormatter.formatHex("(#e8706a-1%§7)")));
   }
 
   @Test

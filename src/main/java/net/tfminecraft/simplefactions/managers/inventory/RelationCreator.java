@@ -4,6 +4,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 
+import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.enchantments.Enchantment;
@@ -13,6 +14,8 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 
+import net.tfminecraft.simplefactions.messages.MenuText;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.Cache;
 import net.tfminecraft.simplefactions.SimpleFactions;
 import net.tfminecraft.simplefactions.diplomacy.Attitude;
@@ -37,15 +40,56 @@ import net.tfminecraft.tlibs.objects.api.subapi.StringFormatter;
 public class RelationCreator {
 	public void addThreshold(List<String> lore, Threshold h) {
 		lore.add(" ");
-		String plus = "";
-		if(h.getOpinion() > 0) plus = "+";
-		if(h.isMutual()) {
-			lore.add(StringFormatter.formatHex("#a39ba8Requires opinion "+h.getFormattedShort()+OpinionColourMapper.getOpinionColor(h.getOpinion())+" "+plus+h.getOpinion()+"#a39ba8 (mutual)"));
-		} else {
-			lore.add(StringFormatter.formatHex("#a39ba8Requires opinion "+h.getFormattedShort()+OpinionColourMapper.getOpinionColor(h.getOpinion())+" "+plus+h.getOpinion()));
-		}
+		MenuText.add(lore, h.isMutual() ? "menu.diplomacy.threshold-mutual" : "menu.diplomacy.threshold",
+				"compare", h.getFormattedShort(), "opinion", signedOpinion(h.getOpinion()));
 	}
-	
+
+	/** A number in the colour of an opinion that high. */
+	private static Component opinion(int opinion) {
+		return MenuText.coloured(OpinionColourMapper.getOpinionColor(opinion) + opinion);
+	}
+
+	private static Component signedOpinion(int opinion) {
+		return MenuText.coloured(OpinionColourMapper.getOpinionColor(opinion) + (opinion > 0 ? "+" : "") + opinion);
+	}
+
+	private static Component named(RelationType type) {
+		return MenuText.coloured(type.getName());
+	}
+
+	private static void addCosts(List<String> lore, double ours, double theirs) {
+		if(ours > 0) MenuText.add(lore, theirs > 0 ? "menu.diplomacy.cost-us" : "menu.diplomacy.cost", "cost", Formatter.formatDouble(ours));
+		if(theirs > 0) MenuText.add(lore, "menu.diplomacy.cost-them", "cost", Formatter.formatDouble(theirs));
+	}
+
+	private static void addMutual(List<String> lore) {
+		lore.add(" ");
+		MenuText.add(lore, "menu.diplomacy.mutual");
+	}
+
+	private static void addLacking(List<String> lore, boolean we, boolean they) {
+		if(we) MenuText.add(lore, "menu.diplomacy.we-lack");
+		if(they) MenuText.add(lore, "menu.diplomacy.they-lack");
+		addUnavailable(lore);
+	}
+
+	private static void addUnavailable(List<String> lore) {
+		lore.add(" ");
+		MenuText.add(lore, "menu.unavailable");
+	}
+
+	private static void addEffect(List<String> lore, FactionModifier mod, Faction owner) {
+		MenuText.add(lore, "menu.effect.entry", "effect", MenuText.coloured(mod.getString(owner)));
+	}
+
+	/** The treaty, with the time left once notice was given. */
+	private static void addTreaty(List<String> lore, Faction a, Faction b) {
+		String ends = RelationManager.treatyNoticeRemaining(a, b);
+		RelationType treaty = a.getDiplomacyHandler().getTreatyRelation(b.getId());
+		if(ends == null) MenuText.add(lore, "menu.diplomacy.treaty", "relation", named(treaty));
+		else MenuText.add(lore, "menu.diplomacy.treaty-ending", "relation", named(treaty), "time", ends);
+	}
+
 	// Keep the existing legacy text representation, formatting, and exact-string comparisons.
 	@SuppressWarnings("deprecation")
 	public ItemStack createWarButton(Faction target, Faction origin) {
@@ -53,23 +97,21 @@ public class RelationCreator {
 		if(r == null) return new ItemStack(Material.AIR, 1);
 		ItemStack i = IconGetter.getIcon("war");
 		ItemMeta m = i.getItemMeta();
-		m.setDisplayName(StringFormatter.formatHex("#d42300§lDeclare War"));
+		m.setDisplayName(MenuText.name("menu.diplomacy.declare-war"));
 		List<String> lore = new ArrayList<>();
 		if(r.hasThreshold()) {
 			addThreshold(lore, r.getThreshold());
 			lore.add("");
 			if (Cache.warRequireDeclareCode) {
-				lore.add("§4Only click this if you have");
-				lore.add("§4an approved War Ticket in the discord!");
-				lore.add("§7You will be asked for the code in chat.");
+				MenuText.add(lore, "menu.diplomacy.declare-ticket");
 			} else {
-				lore.add("§7Select a war goal.");
+				MenuText.add(lore, "menu.diplomacy.declare-goal");
 			}
 		}
 		Duration truce = TruceService.remaining(origin, target);
 		if (!truce.isZero()) {
 			lore.add("");
-			lore.add("§eTruce: " + TruceService.formatRemaining(truce) + " left");
+			MenuText.add(lore, "menu.diplomacy.truce", "time", TruceService.formatRemaining(truce));
 		}
 		lore.add(" ");
 		m.setLore(lore);
@@ -85,32 +127,32 @@ public class RelationCreator {
 		Relation r = origin.getRelation(target.getId());
 		Relation ofR = target.getRelation(origin.getId());
 		ItemMeta m = i.getItemMeta();
-		m.setDisplayName(target.getName());
+		m.setDisplayName(MenuText.name("menu.faction.name", "faction", Texts.name(target.getName())));
 		List<String> lore = new ArrayList<String>();
 		if(r.getType().isVisible()) lore.add(r.getType().getFull());
 		lore.add(" ");
 		if(r.getType().equals(ofR.getType())) {
-			lore.add(StringFormatter.formatHex("#d4bb98§lRelation: "+r.getType().getName()+" #a39ba8(mutual)"));
+			MenuText.add(lore, "menu.faction.relation-mutual", "relation", named(r.getType()));
 		} else {
-			lore.add(StringFormatter.formatHex("#d4bb98§lRelation: "+r.getType().getName()+" #a39ba8(outgoing)"));
-			lore.add(StringFormatter.formatHex("#d4bb98§lRelation: "+ofR.getType().getName()+" #a39ba8(incoming)"));
+			MenuText.add(lore, "menu.faction.relation-outgoing", "relation", named(r.getType()));
+			MenuText.add(lore, "menu.faction.relation-incoming", "relation", named(ofR.getType()));
 		}
 		if(target.getDiplomacyHandler().hasTradeRelation(origin.getId())) {
-			lore.add(StringFormatter.formatHex("#a89977Trade: "+target.getDiplomacyHandler().getTradeRelation(origin.getId()).getName()));
+			MenuText.add(lore, "menu.diplomacy.trade", "relation", named(target.getDiplomacyHandler().getTradeRelation(origin.getId())));
 		} else {
-			lore.add(StringFormatter.formatHex("#a89977Trade: #59795fNone"));
+			MenuText.add(lore, "menu.diplomacy.trade-none");
 		}
 		if(target.getDiplomacyHandler().hasTreatyRelation(origin.getId())) {
-			lore.add(StringFormatter.formatHex("#a89977Treaty: "+target.getDiplomacyHandler().getTreatyRelation(origin.getId()).getName()+treatyEndsSuffix(target, origin)));
+			addTreaty(lore, target, origin);
 		} else {
-			lore.add(StringFormatter.formatHex("#a89977Treaty: #59795fNone"));
+			MenuText.add(lore, "menu.diplomacy.treaty-none");
 		}
 		lore.add(" ");
-		lore.add(StringFormatter.formatHex("#a39ba8Our opinion of them: "+OpinionColourMapper.getOpinionColor(r.getOpinion())+r.getOpinion()));
-		lore.add(StringFormatter.formatHex("#a39ba8Our attitude towards them: "+r.getAttitude().getName()));
+		MenuText.add(lore, "menu.faction.our-opinion", "opinion", opinion(r.getOpinion()));
+		MenuText.add(lore, "menu.diplomacy.our-attitude", "attitude", MenuText.coloured(r.getAttitude().getName()));
 		lore.add(" ");
-		lore.add(StringFormatter.formatHex("#a39ba8Their opinion of us: "+OpinionColourMapper.getOpinionColor(ofR.getOpinion())+ofR.getOpinion()));
-		lore.add(StringFormatter.formatHex("#a39ba8Their attitude towards us: "+ofR.getAttitude().getName()));
+		MenuText.add(lore, "menu.faction.their-opinion", "opinion", opinion(ofR.getOpinion()));
+		MenuText.add(lore, "menu.diplomacy.their-attitude", "attitude", MenuText.coloured(ofR.getAttitude().getName()));
 		lore.add(" ");
 		m.setLore(lore);
 		i.setItemMeta(m);
@@ -127,21 +169,21 @@ public class RelationCreator {
 			i = i.clone();
 		}
 		ItemMeta m = i.getItemMeta();
-		m.setDisplayName(other.getName());
+		m.setDisplayName(MenuText.name("menu.faction.name", "faction", Texts.name(other.getName())));
 		List<String> lore = new ArrayList<>();
 		Relation r = viewed.getRelation(other.getId());
 		if (r != null && r.getType() != null) {
-			lore.add(StringFormatter.formatHex("#d4bb98Relation: " + r.getType().getName()));
+			MenuText.add(lore, "menu.diplomacy.relation", "relation", named(r.getType()));
 		}
 		if (viewed.getDiplomacyHandler().hasTradeRelation(other.getId())) {
-			lore.add(StringFormatter.formatHex("#a89977Trade: " + viewed.getDiplomacyHandler().getTradeRelation(other.getId()).getName()));
+			MenuText.add(lore, "menu.diplomacy.trade", "relation", named(viewed.getDiplomacyHandler().getTradeRelation(other.getId())));
 		}
 		if (viewed.getDiplomacyHandler().hasTreatyRelation(other.getId())) {
-			lore.add(StringFormatter.formatHex("#a89977Treaty: " + viewed.getDiplomacyHandler().getTreatyRelation(other.getId()).getName() + treatyEndsSuffix(viewed, other)));
+			addTreaty(lore, viewed, other);
 		}
 		if (clickable) {
 			lore.add(" ");
-			lore.add(StringFormatter.formatHex("#50e846Click to open diplomacy"));
+			MenuText.click(lore, "menu.click.open-diplomacy");
 		}
 		m.setLore(lore);
 		NamespacedKey id = new NamespacedKey(SimpleFactions.plugin, "id");
@@ -166,7 +208,7 @@ public class RelationCreator {
 	public ItemStack createNoOfficialRelationsItem() {
 		ItemStack i = new ItemStack(Material.MAP, 1);
 		ItemMeta m = i.getItemMeta();
-		m.setDisplayName(StringFormatter.formatHex("#a89977No official relations"));
+		m.setDisplayName(MenuText.name("menu.diplomacy.no-relations"));
 		m.setLore(new ArrayList<>());
 		i.setItemMeta(m);
 		return i;
@@ -177,30 +219,29 @@ public class RelationCreator {
 	public ItemStack createWarReparationsItem(Faction origin, Faction target) {
 		ItemStack i = new ItemStack(Material.GOLD_INGOT, 1);
 		ItemMeta m = i.getItemMeta();
-		m.setDisplayName(StringFormatter.formatHex("#d4bb98§lWar Reparations"));
+		m.setDisplayName(MenuText.name("menu.reparations.name"));
 		List<String> lore = new ArrayList<>();
 		WarReparationsObligation paying = WarReparationsService.findObligation(origin, target);
 		WarReparationsObligation receiving = WarReparationsService.findObligation(target, origin);
 		if (paying == null && receiving == null) {
-			lore.add(StringFormatter.formatHex("#a89977No active war reparations"));
+			MenuText.add(lore, "menu.reparations.nothing");
 		} else {
 			if (paying != null) {
-				lore.add(StringFormatter.formatHex("#c74c3fPaying "+target.getName()));
-				lore.add(StringFormatter.formatHex("#a89977"+Formatter.formatDouble(paying.getIncomePercent())+"% of each guild's gross trade income"));
-				lore.add(StringFormatter.formatHex("#a89977"+paying.getDaysRemaining()+" day(s) remaining"));
+				MenuText.add(lore, "menu.reparations.paying", "faction", Texts.name(target.getName()));
+				MenuText.add(lore, "menu.reparations.paying-share", "percent", Formatter.formatDouble(paying.getIncomePercent()));
+				MenuText.add(lore, "menu.reparations.days", "days", paying.getDaysRemaining());
 			}
 			if (receiving != null) {
 				if (paying != null) {
 					lore.add(" ");
 				}
-				lore.add(StringFormatter.formatHex("#87d65cReceiving from "+target.getName()));
-				lore.add(StringFormatter.formatHex("#a89977"+Formatter.formatDouble(receiving.getIncomePercent())+"% of each payer guild's gross trade income"));
-				lore.add(StringFormatter.formatHex("#a89977"+receiving.getDaysRemaining()+" day(s) remaining"));
+				MenuText.add(lore, "menu.reparations.receiving", "faction", Texts.name(target.getName()));
+				MenuText.add(lore, "menu.reparations.receiving-share", "percent", Formatter.formatDouble(receiving.getIncomePercent()));
+				MenuText.add(lore, "menu.reparations.days", "days", receiving.getDaysRemaining());
 			}
 		}
 		lore.add(" ");
-		lore.add(StringFormatter.formatHex("#7a7a7aIncludes every guild in each vassal chain"));
-		lore.add(StringFormatter.formatHex("#7a7a7aCalculated before trade upkeep"));
+		MenuText.add(lore, "menu.reparations.note");
 		m.setLore(lore);
 		i.setItemMeta(m);
 		return i;
@@ -218,25 +259,18 @@ public class RelationCreator {
 			i = IconGetter.getIcon(a.getId());
 		}
 		ItemMeta m = i.getItemMeta();
-		m.setDisplayName(StringFormatter.formatHex("#d4bb98§lAttitude: "+a.getName()));
+		m.setDisplayName(MenuText.name("menu.diplomacy.attitude-name", "attitude", MenuText.coloured(a.getName())));
 		List<String> lore = new ArrayList<String>();
 		lore.add(" ");
-		if(a.getTarget() > 0) {
-			lore.add(StringFormatter.formatHex("#a89977This modifies the opinion target by: "+OpinionColourMapper.getOpinionColor(a.getTarget())+"+"+a.getTarget()));
-		} else {
-			lore.add(StringFormatter.formatHex("#a89977This modifies the opinion target by: "+OpinionColourMapper.getOpinionColor(a.getTarget())+a.getTarget()));
-		}
+		MenuText.add(lore, "menu.diplomacy.opinion-target", "opinion", signedOpinion(a.getTarget()));
 		if (origin != null && target != null) {
 			double cost = RelationManager.getDiplomaticCost(origin, target, a);
-			if (cost > 0) {
-				lore.add(StringFormatter.formatHex("#a89977Diplomatic Cost: #56ccf2"+Formatter.formatDouble(cost)+" Diplomatic Capacity"));
-			}
+			addCosts(lore, cost, 0);
 			if (a.hasRecieveModifiers()) {
 				lore.add(" ");
-				lore.add(StringFormatter.formatHex("#a39ba8We recieve modifiers§e:"));
+				MenuText.add(lore, "menu.diplomacy.we-receive");
 				for (FactionModifier template : a.getRecieveModifiers()) {
-					FactionModifier tagged = new FactionModifier(target, template);
-					lore.add("§7- "+tagged.getString(origin));
+					addEffect(lore, new FactionModifier(target, template), origin);
 				}
 			}
 		}
@@ -247,18 +281,17 @@ public class RelationCreator {
 			double oldCost = RelationManager.getDiplomaticCost(origin, target, current);
 			double newCost = RelationManager.getDiplomaticCost(origin, target, a);
 			if (!same && RelationManager.lacksCapacityForChange(origin.getDiplomacyHandler().getAvailableCapacity(), newCost, oldCost)) {
-				lore.add(StringFormatter.formatHex("#d4bb98You lack diplomatic capacity for this attitude!"));
-				lore.add(" ");
-				lore.add(StringFormatter.formatHex("#ba3439Unavailable"));
+				MenuText.add(lore, "menu.diplomacy.attitude-lack");
+				addUnavailable(lore);
 			} else if (same) {
-				lore.add(StringFormatter.formatHex("#28ed70Current"));
+				MenuText.add(lore, "menu.current");
 				m.addItemFlags(ItemFlag.HIDE_ENCHANTS);
 				m.addEnchant(Enchantment.UNBREAKING, 1, true);
 			} else {
-				lore.add(StringFormatter.formatHex("#28ed70Click to change"));
+				MenuText.click(lore, "menu.click.change");
 			}
 		} else {
-			lore.add(StringFormatter.formatHex("#28ed70Click to change"));
+			MenuText.click(lore, "menu.click.change");
 		}
 		m.setLore(lore);
 		m.getPersistentDataContainer().set(new NamespacedKey(SimpleFactions.plugin, "id"), PersistentDataType.STRING, a.getId());
@@ -274,38 +307,27 @@ public class RelationCreator {
 			i = IconGetter.getIcon(t.getId());
 		}
 		ItemMeta m = i.getItemMeta();
-		m.setDisplayName(StringFormatter.formatHex("#d4bb98§lRelation: "+t.getName()));
+		m.setDisplayName(MenuText.name("menu.diplomacy.relation-name", "relation", named(t)));
 		List<String> lore = new ArrayList<String>();
 		if(t.hasLimit()) {
-			lore.add(StringFormatter.formatHex("#a89977Current: #59795f"+RelationManager.getRelationCount(origin, t)+"/"+t.getLimit()));
+			MenuText.add(lore, "menu.diplomacy.count", "count", RelationManager.getRelationCount(origin, t), "max", t.getLimit());
 		}
 		double ourCost = RelationManager.getDiplomaticCost(origin, target, t);
 		double theirCost = t.isMutual() ? RelationManager.getDiplomaticCost(target, origin, t.getLink()) : 0;
-		if(ourCost > 0) {
-			lore.add(StringFormatter.formatHex("#a89977Diplomatic Cost "+(theirCost > 0 ? "§7(us)#a89977" : "")+": #56ccf2"+Formatter.formatDouble(ourCost)+" Diplomatic Capacity"));
-		}
-		if(theirCost > 0) {
-			lore.add(StringFormatter.formatHex("#a89977Diplomatic Cost §7(them)#a89977: #56ccf2"+Formatter.formatDouble(theirCost)+" Diplomatic Capacity"));
-		}
+		addCosts(lore, ourCost, theirCost);
 		if(t.isVisible()) {
 			lore.add(" ");
-			if(t.getTarget() > 0) {
-				lore.add(StringFormatter.formatHex("#a89977This modifies the opinion target by: "+OpinionColourMapper.getOpinionColor(t.getTarget())+"+"+t.getTarget()));
-			} else {
-				lore.add(StringFormatter.formatHex("#a89977This modifies the opinion target by: "+OpinionColourMapper.getOpinionColor(t.getTarget())+t.getTarget()));
-			}
+			MenuText.add(lore, "menu.diplomacy.opinion-target", "opinion", signedOpinion(t.getTarget()));
 		}	
 		if(full) {
 			NamespacedKey key = new NamespacedKey(SimpleFactions.plugin, "id");
 			m.getPersistentDataContainer().set(key, PersistentDataType.STRING, t.getId());
 			if(t.isMutual()) {
-				lore.add(" ");
-				lore.add(StringFormatter.formatHex("#8e50baRequires Mutual Agreement"));
-				lore.add(StringFormatter.formatHex("#a39ba8(60s request)"));
+				addMutual(lore);
 			}
 			if(t.isVassalage()) {
 				lore.add(" ");
-				lore.add(StringFormatter.formatHex("#d4bb98This is a "+t.getName()+"#d4bb98/"+t.getLink().getName()+" #d4bb98relationship"));
+				MenuText.add(lore, "menu.diplomacy.vassalage", "relation", named(t), "other", named(t.getLink()));
 			}
 			if(t.hasThreshold()) {
 				addThreshold(lore, t.getThreshold());
@@ -313,16 +335,16 @@ public class RelationCreator {
 		}
 		if(t.hasRecieveModifiers()) {
 			lore.add(" ");
-			lore.add(StringFormatter.formatHex("#a39ba8We recieve modifiers§e:"));
+			MenuText.add(lore, "menu.diplomacy.we-receive");
 			for(FactionModifier mod : t.getRecieveModifiers()) {
-				lore.add("§7- "+new FactionModifier(target, mod).getString(origin));
+				addEffect(lore, new FactionModifier(target, mod), origin);
 			}
 		}
 		if(t.hasGiveModifiers()) {
 			lore.add(" ");
-			lore.add(StringFormatter.formatHex("#a39ba8They recieve modifiers§e:"));
+			MenuText.add(lore, "menu.diplomacy.they-receive");
 			for(FactionModifier mod : t.getGiveModifiers()) {
-				lore.add("§7- "+new FactionModifier(origin, mod).getString(target));
+				addEffect(lore, new FactionModifier(origin, mod), target);
 			}
 		}
 		lore.add(" ");
@@ -330,49 +352,40 @@ public class RelationCreator {
 			RelationType current = origin.getRelation(target.getId()).getType();
 			Reply wartime = RelationManager.wartimeBlock(t, target, origin);
 			if(current.hasLock()) {
-				lore.add(StringFormatter.formatHex("#d4bb98You have the relation "+current.getName()+"#d4bb98, which binds you and cannot be changed by you alone."));
-				lore.add(" ");
-				lore.add(StringFormatter.formatHex("#ba3439Unavailable"));
+				MenuText.add(lore, "menu.diplomacy.bound-relation", "relation", named(current));
+				addUnavailable(lore);
 			} else if(wartime != null) {
 				lore.add(wartime.legacy());
-				lore.add(" ");
-				lore.add(StringFormatter.formatHex("#ba3439Unavailable"));
+				addUnavailable(lore);
 			} else if(RelationManager.actorLacksCapacity(origin, target, t, current) || RelationManager.partnerLacksRelationCapacity(origin, target, t)) {
-				if(RelationManager.actorLacksCapacity(origin, target, t, current))
-					lore.add(StringFormatter.formatHex("#d4bb98You lack diplomatic capacity for this relation!"));
-				if(RelationManager.partnerLacksRelationCapacity(origin, target, t))
-					lore.add(StringFormatter.formatHex("#d4bb98They lack diplomatic capacity for this relation!"));
-				lore.add(" ");
-				lore.add(StringFormatter.formatHex("#ba3439Unavailable"));
+				addLacking(lore, RelationManager.actorLacksCapacity(origin, target, t, current),
+						RelationManager.partnerLacksRelationCapacity(origin, target, t));
 			} else {
 				RelationType linked = t.getLink() != null ? t.getLink() : RelationLoader.getDefaultType();
 				current = target.getRelation(origin.getId()).getType();
 				if(RelationManager.reverseChange(target, origin, t)) {
-					lore.add(StringFormatter.formatHex("#ba3439Notice!"));
-					lore.add(StringFormatter.formatHex("#d4bb98Since we have a "+target.getRelation(origin.getId()).getType().getName()+"#d4bb98/"+origin.getRelation(target.getId()).getType().getName()+" #d4bb98relationship"));
+					MenuText.add(lore, "menu.diplomacy.notice");
+					MenuText.add(lore, "menu.diplomacy.notice-relation", "relation", named(target.getRelation(origin.getId()).getType()),
+							"other", named(origin.getRelation(target.getId()).getType()));
 					RelationType link = RelationLoader.getDefaultType();
 					if(t.isMutual() || t.hasLink()) {
 						link = linked;
 					}
-					if(link.isDefault()) {
-						lore.add(StringFormatter.formatHex("#d4bb98Changing would reset their relationship with us to "+link.getName()));
-					} else {
-						lore.add(StringFormatter.formatHex("#d4bb98Changing would set their relationship with us to "+link.getName()));
-					}	
+					MenuText.add(lore, link.isDefault() ? "menu.diplomacy.notice-reset" : "menu.diplomacy.notice-set", "relation", named(link));
 					lore.add(" ");
 				}
 				if(origin.getRelation(target.getId()).getType().equals(t)) {
-					lore.add(StringFormatter.formatHex("#28ed70Current"));
+					MenuText.add(lore, "menu.current");
 					m.addItemFlags(ItemFlag.HIDE_ENCHANTS);
 					m.addEnchant(Enchantment.UNBREAKING, 1, true);
 				} else if(t.isMutual()) {
-					lore.add(StringFormatter.formatHex("#28ed70Click to request"));
+					MenuText.click(lore, "menu.click.request");
 				} else {
-					lore.add(StringFormatter.formatHex("#28ed70Click to change"));
+					MenuText.click(lore, "menu.click.change");
 				}
 			}
 		} else {
-			lore.add(StringFormatter.formatHex("#28ed70Click for more information"));
+			MenuText.add(lore, "menu.more-information");
 		}
 		m.setLore(lore);
 		i.setItemMeta(m);
@@ -384,11 +397,11 @@ public class RelationCreator {
 	public ItemStack createNoTradeAgreementItem() {
 		ItemStack i = new ItemStack(Material.PAPER, 1);
 		ItemMeta m = i.getItemMeta();
-		m.setDisplayName(StringFormatter.formatHex("#b6aa90No Trade Agreement"));
+		m.setDisplayName(MenuText.name("menu.diplomacy.no-trade"));
 		List<String> lore = new ArrayList<>();
-		lore.add(StringFormatter.formatHex("#a89977This faction has no trade agreement with us"));
+		MenuText.add(lore, "menu.diplomacy.no-trade-lore");
 		lore.add("");
-		lore.add(StringFormatter.formatHex("#28ed70Click to view options"));
+		MenuText.click(lore, "menu.click.view-options");
 		m.setLore(lore);
 		i.setItemMeta(m);
 		return i;
@@ -406,27 +419,16 @@ public class RelationCreator {
 		List<String> lore = new ArrayList<String>();
 		double ourCost = RelationManager.getDiplomaticCost(origin, target, t);
 		double theirCost = t.isMutual() ? RelationManager.getDiplomaticCost(target, origin, t.getLink()) : 0;
-		if(ourCost > 0) {
-			lore.add(StringFormatter.formatHex("#a89977Diplomatic Cost "+(theirCost > 0 ? "§7(us)#a89977" : "")+": #56ccf2"+Formatter.formatDouble(ourCost)+" Diplomatic Capacity"));
-		}
-		if(theirCost > 0) {
-			lore.add(StringFormatter.formatHex("#a89977Diplomatic Cost §7(them)#a89977: #56ccf2"+Formatter.formatDouble(theirCost)+" Diplomatic Capacity"));
-		}
+		addCosts(lore, ourCost, theirCost);
 		if(t.isVisible()) {
 			lore.add(" ");
-			if(t.getTarget() > 0) {
-				lore.add(StringFormatter.formatHex("#a89977This modifies the opinion target by: "+OpinionColourMapper.getOpinionColor(t.getTarget())+"+"+t.getTarget()));
-			} else {
-				lore.add(StringFormatter.formatHex("#a89977This modifies the opinion target by: "+OpinionColourMapper.getOpinionColor(t.getTarget())+t.getTarget()));
-			}
+			MenuText.add(lore, "menu.diplomacy.opinion-target", "opinion", signedOpinion(t.getTarget()));
 		}	
 		if(full) {
 			NamespacedKey key = new NamespacedKey(SimpleFactions.plugin, "id");
 			m.getPersistentDataContainer().set(key, PersistentDataType.STRING, t.getId());
 			if(t.isMutual()) {
-				lore.add(" ");
-				lore.add(StringFormatter.formatHex("#8e50baRequires Mutual Agreement"));
-				lore.add(StringFormatter.formatHex("#a39ba8(60s request)"));
+				addMutual(lore);
 			}
 			if(t.hasThreshold()) {
 				addThreshold(lore, t.getThreshold());
@@ -434,21 +436,21 @@ public class RelationCreator {
 		}
 		if(t.hasTradeEffectsUs()) {
 			lore.add(" ");
-			lore.add(StringFormatter.formatHex("#a39ba8Our Guilds in Their Territory§e:"));
+			MenuText.add(lore, "menu.diplomacy.our-guilds");
 			for(FactionModifier mod : t.getTradeEffectsUs()) {
-				lore.add("§7- "+mod.getString());
+				addEffect(lore, mod, null);
 			}
 		}
 		if(t.hasTradeEffectsThem()) {
 			lore.add(" ");
-			lore.add(StringFormatter.formatHex("#a39ba8Their Guilds in Our Territory§e:"));
+			MenuText.add(lore, "menu.diplomacy.their-guilds");
 			for(FactionModifier mod : t.getTradeEffectsThem()) {
-				lore.add("§7- "+mod.getString());
+				addEffect(lore, mod, null);
 			}
 		}
 		String installations = InstallationTradeCopy.agreementLine(t);
 		if(installations != null) {
-			lore.add(StringFormatter.formatHex("#a89977" + installations));
+			lore.add(installations);
 		}
 		lore.add(" ");
 		if(full) {
@@ -457,31 +459,25 @@ public class RelationCreator {
 			boolean weLack = RelationManager.actorLacksCapacity(origin, target, t, current);
 			boolean theyLack = RelationManager.partnerLacksOverlayCapacity(origin, target, t, theirCurrent);
 			if(current != null && current.hasLock()) {
-				lore.add(StringFormatter.formatHex("#d4bb98You have the agreement "+current.getName()+"#d4bb98, which binds you and cannot be changed by you alone."));
-				lore.add(" ");
-				lore.add(StringFormatter.formatHex("#ba3439Unavailable"));
+				MenuText.add(lore, "menu.diplomacy.bound-agreement", "relation", named(current));
+				addUnavailable(lore);
 			} else if(weLack || theyLack) {
-				if(weLack)
-					lore.add(StringFormatter.formatHex("#d4bb98You lack diplomatic capacity for this relation!"));
-				if(theyLack)
-					lore.add(StringFormatter.formatHex("#d4bb98They lack diplomatic capacity for this relation!"));
-				lore.add(" ");
-				lore.add(StringFormatter.formatHex("#ba3439Unavailable"));
+				addLacking(lore, weLack, theyLack);
 			} else if(current != null && current.equals(t)) {
-				lore.add(StringFormatter.formatHex("#28ed70Current"));
-				lore.add(StringFormatter.formatHex("#28ed70Click to end agreement"));
+				MenuText.add(lore, "menu.current");
+				MenuText.click(lore, "menu.click.end-agreement");
 				m.addItemFlags(ItemFlag.HIDE_ENCHANTS);
 				m.addEnchant(Enchantment.UNBREAKING, 1, true);
 				if(full) EconomicImpact.applyTradeAgreementChange(lore, p, origin, target, null, false, m, false);
 			} else if(t.isMutual()) {
-				lore.add(StringFormatter.formatHex("#28ed70Click to request agreement"));
+				MenuText.click(lore, "menu.click.request-agreement");
 				if(full) EconomicImpact.applyTradeAgreementChange(lore, p, origin, target, t, false, m, false);
 			} else {
-				lore.add(StringFormatter.formatHex("#28ed70Click to set"));
+				MenuText.click(lore, "menu.click.set");
 				if(full) EconomicImpact.applyTradeAgreementChange(lore, p, origin, target, t, false, m, false);
 			}
 		} else {
-			lore.add(StringFormatter.formatHex("#28ed70Click for more information"));
+			MenuText.add(lore, "menu.more-information");
 		}
 		m.setLore(lore);
 		i.setItemMeta(m);
@@ -493,11 +489,11 @@ public class RelationCreator {
 	public ItemStack createNoTreatyItem() {
 		ItemStack i = new ItemStack(Material.PAPER, 1);
 		ItemMeta m = i.getItemMeta();
-		m.setDisplayName(StringFormatter.formatHex("#b6aa90No Treaty"));
+		m.setDisplayName(MenuText.name("menu.diplomacy.no-treaty"));
 		List<String> lore = new ArrayList<>();
-		lore.add(StringFormatter.formatHex("#a89977This faction has no treaty with us"));
+		MenuText.add(lore, "menu.diplomacy.no-treaty-lore");
 		lore.add("");
-		lore.add(StringFormatter.formatHex("#28ed70Click to view options"));
+		MenuText.click(lore, "menu.click.view-options");
 		m.setLore(lore);
 		i.setItemMeta(m);
 		return i;
@@ -515,34 +511,23 @@ public class RelationCreator {
 		List<String> lore = new ArrayList<String>();
 		double ourCost = RelationManager.getDiplomaticCost(origin, target, t);
 		double theirCost = t.isMutual() ? RelationManager.getDiplomaticCost(target, origin, t.getLink()) : 0;
-		if(ourCost > 0) {
-			lore.add(StringFormatter.formatHex("#a89977Diplomatic Cost "+(theirCost > 0 ? "§7(us)#a89977" : "")+": #56ccf2"+Formatter.formatDouble(ourCost)+" Diplomatic Capacity"));
-		}
-		if(theirCost > 0) {
-			lore.add(StringFormatter.formatHex("#a89977Diplomatic Cost §7(them)#a89977: #56ccf2"+Formatter.formatDouble(theirCost)+" Diplomatic Capacity"));
-		}
+		addCosts(lore, ourCost, theirCost);
 		if(t.isVisible()) {
 			lore.add(" ");
-			if(t.getTarget() > 0) {
-				lore.add(StringFormatter.formatHex("#a89977This modifies the opinion target by: "+OpinionColourMapper.getOpinionColor(t.getTarget())+"+"+t.getTarget()));
-			} else if(t.getTarget() != 0) {
-				lore.add(StringFormatter.formatHex("#a89977This modifies the opinion target by: "+OpinionColourMapper.getOpinionColor(t.getTarget())+t.getTarget()));
-			}
+			if(t.getTarget() != 0) MenuText.add(lore, "menu.diplomacy.opinion-target", "opinion", signedOpinion(t.getTarget()));
 		}
 		if(t.blocksWar()) {
 			lore.add(" ");
-			lore.add(StringFormatter.formatHex("#d4bb98Blocks declaring war while in effect"));
+			MenuText.add(lore, "menu.diplomacy.blocks-war");
 		}
 		if(t.getCancelNoticeMillis() > 0) {
-			lore.add(StringFormatter.formatHex("#a39ba8Ending it takes "+CanHaveLaw.formatRemaining(t.getCancelNoticeMillis())+" notice"));
+			MenuText.add(lore, "menu.diplomacy.takes-notice", "time", CanHaveLaw.formatRemaining(t.getCancelNoticeMillis()));
 		}
 		if(full) {
 			NamespacedKey key = new NamespacedKey(SimpleFactions.plugin, "id");
 			m.getPersistentDataContainer().set(key, PersistentDataType.STRING, t.getId());
 			if(t.isMutual()) {
-				lore.add(" ");
-				lore.add(StringFormatter.formatHex("#8e50baRequires Mutual Agreement"));
-				lore.add(StringFormatter.formatHex("#a39ba8(60s request)"));
+				addMutual(lore);
 			}
 			if(t.hasThreshold()) {
 				addThreshold(lore, t.getThreshold());
@@ -555,59 +540,48 @@ public class RelationCreator {
 			boolean weLack = !t.isClearTreaty() && RelationManager.actorLacksCapacity(origin, target, t, current);
 			boolean theyLack = !t.isClearTreaty() && RelationManager.partnerLacksOverlayCapacity(origin, target, t, theirCurrent);
 			if(current != null && current.hasLock()) {
-				lore.add(StringFormatter.formatHex("#d4bb98You have the treaty "+current.getName()+"#d4bb98, which binds you and cannot be changed by you alone."));
-				lore.add(" ");
-				lore.add(StringFormatter.formatHex("#ba3439Unavailable"));
+				MenuText.add(lore, "menu.diplomacy.bound-treaty", "relation", named(current));
+				addUnavailable(lore);
 			} else if(weLack || theyLack) {
-				if(weLack)
-					lore.add(StringFormatter.formatHex("#d4bb98You lack diplomatic capacity for this relation!"));
-				if(theyLack)
-					lore.add(StringFormatter.formatHex("#d4bb98They lack diplomatic capacity for this relation!"));
-				lore.add(" ");
-				lore.add(StringFormatter.formatHex("#ba3439Unavailable"));
+				addLacking(lore, weLack, theyLack);
 			} else if(t.isClearTreaty()) {
 				String ends = RelationManager.treatyNoticeRemaining(origin, target);
 				if(current == null) {
-					lore.add(StringFormatter.formatHex("#28ed70Current"));
+					MenuText.add(lore, "menu.current");
 				} else if(ends != null) {
-					lore.add(StringFormatter.formatHex("#d4bb98Notice given: the treaty ends in "+ends));
+					MenuText.add(lore, "menu.diplomacy.notice-given", "time", ends);
 				} else if(current.getCancelNoticeMillis() > 0) {
-					lore.add(StringFormatter.formatHex("#28ed70Click to give notice #a39ba8(ends in "+CanHaveLaw.formatRemaining(current.getCancelNoticeMillis())+")"));
+					MenuText.click(lore, "menu.click.give-notice", "time", CanHaveLaw.formatRemaining(current.getCancelNoticeMillis()));
 				} else {
-					lore.add(StringFormatter.formatHex("#28ed70Click to clear treaty"));
+					MenuText.click(lore, "menu.click.clear-treaty");
 				}
 			} else if(current != null && current.equals(t)) {
 				String ends = RelationManager.treatyNoticeRemaining(origin, target);
 				if(ends == null) {
-					lore.add(StringFormatter.formatHex("#28ed70Current"));
+					MenuText.add(lore, "menu.current");
 				} else if(RelationManager.gaveTreatyNotice(origin, target)) {
-					lore.add(StringFormatter.formatHex("#d4bb98We gave notice: ends in "+ends));
-					lore.add(StringFormatter.formatHex("#28ed70Click to withdraw the notice"));
+					MenuText.add(lore, "menu.diplomacy.we-gave-notice", "time", ends);
+					MenuText.click(lore, "menu.click.withdraw-notice");
 				} else {
-					lore.add(StringFormatter.formatHex("#d4bb98They gave notice: ends in "+ends));
-					lore.add(StringFormatter.formatHex("#28ed70Click to ask them to keep it"));
+					MenuText.add(lore, "menu.diplomacy.they-gave-notice", "time", ends);
+					MenuText.click(lore, "menu.click.keep-treaty");
 				}
 				m.addItemFlags(ItemFlag.HIDE_ENCHANTS);
 				m.addEnchant(Enchantment.UNBREAKING, 1, true);
 			} else if(t.isMutual()) {
-				lore.add(StringFormatter.formatHex("#28ed70Click to request"));
+				MenuText.click(lore, "menu.click.request");
 			} else {
-				lore.add(StringFormatter.formatHex("#28ed70Click to set"));
+				MenuText.click(lore, "menu.click.set");
 			}
 		} else {
 			String ends = RelationManager.treatyNoticeRemaining(origin, target);
 			if(ends != null) {
-				lore.add(StringFormatter.formatHex("#d4bb98"+(RelationManager.gaveTreatyNotice(origin, target) ? "We" : "They")+" gave notice: ends in "+ends));
+				MenuText.add(lore, RelationManager.gaveTreatyNotice(origin, target) ? "menu.diplomacy.we-gave-notice" : "menu.diplomacy.they-gave-notice", "time", ends);
 			}
-			lore.add(StringFormatter.formatHex("#28ed70Click for more information"));
+			MenuText.add(lore, "menu.more-information");
 		}
 		m.setLore(lore);
 		i.setItemMeta(m);
 		return i;
-	}
-
-	private static String treatyEndsSuffix(Faction a, Faction b) {
-		String ends = RelationManager.treatyNoticeRemaining(a, b);
-		return ends == null ? "" : " #a39ba8(ends in "+ends+")";
 	}
 }

@@ -32,31 +32,31 @@ class InstallationTradeCopyTest {
 
 	@Test
 	void equalAgreementIsFullUseBothWays() {
-		assertEquals("Installations: full use both ways",
+		assertEquals("§7Installations: §ffull use both ways",
 				InstallationTradeCopy.agreementLine(1.0, 1.0, false));
 	}
 
 	@Test
 	void unequalTreatyIsWordedFromTheViewer() {
-		assertEquals("Installations: we use theirs fully, they use ours at half",
+		assertEquals("§7Installations: §fwe use theirs fully, they use ours at half",
 				InstallationTradeCopy.agreementLine(1.0, 0.5, false));
-		assertEquals("Installations: we use theirs at half, they use ours fully",
+		assertEquals("§7Installations: §fwe use theirs at half, they use ours fully",
 				InstallationTradeCopy.agreementLine(0.5, 1.0, false));
 	}
 
 	@Test
 	void embargoIsClosedBothWays() {
-		assertEquals("Installations: closed both ways",
+		assertEquals("§7Installations: §fclosed both ways",
 				InstallationTradeCopy.agreementLine(0, 0, true));
-		assertEquals("Installations: closed both ways",
+		assertEquals("§7Installations: §fclosed both ways",
 				InstallationTradeCopy.agreementLine(1.0, 1.0, true));
 	}
 
 	@Test
 	void otherValuesUsePercentsAndZeroBothWaysIsOmitted() {
-		assertEquals("Installations: we use theirs at 35%, they use ours at 10%",
+		assertEquals("§7Installations: §fwe use theirs at 35%, they use ours at 10%",
 				InstallationTradeCopy.agreementLine(0.35, 0.10, false));
-		assertEquals("Installations: we use theirs at 12.5%, they use ours at 0%",
+		assertEquals("§7Installations: §fwe use theirs at 12.5%, they use ours at 0%",
 				InstallationTradeCopy.agreementLine(0.125, 0, false));
 		assertNull(InstallationTradeCopy.agreementLine(0, 0, false));
 	}
@@ -92,15 +92,15 @@ class InstallationTradeCopyTest {
 				  mutual: true
 				""");
 
-		assertEquals("Installations: we use theirs fully, they use ours at half",
+		assertEquals("§7Installations: §fwe use theirs fully, they use ours at half",
 				InstallationTradeCopy.agreementLine(RelationLoader.getType("unequal_treaty_leader")));
-		assertEquals("Installations: we use theirs at half, they use ours fully",
+		assertEquals("§7Installations: §fwe use theirs at half, they use ours fully",
 				InstallationTradeCopy.agreementLine(RelationLoader.getType("unequal_treaty_subject")));
-		assertEquals("Installations: full use both ways",
+		assertEquals("§7Installations: §ffull use both ways",
 				InstallationTradeCopy.agreementLine(RelationLoader.getType("trade_agreement")));
-		assertEquals("Installations: closed both ways",
+		assertEquals("§7Installations: §fclosed both ways",
 				InstallationTradeCopy.agreementLine(RelationLoader.getType("embargo")));
-		assertEquals("Installations: we use theirs at 20%, they use ours at 80%",
+		assertEquals("§7Installations: §fwe use theirs at 20%, they use ours at 80%",
 				InstallationTradeCopy.agreementLine(RelationLoader.getType("partial")));
 		assertNull(InstallationTradeCopy.agreementLine(RelationLoader.getType("quiet")));
 		assertNull(InstallationTradeCopy.agreementLine((RelationType) null));
@@ -125,7 +125,7 @@ class InstallationTradeCopyTest {
 				""");
 
 		assertNull(InstallationTradeCopy.agreementLine(RelationLoader.getType("broken")));
-		assertEquals("Installations: we use theirs at 25%, they use ours at 75%",
+		assertEquals("§7Installations: §fwe use theirs at 25%, they use ours at 75%",
 				InstallationTradeCopy.agreementLine(RelationLoader.getType("pointed")));
 	}
 

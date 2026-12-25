@@ -27,13 +27,17 @@ class RosterAndLedgerPresentationTest {
             when(faction.getLeader()).thenReturn(identity.key());
             service.when(() -> EspionageService.canViewExact(viewer, faction)).thenReturn(true);
             String text = String.join("\n", RosterLore.faction(viewer, faction));
-            assertTrue(text.startsWith("#e8c55a\u00a7lElder: #f4e4aaCanonical Secret"), "The leader's character name");
+            assertTrue(text.startsWith(net.tfminecraft.tlibs.objects.api.subapi.StringFormatter.formatHex("#c9a24fElder: §fCanonical Secret")), "The leader's character name");
             assertTrue(text.indexOf("Main Realm") < text.indexOf("Rich Guild"));
             assertTrue(text.indexOf("Rich Guild") < text.indexOf("Poor Guild"));
             assertFalse(text.contains("Capital"));
             verify(faction, never()).getCompleteMemberList();
+            var office = mock(SpecialPositionAssignment.class); var offices = mock(EspionageState.class);
+            when(office.memberKey()).thenReturn(identity.key()); when(offices.holder(SpecialPosition.SPYMASTER)).thenReturn(office);
+            when(faction.getEspionage()).thenReturn(offices); when(faction.isLeader(identity.key())).thenReturn(true);
+            assertEquals("\u00a77  Spymaster: \u00a7fCanonical Secret", RosterLore.faction(viewer, faction).get(1));
             when(faction.getRulerTitle()).thenReturn(null);
-            assertTrue(RosterLore.guild(viewer, realm).getFirst().startsWith("#e8c55a\u00a7lLeader:"));
+            assertTrue(RosterLore.guild(viewer, realm).getFirst().startsWith(net.tfminecraft.tlibs.objects.api.subapi.StringFormatter.formatHex("#c9a24fLeader: ")));
         }
     }
 

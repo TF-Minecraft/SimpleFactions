@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.enums.Rules;
+import net.tfminecraft.simplefactions.testsupport.Said;
 
 class MilitaryRecruitmentRuleTest {
 
@@ -40,7 +41,7 @@ class MilitaryRecruitmentRuleTest {
 
 		ExpandResult result = military.canExpand(professional);
 		assertFalse(result.allowed());
-		assertEquals("Your laws do not allow recruiting a professional army.", result.reason());
+		Said.refusal("Your laws do not allow recruiting a professional army.", result.reason());
 		assertFalse(military.enqueue(professional));
 		assertTrue(military.getQueue().isEmpty());
 	}
@@ -77,8 +78,7 @@ class MilitaryRecruitmentRuleTest {
 			ExpandResult result = military.canExpand(regiment(false, true));
 
 			assertFalse(result.allowed());
-			assertEquals("Your war is in its buildup. No new regiments can be started until the first battle.",
-					result.reason());
+			Said.refusal("Your war is in its buildup. No new regiments can be started until the first battle.", result.reason());
 			assertFalse(military.enqueue(regiment(false, true)));
 			assertTrue(military.getQueue().isEmpty());
 		} finally {

@@ -1,5 +1,7 @@
 package net.tfminecraft.simplefactions.managers.inventory;
 
+import net.tfminecraft.simplefactions.messages.Texts;
+import net.tfminecraft.simplefactions.messages.MenuText;
 import net.tfminecraft.simplefactions.identity.Members;
 
 import java.util.List;
@@ -42,7 +44,7 @@ public class TierTitleView {
 	@SuppressWarnings("deprecation")
 	public void tierView(Inventory i, Player player, Faction f, boolean open) {
 		if(open) {
-			i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(f.getId(), SFGUI.TIER_VIEW), 54, "§7Tier View");
+			i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(f.getId(), SFGUI.TIER_VIEW), 54, MenuText.title("menu.tier.title"));
 		}
 		if(Members.is(player, f.getLeader())) {
 			int slot = 0;
@@ -63,7 +65,7 @@ public class TierTitleView {
 	@SuppressWarnings("deprecation")
 	public void titleView(Inventory i, Player player, Faction f, boolean open) {
 		if(open) {
-			i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(f.getId(), SFGUI.TITLE_VIEW), 54, "§7Title View");
+			i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(f.getId(), SFGUI.TITLE_VIEW), 54, MenuText.title("menu.title.title"));
 		}
 		Faction pf = FactionManager.getByLeader(Members.key(player));
 		String overlord = RelationManager.getOverlord(f);
@@ -101,7 +103,7 @@ public class TierTitleView {
 			page = 0;
 		}
 		if(open) {
-			i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(f.getId(), SFGUI.TITLE_TYPE_VIEW, page, false, tier.getId()), 54, tier.getName()+"§7 View");
+			i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(f.getId(), SFGUI.TITLE_TYPE_VIEW, page, false, tier.getId()), 54, MenuText.title("menu.title.type-title", "tier", MenuText.coloured(tier.getName())));
 		} else if (i != null && i.getHolder(false) instanceof SFInventoryHolder holder) {
 			holder.setPage(page);
 		}
@@ -143,7 +145,7 @@ public class TierTitleView {
 	public void click(InventoryClickEvent e, Inventory inventory, Player p) {
 		ItemStack clicked = e.getCurrentItem();
 		if (clicked == null || clicked.getItemMeta() == null) return;
-		if(e.getView().getTitle().equalsIgnoreCase("§7Tier View")) {
+		if(inventory.getHolder(false) instanceof SFInventoryHolder tiers && tiers.getType() == SFGUI.TIER_VIEW) {
 			e.setCancelled(true);
 			Material type = clicked.getType();
 			if(!type.equals(Material.YELLOW_CONCRETE)) return;
@@ -162,7 +164,7 @@ public class TierTitleView {
 			p.playSound(p, Sound.BLOCK_NOTE_BLOCK_BIT, 1f, 1f);
 			return;
 			
-		} else if(e.getView().getTitle().equalsIgnoreCase("§7Title View")) {
+		} else if(inventory.getHolder(false) instanceof SFInventoryHolder titles && titles.getType() == SFGUI.TITLE_VIEW) {
 			e.setCancelled(true);
 			if(!(inventory.getHolder(false) instanceof SFInventoryHolder)) return;
 			SFInventoryHolder h = (SFInventoryHolder) inventory.getHolder(false);
@@ -185,7 +187,7 @@ public class TierTitleView {
 			if(type.equals(Material.WRITABLE_BOOK)) {
 				if (!f.isLeader(Members.key(p))) return;
 				if (!f.getGovernment().stateReport().status.canFormTitles()) {
-					p.sendMessage("§cA " + f.getGovernment().stateReport().status.getLabel() + " cannot form titles.");
+					Texts.send(p, "menu.title.unstable", "status", f.getGovernment().stateReport().status.getLabel());
 					p.playSound(p, Sound.ENTITY_VILLAGER_NO, 1f, 1f);
 					return;
 				}
@@ -219,11 +221,11 @@ public class TierTitleView {
 					}
 				}
 				if(RelationManager.getOverlord(f) != null && FactionManager.getByString(RelationManager.getOverlord(f)).getTier().getTier() < tier.getTier()) {
-					p.sendMessage("§cForming a new "+tier.getName()+" title would make you a higher tier than your liege!");
+					Texts.send(p, "menu.title.above-liege", "tier", MenuText.coloured(tier.getName()));
 					return;
 				}
 				TitleManager.isFormingTitle.put(p, tier);
-				p.sendMessage("§eType the name of the new "+tier.getName()+" §ein chat.");
+				Texts.send(p, "menu.title.ask-name", "tier", MenuText.coloured(tier.getName()));
 				p.closeInventory();
 				return;
 			}
@@ -250,7 +252,7 @@ public class TierTitleView {
 						|| !t.canBeCreatedBy(f, TitleManager.getProvinces(f), TitleManager.getTitles(f),
 								f.getGovernment().deJureScore())) return;
 				if (f.getGovernment() != null && !f.getGovernment().stateReport().status.canFormTitles()) {
-					p.sendMessage("§cA " + f.getGovernment().stateReport().status.getLabel() + " cannot form titles.");
+					Texts.send(p, "menu.title.unstable", "status", f.getGovernment().stateReport().status.getLabel());
 					p.playSound(p, Sound.ENTITY_VILLAGER_NO, 1f, 1f);
 					return;
 				}
@@ -259,7 +261,7 @@ public class TierTitleView {
 					Faction overlord = FactionManager.getByString(o);
 					if(overlord != null) {
 						if(t.getTier().getTier() > overlord.getTier().getTier()) {
-							p.sendMessage("§cCannot form this title as it would make your tier higher than that of your overlord!");
+							Texts.send(p, "menu.title.above-overlord");
 							p.playSound(p, Sound.ENTITY_VILLAGER_NO, 1f, 1f);
 							return;
 						}
@@ -268,7 +270,7 @@ public class TierTitleView {
 				
 				f.addTitle(t);
 				titleTypeView(inventory, p, f, t.getTier(), false, h.getPage());
-				p.sendMessage("§aClaimed the title "+t.getName());
+				Texts.send(p, "menu.title.claimed", "title", Texts.name(t.getName()));
 				p.playSound(p, Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
 			} else if("grant".equalsIgnoreCase(action)) {
 				if(!type.equals(Material.GREEN_CONCRETE)) return;
@@ -280,7 +282,7 @@ public class TierTitleView {
 				pf.removeTitle(t);
 				if(TitleManager.getGrantableTitles(pf, f, t.getTier()).size() > 0) titleTypeView(inventory, p, f, t.getTier(), false, h.getPage());
 				else titleView(null, p, f, true);
-				p.sendMessage("§aGranted "+f.getName()+" the title "+t.getName());
+				Texts.send(p, "menu.title.granted", "faction", Texts.name(f.getName()), "title", Texts.name(t.getName()));
 				p.playSound(p, Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
 			}
 			return;

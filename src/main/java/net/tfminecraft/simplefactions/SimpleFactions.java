@@ -625,6 +625,8 @@ public class SimpleFactions extends JavaPlugin{
 			// Still waiting for identity: nothing was loaded, so nothing may be saved.
 			return;
 		}
+		// With the plugin off nothing would stop players from taking a menu's items.
+		InventoryManager.closeMenus();
 		if (trackRefreshTask != null) trackRefreshTask.cancel();
 		net.tfminecraft.simplefactions.integration.rpcharacters.chat.RpCharactersChatIntegration.unregister();
 		MercenaryStatService.clearAll();
@@ -837,6 +839,8 @@ public class SimpleFactions extends JavaPlugin{
 		FactionManager.reloadTitles();
 		FactionManager.updateAllPrestigeConverged();
 		Texts.load(plugin);
+		// Open menus still show the old definitions and names.
+		InventoryManager.closeMenus();
 	}
 
 	public static SimpleFactions getInstance() {

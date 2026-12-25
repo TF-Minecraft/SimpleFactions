@@ -9,6 +9,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
 import net.tfminecraft.simplefactions.enums.RankType;
+import net.tfminecraft.simplefactions.messages.MenuText;
 import net.tfminecraft.tlibs.TLibs;
 
 public class DefaultCreator {
@@ -19,7 +20,7 @@ public class DefaultCreator {
     public static ItemStack createNextPageButton() {
 		ItemStack item = TLibs.getItemAPI().getCreator().getItemsAdderItem("mcicons:icon_next_orange");
 		ItemMeta meta = item.getItemMeta();
-		meta.setDisplayName("§aNext Page");
+		meta.setDisplayName(MenuText.name("menu.next-page"));
 		item.setItemMeta(meta);
 		return item;
 	}
@@ -31,7 +32,7 @@ public class DefaultCreator {
 				.getCreator()
 				.getItemsAdderItem("mcicons:icon_back_orange");
 		ItemMeta meta = item.getItemMeta();
-		meta.setDisplayName("§cPrevious Page");
+		meta.setDisplayName(MenuText.name("menu.previous-page"));
 		item.setItemMeta(meta);
 
 		return item;
@@ -63,9 +64,15 @@ public class DefaultCreator {
 		if (t == RankType.MEMBERS) {
 			meta.addItemFlags(ItemFlag.HIDE_ADDITIONAL_TOOLTIP);
 		}
-		meta.setDisplayName("§aCurrently ranking based on §e"+t.toString());
+		meta.setDisplayName(MenuText.name("menu.sorting", "rank", MenuText.word(switch (t) {
+			case WEALTH -> "menu.rank.wealth";
+			case PRESTIGE -> "menu.rank.prestige";
+			case MEMBERS -> "menu.rank.members";
+			case TRADE_POWER -> "menu.rank.trade-power";
+			case INCOME -> "menu.rank.income";
+		})));
 		List<String> lore = new ArrayList<String>();
-		lore.add("§7Click to change");
+		MenuText.click(lore, "menu.click.change");
 		meta.setLore(lore);
 		i.setItemMeta(meta);
 		return i;

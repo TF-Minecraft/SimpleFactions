@@ -8,7 +8,7 @@ import org.bukkit.configuration.ConfigurationSection;
 import net.tfminecraft.simplefactions.Cache;
 import net.tfminecraft.simplefactions.enums.FactionModifiers;
 import net.tfminecraft.simplefactions.enums.Region;
-import net.tfminecraft.tlibs.objects.api.subapi.StringFormatter;
+import net.tfminecraft.simplefactions.messages.MenuText;
 
 public class FactionModifier {
 	protected FactionModifiers type;
@@ -149,44 +149,39 @@ public class FactionModifier {
 		amount = Math.round(amount*100)/100.0;
 	}
 
-	private String prefix() {
-		return StringFormatter.formatHex(switch (type) {
-			case LEVY -> "#d45131Levy Contribution";
-			case MILITARY_UPKEEP -> "#b39088Military Upkeep";
-			case NODE_SPEED -> "#92d96cNode Speed";
-			case PRESTIGE -> "#3e7fb5Prestige to Overlord";
-			case PRESTIGE_BONUS -> "#409dc2Prestige Bonus";
-			case PRESTIGE_MALUS -> "#d46a6aPrestige Malus";
-			case TRIBUTE -> "#d49024Tribute";
-			case TAX_MULTIPLIER -> "#5acca2Tax Multiplier";
-			case DE_JURE -> "#7bd481De Jure Requirement";
-			case STABILITY_INFLUENCE -> "#d64d66Stability Influence";
-			case TRADE_POWER -> "#92d665Trade Power";
-			case PRODUCTION -> "#f2c94cProduction";
-			case INSTALLATION_ACCESS -> "#92d6baInstallation Access";
-			case DIPLOMATIC_CAPACITY_MULTIPLIER -> "#56ccf2Diplomatic Capacity Multiplier";
-			case ADMIN_POWER_MULTIPLIER -> "#ebde54Admin Power Multiplier";
-			case ADMIN_POWER_GAIN_MULTIPLIER -> "#d1b347Admin Power Gain Multiplier";
+	private String label() {
+		return MenuText.word(switch (type) {
+			case LEVY -> "menu.effect.levy";
+			case MILITARY_UPKEEP -> "menu.effect.military-upkeep";
+			case NODE_SPEED -> "menu.effect.node-speed";
+			case PRESTIGE -> "menu.effect.prestige";
+			case PRESTIGE_BONUS -> "menu.effect.prestige-bonus";
+			case PRESTIGE_MALUS -> "menu.effect.prestige-malus";
+			case TRIBUTE -> "menu.effect.tribute";
+			case TAX_MULTIPLIER -> "menu.effect.tax-multiplier";
+			case DE_JURE -> "menu.effect.de-jure";
+			case STABILITY_INFLUENCE -> "menu.effect.stability-influence";
+			case TRADE_POWER -> "menu.effect.trade-power";
+			case PRODUCTION -> "menu.effect.production";
+			case INSTALLATION_ACCESS -> "menu.effect.installation-access";
+			case DIPLOMATIC_CAPACITY_MULTIPLIER -> "menu.effect.diplomatic-capacity-multiplier";
+			case ADMIN_POWER_MULTIPLIER -> "menu.effect.admin-power-multiplier";
+			case ADMIN_POWER_GAIN_MULTIPLIER -> "menu.effect.admin-power-gain-multiplier";
 		});
 	}
 
-	private String suffix(double displayed, Region region) {
+	private String amount(double displayed, Region region) {
 		double shownAmount = displayed;
 		boolean signed = isMultiplier() && displayed > 0;
 		if (type == FactionModifiers.INSTALLATION_ACCESS) {
 			shownAmount = displayed * 100.0;
 			signed = region == Region.FOREIGN_TERRITORY && displayed > 0;
 		}
-		String color = isBeneficial(displayed) ? "#87d65c" : "#d65c5c";
 		String shown = FormatterRound(shownAmount);
 		if (type == FactionModifiers.PRESTIGE_MALUS && displayed > 0) {
 			shown = "-" + shown;
 		}
-		return StringFormatter.formatHex(
-			"§7(" + color
-			+ (signed ? "+" : "")
-			+ shown + "%§7)"
-		);
+		return (signed ? "+" : "") + shown;
 	}
 
 	private static String FormatterRound(double displayed) {
@@ -211,11 +206,9 @@ public class FactionModifier {
 
 	public String getString(Faction owner, Region region) {
 		double displayed = resolve(owner);
-		String extra = "";
-		if (scale == ModifierScale.Kind.RELATIVE_PRESTIGE) {
-			extra = StringFormatter.formatHex(" #a39ba8(vs their prestige)");
-		}
-		return prefix()+"§e: "+suffix(displayed, region)+extra;
+		String text = MenuText.text(isBeneficial(displayed) ? "menu.effect.good" : "menu.effect.bad",
+				"effect", label(), "amount", amount(displayed, region));
+		return scale == ModifierScale.Kind.RELATIVE_PRESTIGE ? text + MenuText.text("menu.effect.relative") : text;
 	}
 
 	public FactionModifiers getType() {

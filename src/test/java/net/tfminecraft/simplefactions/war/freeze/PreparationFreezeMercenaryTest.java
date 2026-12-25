@@ -22,6 +22,7 @@ import net.tfminecraft.simplefactions.mercenary.company.MercenaryCompany;
 import net.tfminecraft.simplefactions.mercenary.contract.ContractFixture;
 import net.tfminecraft.simplefactions.mercenary.contract.ContractHandler;
 import net.tfminecraft.simplefactions.mercenary.contract.MercenaryContract;
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.war.core.War;
@@ -82,7 +83,7 @@ class PreparationFreezeMercenaryTest {
 		assertFalse(result.ok());
 		assertTrue(Said.text(result.message()).contains("No new company slots"), Said.text(result.message()));
 		assertTrue(PreparationFreeze.isFrozen(company));
-		assertTrue(PreparationFreeze.refusal(company, "company upgrades").contains("company upgrades"));
+		assertTrue(Said.text(PreparationFreeze.block(company, Reply.of("war.freeze.company-upgrades"))).contains("company upgrades"));
 	}
 
 	@Test
@@ -90,7 +91,7 @@ class PreparationFreezeMercenaryTest {
 		freeze(enemy);
 
 		assertFalse(PreparationFreeze.isFrozen(fixture.company));
-		assertEquals(null, PreparationFreeze.refusal(fixture.company, "company upgrades"));
+		assertEquals(null, PreparationFreeze.block(fixture.company, Reply.of("war.freeze.company-upgrades")));
 		assertEquals(null, PreparationFreeze.freeze((MercenaryCompany) null, Instant.now()));
 	}
 

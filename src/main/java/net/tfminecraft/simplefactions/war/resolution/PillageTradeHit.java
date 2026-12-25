@@ -3,6 +3,7 @@ package net.tfminecraft.simplefactions.war.resolution;
 import java.util.ArrayList;
 import java.util.List;
 
+import net.tfminecraft.simplefactions.messages.MenuText;
 import net.tfminecraft.simplefactions.Cache;
 import net.tfminecraft.simplefactions.guild.Guild;
 import net.tfminecraft.simplefactions.government.StabilityModifier;
@@ -52,14 +53,14 @@ public final class PillageTradeHit {
 		}
 		long rounded = Math.round(p);
 		String signed = rounded > 0 ? "+" + rounded : Long.toString(rounded);
-		return "#d4c9aePillage: #c45749" + signed + "%";
+		return MenuText.text("menu.trade.pillage", "percent", signed);
 	}
 
 	public static String ledgerSuffix(Guild guild) {
 		if (percent(guild) == 0) {
 			return "";
 		}
-		return " §7(§cPillaged§7)";
+		return MenuText.text("menu.trade.pillaged");
 	}
 
 	public static void attach(Guild guild, double percent, double decay) {

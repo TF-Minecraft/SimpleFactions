@@ -125,7 +125,7 @@ public class MilitaryCreator {
 		if (!expand.allowed()) {
 			lore.add(" ");
 			lore.add(StringFormatter.formatHex("#c74d32Blocked"));
-			lore.add(StringFormatter.formatHex("#877e7c" + expand.reason()));
+			lore.add(StringFormatter.formatHex("#877e7c" + expand.reason().plain()));
 		}
 		meta.setLore(lore);
 		i.setItemMeta(meta);
@@ -161,7 +161,7 @@ public class MilitaryCreator {
 		lore.add("§7Time: §e"+TimeFormatter.formatTime(r.getExpansionTime()));
 		if (!expand.allowed()) {
 			lore.add(" ");
-			lore.add(StringFormatter.formatHex("#c74d32" + expand.reason()));
+			lore.add(StringFormatter.formatHex("#c74d32" + expand.reason().plain()));
 		}
 		meta.setLore(lore);
 		NamespacedKey key = new NamespacedKey(SimpleFactions.plugin, "id");

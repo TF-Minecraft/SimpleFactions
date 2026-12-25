@@ -102,10 +102,10 @@ class ReportPresentationTest {
             names.when(() -> net.tfminecraft.simplefactions.identity.Members.display(viewer, "Leader")).thenReturn("King Rowan");
             var lore = RosterLore.faction(viewer, faction);
             String text = String.join("\n", lore);
-            assertTrue(text.startsWith("#e8c55a\u00a7lLeader:"));
+            assertTrue(text.startsWith(net.tfminecraft.tlibs.objects.api.subapi.StringFormatter.formatHex("#c9a24fLeader: ")));
             assertTrue(text.indexOf("Rich Guild") < text.indexOf("Poor Guild"));
             assertTrue(text.indexOf("Guild Baron") < text.indexOf("Known Member"));
-            assertTrue(text.contains("Spymaster: #c2dacaSecret Spy"));
+            assertTrue(text.contains("Spymaster: §fSecret Spy"));
             var config = new YamlConfiguration();
             config.set("espionage.intelligence.minimum-tiers.office-holder", "detailed");
             config.set("espionage.intelligence.minimum-tiers.guild-leader", "detailed");

@@ -11,6 +11,8 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 
+import net.tfminecraft.simplefactions.messages.MenuText;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.Cache;
 import net.tfminecraft.simplefactions.SimpleFactions;
 import net.tfminecraft.simplefactions.loaders.TierLoader;
@@ -25,7 +27,6 @@ import net.tfminecraft.simplefactions.enums.FactionModifiers;
 import net.tfminecraft.tlibs.TLibs;
 import net.tfminecraft.tlibs.enums.APIType;
 import net.tfminecraft.tlibs.objects.api.ItemAPI;
-import net.tfminecraft.tlibs.objects.api.subapi.StringFormatter;
 
 public class TierTitleCreator {
 
@@ -44,7 +45,7 @@ public class TierTitleCreator {
 	public ItemStack createNoTitleItem() {
 		ItemStack i = new ItemStack(Material.RED_CONCRETE);
 		ItemMeta m = i.getItemMeta();
-		m.setDisplayName("§cNo titles to give away");
+		m.setDisplayName(MenuText.name("menu.title.none-to-grant"));
 		i.setItemMeta(m);
 		return i;
 	}
@@ -59,7 +60,7 @@ public class TierTitleCreator {
 		ItemMeta m = i.getItemMeta();
 		m.setDisplayName(t.getName());
 		List<String> lore = new ArrayList<>();	
-		lore.add(StringFormatter.formatHex("#d4c9aeThere are #28ed70"+amount+" #d4c9aeTitles of this type"));
+		MenuText.add(lore, "menu.title.count", "titles", amount);
 		m.setLore(lore);
 		NamespacedKey key = new NamespacedKey(SimpleFactions.plugin, "id");
 		m.getPersistentDataContainer().set(key, PersistentDataType.STRING, t.getId());
@@ -95,11 +96,11 @@ public class TierTitleCreator {
 	    ItemStack i = new ItemStack(Material.GREEN_CONCRETE, 1);
 
 	    ItemMeta m = i.getItemMeta();
-	    m.setDisplayName(StringFormatter.formatHex("#d4bb98§l" + t.getName()));
+	    m.setDisplayName(MenuText.name("menu.title.name", "title", MenuText.coloured(t.getName())));
 
 	    List<String> lore = new ArrayList<>();
 
-	    lore.add(StringFormatter.formatHex("#28ed70Click to grant this title to "+f.getName()));
+	    MenuText.click(lore, "menu.click.grant-title", "faction", f.getName());
 	    m.setLore(lore);
 
 	    NamespacedKey key = new NamespacedKey(SimpleFactions.plugin, "id");
@@ -120,20 +121,20 @@ public class TierTitleCreator {
 	    else if (t.canBeCreatedBy(f, provinces, titles, f.getGovernment().deJureScore())) i.setType(Material.YELLOW_CONCRETE);
 
 	    ItemMeta m = i.getItemMeta();
-	    m.setDisplayName(StringFormatter.formatHex("#d4bb98§l" + t.getName()));
+	    m.setDisplayName(MenuText.name("menu.title.name", "title", MenuText.coloured(t.getName())));
 
 	    List<String> lore = new ArrayList<>();
 
 	    if (i.getType().equals(Material.GREEN_CONCRETE)) {
-	        lore.add(StringFormatter.formatHex("#3cc7b2Current"));
+	        MenuText.add(lore, "menu.current");
 	    } else if (i.getType().equals(Material.YELLOW_CONCRETE)) {
-	        lore.add(StringFormatter.formatHex("#28ed70Click to claim"));
+	        MenuText.click(lore, "menu.click.claim");
 	    } else {
-	        lore.add(StringFormatter.formatHex("#9e4c4fUnavailable"));
+	        MenuText.add(lore, "menu.unavailable");
 	    }
 	    if(t.getTier().getPrestige() > 0) {
 	    	lore.add(""); // Spacer
-	    	lore.add(StringFormatter.formatHex("#4793bfPrestige: #6eafba+"+t.getTier().getPrestige()));
+	    	MenuText.add(lore, "menu.title.prestige", "prestige", t.getTier().getPrestige());
 	    }
 
 	    // Add dynamic progress info
@@ -146,7 +147,7 @@ public class TierTitleCreator {
 		}
 		if(FactionManager.getTitleOwner(t) != null) {
 	    	lore.add(""); // Spacer
-	        lore.add(StringFormatter.formatHex("#cab58eOwned by: "+FactionManager.getTitleOwner(t).getName()));
+	        MenuText.add(lore, "menu.title.owner", "faction", Texts.name(FactionManager.getTitleOwner(t).getName()));
 	    }
 
 	    m.setLore(lore);
@@ -180,32 +181,32 @@ public class TierTitleCreator {
 	public ItemStack createNewTitleItem(Faction f, Tier t) {
 		ItemStack i = new ItemStack(Material.WRITABLE_BOOK, 1);
 		ItemMeta m = i.getItemMeta();
-		m.setDisplayName(StringFormatter.formatHex("#c49760Create a new "+t.getName()));
+		m.setDisplayName(MenuText.name("menu.title.create", "tier", MenuText.coloured(t.getName())));
 		List<String> lore = new ArrayList<String>();
 		Tier lower = TierLoader.getByLevel(t.getTier()-1);
 		if (!t.canForm() || (!t.getId().equalsIgnoreCase("county") && lower == null)) {
-			lore.add(StringFormatter.formatHex("#9e4c4fUnavailable"));
+			MenuText.add(lore, "menu.unavailable");
 		} else {
 			int cost = getNewTitleCost(f, TierLoader.getByLevel(t.getTier()));
 			int current = 0;
 			if(t.getId().equalsIgnoreCase("county")) {
 				current = CountyLand.largestCounty(f);
 				int percent = (int) Math.round((current * 1.0) / (cost * 1.0) * 100);
-				lore.add(StringFormatter.formatHex("#d4c9aeYou need at least #28ed70"+cost+" #d4c9aeconnected untitled provinces to form a new "+t.getName()+"#d4c9ae!"));
-				lore.add(StringFormatter.formatHex("#767a77Largest connected area: #a1aba3" + current + " #535955[" + percent + "%]"));
-				lore.add(StringFormatter.formatHex("#767a77Stand in the land the new "+t.getName()+" #767a77should take."));
+				MenuText.add(lore, "menu.title.county-needs", "needed", cost, "tier", MenuText.coloured(t.getName()));
+				MenuText.add(lore, "menu.title.largest-area", "count", current, "percent", percent);
+				MenuText.add(lore, "menu.title.stand-in", "tier", MenuText.coloured(t.getName()));
 			} else {
 				current = TitleLand.largestPiece(f, lower);
 				int percent = (int) Math.round((current * 1.0) / (cost * 1.0) * 100);
-				lore.add(StringFormatter.formatHex("#d4c9aeYou need at least #28ed70"+cost+" #d4c9aeconnected free titles of the type "+lower.getName()+" #d4c9aeto form a "+t.getName()+"#d4c9ae!"));
-				lore.add(StringFormatter.formatHex("#767a77Largest connected group: #a1aba3" + current + " #535955[" + percent + "%]"));
-				lore.add(StringFormatter.formatHex("#767a77Stand in the land the new "+t.getName()+" #767a77should take."));
+				MenuText.add(lore, "menu.title.title-needs", "needed", cost, "lower", MenuText.coloured(lower.getName()), "tier", MenuText.coloured(t.getName()));
+				MenuText.add(lore, "menu.title.largest-group", "count", current, "percent", percent);
+				MenuText.add(lore, "menu.title.stand-in", "tier", MenuText.coloured(t.getName()));
 			}
 			lore.add("");
 			if(current >= cost) {
-				lore.add(StringFormatter.formatHex("#28ed70Click to create"));
+				MenuText.click(lore, "menu.click.create");
 			} else {
-				lore.add(StringFormatter.formatHex("#9e4c4fUnavailable"));
+				MenuText.add(lore, "menu.unavailable");
 			}
 		}
 		m.setLore(lore);
@@ -231,15 +232,15 @@ public class TierTitleCreator {
 		if(index == -1) {
 			m.setDisplayName(t.getName());
 		} else {
-			m.setDisplayName(t.getAliases().get(index)+" §7("+t.getName()+"§7)");
+			m.setDisplayName(MenuText.name("menu.tier.alias", "alias", MenuText.coloured(t.getAliases().get(index)), "tier", MenuText.coloured(t.getName())));
 		}
 		List<String> lore = new ArrayList<>();	
 		if(i.getType().equals(Material.GREEN_CONCRETE)) {
-			lore.add(StringFormatter.formatHex("#3cc7b2Current"));
+			MenuText.add(lore, "menu.current");
 		} else if(i.getType().equals(Material.YELLOW_CONCRETE)) {
-			lore.add(StringFormatter.formatHex("#28ed70Click to change"));
+			MenuText.click(lore, "menu.click.change");
 		} else {
-			lore.add(StringFormatter.formatHex("#9e4c4fUnavailable"));
+			MenuText.add(lore, "menu.unavailable");
 		}
 		
 		m.setLore(lore);

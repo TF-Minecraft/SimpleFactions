@@ -4,6 +4,8 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import org.bukkit.entity.Player;
+import net.tfminecraft.simplefactions.messages.MenuText;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.guild.Guild;
 import net.tfminecraft.simplefactions.identity.Members;
 import net.tfminecraft.simplefactions.objects.Faction;
@@ -20,12 +22,14 @@ public final class RosterLore {
         var report = exact ? null : EspionageService.report(viewer, faction);
         List<String> lore = new ArrayList<>();
         String title = faction.getRulerTitle();
-        lore.add("#e8c55a\u00a7l" + (title == null || title.isBlank() ? "Leader" : title) + ": #f4e4aa" + Members.display(viewer, faction.getLeader()));
+        MenuText.add(lore, "menu.roster.ruler", "title", title == null || title.isBlank() ? MenuText.word("menu.roster.leader") : title,
+                "leader", Texts.name(Members.display(viewer, faction.getLeader())));
         List<String> leaderOffices = exact ? java.util.Arrays.stream(SpecialPosition.values()).filter(office -> {
             var holder = faction.getEspionage().holder(office);
             return holder != null && faction.isLeader(holder.memberKey());
         }).map(SpecialPosition::label).toList() : report == null ? List.of() : report.details("office-holder", "leader-offices");
-        for (String office : leaderOffices) lore.add("#93c9a7  " + office + ": #c2daca" + Members.display(viewer, faction.getLeader()));
+        for (String office : leaderOffices) MenuText.add(lore, "menu.roster.office",
+                "office", office, "member", Texts.name(Members.display(viewer, faction.getLeader())));
         List<Guild> guilds = new ArrayList<>(only == null ? faction.getGuildHandler().getGuilds() : List.of(only));
         guilds.sort(Comparator.comparing((Guild guild) -> !guild.isBase()).thenComparing(Comparator.comparing((Guild guild) -> {
             var wealth = exact ? guild.getWealth() : EspionageService.visibleValue(viewer, faction,
@@ -46,8 +50,9 @@ public final class RosterLore {
                             || entry.guildLeader() && report.allows("guild-leader")
                             || !entry.offices().isEmpty() && report.allows("office-holder")).toList();
             lore.add("");
-            String guildType = guild.isBase() && guild.getType() != null ? guild.getType().getName() : guild.isBase() ? "Realm" : "Guild";
-            lore.add("#cba351\u00a7l" + guild.getName() + (guild.isBase() ? " #7fbd73(" : " #b8ae61(") + guildType + ")");
+            if (guild.isBase() && guild.getType() != null) MenuText.add(lore, "menu.roster.base",
+                    "guild", Texts.name(guild.getName()), "type", MenuText.coloured(guild.getType().getName()));
+            else MenuText.add(lore, guild.isBase() ? "menu.roster.realm" : "menu.roster.guild", "guild", Texts.name(guild.getName()));
             var sorted = new ArrayList<>(entries);
             sorted.sort(Comparator.comparingInt((IntelligenceReport.RosterMember entry) ->
                     (entry.guildLeader() && (exact || report.allows("guild-leader")) ? 0
@@ -55,12 +60,12 @@ public final class RosterLore {
                     .thenComparing(IntelligenceReport.RosterMember::character, String.CASE_INSENSITIVE_ORDER));
             for (var entry : sorted) {
                 List<String> roles = new ArrayList<>();
-                if (entry.guildLeader() && (exact || report.allows("guild-leader"))) roles.add("Guild Leader");
+                if (entry.guildLeader() && (exact || report.allows("guild-leader"))) roles.add(MenuText.word("menu.roster.guild-leader"));
                 if (exact || report.allows("office-holder")) entry.offices().forEach(office -> roles.add(office.label()));
-                String prefix = roles.isEmpty() ? "#d4c9ae  - " : "#93c9a7  " + String.join(" / ", roles) + ": #c2daca";
-                lore.add(prefix + entry.character());
+                if (roles.isEmpty()) MenuText.add(lore, "menu.roster.member", "member", entry.character());
+                else MenuText.add(lore, "menu.roster.office", "office", String.join(" / ", roles), "member", entry.character());
             }
-            if (!exact && entries.isEmpty() && !guild.isMember(faction.getLeader())) lore.add("\u00a77  Members: Unknown");
+            if (!exact && entries.isEmpty() && !guild.isMember(faction.getLeader())) MenuText.add(lore, "menu.roster.unknown");
         }
         return lore;
     }

@@ -1,9 +1,11 @@
 package net.tfminecraft.simplefactions.managers.inventory;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.fail;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
@@ -12,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Consumer;
+import net.kyori.adventure.text.Component;
 import net.tfminecraft.denareconomy.DenarEconomy;
 import net.tfminecraft.denareconomy.api.Denars;
 import net.tfminecraft.denareconomy.api.Leg;
@@ -57,6 +60,9 @@ import net.tfminecraft.simplefactions.managers.holder.SFInventoryHolder;
 import net.tfminecraft.simplefactions.map.MapSystem;
 import net.tfminecraft.simplefactions.map.provinces.Province;
 import net.tfminecraft.simplefactions.mercenary.company.MercenaryCompany;
+import net.tfminecraft.simplefactions.messages.MenuText;
+import net.tfminecraft.simplefactions.messages.OwnTexts;
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.objects.Bank;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.objects.FactionModifier;
@@ -85,6 +91,7 @@ import org.bukkit.persistence.PersistentDataType;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
@@ -153,7 +160,12 @@ class GuildMenusCoverageTest {
     reported = scoped(ReportedMenus.class);
     reported
         .when(() -> ReportedMenus.guildLeader(any(), any()))
+        .thenAnswer(call -> Component.text(((Guild) call.getArgument(1)).getLeader()));
+    reported
+        .when(() -> ReportedMenus.knownGuildLeader(any(), any()))
         .thenAnswer(call -> ((Guild) call.getArgument(1)).getLeader());
+    reported.when(() -> ReportedMenus.known(any(), anyString(), anyString())).thenCallRealMethod();
+    reported.when(ReportedMenus::unknown).thenCallRealMethod();
     scoped(HomeSettlementNames.class)
         .when(() -> HomeSettlementNames.of(any(Guild.class)))
         .thenReturn("Market Town");
@@ -522,9 +534,9 @@ class GuildMenusCoverageTest {
 
   @ParameterizedTest
   @org.junit.jupiter.params.provider.CsvSource({
-    "TRADE_UPKEEP, -0.01, #4fd945", "TRADE_UPKEEP, 0, #7a706a",
-    "TRADE_UPKEEP, 0.01, #cf493a", "PRODUCTION, -0.01, #cf493a",
-    "PRODUCTION, 0, #7a706a", "PRODUCTION, 0.01, #4fd945"
+    "TRADE_UPKEEP, -0.01, #87d65c", "TRADE_UPKEEP, 0, §f",
+    "TRADE_UPKEEP, 0.01, #e8706a", "PRODUCTION, -0.01, #e8706a",
+    "PRODUCTION, 0, §f", "PRODUCTION, 0.01, #87d65c"
   })
   void branchAndUpgradeColorsDescribeTheOutcome(GuildModifier modifier, double step, String color) {
     Branch branch = guild.getBranch(0);
@@ -550,11 +562,11 @@ class GuildMenusCoverageTest {
     branch.getModifiers().put(GuildModifier.PRODUCTION, null);
     branch.restoreLevel(2);
     String raw = String.join("\n", creator.createBranchItem(fixture.player, guild, branch).getItemMeta().getLore());
-    assertTrue(raw.contains(net.tfminecraft.tlibs.objects.api.subapi.StringFormatter.formatHex("#cf493a0.08")), raw);
-    assertTrue(raw.contains(net.tfminecraft.tlibs.objects.api.subapi.StringFormatter.formatHex("#4fd945-0.01")), raw);
+    assertTrue(raw.contains(net.tfminecraft.tlibs.objects.api.subapi.StringFormatter.formatHex("#e8706a0.08")), raw);
+    assertTrue(raw.contains(net.tfminecraft.tlibs.objects.api.subapi.StringFormatter.formatHex("#87d65c-0.01")), raw);
     ItemStack down = creator.createBranchDowngradeItem(fixture.player, guild, branch);
     raw = String.join("\n", down.getItemMeta().getLore());
-    assertTrue(raw.contains(net.tfminecraft.tlibs.objects.api.subapi.StringFormatter.formatHex("#cf493a+0.01")), raw);
+    assertTrue(raw.contains(net.tfminecraft.tlibs.objects.api.subapi.StringFormatter.formatHex("#e8706a+0.01")), raw);
     assertLore(down, "Stats will decrease", false);
     assertEquals(2, branch.getLevel(), "Rendering must not change the branch");
   }
@@ -564,8 +576,8 @@ class GuildMenusCoverageTest {
   void guildWealthUsesOneSignAndAnOutcomeColor(double amount) {
     guild.setWealthModifiers(new ArrayList<>(List.of(new Modifier("Adjustment", amount, true))));
     String raw = String.join("\n", creator.createMenuItem(fixture.player, guild, MenuItemType.WEALTH).getItemMeta().getLore());
-    String expected = amount < 0 ? "#d13530-50.0d" : amount > 0 ? "#93c9a7+50.0d" : "#7a706a0d";
-    assertTrue(raw.contains(net.tfminecraft.tlibs.objects.api.subapi.StringFormatter.formatHex(expected + " from Adjustment")), raw);
+    String expected = amount < 0 ? "#e8706a-50.0d" : amount > 0 ? "#87d65c+50.0d" : "§70d";
+    assertTrue(raw.contains(net.tfminecraft.tlibs.objects.api.subapi.StringFormatter.formatHex(expected + (amount == 0 ? "" : "§7") + " from Adjustment")), raw);
     assertFalse(raw.contains("+-"));
   }
 
@@ -751,7 +763,7 @@ class GuildMenusCoverageTest {
     display.setLeader("Leader");
     assertLore(creator.createDonationItem(fixture.player, display), "Click to set", true);
     assertLore(creator.createLoansItem(fixture.player, display), "Loans Given: 0", true);
-    assertLore(creator.createLoansItem(fixture.player, display), "Click to View Details", true);
+    assertLore(creator.createLoansItem(fixture.player, display), "Click to view details", true);
   }
 
   @Test
@@ -825,7 +837,7 @@ class GuildMenusCoverageTest {
     ItemStack leader = creator.createMenuItem(fixture.player, guild, MenuItemType.LEADER);
     assertEquals(123, LegacyModelData.get(leader.getItemMeta()));
     assertTrue(ChatColor.stripColor(leader.getItemMeta().getDisplayName()).contains("Leader"));
-    when(ReportedMenus.guildLeader(fixture.player, guild)).thenReturn("§7Unknown");
+    when(ReportedMenus.knownGuildLeader(fixture.player, guild)).thenReturn(null);
     assertNull(
         ((org.bukkit.inventory.meta.SkullMeta)
                 creator.createMenuItem(fixture.player, guild, MenuItemType.LEADER).getItemMeta())
@@ -908,6 +920,8 @@ class GuildMenusCoverageTest {
       assertLore(creator.createLedgerVassalsItem(display), "No vassal income", true);
       when(paying.getLedger().getIncome(Cashflow.OVERLORD_TAX)).thenReturn(-9.0);
       assertLore(creator.createLedgerVassalsItem(display), "Northern Realm", true);
+      when(subject.getName()).thenReturn("§cSouthern Realm");
+      assertTrue(String.join("\n", creator.createLedgerVassalsItem(display).getItemMeta().getLore()).contains("§cSouthern Realm"));
       assertLore(creator.createLedgerVassalsItem(display), "+9.00d", true);
     }
     ItemStack deposits = creator.createLedgerDepositsItem(display);
@@ -975,9 +989,9 @@ class GuildMenusCoverageTest {
           true);
       assertLore(creator.createElevationItem(fixture.player, guild), "Unavailable", true);
       when(fixture.host.hasFactionRule(Rules.CAN_HAVE_VASSALS)).thenReturn(true);
-      assertLore(creator.createElevationItem(fixture.player, guild), "Click to Elevate", true);
+      assertLore(creator.createElevationItem(fixture.player, guild), "Click to elevate", true);
       when(fixture.host.getGovernment().getMovementByMember("Leader")).thenReturn(null);
-      assertLore(creator.createEvictionItem(fixture.player, guild), "Click to Evict", true);
+      assertLore(creator.createEvictionItem(fixture.player, guild), "Click to evict", true);
       assertLore(
           creator.createEvictionItem(fixture.player, fixture.guild("realm", 0)),
           "Unavailable",
@@ -1211,8 +1225,8 @@ class GuildMenusCoverageTest {
       assertEquals(success ? List.of("red") : List.of("white"), guild.getBannerPatterns());
       assertEquals(success ? 1 : 0, refreshed.size());
       if (success) assertEquals(Material.RED_BANNER, refreshed.getFirst().getType());
-      verify(fixture.player, times(outcome.equals("failed") ? 1 : 0))
-          .sendMessage("§cCould not generate a banner right now. Try again later.");
+      if (outcome.equals("failed")) Said.refused(fixture.player, "Could not generate a banner right now. Try again later.");
+      else Said.nothing(fixture.player);
       verify(fixture.player, times(outcome.equals("success") ? 1 : 0))
           .playSound(fixture.player, Sound.BLOCK_NOTE_BLOCK_BIT, 1f, 1f);
     }
@@ -1230,8 +1244,7 @@ class GuildMenusCoverageTest {
     try (MockedStatic<BannerFetcher> banners = mockStatic(BannerFetcher.class)) {
       manager.clickButton(fixture.ui.click(fixture.player, 28));
       banners.verifyNoInteractions();
-      verify(fixture.player)
-          .sendMessage("§cYou must be the leader of a guild to change the banner!");
+      Said.refused(fixture.player, "You must be the leader of a guild to change the banner!");
     }
   }
 
@@ -1342,13 +1355,13 @@ class GuildMenusCoverageTest {
         scenario.equals("upgrade") ? 1 : scenario.equals("full") ? 3 : 0,
         guild.getUpgradeQueue().size());
     assertEquals(scenario.equals("downgrade") ? 1 : 0, upgrade.getLevel());
-    if (scenario.equals("full")) verify(fixture.player).sendMessage("§cUpgrade queue is full");
+    if (scenario.equals("full")) Said.refused(fixture.player, "Upgrade queue is full");
     verify(callbacks, times(scenario.equals("queue") ? 1 : 0))
         .openQueueCancelConfirm(
             fixture.player,
             fixture.host,
             QueueCancelPayload.guildUpgrade("merchants", 0),
-            "§eCancel queued upgrade?");
+            MenuText.name("menu.upgrade.cancel"));
   }
 
   @Test
@@ -1368,16 +1381,13 @@ class GuildMenusCoverageTest {
       freeze
           .when(
               () ->
-                  net.tfminecraft.simplefactions.war.freeze.PreparationFreeze.refusal(
-                      guild.getFaction(), "war upgrades"))
-          .thenReturn(
-              "Your war is in its buildup. No new war upgrades can be started until the first battle.");
+                  net.tfminecraft.simplefactions.war.freeze.PreparationFreeze.block(
+                      guild.getFaction(), Reply.of("war.freeze.war-upgrades")))
+          .thenReturn(Reply.of("war.freeze.buildup", "what", Reply.of("war.freeze.war-upgrades")));
       manager.clickButton(fixture.ui.click(fixture.player, 0));
     }
     assertTrue(guild.getUpgradeQueue().isEmpty());
-    verify(fixture.player)
-        .sendMessage(
-            "§cYour war is in its buildup. No new war upgrades can be started until the first battle.");
+    Said.refused(fixture.player, "Your war is in its buildup. No new war upgrades can be started until the first battle.");
   }
 
   @ParameterizedTest
@@ -1415,8 +1425,7 @@ class GuildMenusCoverageTest {
     verify(callbacks, never()).companyView(any(), any());
     if (slot == 16) verify(view, never()).upgradeView(any(), any());
     else if (slot == 19)
-      verify(fixture.player)
-          .sendMessage("§7Use §e/company found <name> §7to found a mercenary company.");
+      Said.told(fixture.player, "Use /company found <name> to found a mercenary company.");
   }
 
   @ParameterizedTest
@@ -1501,7 +1510,7 @@ class GuildMenusCoverageTest {
               times(scenario.equals("intra_success") || scenario.equals("cross_request") ? 1 : 0))
           .guildView(fixture.player, guild, inventory);
       if (scenario.equals("poor"))
-        verify(fixture.player).sendMessage("§cCannot afford to relocate");
+        Said.refused(fixture.player, "Cannot afford to relocate");
       assertEquals(scenario.equals("poor") ? 0.0 : 1000.0, guild.getBank().getWealth());
     }
   }
@@ -1524,7 +1533,7 @@ class GuildMenusCoverageTest {
         () -> FactionManager.requestElevation(fixture.player, guild),
         times(scenario.equals("success") ? 1 : 0));
     verify(fixture.player, times(scenario.equals("success") ? 1 : 0)).closeInventory();
-    if (scenario.equals("poor")) verify(fixture.player).sendMessage("§cCannot afford to elevate");
+    if (scenario.equals("poor")) Said.refused(fixture.player, "Cannot afford to elevate");
   }
 
   @ParameterizedTest
@@ -1542,7 +1551,7 @@ class GuildMenusCoverageTest {
     assertSame(fixture.host, guild.getFaction());
     verify(fixture.host.getGovernment(), never()).spendPower(anyDouble());
     verify(fixture.host.getGuildHandler(), never()).removeGuild(anyString());
-    if (scenario.equals("poor")) verify(fixture.player).sendMessage("§cCannot afford to evict");
+    if (scenario.equals("poor")) Said.refused(fixture.player, "Cannot afford to evict");
   }
 
   @Test
@@ -1724,5 +1733,37 @@ class GuildMenusCoverageTest {
     assertLore(creator.createListItem(fixture.player, display), "/guild appoint", true);
     when(fixture.host.isLeader(fixture.player)).thenReturn(false);
     assertLore(creator.createListItem(fixture.player, display), "/guild appoint", false);
+  }
+
+  @Test
+  void aColourAnOwnerGivesAModifierShowsInTheMenu(@TempDir Path folder) {
+    StringBuilder yaml = new StringBuilder("menu:\n  modifier:\n");
+    for (var modifier : net.tfminecraft.simplefactions.enums.GuildModifier.values()) {
+      yaml.append("    ").append(modifier.name().toLowerCase().replace('_', '-')).append(": \"<#12ab34>Owned\"\n");
+    }
+    try (OwnTexts own = new OwnTexts(folder, yaml.toString())) {
+      Branch branch = guild.getBranch(0);
+      assertFalse(branch.getModifierKeys().isEmpty());
+      String lore = String.join("\n", creator.createBranchItem(fixture.player, guild, branch).getItemMeta().getLore());
+      assertTrue(lore.toLowerCase().contains("§x§1§2§a§b§3§4owned"), lore);
+    }
+  }
+
+  /** An owner may call every title and button the same: menus are told by holder, buttons by tag or slot. */
+  @ParameterizedTest
+  @ValueSource(strings = {"list", "ledger", "dividends", "branch", "upgrade", "downgrade", "queue"})
+  void clicksDoNotDependOnWhatTheTextsSay(String flow, @TempDir Path folder) {
+    try (OwnTexts own = OwnTexts.renamedMenus(folder)) {
+      switch (flow) {
+        case "list" -> guildListPagesReserveControlsCycleRankingAndOpenTheSelectedGuild();
+        case "ledger" -> authorizedGuildNavigationUsesTheRegisteredManagers(14);
+        case "dividends" -> authorizedGuildNavigationUsesTheRegisteredManagers(17);
+        case "branch" -> branchClicksApplyOnlyAuthorizedAffordableWellFormedActions("upgrade");
+        case "upgrade" -> upgradeClicksRespectOwnershipLimitsAndQueueCancellation("upgrade");
+        case "downgrade" -> upgradeClicksRespectOwnershipLimitsAndQueueCancellation("downgrade");
+        case "queue" -> upgradeClicksRespectOwnershipLimitsAndQueueCancellation("queue");
+        default -> fail(flow);
+      }
+    }
   }
 }

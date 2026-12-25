@@ -12,6 +12,7 @@ import org.junit.jupiter.api.Test;
 
 import net.tfminecraft.simplefactions.guild.Guild;
 import net.tfminecraft.simplefactions.government.StabilityModifier;
+import net.tfminecraft.tlibs.objects.api.subapi.StringFormatter;
 
 class PillageTradeHitTest {
 
@@ -40,7 +41,7 @@ class PillageTradeHitTest {
 
 	@Test
 	void breakdownLine_showsRoundedPercent() {
-		assertEquals("#d4c9aePillage: #c45749-99%", PillageTradeHit.breakdownLine(guildWithHit(-99.4, 1)));
+		assertEquals(StringFormatter.formatHex("§7Pillage: #e8706a-99%"), PillageTradeHit.breakdownLine(guildWithHit(-99.4, 1)));
 	}
 
 	@Test
@@ -51,7 +52,7 @@ class PillageTradeHitTest {
 
 	@Test
 	void ledgerSuffix_whenHit() {
-		assertEquals(" §7(§cPillaged§7)", PillageTradeHit.ledgerSuffix(guildWithHit(-100, 1)));
+		assertEquals(StringFormatter.formatHex("§7 #7a7a7a(#e8706aPillaged#7a7a7a)"), PillageTradeHit.ledgerSuffix(guildWithHit(-100, 1)));
 	}
 
 	@Test

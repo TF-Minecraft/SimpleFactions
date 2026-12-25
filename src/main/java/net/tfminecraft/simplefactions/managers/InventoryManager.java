@@ -34,6 +34,8 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.scheduler.BukkitRunnable;
 
+import net.kyori.adventure.text.Component;
+
 import net.tfminecraft.simplefactions.army.Regiment;
 import net.tfminecraft.simplefactions.Cache;
 import net.tfminecraft.simplefactions.guild.Guild;
@@ -43,6 +45,7 @@ import net.tfminecraft.simplefactions.guild.loans.Loan;
 import net.tfminecraft.simplefactions.managers.holder.CampaignInventoryHolder;
 import net.tfminecraft.simplefactions.managers.holder.CampaignRaidLaunchHolder;
 import net.tfminecraft.simplefactions.managers.holder.CoalitionHolder;
+import net.tfminecraft.simplefactions.managers.holder.ConfirmHolder;
 import net.tfminecraft.simplefactions.managers.holder.DeclareWarHolder;
 import net.tfminecraft.simplefactions.managers.inventory.BranchIncomePreviewService;
 import net.tfminecraft.simplefactions.managers.inventory.CoalitionView;
@@ -78,6 +81,8 @@ import net.tfminecraft.simplefactions.managers.inventory.TaxChange;
 import net.tfminecraft.simplefactions.managers.inventory.TaxView;
 import net.tfminecraft.simplefactions.managers.inventory.TierTitleView;
 import net.tfminecraft.simplefactions.managers.inventory.WarView;
+import net.tfminecraft.simplefactions.messages.MenuText;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.mercenary.MercenaryResult;
 import net.tfminecraft.simplefactions.mercenary.company.MercenaryCompany;
 import net.tfminecraft.simplefactions.mercenary.company.MercenaryCompanyService;
@@ -108,7 +113,6 @@ import net.tfminecraft.simplefactions.objects.handler.VehicleFeeHandler;
 import net.tfminecraft.simplefactions.government.proposal.TaxTarget;
 import net.tfminecraft.simplefactions.keys.Keys;
 import net.tfminecraft.tlibs.character.CharacterSession;
-import net.tfminecraft.tlibs.objects.api.subapi.StringFormatter;
 
 public class InventoryManager implements Listener{
 	public HashMap<Player, Faction> confirming = new HashMap<>();
@@ -126,7 +130,6 @@ public class InventoryManager implements Listener{
 	/** The character session each open menu belongs to, by account. */
 	private final Map<UUID, Optional<CharacterSession>> menuSessions = new HashMap<>();
 	
-	private static final String CONFIRM_TITLE = "§7Confirm Action";
 
 	InventoryUpdater updater = new InventoryUpdater(this);
 	
@@ -145,37 +148,37 @@ public class InventoryManager implements Listener{
 				for(Map.Entry<Player, TaxChange> entry : ((HashMap<Player, TaxChange>) taxChange.clone()).entrySet()) {
 					if(entry.getValue().tick()) {
 						taxChange.remove(entry.getKey());
-						entry.getKey().sendMessage("§cTax change timed out.");
+						Texts.send(entry.getKey(), "prompt.tax.timed-out");
 					}
 				}
 				for(Map.Entry<Player, FeeRateInput> entry : ((HashMap<Player, FeeRateInput>) feeChange.clone()).entrySet()) {
 					if(entry.getValue().tick()) {
 						feeChange.remove(entry.getKey());
-						entry.getKey().sendMessage("§cFee change timed out.");
+						Texts.send(entry.getKey(), "prompt.fee.timed-out");
 					}
 				}
 				for(Map.Entry<Player, LoanPayment> entry : ((HashMap<Player, LoanPayment>) loanPayments.clone()).entrySet()) {
 					if(entry.getValue().tick()) {
 						loanPayments.remove(entry.getKey());
-						entry.getKey().sendMessage("§cLoan payment timed out.");
+						Texts.send(entry.getKey(), "prompt.loan.timed-out");
 					}
 				}
 				for(Map.Entry<Player, DividendChange> entry : ((HashMap<Player, DividendChange>) dividendChange.clone()).entrySet()) {
 					if(entry.getValue().tick()) {
 						dividendChange.remove(entry.getKey());
-						entry.getKey().sendMessage("§cDividend change timed out.");
+						Texts.send(entry.getKey(), "prompt.dividend.timed-out");
 					}
 				}
 				for(Map.Entry<Player, DonationChange> entry : ((HashMap<Player, DonationChange>) donationChange.clone()).entrySet()) {
 					if(entry.getValue().tick()) {
 						donationChange.remove(entry.getKey());
-						entry.getKey().sendMessage("§cDonation change timed out.");
+						Texts.send(entry.getKey(), "prompt.donation.timed-out");
 					}
 				}
 				for(Map.Entry<Player, SlotChangePrompt> entry : ((HashMap<Player, SlotChangePrompt>) slotChanges.clone()).entrySet()) {
 					if(entry.getValue().tick()) {
 						slotChanges.remove(entry.getKey());
-						entry.getKey().sendMessage("§cSlot change cancelled.");
+						Texts.send(entry.getKey(), "prompt.slots.cancelled");
 					}
 				}
 			}
@@ -224,7 +227,7 @@ public class InventoryManager implements Listener{
 
 	public void openCampaignView(Player player, War war) {
 		if (war == null || !war.isActive()) {
-			player.sendMessage("§cWar not found.");
+			Texts.send(player, "raid.no-war");
 			return;
 		}
 		WhitePeaceService.recalculateProposals(war);
@@ -468,9 +471,8 @@ public class InventoryManager implements Listener{
 		if(guild == null) return;
 		loanPayments.put(p, new LoanPayment(guild, loan, p));
 		p.closeInventory();
-		p.sendMessage(StringFormatter.formatHex("#d6cf69Enter the amount you want to pay (you have #87d65c" + 
-			String.format("%.2f", loan.getBorrower().getBank().getWealth()) + "d#d6cf69, loan owes #d65c5c" + 
-			String.format("%.2f", loan.getTotalOwed()) + "d#d6cf69):"));
+		Texts.send(p, "prompt.loan.ask", "bank", String.format("%.2f", loan.getBorrower().getBank().getWealth()),
+				"owed", String.format("%.2f", loan.getTotalOwed()));
 	}
 
 	public void setChangingDonation(Player p, Guild guild) {
@@ -480,16 +482,9 @@ public class InventoryManager implements Listener{
 		donationChange.put(p, new DonationChange(guild));
 		p.closeInventory();
 		double sent = guild.getDonationAmount();
-		p.sendMessage(StringFormatter.formatHex(
-				"#d6cf69Enter how many denars to send your realm each day (currently #87d65c"
-				+ String.format("%.2f", sent)
-				+ "d#d6cf69)."));
-		p.sendMessage(StringFormatter.formatHex(
-				"#d6cf69Sending #87d65c100d #d6cf69also costs a #cf493a"
-				+ Formatter.formatMoney(GuildDonation.fee(100))
-				+ "d #d6cf69fee, so you need #ccbb76"
-				+ Formatter.formatMoney(GuildDonation.cost(100))
-				+ "d #d6cf69on hand. Type #87d65c0 #d6cf69to stop, or #c74d32cancel #d6cf69to abort."));
+		Texts.send(p, "prompt.donation.ask", "amount", String.format("%.2f", sent));
+		Texts.send(p, "prompt.donation.fee", "fee", Formatter.formatMoney(GuildDonation.fee(100)),
+				"cost", Formatter.formatMoney(GuildDonation.cost(100)));
 	}
 
 	public void setChangingDividend(Player p, Guild guild) {
@@ -498,10 +493,7 @@ public class InventoryManager implements Listener{
 		}
 		dividendChange.put(p, new DividendChange(guild));
 		p.closeInventory();
-		p.sendMessage(StringFormatter.formatHex(
-				"#d6cf69Enter the dividend percentage (currently #87d65c"
-				+ String.format("%.2f", guild.getDividendPercent())
-				+ "%#d6cf69). Type #c74d32cancel #d6cf69to abort."));
+		Texts.send(p, "prompt.dividend.ask", "percent", String.format("%.2f", guild.getDividendPercent()));
 	}
 
 	// Retain Bukkit chat-event ordering and String message semantics for existing integrations.
@@ -533,7 +525,7 @@ public class InventoryManager implements Listener{
 			return;
 		}
 		if(e.getMessage().equalsIgnoreCase("cancel")) {
-			p.sendMessage("§cTax change cancelled.");
+			Texts.send(p, "prompt.tax.cancelled");
 			taxChange.remove(p);
 			governmentView.governmentView(p, f, null);
 			return;
@@ -544,20 +536,22 @@ public class InventoryManager implements Listener{
 			amount = Double.parseDouble(e.getMessage());
 			if (!Double.isFinite(amount)) throw new NumberFormatException("Amount must be finite");
 		} catch (Exception ex) {
-			p.sendMessage("§cError inputting the amount, use the format §e15.67 §cfor 15.67% tax (example)");
-			p.sendMessage("§4Type 'cancel' to cancel.");
+			Texts.send(p, "prompt.tax.not-a-number");
+			Texts.send(p, "prompt.how-to-cancel");
 			return;
 		}
 		amount = Math.round(amount*100.0)/100.0;
 		amount = Math.min(100.0, amount);
 		TaxHandler handler = f.getTaxHandler();
 		if(amount > handler.getMax(change.getTarget())) {
-			p.sendMessage("§cThe maximum tax rate you can set for "+change.getTarget().getDisplayName()+" is §e"+handler.getMax(change.getTarget())+"%");
-			p.sendMessage("§4Type 'cancel' to cancel.");
+			Texts.send(p, "prompt.tax.too-high", "tax", change.getTarget().getDisplayName(),
+					"percent", handler.getMax(change.getTarget()));
+			Texts.send(p, "prompt.how-to-cancel");
 			return;
 		} else if(amount < handler.getMin(change.getTarget())) {
-			p.sendMessage("§cThe minimum tax rate you can set for "+change.getTarget().getDisplayName()+" is §e"+handler.getMin(change.getTarget())+"%");
-			p.sendMessage("§4Type 'cancel' to cancel.");
+			Texts.send(p, "prompt.tax.too-low", "tax", change.getTarget().getDisplayName(),
+					"percent", handler.getMin(change.getTarget()));
+			Texts.send(p, "prompt.how-to-cancel");
 			return;
 		}
 		Proposal proposal = new Proposal(Members.key(p), f.getGovernment());
@@ -574,25 +568,25 @@ public class InventoryManager implements Listener{
 	private void submitRateProposal(Player p, Faction f, Proposal proposal) {
 		Government gov = f.getGovernment();
 		if(!gov.hasCouncil() && f.isLeader(Members.key(p))) {
-			p.sendMessage("§aChange applied!");
+			Texts.send(p, "prompt.rate.applied");
 			proposal.apply(null);
 			p.playSound(p, Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
 			governmentView.governmentView(p, f, null);
 			return;
 		}
 		if(!gov.canBeProposed(proposal)) {
-			p.sendMessage("§cThere is already a proposal active for this target.");
+			Texts.send(p, "prompt.rate.already-proposed");
 			return;
 		}
 		if(gov.canPropose(p)) {
 			gov.propose(proposal);
-			p.sendTitle("", "§aProposal Added", 20, 80, 20);
+			Texts.title(p, Component.empty(), Texts.part("prompt.rate.proposed"), 20, 80, 20);
 			p.playSound(p, Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
 		} else if(gov.canProposeOrStartMovement(p)) {
 			Movement movement = gov.getMovementByMember(Members.key(p));
 			if(movement != null) {
 				movement.createCause(Members.key(p), proposal);
-				p.sendMessage("§aProposal added to your movement! Rally support for your proposal by sharing it with your faction and allies!");
+				Texts.send(p, "prompt.rate.added-to-movement");
 				p.playSound(p, Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
 				governmentView(p, f, null);
 				return;
@@ -603,11 +597,11 @@ public class InventoryManager implements Listener{
 				return;
 			}
 			gov.startMovement(Members.key(p), proposal);
-			p.sendTitle("", "§cMovement Started", 20, 80, 20);
+			Texts.title(p, Component.empty(), Texts.part("prompt.rate.movement-started-title"), 20, 80, 20);
 			p.playSound(p, Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
-			p.sendMessage("§aMovement started! Rally support for your proposal by sharing it with your faction and allies!");
+			Texts.send(p, "prompt.rate.movement-started");
 		} else {
-			p.sendMessage("§cYou can no longer propose this change.");
+			Texts.send(p, "prompt.rate.not-allowed");
 			return;
 		}
 		governmentView.governmentView(p, f, null);
@@ -623,7 +617,7 @@ public class InventoryManager implements Listener{
 			return;
 		}
 		if(e.getMessage().equalsIgnoreCase("cancel")) {
-			p.sendMessage("§cFee change cancelled.");
+			Texts.send(p, "prompt.fee.cancelled");
 			feeChange.remove(p);
 			governmentView.governmentView(p, f, null);
 			return;
@@ -634,21 +628,19 @@ public class InventoryManager implements Listener{
 			amount = Double.parseDouble(e.getMessage());
 			if (!Double.isFinite(amount)) throw new NumberFormatException("Amount must be finite");
 		} catch (Exception ex) {
-			p.sendMessage(kind.isPercent()
-					? "§cError inputting the amount, use the format §e15.5 §cfor 15.5% of upkeep (example)"
-					: "§cError inputting the amount, use the format §e1.5 §cfor 1.5 times upkeep (example)");
-			p.sendMessage("§4Type 'cancel' to cancel.");
+			Texts.send(p, kind.isPercent() ? "prompt.fee.not-a-percentage" : "prompt.fee.not-a-multiple");
+			Texts.send(p, "prompt.how-to-cancel");
 			return;
 		}
 		amount = Math.round(amount*100.0)/100.0;
 		VehicleFeeHandler handler = f.getVehicleFeeHandler();
 		if(amount > handler.getMax(kind)) {
-			p.sendMessage("§cThe maximum you can set for "+kind.getDisplayName()+" is §e"+kind.formatRate(handler.getMax(kind)));
-			p.sendMessage("§4Type 'cancel' to cancel.");
+			Texts.send(p, "prompt.fee.too-high", "fee", kind.getDisplayName(), "rate", kind.formatRate(handler.getMax(kind)));
+			Texts.send(p, "prompt.how-to-cancel");
 			return;
 		} else if(amount < handler.getMin(kind)) {
-			p.sendMessage("§cThe minimum you can set for "+kind.getDisplayName()+" is §e"+kind.formatRate(handler.getMin(kind)));
-			p.sendMessage("§4Type 'cancel' to cancel.");
+			Texts.send(p, "prompt.fee.too-low", "fee", kind.getDisplayName(), "rate", kind.formatRate(handler.getMin(kind)));
+			Texts.send(p, "prompt.how-to-cancel");
 			return;
 		}
 		Proposal proposal = new Proposal(Members.key(p), f.getGovernment());
@@ -672,7 +664,7 @@ public class InventoryManager implements Listener{
 		}
 
 		if(e.getMessage().equalsIgnoreCase("cancel")) {
-			p.sendMessage("§cLoan payment cancelled.");
+			Texts.send(p, "prompt.loan.cancelled");
 			loanPayments.remove(p);
 			loanView.loanMainView(p, g);
 			return;
@@ -685,21 +677,21 @@ public class InventoryManager implements Listener{
 			amount = Double.parseDouble(e.getMessage());
             if (!Double.isFinite(amount)) throw new NumberFormatException();
 		} catch (Exception ex) {
-			p.sendMessage("§cError inputting the amount, use the format §e1500.00 §cfor 1500.00d (example)");
-			p.sendMessage("§4Type 'cancel' to cancel.");
+			Texts.send(p, "prompt.loan.not-a-number");
+			Texts.send(p, "prompt.how-to-cancel");
 			return;
 		}
 
 		amount = Math.round(amount*100.0)/100.0;
 		if (!Double.isFinite(amount) || amount <= 0) {
-			p.sendMessage("§cYou must pay a positive amount.");
-			p.sendMessage("§4Type 'cancel' to cancel.");
+			Texts.send(p, "prompt.loan.not-positive");
+			Texts.send(p, "prompt.how-to-cancel");
 			return;
 		}
 
 		if(amount > g.getBank().getWealth()) {
-			p.sendMessage("§cYour guild does not have enough funds to pay that amount.");
-			p.sendMessage("§4Type 'cancel' to cancel.");
+			Texts.send(p, "prompt.loan.too-poor");
+			Texts.send(p, "prompt.how-to-cancel");
 			return;
 		}
 
@@ -709,7 +701,7 @@ public class InventoryManager implements Listener{
 
 		double finalAmount = net.tfminecraft.simplefactions.economy.TreasuryActions.repay(p, loan, amount, payment.operationId());
         if (finalAmount < 0) return;
-		p.sendMessage(StringFormatter.formatHex("#d6cf69You have paid off #87d65c" + String.format("%.2f", finalAmount) + "d #d6cf69of the loan."));
+		Texts.send(p, "prompt.loan.paid", "amount", String.format("%.2f", finalAmount));
 		p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
 		loanPayments.remove(p);
 	}
@@ -724,13 +716,13 @@ public class InventoryManager implements Listener{
 			return;
 		}
 		if (e.getMessage().equalsIgnoreCase("cancel")) {
-			p.sendMessage("§cDividend change cancelled.");
+			Texts.send(p, "prompt.dividend.cancelled");
 			dividendChange.remove(p);
 			guildView(p, guild);
 			return;
 		}
 		if (!guild.isLeader(p)) {
-			p.sendMessage("§cOnly the guild leader can set dividends.");
+			Texts.send(p, "prompt.dividend.leader-only");
 			dividendChange.remove(p);
 			return;
 		}
@@ -739,19 +731,18 @@ public class InventoryManager implements Listener{
 			amount = Double.parseDouble(e.getMessage());
 			if (!Double.isFinite(amount)) throw new NumberFormatException("Amount must be finite");
 		} catch (Exception ex) {
-			p.sendMessage("§cError inputting the amount, use the format §e20 §cfor 20% (example)");
-			p.sendMessage("§4Type 'cancel' to cancel.");
+			Texts.send(p, "prompt.dividend.not-a-number");
+			Texts.send(p, "prompt.how-to-cancel");
 			return;
 		}
 		amount = Math.round(amount * 100.0) / 100.0;
 		if (amount < 0 || amount > 100) {
-			p.sendMessage("§cDividend percentage must be between §e0 §cand §e100§c.");
-			p.sendMessage("§4Type 'cancel' to cancel.");
+			Texts.send(p, "prompt.dividend.out-of-range");
+			Texts.send(p, "prompt.how-to-cancel");
 			return;
 		}
 		guild.setDividendPercent(amount);
-		p.sendMessage(StringFormatter.formatHex(
-				"#d6cf69Dividend rate set to #87d65c" + String.format("%.2f", guild.getDividendPercent()) + "%"));
+		Texts.send(p, "prompt.dividend.set", "percent", String.format("%.2f", guild.getDividendPercent()));
 		p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
 		dividendChange.remove(p);
 		guildView(p, guild);
@@ -767,13 +758,13 @@ public class InventoryManager implements Listener{
 			return;
 		}
 		if (e.getMessage().equalsIgnoreCase("cancel")) {
-			p.sendMessage("§cDonation change cancelled.");
+			Texts.send(p, "prompt.donation.cancelled");
 			donationChange.remove(p);
 			guildView(p, guild);
 			return;
 		}
 		if (!guild.isLeader(p) || guild.isBase()) {
-			p.sendMessage("§cOnly the guild leader can set donations.");
+			Texts.send(p, "prompt.donation.leader-only");
 			donationChange.remove(p);
 			return;
 		}
@@ -782,26 +773,24 @@ public class InventoryManager implements Listener{
 			amount = Double.parseDouble(e.getMessage());
             if (!Double.isFinite(amount)) throw new NumberFormatException();
 		} catch (Exception ex) {
-			p.sendMessage("§cError inputting the amount, use the format §e100 §cfor 100 denars (example)");
-			p.sendMessage("§4Type 'cancel' to cancel.");
+			Texts.send(p, "prompt.donation.not-a-number");
+			Texts.send(p, "prompt.how-to-cancel");
 			return;
 		}
 		amount = Math.round(amount * 100.0) / 100.0;
 		if (amount < 0) {
-			p.sendMessage("§cDonation must be §e0 §cor more.");
-			p.sendMessage("§4Type 'cancel' to cancel.");
+			Texts.send(p, "prompt.donation.negative");
+			Texts.send(p, "prompt.how-to-cancel");
 			return;
 		}
 		guild.setDonationAmount(amount);
 		double sent = guild.getDonationAmount();
 		if (sent <= 0) {
-			p.sendMessage(StringFormatter.formatHex("#d6cf69Daily donation cleared."));
+			Texts.send(p, "prompt.donation.cleared");
 		} else {
-			p.sendMessage(StringFormatter.formatHex(
-					"#d6cf69Daily donation set to #87d65c" + Formatter.formatMoney(sent)
-					+ "d#d6cf69. Fee #cf493a" + Formatter.formatMoney(GuildDonation.fee(sent))
-					+ "d#d6cf69, so you need #ccbb76" + Formatter.formatMoney(GuildDonation.cost(sent))
-					+ "d #d6cf69on hand."));
+			Texts.send(p, "prompt.donation.set", "amount", Formatter.formatMoney(sent),
+					"fee", Formatter.formatMoney(GuildDonation.fee(sent)),
+					"cost", Formatter.formatMoney(GuildDonation.cost(sent)));
 		}
 		p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
 		donationChange.remove(p);
@@ -817,12 +806,7 @@ public class InventoryManager implements Listener{
 		int max = SlotReservations.maxForAmendment(guild.getCompany(), contract, now);
 		int more = Math.max(0, max - current);
 		int ceiling = Math.max(current, max);
-		p.sendMessage(StringFormatter.formatHex(
-				"#d6cf69This contract hires #87d65c" + current
-				+ " #d6cf69slots. #87d65c" + more
-				+ " #d6cf69more are free until it ends, so you can offer #87d65c1 #d6cf69to #87d65c"
-				+ ceiling
-				+ "#d6cf69. Type the new number, or #c74d32cancel#d6cf69."));
+		Texts.send(p, "prompt.slots.ask", "current", current, "more", more, "max", ceiling);
 	}
 
 	// Retain Bukkit chat-event ordering and String message semantics for existing integrations.
@@ -836,26 +820,26 @@ public class InventoryManager implements Listener{
 				? null : company.getContractHandler().getById(prompt.getContractId());
 		if (guild == null || company == null || contract == null) {
 			slotChanges.remove(p);
-			p.sendMessage("§cThat contract no longer exists.");
+			Texts.send(p, "prompt.slots.no-contract");
 			return;
 		}
 		if (e.getMessage().equalsIgnoreCase("cancel")) {
 			slotChanges.remove(p);
-			p.sendMessage("§cSlot change cancelled.");
+			Texts.send(p, "prompt.slots.cancelled");
 			contractView.detailView(p, guild, contract.getId());
 			return;
 		}
 		if (!company.isLeader(Members.key(p))) {
 			slotChanges.remove(p);
-			p.sendMessage("§cOnly the guild leader can change a contract's slots.");
+			Texts.send(p, "prompt.slots.leader-only");
 			return;
 		}
 		int slots;
 		try {
 			slots = Integer.parseInt(e.getMessage().trim());
 		} catch (NumberFormatException ex) {
-			p.sendMessage("§cEnter a whole number of slots, such as §e4§c.");
-			p.sendMessage("§4Type 'cancel' to cancel.");
+			Texts.send(p, "prompt.slots.not-a-number");
+			Texts.send(p, "prompt.how-to-cancel");
 			return;
 		}
 		MercenaryResult result = company.getContractHandler()
@@ -867,24 +851,26 @@ public class InventoryManager implements Listener{
 	}
 	
 	//Confirm
-	// Keep the existing legacy text representation, formatting, and exact-string comparisons.
-	@SuppressWarnings("deprecation")
+	private static Inventory confirmMenu() {
+		return SimpleFactions.plugin.getServer().createInventory(new ConfirmHolder(), 27, MenuText.title("menu.confirm.title"));
+	}
+
 	public void confirmView(Player player, Faction f, String key, String data) {
-		Inventory i = SimpleFactions.plugin.getServer().createInventory(null, 27, "§7Confirm Action");
+		Inventory i = confirmMenu();
 		i.setItem(11, createButton("confirm", key, data));
 		i.setItem(15, createButton("cancel", key, data));
 		player.openInventory(i);
 	}
 
-	// Keep the existing legacy text representation, formatting, and exact-string comparisons.
+	/** {@code title} is the name of the item in the middle, with section codes. */
 	@SuppressWarnings("deprecation")
 	public void openQueueCancelConfirm(Player player, Faction f, String payload, String title) {
 		confirming.put(player, f);
-		Inventory i = SimpleFactions.plugin.getServer().createInventory(null, 27, "§7Confirm Action");
+		Inventory i = confirmMenu();
 		ItemStack info = new ItemStack(Material.PAPER);
 		ItemMeta infoMeta = info.getItemMeta();
 		infoMeta.setDisplayName(title);
-		infoMeta.setLore(java.util.List.of("§7This will remove the item from the queue."));
+		infoMeta.setLore(MenuText.lines("menu.confirm.queue-lore"));
 		info.setItemMeta(infoMeta);
 		i.setItem(13, info);
 		i.setItem(11, createButton("confirm", "queue_cancel", payload));
@@ -965,23 +951,23 @@ public class InventoryManager implements Listener{
 	@SuppressWarnings("deprecation")
 	public void confirmCapitalMoveView(
 			Player player, Faction faction, boolean rename, double cost, int provincesLost) {
-		Inventory i = SimpleFactions.plugin.getServer().createInventory(null, 27, "§7Confirm Action");
+		Inventory i = confirmMenu();
 		ItemStack info = new ItemStack(Material.PAPER);
 		ItemMeta infoMeta = info.getItemMeta();
-		infoMeta.setDisplayName(rename ? "§eRename faction capital?" : "§eMove faction capital?");
+		infoMeta.setDisplayName(MenuText.name(rename ? "menu.confirm.capital-rename" : "menu.confirm.capital-move"));
 		List<String> lore = new ArrayList<>();
 		if (cost > 0) {
-			lore.add("§7Cost: §e" + Formatter.formatMoney(cost) + "d §7from the faction bank");
+			MenuText.add(lore, "menu.confirm.capital-cost", "cost", Formatter.formatMoney(cost));
 			Bank bank = faction.getBank();
 			if (bank != null && bank.getWealth() != null) {
-				lore.add("§7Faction bank: §e" + Formatter.formatMoney(bank.getWealth()) + "d");
+				MenuText.add(lore, "menu.confirm.capital-bank", "bank", Formatter.formatMoney(bank.getWealth()));
 			}
 		} else {
-			lore.add("§7Cost: §aFree §7(first capital change)");
-			lore.add("§7Later moves and renames cost §e" + Formatter.formatMoney(Cache.capitalMoveCost) + "d");
+			MenuText.add(lore, "menu.confirm.capital-free");
+			MenuText.add(lore, "menu.confirm.capital-later", "cost", Formatter.formatMoney(Cache.capitalMoveCost));
 		}
 		if (provincesLost > 0) {
-			lore.add("§cYou will lose " + provincesLost + " provinces");
+			MenuText.add(lore, "menu.confirm.capital-loses", "provinces", provincesLost);
 		}
 		infoMeta.setLore(lore);
 		info.setItemMeta(infoMeta);
@@ -994,7 +980,7 @@ public class InventoryManager implements Listener{
 	// Keep the existing legacy text representation, formatting, and exact-string comparisons.
 	@SuppressWarnings("deprecation")
 	public void confirmEndMovementView(Player player, Movement movement) {
-		Inventory i = SimpleFactions.plugin.getServer().createInventory(null, 27, "§7Confirm Action");
+		Inventory i = confirmMenu();
 		i.setItem(13, movementView.creator.createEndMovementConfirmItem(movement));
 		i.setItem(11, createButton("confirm", "end_movement", movement.getId()));
 		i.setItem(15, createButton("cancel", "end_movement", movement.getId()));
@@ -1004,13 +990,11 @@ public class InventoryManager implements Listener{
 	// Keep the existing legacy text representation, formatting, and exact-string comparisons.
 	@SuppressWarnings("deprecation")
 	public void confirmBattleRetreatView(Player player, String battleId) {
-		Inventory i = SimpleFactions.plugin.getServer().createInventory(null, 27, "§7Confirm Action");
+		Inventory i = confirmMenu();
 		ItemStack info = new ItemStack(Material.PAPER);
 		ItemMeta infoMeta = info.getItemMeta();
-		infoMeta.setDisplayName("§eRetreat from battle?");
-		infoMeta.setLore(java.util.List.of(
-				"§7Your side will lose the battle.",
-				"§7Casualties already taken will apply."));
+		infoMeta.setDisplayName(MenuText.name("menu.confirm.retreat"));
+		infoMeta.setLore(MenuText.lines("menu.confirm.retreat-lore"));
 		info.setItemMeta(infoMeta);
 		i.setItem(13, info);
 		i.setItem(11, createButton("confirm", "warband_battle_retreat", battleId));
@@ -1023,7 +1007,7 @@ public class InventoryManager implements Listener{
 	public void confirmWarDeclareView(Player player, WarDeclareRequest request) {
 		pendingWarDeclares.put(player, request);
 		confirming.put(player, request.getAttacker());
-		Inventory i = SimpleFactions.plugin.getServer().createInventory(null, 27, "§7Confirm Action");
+		Inventory i = confirmMenu();
 		i.setItem(13, declareWarView.creator.createConfirmSummaryItem(request, DeclareWarView.needsCode(player, request)));
 		i.setItem(11, createButton("confirm", "war_declare", request.getDefender().getId()));
 		i.setItem(15, createButton("cancel", "war_declare", request.getDefender().getId()));
@@ -1035,7 +1019,7 @@ public class InventoryManager implements Listener{
 	public void confirmCompanyFoundView(Player player, Guild guild, String name) {
 		pendingCompanyFounds.put(player, name);
 		confirming.put(player, guild.getFaction());
-		Inventory i = SimpleFactions.plugin.getServer().createInventory(null, 27, "§7Confirm Action");
+		Inventory i = confirmMenu();
 		i.setItem(13, companyView.creator.createFoundConfirmItem(
 				guild, MercenaryCompanyService.displayName(name)));
 		i.setItem(11, createButton("confirm", "company_found", guild.getId()));
@@ -1063,9 +1047,9 @@ public class InventoryManager implements Listener{
 		}
 		ItemMeta m = i.getItemMeta();
 		if(type.equalsIgnoreCase("cancel")) {
-			m.setDisplayName("§cCancel");
+			m.setDisplayName(MenuText.button("cancel"));
 		} else {
-			m.setDisplayName("§cConfirm");
+			m.setDisplayName(MenuText.button("confirm"));
 		}
 		NamespacedKey id = new NamespacedKey(SimpleFactions.plugin, key);
 		m.getPersistentDataContainer().set(id, PersistentDataType.STRING, data);
@@ -1078,7 +1062,7 @@ public class InventoryManager implements Listener{
 	public ItemStack createBackButton(SFGUI gui) {
 		ItemStack i = new ItemStack(Material.BARRIER, 1);
 		ItemMeta m = i.getItemMeta();
-		m.setDisplayName("§cBack");
+		m.setDisplayName(MenuText.button("back"));
 		NamespacedKey key = new NamespacedKey(SimpleFactions.plugin, "gui");
 		m.getPersistentDataContainer().set(key, PersistentDataType.STRING, gui.toString());
 		i.setItemMeta(m);
@@ -1093,8 +1077,8 @@ public class InventoryManager implements Listener{
 		}
 		Inventory inv = e.getView().getTopInventory();
 		// Menu contents are replaced on redraw. Keep player items out of every menu,
-		// including holderless confirmations, while allowing drags within their own inventory.
-		if ((isPluginMenu(inv) || e.getView().getTitle().equalsIgnoreCase("§7Confirm Action"))
+		// while allowing drags within their own inventory.
+		if (isPluginMenu(inv)
 				&& e.getRawSlots().stream().anyMatch(slot -> isTopInventoryClick(slot, inv.getSize()))) {
 			e.setCancelled(true);
 		}
@@ -1124,8 +1108,15 @@ public class InventoryManager implements Listener{
 		factionView.forgetListItems(e.getPlayer().getUniqueId());
 	}
 
+	/** Closes the menus {@link #isPluginMenu} knows (not the battle ones, which have no holder yet): what they show and offer may have changed, or nothing would handle their clicks. */
+	public static void closeMenus() {
+		for (Player p : List.copyOf(SimpleFactions.plugin.getServer().getOnlinePlayers())) {
+			if (isMenu(p.getOpenInventory())) p.closeInventory();
+		}
+	}
+
 	private static boolean isMenu(InventoryView view) {
-		return isPluginMenu(view.getTopInventory()) || CONFIRM_TITLE.equals(view.getTitle());
+		return isPluginMenu(view.getTopInventory());
 	}
 
 	/**
@@ -1139,7 +1130,7 @@ public class InventoryManager implements Listener{
 		if (opened.isPresent() && Members.isCurrent(opened.get()) && opened.equals(current)) return false;
 		menuSessions.remove(p.getUniqueId());
 		p.closeInventory();
-		p.sendMessage("§cThat menu belonged to your previous character.");
+		Texts.send(p, "menu.other-character");
 		return true;
 	}
 
@@ -1154,7 +1145,8 @@ public class InventoryManager implements Listener{
 				|| holder instanceof CampaignRaidLaunchHolder
 				|| holder instanceof SFCombinedInventoryHolder
 				|| holder instanceof DeclareWarHolder
-				|| holder instanceof CoalitionHolder;
+				|| holder instanceof CoalitionHolder
+				|| holder instanceof ConfirmHolder;
 	}
 
 	/** Raw slots below the top inventory's size are its own; the rest belong to the player. */
@@ -1184,7 +1176,8 @@ public class InventoryManager implements Listener{
 				|| topHolder instanceof CampaignRaidLaunchHolder
 				|| topHolder instanceof SFCombinedInventoryHolder
 				|| topHolder instanceof DeclareWarHolder
-				|| topHolder instanceof CoalitionHolder) {
+				|| topHolder instanceof CoalitionHolder
+				|| (topHolder instanceof ConfirmHolder && e.getRawSlot() >= 0)) {
 			e.setCancelled(true);
 		}
 		if (topHolder instanceof SFInventoryHolder) {
@@ -1530,12 +1523,8 @@ public class InventoryManager implements Listener{
 		} else if (topHolder instanceof CoalitionHolder) {
 			coalitionView.click(e, inv, p);
 		}
-		if(e.getView().getTitle().equalsIgnoreCase("§7Confirm Action")) {
+		if (topHolder instanceof ConfirmHolder) {
 			e.setCancelled(true);
-			if (e.getClickedInventory() == null
-					|| e.getClickedInventory() != e.getView().getTopInventory()) {
-				return;
-			}
 			if(!confirming.containsKey(p)) return;
 			ItemStack item = e.getCurrentItem();
 			if (item == null || !item.hasItemMeta()) {
@@ -1558,10 +1547,10 @@ public class InventoryManager implements Listener{
 					return;
 				}
 				if (executeQueueCancel(p, cancel)) {
-					p.sendMessage("§aQueue item cancelled.");
+					Texts.send(p, "menu.confirm.queue-cancelled");
 					p.playSound(p, Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
 				} else {
-					p.sendMessage("§cCould not cancel queue item.");
+					Texts.send(p, "menu.confirm.queue-failed");
 					p.playSound(p, Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 1f);
 				}
 				refreshAfterQueueCancel(p, cancel);
@@ -1581,11 +1570,11 @@ public class InventoryManager implements Listener{
 				Regiment r = f.getMilitary().getRegiment(data);
 				if(r == null) return;
 				if(WarWounds.availablePaidSlots(f, r) <= 0 && WarWounds.woundedSlots(f, r) > 0) {
-					p.sendMessage("§cWounded slots cannot be disbanded. They are lost when the war ends.");
+					Texts.send(p, "menu.confirm.wounded-slots");
 					return;
 				}
 				r.sizeDecrease();
-				p.sendMessage("§cDecreased size of "+r.getName());
+				Texts.send(p, "menu.confirm.regiment-decreased", "regiment", Texts.name(r.getName()));
 				p.playSound(p, Sound.BLOCK_NOTE_BLOCK_BIT, 1f, 1f);
 				militaryView(null, p, f, true);
 				return;
@@ -1683,9 +1672,9 @@ public class InventoryManager implements Listener{
 					return;
 				}
 				if (f.getInstallationHandler().cancelPendingUpgrade(data)) {
-					p.sendMessage("§aCancelled upgrade for installation §f" + data);
+					Texts.send(p, "menu.confirm.upgrade-cancelled", "id", data);
 				} else {
-					p.sendMessage("§cNo pending upgrade for §f" + data);
+					Texts.send(p, "menu.confirm.no-upgrade", "id", data);
 				}
 				installationsView(null, p, f, true);
 				return;
@@ -1775,7 +1764,7 @@ public class InventoryManager implements Listener{
 					return;
 				}
 				if (!item.getType().equals(Material.GREEN_CONCRETE)) {
-					p.sendMessage("§7Company founding cancelled. Nothing was charged.");
+					Texts.send(p, "menu.confirm.company-cancelled");
 					p.playSound(p, Sound.BLOCK_NOTE_BLOCK_BIT, 1f, 1f);
 					p.closeInventory();
 					return;

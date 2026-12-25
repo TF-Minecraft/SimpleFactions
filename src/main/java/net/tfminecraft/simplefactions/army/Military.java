@@ -1,5 +1,6 @@
 package net.tfminecraft.simplefactions.army;
 
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.war.wounds.WarWounds;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -146,9 +147,9 @@ public class Military {
 
 	public ExpandResult canExpand(Regiment r) {
 		if (r == null) {
-			return ExpandResult.deny("Unknown regiment.");
+			return ExpandResult.deny(Reply.of("regiment.unknown"));
 		}
-		String frozen = PreparationFreeze.refusal(f, "regiments");
+		Reply frozen = PreparationFreeze.block(f, Reply.of("war.freeze.regiments"));
 		if (frozen != null) {
 			return ExpandResult.deny(frozen);
 		}
@@ -158,7 +159,7 @@ public class Military {
 		if (f != null && f.hasFactionRule(Rules.CAN_RECRUIT_PROFESSIONAL_ARMY)) {
 			return ExpandResult.ok();
 		}
-		return ExpandResult.deny("Your laws do not allow recruiting a professional army.");
+		return ExpandResult.deny(Reply.of("regiment.not-allowed"));
 	}
 	
 	public boolean enqueue(Regiment r) {
@@ -185,17 +186,17 @@ public class Military {
 
 	public ExpandResult adminAdjustSlots(String regimentId, int delta) {
 		if (delta == 0) {
-			return ExpandResult.deny("Amount must be non-zero.");
+			return ExpandResult.deny(Reply.of("regiment.no-amount"));
 		}
 		Regiment regiment = getRegiment(regimentId);
 		if (regiment == null) {
-			return ExpandResult.deny("Unknown regiment.");
+			return ExpandResult.deny(Reply.of("regiment.unknown"));
 		}
 		if (regiment.isLevy()) {
-			return ExpandResult.deny("Levies cannot be adjusted by admins.");
+			return ExpandResult.deny(Reply.of("regiment.levy"));
 		}
 		if (regiment.isMercenary()) {
-			return ExpandResult.deny("Mercenary regiments belong to companies, not factions.");
+			return ExpandResult.deny(Reply.of("regiment.mercenary"));
 		}
 		if (delta > 0) {
 			for (int i = 0; i < delta; i++) {
@@ -205,7 +206,7 @@ public class Military {
 		}
 		int remove = -delta;
 		if (regiment.getCurrentSlots() < remove) {
-			return ExpandResult.deny("Not enough slots to remove.");
+			return ExpandResult.deny(Reply.of("regiment.too-few-slots"));
 		}
 		for (int i = 0; i < remove; i++) {
 			regiment.sizeDecrease();

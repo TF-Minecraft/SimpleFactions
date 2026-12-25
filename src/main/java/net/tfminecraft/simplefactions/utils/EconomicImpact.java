@@ -2,6 +2,7 @@ package net.tfminecraft.simplefactions.utils;
 
 import net.tfminecraft.simplefactions.identity.Members;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -17,11 +18,10 @@ import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.government.proposal.TaxTarget;
 import net.tfminecraft.simplefactions.laws.Law;
 import net.tfminecraft.simplefactions.laws.LawGroup;
-import net.tfminecraft.tlibs.objects.api.subapi.StringFormatter;
+import net.tfminecraft.simplefactions.messages.MenuText;
+import net.tfminecraft.simplefactions.messages.Texts;
 
 public class EconomicImpact {
-    static final String CALCULATING = "Calculating economic impact...";
-
     public static void applyEconomicChange(List<String> lore, Player p, Faction f, LawGroup group, Law law) {
         applyEconomicChange(lore, p, f, group, law, false, null, false);
     }
@@ -149,39 +149,36 @@ public class EconomicImpact {
         if (meta == null || SimpleFactions.plugin == null || !SimpleFactions.plugin.isEnabled()) {
             return false;
         }
-        lore.add(calculatingLine());
-        EconomicImpactService.enqueue(player, meta, viewer, shortForm, book, calculator);
+        int from = lore.size();
+        if (shortForm) MenuText.addToPage(lore, "menu.impact.calculating");
+        else MenuText.add(lore, "menu.impact.calculating");
+        EconomicImpactService.enqueue(player, meta, viewer, shortForm, book, from, lore.size(), calculator);
         return true;
     }
 
-    static String calculatingLine() {
-        return StringFormatter.formatHex("#78856d" + CALCULATING);
+    static List<String> unavailable(boolean book) {
+        List<String> lore = new ArrayList<>();
+        if (book) MenuText.addToPage(lore, "menu.impact.unavailable");
+        else MenuText.add(lore, "menu.impact.unavailable");
+        return lore;
     }
 
-    static String unavailableLine() {
-        return StringFormatter.formatHex("#cf493aIncome estimate unavailable");
-    }
-
+    /** The short form is the page of a book: other wording, and the colours for a light background. */
     static void write(List<String> lore, Map<Guild, Double> deltas, Guild us, boolean shortForm) {
-        lore.add(StringFormatter.formatHex(shortForm ? "#78856dImpacts:" : "#78856dEstimated Economic Impacts:"));
+        if (shortForm) MenuText.addToPage(lore, "menu.impact.book.header");
+        else MenuText.add(lore, "menu.impact.header");
 
-        boolean shownAny = false;
-
-        String indent = shortForm ? "" : "  ";
-        String denominator = shortForm ? "d" : "d/day";
         // ---- Our guild first ----
         Double ourDelta = deltas.get(us);
         if (ourDelta != null && Math.abs(ourDelta) > 0) {
-            lore.add(StringFormatter.formatHex(
-                indent + us.getName() + "§7: " +
-                (ourDelta > 0 ? "#87d65c+" : "#d65c5c") +
-                String.format("%.2f", ourDelta) +
-                denominator
-            ));
-            shownAny = true;
+            boolean gain = ourDelta > 0;
+            Object[] values = {"guild", Texts.name(us.getName()), "amount", String.format("%.2f", ourDelta)};
+            if (shortForm) MenuText.addToPage(lore, gain ? "menu.impact.book.gain" : "menu.impact.book.loss", values);
+            else MenuText.add(lore, gain ? "menu.impact.own-gain" : "menu.impact.own-loss", values);
         }
         lore.add("");
-        lore.add(StringFormatter.formatHex(shortForm ? "#78856dOther impacts:" : "#78856dOther Notable Impacts:"));
+        if (shortForm) MenuText.addToPage(lore, "menu.impact.book.others-header");
+        else MenuText.add(lore, "menu.impact.others-header");
         // ---- Other most impacted guilds ----
         deltas.entrySet().stream()
             .filter(e -> !e.getKey().equals(us))
@@ -191,17 +188,17 @@ public class EconomicImpact {
             )
             .limit(5)
             .forEach(e -> {
-                String represents = shortForm ? "" : " §7("+e.getKey().getFaction().getName()+"§7)";
-                lore.add(StringFormatter.formatHex(
-                    indent + e.getKey().getName() + represents + "§7: " +
-                    (e.getValue() > 0 ? "#87d65c+" : "#d65c5c") +
-                    String.format("%.2f", e.getValue()) +
-                    denominator
-                ));
+                boolean gain = e.getValue() > 0;
+                String amount = String.format("%.2f", e.getValue());
+                if (shortForm) MenuText.addToPage(lore, gain ? "menu.impact.book.gain" : "menu.impact.book.loss",
+                        "guild", Texts.name(e.getKey().getName()), "amount", amount);
+                else MenuText.add(lore, gain ? "menu.impact.gain" : "menu.impact.loss",
+                        "guild", Texts.name(e.getKey().getName()), "faction", Texts.name(e.getKey().getFaction().getName()), "amount", amount);
             });
 
-        if (!shownAny && deltas.values().stream().allMatch(v -> Math.abs(v) == 0)) {
-            lore.add(StringFormatter.formatHex(shortForm ? indent + "#93c9a7No Change" : indent + "#93c9a7No Economic Change"));
+        if (deltas.values().stream().allMatch(v -> Math.abs(v) == 0)) {
+            if (shortForm) MenuText.addToPage(lore, "menu.impact.book.no-change");
+            else MenuText.add(lore, "menu.impact.no-change");
         }
     }
 }

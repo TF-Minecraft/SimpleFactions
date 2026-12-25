@@ -1,5 +1,7 @@
 package net.tfminecraft.simplefactions.managers.inventory;
 
+import net.tfminecraft.simplefactions.messages.Texts;
+import net.tfminecraft.simplefactions.messages.MenuText;
 import net.tfminecraft.simplefactions.identity.Members;
 
 import net.tfminecraft.simplefactions.espionage.EspionageService;
@@ -74,7 +76,7 @@ public class FactionView {
 		currentPage.putIfAbsent(player, 0);
 		boolean open = inv == null;
 		if(open) inv = SimpleFactions.plugin.getServer()
-				.createInventory(new SFInventoryHolder(null, SFGUI.FACTION_LIST), INVENTORY_SIZE, "§7Faction List");
+				.createInventory(new SFInventoryHolder(null, SFGUI.FACTION_LIST), INVENTORY_SIZE, MenuText.title("menu.faction.list-title"));
 		populateFactionList(inv, player);
 		if(open) player.openInventory(inv);
 	}
@@ -137,7 +139,7 @@ public class FactionView {
 	@SuppressWarnings("deprecation")
 	public void factionView(Player player, Faction f, Inventory i) {
 		boolean open = i == null;
-		if(open) i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(f.getId(), SFGUI.FACTION_VIEW), 54, "§7Faction View");
+		if(open) i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(f.getId(), SFGUI.FACTION_VIEW), 54, MenuText.title("menu.faction.view-title"));
 		if (!EspionageService.canViewExact(player, f)) {
 			EspionageView.foreign(i, player, f, inv);
 			// Coalitions are public, so even a foreign view shows them.
@@ -189,7 +191,7 @@ public class FactionView {
 			i = SimpleFactions.plugin.getServer().createInventory(
 					new SFInventoryHolder(f.getId(), SFGUI.FACTION_GUILDS, page),
 					INVENTORY_SIZE,
-					"§7Faction Guilds");
+					MenuText.title("menu.faction.guilds-title"));
 		}
 		populateFactionGuilds(i, player, f, page);
 		if (open) {
@@ -203,7 +205,7 @@ public class FactionView {
 		Inventory i = SimpleFactions.plugin.getServer().createInventory(
 				new SFInventoryHolder(f.getId(), SFGUI.FACTION_GUILDS, page),
 				INVENTORY_SIZE,
-				"§7Faction Guilds");
+				MenuText.title("menu.faction.guilds-title"));
 		populateFactionGuilds(i, player, f, page);
 		player.openInventory(i);
 	}
@@ -259,7 +261,7 @@ public class FactionView {
 	@SuppressWarnings("deprecation")
 	public void click(InventoryClickEvent e, Inventory inventory, Player p) {
 		clickPreventions(e, inventory, p);
-		if(e.getView().getTitle().equalsIgnoreCase("§7Faction List")) {
+		if(inventory.getHolder(false) instanceof SFInventoryHolder list && list.getType() == SFGUI.FACTION_LIST) {
 			e.setCancelled(true);
 			// Next page
 			if (e.getSlot() == NEXT_PAGE_SLOT) {
@@ -296,7 +298,7 @@ public class FactionView {
 					p.playSound(p, Sound.BLOCK_NOTE_BLOCK_BIT, 1f, 1f);
 				}
 			}
-		} else if(e.getView().getTitle().equalsIgnoreCase("§7Faction View")) {
+		} else if(inventory.getHolder(false) instanceof SFInventoryHolder view && view.getType() == SFGUI.FACTION_VIEW) {
 			e.setCancelled(true);
 			if (!(inventory.getHolder(false) instanceof SFInventoryHolder holder)) return;
 			Faction viewed = FactionManager.getByString(holder.getId());
@@ -434,7 +436,7 @@ public class FactionView {
 				BannerFetcher.fetch("faction:" + f.getId(), patterns -> {
 					if (FactionManager.getByString(f.getId()) != f || !f.isLeader(Members.key(p))) return;
 					if (patterns == null) {
-						if (p.isOnline()) p.sendMessage("§cCould not generate a banner right now. Try again later.");
+						if (p.isOnline()) Texts.send(p, "menu.no-banner");
 						return;
 					}
 					f.setBannerPatterns(patterns);

@@ -1,5 +1,6 @@
 package net.tfminecraft.simplefactions.utils;
 
+import net.tfminecraft.simplefactions.messages.MenuText;
 import net.tfminecraft.simplefactions.guild.Guild;
 import net.tfminecraft.simplefactions.loaders.TitleLoader;
 import net.tfminecraft.simplefactions.objects.Faction;
@@ -12,14 +13,14 @@ public final class HomeSettlementNames {
 
 	public static String of(Faction faction) {
 		if (faction == null || !faction.hasCapital()) {
-			return "None";
+			return MenuText.word("menu.none");
 		}
 		return ofProvince(faction, faction.getCapital());
 	}
 
 	public static String of(Guild guild) {
 		if (guild == null || !guild.hasCapital()) {
-			return "None";
+			return MenuText.word("menu.none");
 		}
 		return ofProvince(guild.getFaction(), guild.getCapital());
 	}
@@ -35,6 +36,6 @@ public final class HomeSettlementNames {
 		if (title != null && title.getName() != null && !title.getName().isBlank()) {
 			return title.getName();
 		}
-		return "Province " + provinceId;
+		return MenuText.word("menu.province", "id", provinceId);
 	}
 }

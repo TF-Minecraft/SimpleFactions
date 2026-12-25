@@ -1,5 +1,7 @@
 package net.tfminecraft.simplefactions.managers.inventory;
 
+import net.tfminecraft.simplefactions.messages.Texts;
+import net.tfminecraft.simplefactions.messages.MenuText;
 import net.tfminecraft.simplefactions.war.declare.WarValidationResult;
 import net.tfminecraft.simplefactions.war.declare.WarGoalValidator;
 import net.tfminecraft.simplefactions.identity.Members;
@@ -64,7 +66,7 @@ public class RelationView {
 		}
 		if (open) {
 			i = SimpleFactions.plugin.getServer().createInventory(
-					new SFInventoryHolder(f.getId(), SFGUI.DIPLOMACY_LIST, page), LIST_SIZE, "§7Diplomacy");
+					new SFInventoryHolder(f.getId(), SFGUI.DIPLOMACY_LIST, page), LIST_SIZE, MenuText.title("menu.diplomacy.list-title"));
 		}
 		fillDiplomacyList(i, player, f, page);
 		if (open) {
@@ -146,7 +148,7 @@ public class RelationView {
 	@SuppressWarnings("deprecation")
 	public void diplomacyView(Inventory i, Player player, Faction f, boolean open) {
 		if(open) {
-			i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(f.getId(), SFGUI.DIPLOMACY_VIEW), 54, "§7Diplomacy View");
+			i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(f.getId(), SFGUI.DIPLOMACY_VIEW), 54, MenuText.title("menu.diplomacy.view-title"));
 		}
 		if(!f.getMembers().contains(Members.key(player)) && FactionManager.getByMember(Members.key(player)) != null) {
 			Faction pf = FactionManager.getByMember(Members.key(player));
@@ -177,7 +179,7 @@ public class RelationView {
 	@SuppressWarnings("deprecation")
 	public void attitudeView(Inventory i, Player player, Faction f, boolean open) {
 		if(open) {
-			i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(f.getId(), SFGUI.ATTITUDE_VIEW), 27, "§7Change Attitude");
+			i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(f.getId(), SFGUI.ATTITUDE_VIEW), 27, MenuText.title("menu.diplomacy.attitude-title"));
 		}
 		Faction origin = FactionManager.getByMember(Members.key(player));
 		for(int x = 0; x<RelationLoader.getAttitudes().size(); x++) {
@@ -191,7 +193,7 @@ public class RelationView {
 	@SuppressWarnings("deprecation")
 	public void relationView(Inventory i, Player player, Faction f, boolean open) {
 		if(open) {
-			i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(f.getId(), SFGUI.RELATION_VIEW), 27, "§7Change Relation");
+			i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(f.getId(), SFGUI.RELATION_VIEW), 27, MenuText.title("menu.diplomacy.relation-title"));
 		}
 		int slot = 9;
 		for(int x = 0; x<RelationLoader.getTypes().size(); x++) {
@@ -210,7 +212,7 @@ public class RelationView {
 	@SuppressWarnings("deprecation")
 	public void tradeAgreementView(Inventory i, Player player, Faction f, boolean open) {
 		if(open) {
-			i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(f.getId(), SFGUI.TRADE_AGREEMENT_VIEW), 27, "§7Change Trade Agreement");
+			i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(f.getId(), SFGUI.TRADE_AGREEMENT_VIEW), 27, MenuText.title("menu.diplomacy.trade-title"));
 		}
 		int slot = 9;
 		for(int x = 0; x<RelationLoader.getTypes().size(); x++) {
@@ -228,7 +230,7 @@ public class RelationView {
 	@SuppressWarnings("deprecation")
 	public void treatyView(Inventory i, Player player, Faction f, boolean open) {
 		if(open) {
-			i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(f.getId(), SFGUI.TREATY_VIEW), 27, "§7Change Treaty");
+			i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(f.getId(), SFGUI.TREATY_VIEW), 27, MenuText.title("menu.diplomacy.treaty-title"));
 		}
 		int slot = 9;
 		for(int x = 0; x<RelationLoader.getTypes().size(); x++) {
@@ -261,7 +263,7 @@ public class RelationView {
 			handleDiplomacyListClick(e, inventory, p, holder);
 			return;
 		}
-		if(e.getView().getTitle().equalsIgnoreCase("§7Diplomacy View")) {
+		if(gui == SFGUI.DIPLOMACY_VIEW) {
 			e.setCancelled(true);
 			if(!(inventory.getHolder(false) instanceof SFInventoryHolder)) return;
 			SFInventoryHolder h = (SFInventoryHolder) inventory.getHolder(false);
@@ -284,7 +286,7 @@ public class RelationView {
 				Faction attacker = FactionManager.getByLeader(Members.key(p));
 				if (attacker == null) return;
 				if (WarManager.exists(attacker, f)) {
-					p.sendMessage("§cYour faction is already in a war with that faction.");
+					Texts.send(p, "menu.diplomacy.already-at-war");
 					return;
 				}
 				// Refuse a truce up front rather than after the goal is picked.
@@ -294,7 +296,7 @@ public class RelationView {
 					return;
 				}
 				if(attacker.getRelation(f.getId()).getOpinion() > Cache.warDeclareOpinionThreshold) {
-					p.sendMessage("§cYour opinion of the target is too high");
+					Texts.send(p, "menu.diplomacy.opinion-too-high");
 					return;
 				}
 				// Leaders browse the goals freely; the staff code is asked for at confirm.
@@ -302,7 +304,7 @@ public class RelationView {
 				inv.openDeclareWarGoalPicker(p, attacker, f);
 			}
 			
-		} else if(e.getView().getTitle().equalsIgnoreCase("§7Change Attitude")) {
+		} else if(gui == SFGUI.ATTITUDE_VIEW) {
 			e.setCancelled(true);
 			if(!(inventory.getHolder(false) instanceof SFInventoryHolder)) return;
 			SFInventoryHolder h = (SFInventoryHolder) inventory.getHolder(false);
@@ -319,7 +321,7 @@ public class RelationView {
 			}
 			p.playSound(p, Sound.BLOCK_NOTE_BLOCK_BIT, 1f, 1f);
 			diplomacyView(null, p, f, true);
-		} else if(e.getView().getTitle().equalsIgnoreCase("§7Change Relation")) {
+		} else if(gui == SFGUI.RELATION_VIEW) {
 			e.setCancelled(true);
 			if(e.getCurrentItem().getType().equals(Material.BARRIER)) return;
 			if(!(inventory.getHolder(false) instanceof SFInventoryHolder)) return;
@@ -335,25 +337,24 @@ public class RelationView {
 			if(f == null || origin == null || r == null) return;
 			
 			if(origin.getRelation(f.getId()).getType().hasLock()) {
-				p.sendMessage("§cYou are bound to "+f.getName()+"§c and cannot change this relationship yourself.");
+				Texts.send(p, "menu.diplomacy.bound", "faction", Texts.name(f.getName()));
 				return;
 			}
 			if(r.isVassalage()) {
 				if(!origin.canHaveVassals()) {
-					p.sendMessage("§cYour faction cannot have vassals!");
+					Texts.send(p, "relation.no-vassals");
 					return;
 				}
 				Tier ot = origin.getTier();
 				Tier tt = f.getTier();
 				if(ot.getTier() < tt.getTier()) {
-					//p.sendMessage("§cYour nation has the tier "+ot.getFormattedName()+ " §cwhile "+f.getName()+ " §chas the tier "+tt.getFormattedName());
-					p.sendMessage("§cYour tier must be equal to or higher than the target tier to vassalise them!");
+					Texts.send(p, "menu.diplomacy.tier-too-low");
 					return;
 				}
 			}
 
 			if(RelationManager.atLimit(origin, r)) {
-				p.sendMessage("§cYou have reached the limit for this relation type");
+				Texts.send(p, "relation.limit");
 				return;
 			}
 
@@ -366,9 +367,9 @@ public class RelationView {
 			RelationType currentRelation = origin.getRelation(f.getId()).getType();
 			if(RelationManager.actorLacksCapacity(origin, f, r, currentRelation) || RelationManager.partnerLacksRelationCapacity(origin, f, r)) {
 				if(RelationManager.actorLacksCapacity(origin, f, r, currentRelation))
-					p.sendMessage("§cYou lack diplomatic capacity for this relation!");
+					Texts.send(p, "menu.diplomacy.we-lack");
 				if(RelationManager.partnerLacksRelationCapacity(origin, f, r))
-					p.sendMessage("§cThey lack diplomatic capacity for this relation!");
+					Texts.send(p, "menu.diplomacy.they-lack");
 				return;
 			}
 			
@@ -389,7 +390,7 @@ public class RelationView {
 			RelationType current = origin.getDiplomacyHandler().getTradeRelation(f.getId());
 			RelationType theirCurrent = f.getDiplomacyHandler().getTradeRelation(origin.getId());
 			if(current != null && current.hasLock()) {
-				p.sendMessage("§cYou are bound to "+f.getName()+"§c and cannot change this relationship yourself.");
+				Texts.send(p, "menu.diplomacy.bound", "faction", Texts.name(f.getName()));
 				return;
 			}
 			if(current != null && current.equals(r)) {
@@ -400,9 +401,9 @@ public class RelationView {
 
 			if(RelationManager.actorLacksCapacity(origin, f, r, current) || RelationManager.partnerLacksOverlayCapacity(origin, f, r, theirCurrent)) {
 				if(RelationManager.actorLacksCapacity(origin, f, r, current))
-					p.sendMessage("§cYou lack diplomatic capacity for this relation!");
+					Texts.send(p, "menu.diplomacy.we-lack");
 				if(RelationManager.partnerLacksOverlayCapacity(origin, f, r, theirCurrent))
-					p.sendMessage("§cThey lack diplomatic capacity for this relation!");
+					Texts.send(p, "menu.diplomacy.they-lack");
 				return;
 			}
 			
@@ -423,15 +424,15 @@ public class RelationView {
 			RelationType current = origin.getDiplomacyHandler().getTreatyRelation(f.getId());
 			RelationType theirCurrent = f.getDiplomacyHandler().getTreatyRelation(origin.getId());
 			if(current != null && current.hasLock()) {
-				p.sendMessage("§cYou are bound to "+f.getName()+"§c and cannot change this relationship yourself.");
+				Texts.send(p, "menu.diplomacy.bound", "faction", Texts.name(f.getName()));
 				return;
 			}
 
 			if(!r.isClearTreaty() && (RelationManager.actorLacksCapacity(origin, f, r, current) || RelationManager.partnerLacksOverlayCapacity(origin, f, r, theirCurrent))) {
 				if(RelationManager.actorLacksCapacity(origin, f, r, current))
-					p.sendMessage("§cYou lack diplomatic capacity for this relation!");
+					Texts.send(p, "menu.diplomacy.we-lack");
 				if(RelationManager.partnerLacksOverlayCapacity(origin, f, r, theirCurrent))
-					p.sendMessage("§cThey lack diplomatic capacity for this relation!");
+					Texts.send(p, "menu.diplomacy.they-lack");
 				return;
 			}
 			

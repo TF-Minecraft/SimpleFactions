@@ -29,6 +29,7 @@ import net.tfminecraft.simplefactions.government.proposal.TaxTarget;
 import net.tfminecraft.simplefactions.guild.Guild;
 import net.tfminecraft.simplefactions.managers.holder.CampaignInventoryHolder;
 import net.tfminecraft.simplefactions.managers.holder.CampaignRaidLaunchHolder;
+import net.tfminecraft.simplefactions.managers.holder.ConfirmHolder;
 import net.tfminecraft.simplefactions.managers.holder.DeclareWarHolder;
 import net.tfminecraft.simplefactions.managers.holder.SFCombinedInventoryHolder;
 import net.tfminecraft.simplefactions.managers.holder.SFInventoryHolder;
@@ -40,6 +41,7 @@ import net.tfminecraft.simplefactions.objects.Bracket;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.objects.handler.TaxHandler;
 import net.tfminecraft.simplefactions.objects.handler.VehicleFeeHandler;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.InventoryClickEvent;
@@ -94,10 +96,10 @@ class InventoryManagerRegressionTest {
   }
 
   @Test
-  void holderlessConfirmMenusProtectTopSlotsAndAllowPlayerOnlyDrags() {
+  void confirmMenusProtectTopSlotsAndAllowPlayerOnlyDrags() {
     InventoryManager manager = new InventoryManager();
-    InventoryDragEvent top = drag(null, "§7Confirm Action", Set.of(0));
-    InventoryDragEvent bottom = drag(null, "§7Confirm Action", Set.of(54));
+    InventoryDragEvent top = drag(new ConfirmHolder(), "Any title", Set.of(0));
+    InventoryDragEvent bottom = drag(new ConfirmHolder(), "Any title", Set.of(54));
 
     manager.dragInWarGui(top);
     manager.dragInWarGui(bottom);
@@ -126,7 +128,7 @@ class InventoryManagerRegressionTest {
     assertEquals(RateFixture.INITIAL_RATE, fixture.rate());
     assertSame(
         prompt, fixture.prompt(), "Invalid input must leave the same prompt available for retry");
-    verify(fixture.player).sendMessage(startsWith("§cError inputting the amount,"));
+    Said.part(fixture.player, "That is not an amount.");
     verifyNoInteractions(fixture.manager.governmentView, fixture.manager.guildView);
 
     fixture.submit("20.126");

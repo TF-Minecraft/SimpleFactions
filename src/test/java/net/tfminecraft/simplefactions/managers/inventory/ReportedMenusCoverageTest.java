@@ -164,13 +164,18 @@ class ReportedMenusCoverageTest {
     assertTrue(text(result).contains("Estimated figures"));
   }
 
+  private static String plain(net.kyori.adventure.text.Component text) {
+    return net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText().serialize(text);
+  }
+
   @Test
   void reportedGuildLeaderUsesTheCachedNameWhileThePublicRealmLeaderRemainsVisible() {
-    assertTrue(ReportedMenus.guildLeader(viewer, guild).contains("Unknown"));
+    assertNull(ReportedMenus.knownGuildLeader(viewer, guild));
+    assertEquals("Unknown", plain(ReportedMenus.guildLeader(viewer, guild)));
     report.details.put("guild-leader:" + guild.getId(), List.of("Recorded Baron"));
-    assertEquals("Recorded Baron", ReportedMenus.guildLeader(viewer, guild));
-    assertEquals("ForeignLeader", ReportedMenus.guildLeader(viewer, target.getOrCreateMainGuild()));
-    assertEquals("GuildLeader", ReportedMenus.guildLeader(fixture.player("GuildLeader"), guild));
+    assertEquals("Recorded Baron", plain(ReportedMenus.guildLeader(viewer, guild)));
+    assertEquals("ForeignLeader", plain(ReportedMenus.guildLeader(viewer, target.getOrCreateMainGuild())));
+    assertEquals("GuildLeader", plain(ReportedMenus.guildLeader(fixture.player("GuildLeader"), guild)));
   }
 
   @Test
@@ -192,9 +197,9 @@ class ReportedMenusCoverageTest {
 
   @ParameterizedTest
   @org.junit.jupiter.params.provider.CsvSource({
-    "0, -0.01, 2, 4, #4fd945", "0, 0.01, 2, 4, #cf493a",
-    "0, 0, 2, 4, #7a706a", "0.03, -0.01, 2, 4, #7a706a",
-    "0, -0.01, 2, 2, #4fd945"
+    "0, -0.01, 2, 4, #87d65c", "0, 0.01, 2, 4, #e8706a",
+    "0, 0, 2, 4, §f", "0.03, -0.01, 2, 4, §f",
+    "0, -0.01, 2, 2, #87d65c"
   })
   void reportedUpkeepColorUsesOnlyTheRecordedRange(double base, double step, long lower, long upper, String color) {
     report.shared = "detailed";
@@ -204,7 +209,7 @@ class ReportedMenusCoverageTest {
         new net.tfminecraft.simplefactions.guild.branch.BranchModifier(base, step));
     estimate(IntelligenceLedger.key(guild, "Branch:" + branch.getId()), lower, upper);
     String raw = String.join("\n", ReportedMenus.branch(viewer, guild, branch).getItemMeta().getLore());
-    String expected = net.tfminecraft.tlibs.objects.api.subapi.StringFormatter.formatHex("Trade Upkeep: " + color);
+    String expected = net.tfminecraft.tlibs.objects.api.subapi.StringFormatter.formatHex("Trade Upkeep§7: " + color);
     assertTrue(raw.contains(expected), raw);
     assertFalse(raw.contains("9876"));
   }

@@ -1,5 +1,8 @@
 package net.tfminecraft.simplefactions.managers.inventory;
 
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.messages.Texts;
+import net.tfminecraft.simplefactions.messages.MenuText;
 import net.tfminecraft.simplefactions.government.stability.ReadMemos;
 import net.tfminecraft.simplefactions.identity.Members;
 
@@ -274,7 +277,7 @@ public class GuildView {
 		currentPage.putIfAbsent(p, 0);
 		boolean open = inv == null;
 		if(open) inv = SimpleFactions.plugin.getServer()
-				.createInventory(new SFInventoryHolder(null, SFGUI.GUILD_LIST), INVENTORY_SIZE, "§7Guild List");
+				.createInventory(new SFInventoryHolder(null, SFGUI.GUILD_LIST), INVENTORY_SIZE, MenuText.title("menu.guild.list-title"));
 		populateGuildList(inv, p);
 		if(open) p.openInventory(inv);
 	}
@@ -329,7 +332,7 @@ public class GuildView {
 		if (!EspionageService.canViewExact(player, guild.getFaction())) { EspionageView.foreignLedger(player, guild, inv); return; }
 		boolean open = i == null;
 		int size = guild.isBase() ? 36 : 27;
-		if(i == null) i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(guild.getId(), SFGUI.LEDGER_VIEW, 0, fromGuildView), size, MenuTitles.legacy("Ledger for "+guild.getName()));
+		if(i == null) i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(guild.getId(), SFGUI.LEDGER_VIEW, 0, fromGuildView), size, MenuText.title("menu.ledger.title", "guild", guild.getName()));
 		i.clear();
 		i.setItem(4, creator.createLedgerItem(player, guild));
 		if(guild.isBase()) {
@@ -363,7 +366,7 @@ public class GuildView {
 		Inventory i = SimpleFactions.plugin.getServer().createInventory(
 				new SFInventoryHolder(guild.getId(), SFGUI.GUILD_VIEW, 0, fromFaction),
 				54,
-				"§7Guild View");
+				MenuText.title("menu.guild.view-title"));
 		player.openInventory(i);
 		guildView(player, guild, i);
 	}
@@ -434,7 +437,7 @@ public class GuildView {
 	// Keep the existing legacy text representation, formatting, and exact-string comparisons.
 	@SuppressWarnings("deprecation")
 	public void upgradeView(Player player, Guild guild) {
-		Inventory i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(guild.getId(), SFGUI.UPGRADE_VIEW), 54, "§7Upgrade View");
+		Inventory i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(guild.getId(), SFGUI.UPGRADE_VIEW), 54, MenuText.title("menu.upgrade.title"));
 		upgradeView(player, guild, i);
 		player.openInventory(i);
 	}
@@ -473,7 +476,7 @@ public class GuildView {
 	public void click(InventoryClickEvent e, Inventory inventory, Player p) {
 		if(!(inventory.getHolder(false) instanceof SFInventoryHolder)) return;
 		SFInventoryHolder h = (SFInventoryHolder) inventory.getHolder(false);
-		if (e.getView().getTitle().equalsIgnoreCase("§7Guild List")) {
+		if (h.getType() == SFGUI.GUILD_LIST) {
 			e.setCancelled(true);
 
 			// Next page
@@ -524,7 +527,7 @@ public class GuildView {
 				guildView(p, guild);
 			}
 		}
-		if(e.getView().getTitle().equalsIgnoreCase("§7Guild View")) {
+		if(h.getType() == SFGUI.GUILD_VIEW) {
 			e.setCancelled(true);
 			Guild guild = FactionManager.getGuildByString(h.getId());
 			if (guild == null) {
@@ -548,13 +551,13 @@ public class GuildView {
 			}
 			if(e.getSlot() == BANNER_RANDOM_SLOT) {
 				if(!guild.isLeader(p) || guild.isBase()) {
-					p.sendMessage("§cYou must be the leader of a guild to change the banner!");
+					Texts.send(p, "guild.look.banner-not-leader");
 					return;
 				}
 				BannerFetcher.fetch("guild:" + guild.getId(), patterns -> {
 					if(FactionManager.getGuildByString(guild.getId()) != guild || !guild.isLeader(p) || guild.isBase()) return;
 					if (patterns == null) {
-						if (p.isOnline()) p.sendMessage("§cCould not generate a banner right now. Try again later.");
+						if (p.isOnline()) Texts.send(p, "menu.no-banner");
 						return;
 					}
 					guild.setBannerPatterns(patterns);
@@ -585,7 +588,7 @@ public class GuildView {
 					if(prov == null || !prov.isValid() || prov.isSea()) return;
 					double cost = guild.getRelocationCost(province);
 					if(guild.getBank() == null || !Double.isFinite(cost) || cost < 0 || guild.getBank().getWealth() < cost) {
-						p.sendMessage("§cCannot afford to relocate");
+						Texts.send(p, "guild.relocate.cannot-afford");
 						p.playSound(p, Sound.ENTITY_VILLAGER_NO, 1f, 1f);
 						return;
 					}
@@ -613,7 +616,7 @@ public class GuildView {
 					Faction originalHost = guild.getFaction();
 					double cost = guild.getEvictionCost();
 					if(originalHost.getGovernment().getPower() < cost) {
-						p.sendMessage("§cCannot afford to evict");
+						Texts.send(p, "menu.evict.too-poor");
 						p.playSound(p, Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 1f);
 						return;
 					}
@@ -633,7 +636,7 @@ public class GuildView {
 				}
 				double cost = guild.getElevationCost();
 				if(guild.getFaction().getGovernment().getPower() < cost) {
-					p.sendMessage("§cCannot afford to elevate");
+					Texts.send(p, "guild.elevate.too-poor");
 					p.playSound(p, Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 1f);
 					return;
 				}
@@ -644,7 +647,7 @@ public class GuildView {
 				return;
 			} else if(e.getSlot() == COMPANY_SLOT) {
 				if(guild.getCompany() == null) {
-					p.sendMessage("§7Use §e/company found <name> §7to found a mercenary company.");
+					Texts.send(p, "menu.guild.found-company");
 					p.playSound(p, Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 1f);
 					return;
 				}
@@ -678,7 +681,7 @@ public class GuildView {
 				Branch b = guild.getBranch(data);
 				if(b == null) return;
 				if (guild.getBank() == null) {
-					p.sendMessage("§cYour guild needs a bank to change a branch level.");
+					Texts.send(p, "menu.branch.no-bank");
 					return;
 				}
                 String operation = meta.getPersistentDataContainer().get(TREASURY_ID, PersistentDataType.STRING);
@@ -692,7 +695,7 @@ public class GuildView {
                 if (resumed != null) return;
                 if (b.getLevel() != level || !net.tfminecraft.simplefactions.economy.TreasuryActions.branch(p, guild, b, upgrade, operation)) return;
                 p.playSound(p, Sound.BLOCK_NOTE_BLOCK_BIT, 1f, 1f);
-                p.sendMessage((upgrade ? "§aUpgraded " : "§cDowngraded ") + b.getName() + " to level §e" + b.getLevel());
+                Texts.send(p, upgrade ? "menu.branch.upgraded" : "menu.branch.downgraded", "branch", MenuText.coloured(b.getName()), "level", b.getLevel());
 				// Refresh prestige after the final branch and bank state has been applied.
 				if (!upgrade && guild.getFaction() != null) {
 					guild.getFaction().updatePrestige();
@@ -719,7 +722,7 @@ public class GuildView {
 			if (queuePayload != null) {
 				if (!guild.isLeader(p)) return;
 				inv.openQueueCancelConfirm(p, guild.getFaction(), queuePayload,
-						"§eCancel queued upgrade?");
+						MenuText.name("menu.upgrade.cancel"));
 				return;
 			}
 			String data = meta.getPersistentDataContainer().get(Keys.STRING_KEY, PersistentDataType.STRING);
@@ -736,24 +739,24 @@ public class GuildView {
 					if(u.getLevel() == 0) return;
 					u.levelDown();
 					p.playSound(p, Sound.BLOCK_NOTE_BLOCK_BIT, 1f, 1f);
-					p.sendMessage("§cDowngraded " + u.getName() + "§c to level §e" + u.getLevel());
+					Texts.send(p, "menu.upgrade.downgraded", "upgrade", MenuText.coloured(u.getName()), "level", u.getLevel());
 				} else {
 					// Upgrade logic - queue the upgrade
 					if(guild.getUpgradeQueue().size() == 3) {
-						p.sendMessage("§cUpgrade queue is full");
+						Texts.send(p, "menu.upgrade.queue-full");
 						p.playSound(p, Sound.ENTITY_VILLAGER_NO, 1f, 1f);
 						return;
 					}
-					String frozen = u.isWarRelated()
-							? net.tfminecraft.simplefactions.war.freeze.PreparationFreeze.refusal(guild.getFaction(), "war upgrades")
+					Reply frozen = u.isWarRelated()
+							? net.tfminecraft.simplefactions.war.freeze.PreparationFreeze.block(guild.getFaction(), Reply.of("war.freeze.war-upgrades"))
 							: null;
 					if(frozen != null) {
-						p.sendMessage("§c" + frozen);
+						frozen.send(p);
 						p.playSound(p, Sound.ENTITY_VILLAGER_NO, 1f, 1f);
 						return;
 					}
 					guild.enqueueUpgrade(u);
-					p.sendMessage("§eQueued " + u.getName());
+					Texts.send(p, "menu.upgrade.upgrade-queued", "upgrade", MenuText.coloured(u.getName()));
 					p.playSound(p, Sound.BLOCK_NOTE_BLOCK_BIT, 1f, 1f);
 				}
 				upgradeView(p, guild, inventory);
