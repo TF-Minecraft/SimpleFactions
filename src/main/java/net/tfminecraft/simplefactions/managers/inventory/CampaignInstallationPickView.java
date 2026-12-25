@@ -4,7 +4,6 @@ import net.tfminecraft.simplefactions.identity.Members;
 
 
 import net.tfminecraft.simplefactions.war.campaign.runtime.pick.BattleInstallationPickService.InstallationPickResults;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
@@ -31,6 +30,10 @@ import net.tfminecraft.simplefactions.war.campaign.runtime.CampaignClock;
 import net.tfminecraft.simplefactions.war.campaign.runtime.pick.BattleInstallationPickService.InstallationPickResults.InstallationPickToggleResult;
 import net.tfminecraft.simplefactions.enums.SFGUI;
 import net.tfminecraft.simplefactions.installation.Installation;
+import net.tfminecraft.simplefactions.messages.MenuText;
+import net.tfminecraft.simplefactions.messages.Texts;
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.war.campaign.raid.CampaignRaidMessages;
 
 public class CampaignInstallationPickView {
 	private static final int SUMMARY_SLOT = 10;
@@ -60,11 +63,11 @@ public class CampaignInstallationPickView {
 	@SuppressWarnings("deprecation")
 	public void open(Player player, War war, Faction viewerFaction, boolean openInventory, Inventory existingInventory) {
 		if (war == null || !war.isActive() || viewerFaction == null) {
-			player.sendMessage("§cWar not found.");
+			CampaignRaidMessages.WAR_INACTIVE.send(player);
 			return;
 		}
 		if (!war.isParticipating(viewerFaction)) {
-			player.sendMessage("§cYou are not a belligerent in this war.");
+			CampaignRaidMessages.NOT_PARTICIPANT.send(player);
 			return;
 		}
 
@@ -75,7 +78,7 @@ public class CampaignInstallationPickView {
 				: SimpleFactions.plugin.getServer().createInventory(
 						new CampaignInventoryHolder(war.getId(), SFGUI.CAMPAIGN_INSTALLATION_PICK_VIEW),
 						54,
-						war.getName() + " §7Installations");
+						MenuText.title("menu.campaign.installations-title", "war", Texts.name(war.getName())));
 		inventory.clear();
 
 		inventory.setItem(SUMMARY_SLOT, creator.createInstallationPickSummaryItem(war, viewerFaction, locked));
@@ -125,7 +128,7 @@ public class CampaignInstallationPickView {
 
 		War war = WarManager.getById(holder.getWarId());
 		if (war == null || !war.isActive()) {
-			player.sendMessage("§cWar not found.");
+			CampaignRaidMessages.WAR_INACTIVE.send(player);
 			return;
 		}
 
@@ -138,7 +141,7 @@ public class CampaignInstallationPickView {
 
 		Faction viewerFaction = resolveViewerFaction(player, war);
 		if (viewerFaction == null) {
-			player.sendMessage("§cYou are not a belligerent in this war.");
+			CampaignRaidMessages.NOT_PARTICIPANT.send(player);
 			return;
 		}
 		if (slot == PREVIOUS_SLOT || slot == NEXT_SLOT) {
@@ -164,12 +167,12 @@ public class CampaignInstallationPickView {
 		}
 
 		if (BattleInstallationPickService.isLocked(war, CampaignClock.now())) {
-			player.sendMessage("§cInstallation choices are locked until the next battle day.");
+			Texts.send(player, "war.picks.locked");
 			return;
 		}
 
 		if (!viewerFaction.isLeader(Members.key(player))) {
-			player.sendMessage("§cOnly your faction leader can select installations for this battle.");
+			Texts.send(player, "war.picks.not-leader");
 			return;
 		}
 
@@ -179,7 +182,7 @@ public class CampaignInstallationPickView {
 		InstallationPickToggleResult result = BattleInstallationPickService.togglePick(
 				war, viewerFaction, Members.key(player), installationId);
 
-		player.sendMessage(toggleMessage(result, installationName));
+		toggleMessage(result, installationName).send(player);
 
 		if (result == InstallationPickToggleResult.ADDED || result == InstallationPickToggleResult.REMOVED) {
 			WarManager.persist(war);
@@ -188,17 +191,17 @@ public class CampaignInstallationPickView {
 		}
 	}
 
-	static String toggleMessage(InstallationPickToggleResult result, String installationName) {
+	static Reply toggleMessage(InstallationPickToggleResult result, String installationName) {
 		return switch (result) {
-			case ADDED -> "§aCommitted " + installationName + " for this battle.";
-			case REMOVED -> "§7Uncommitted " + installationName + ".";
-			case REJECTED_LOCKED -> "§cInstallation choices are locked until the next battle day.";
-			case REJECTED_ZOC_PORT -> "§cThe ZOC port is required for this naval battle.";
-			case REJECTED_FORCED -> "§cStaff committed this installation to the battle; it stays in until the battle day ends.";
-			case REJECTED_NOT_LEADER -> "§cOnly your faction leader can select installations for this battle.";
-			case REJECTED_NOT_PARTICIPANT -> "§cYou are not a belligerent in this war.";
-			case REJECTED_INVALID_INSTALLATION -> "§cThat installation is not available.";
-			case REJECTED_WAR_INACTIVE -> "§cWar not found.";
+			case ADDED -> Reply.of("war.picks.committed", "installation", Texts.name(installationName));
+			case REMOVED -> Reply.of("war.picks.uncommitted", "installation", Texts.name(installationName));
+			case REJECTED_LOCKED -> Reply.of("war.picks.locked");
+			case REJECTED_ZOC_PORT -> Reply.of("war.picks.required-port");
+			case REJECTED_FORCED -> Reply.of("war.picks.forced");
+			case REJECTED_NOT_LEADER -> Reply.of("war.picks.not-leader");
+			case REJECTED_NOT_PARTICIPANT -> CampaignRaidMessages.NOT_PARTICIPANT;
+			case REJECTED_INVALID_INSTALLATION -> Reply.of("war.picks.unavailable");
+			case REJECTED_WAR_INACTIVE -> CampaignRaidMessages.WAR_INACTIVE;
 		};
 	}
 

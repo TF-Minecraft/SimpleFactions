@@ -352,7 +352,8 @@ class RaidRuntimeBoundaryCoverageTest {
     if (scheduled) rig.war.setScheduledBattleAt(BattleWindowService.atScheduleHour(future, hour));
     String expected = scheduled ? "Starts in 25568d" : "Battle day in 25568d";
     assertEquals(
-        Optional.of(expected), CampaignScheduleCountdown.formatNextMilestone(rig.war, now));
+        Optional.of(expected),
+        CampaignScheduleCountdown.formatNextMilestone(rig.war, now).map(Said::plain));
     assertEquals(future, rig.war.getBattleDay());
   }
 

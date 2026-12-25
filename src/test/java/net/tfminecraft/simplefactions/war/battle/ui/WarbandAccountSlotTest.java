@@ -147,8 +147,9 @@ class WarbandAccountSlotTest {
     private static InventoryClickEvent click(Player player, String band) {
         var event = mock(InventoryClickEvent.class);
         var view = mock(InventoryView.class);
-        when(view.getTopInventory()).thenReturn(mock(Inventory.class));
-        when(view.getTitle()).thenReturn(BattleInventoryManager.WARBAND_LIST_TITLE);
+        var menu = mock(Inventory.class);
+        when(menu.getHolder(false)).thenReturn(new BattleMenuHolder(BattleMenuHolder.Kind.WARBAND_LIST));
+        when(view.getTopInventory()).thenReturn(menu);
         when(event.getView()).thenReturn(view);
         when(event.getWhoClicked()).thenReturn(player);
         var item = mock(ItemStack.class);

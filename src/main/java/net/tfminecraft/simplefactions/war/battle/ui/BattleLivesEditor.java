@@ -16,6 +16,7 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
 import net.tfminecraft.simplefactions.SimpleFactions;
+import net.tfminecraft.simplefactions.messages.MenuText;
 import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.war.battle.engine.core.Battle;
 import net.tfminecraft.simplefactions.war.battle.engine.core.BattleSide;
@@ -29,7 +30,6 @@ import net.tfminecraft.simplefactions.war.battle.military.BattleCasualtyService;
  * is kept as a difference, so deaths during the edit are not undone when it is applied.
  */
 public final class BattleLivesEditor {
-	public static final String TITLE = "§7Lives Edit";
 	public static final int FIRST_SIDE_SLOT = 9;
 	public static final int CONFIRM_SLOT = 22;
 	public static final int BACK_SLOT = 26;
@@ -59,7 +59,8 @@ public final class BattleLivesEditor {
 	public static void open(Player player, Battle battle) {
 		Draft draft = new Draft(battle.getId(), battle.getStartedAt());
 		DRAFTS.put(player.getUniqueId(), draft);
-		Inventory inventory = SimpleFactions.plugin.getServer().createInventory(null, 27, TITLE);
+		Inventory inventory = SimpleFactions.plugin.getServer().createInventory(
+				new BattleMenuHolder(BattleMenuHolder.Kind.LIVES), 27, MenuText.title("menu.lives.title"));
 		render(inventory, battle, draft);
 		player.openInventory(inventory);
 	}
@@ -144,14 +145,13 @@ public final class BattleLivesEditor {
 	private static ItemStack sideItem(BattleSide side, int change) {
 		ItemStack item = new ItemStack(Material.TOTEM_OF_UNDYING, 1);
 		ItemMeta meta = item.getItemMeta();
-		meta.setDisplayName("§f" + side.getId());
+		meta.setDisplayName(MenuText.name("menu.lives.side", "side", side.getId()));
 		List<String> lore = new ArrayList<>();
-		lore.add("§7Lives now: §e" + side.getLives() + "§7/§e" + side.getMaxLives());
-		lore.add("§7New lives: §e" + newLives(side, change)
-				+ (change == 0 ? "" : " §7(" + (change > 0 ? "+" : "") + change + ")"));
+		MenuText.add(lore, "menu.lives.now", "lives", side.getLives(), "max", side.getMaxLives());
+		if (change == 0) MenuText.add(lore, "menu.lives.same", "lives", newLives(side, change));
+		else MenuText.add(lore, "menu.lives.new", "lives", newLives(side, change), "change", (change > 0 ? "+" : "") + change);
 		lore.add(" ");
-		lore.add("§7Left-click: §a+" + STEP);
-		lore.add("§7Right-click: §c-" + STEP);
+		MenuText.add(lore, "menu.lives.clicks", "step", STEP);
 		meta.setLore(lore);
 		item.setItemMeta(meta);
 		return item;
@@ -162,23 +162,25 @@ public final class BattleLivesEditor {
 	private static ItemStack confirmItem(Battle battle, Draft draft) {
 		ItemStack item = new ItemStack(draft.armed ? Material.ORANGE_CONCRETE : Material.LIME_CONCRETE, 1);
 		ItemMeta meta = item.getItemMeta();
-		meta.setDisplayName("§aApply lives");
+		meta.setDisplayName(MenuText.name("menu.lives.apply"));
 		List<String> lore = new ArrayList<>();
 		for (BattleSide side : battle.getSides()) {
 			int change = draft.change(side);
 			if (change != 0) {
-				lore.add("§7" + side.getId() + ": §e" + side.getLives() + " §7to §e" + newLives(side, change));
+				MenuText.add(lore, "menu.lives.staged",
+						"side", side.getId(), "lives", side.getLives(), "new", newLives(side, change));
 			}
 		}
 		if (lore.isEmpty()) {
-			lore.add("§7No changes staged.");
+			MenuText.add(lore, "menu.lives.nothing-staged");
 		}
 		lore.add(" ");
 		for (String line : wrap(regimentWarning(battle), 40)) {
-			lore.add("§6" + line);
+			MenuText.add(lore, "menu.lives.warning", "line", line);
 		}
 		lore.add(" ");
-		lore.add(draft.armed ? "§cClick again to apply" : "§eClick to apply");
+		if (draft.armed) MenuText.add(lore, "menu.lives.click-again");
+		else MenuText.click(lore, "menu.battle.click.apply");
 		meta.setLore(lore);
 		item.setItemMeta(meta);
 		return item;
@@ -186,19 +188,17 @@ public final class BattleLivesEditor {
 
 	/** What lives do and do not change, with each side's deaths so far. */
 	public static String regimentWarning(Battle battle) {
-		String zero = " At 0 lives a side loses once all its soldiers are dead or jailed.";
 		if (!BattleCasualtyLedger.tracksCasualties(battle)) {
-			return "Lives only limit respawns. Deaths in this battle cost no regiments." + zero;
+			return MenuText.word("menu.lives.no-regiments");
 		}
 		Map<String, Integer> casualties = BattleCasualtyLedger.getSideCasualties(battle);
 		List<String> deaths = new ArrayList<>();
 		for (BattleSide side : battle.getSides()) {
-			deaths.add(side.getId() + ": " + casualties.getOrDefault(side.getId().toLowerCase(Locale.ROOT), 0) + " so far");
+			deaths.add(MenuText.word("menu.lives.deaths", "side", side.getId(),
+					"deaths", casualties.getOrDefault(side.getId().toLowerCase(Locale.ROOT), 0)));
 		}
-		return "Lives only limit respawns. Deaths wound the forces that fought, never more than the lives they"
-				+ " brought, so added lives cost nobody: every " + BattleCasualtyService.deathsPerRegimentLoss()
-				+ " wounded lives wound 1 paid slot until the war ends (" + String.join(", ", deaths) + ")."
-				+ " Fix a finished battle's deaths with /war admin losses." + zero;
+		return MenuText.word("menu.lives.regiments", "wounds", BattleCasualtyService.deathsPerRegimentLoss(),
+				"deaths", String.join(", ", deaths));
 	}
 
 	static List<String> wrap(String text, int width) {

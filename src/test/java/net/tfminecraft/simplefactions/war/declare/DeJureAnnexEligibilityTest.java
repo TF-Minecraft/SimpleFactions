@@ -24,6 +24,7 @@ import net.tfminecraft.simplefactions.objects.handler.ProvinceHandler;
 import net.tfminecraft.simplefactions.tiers.Tier;
 import net.tfminecraft.simplefactions.tiers.Title;
 import net.tfminecraft.simplefactions.war.declare.DeJureAnnexEligibility.DeJureTitleOption;
+import net.tfminecraft.simplefactions.testsupport.Said;
 
 class DeJureAnnexEligibilityTest {
 	private final List<Faction> savedFactions = new ArrayList<>();
@@ -96,8 +97,8 @@ class DeJureAnnexEligibilityTest {
 			List<DeJureTitleOption> options = DeJureAnnexEligibility.options(attacker, defender);
 			assertEquals(1, options.size());
 			assertFalse(options.get(0).eligible());
-			assertEquals("§cNothing in this title can be taken: it is all settlements or the road to them.",
-					options.get(0).blockReason());
+			Said.refusal("Nothing in this title can be taken: it is all settlements or the road to them.",
+					options.get(0).refusal());
 			assertEquals(0, options.get(0).preview().taken());
 		}
 	}
@@ -120,7 +121,7 @@ class DeJureAnnexEligibilityTest {
 			titleManager.when(() -> TitleManager.getProvinces(title)).thenReturn(List.of(11, 12));
 
 			DeJureTitleOption option = DeJureAnnexEligibility.evaluate(attacker, defender, title);
-			assertTrue(option.eligible(), option.blockReason());
+			assertTrue(option.eligible(), () -> Said.text(option.refusal()));
 			assertEquals(new DeJureAnnexEligibility.DeJureAnnexPreview(
 					1, 2, List.of(new DeJureAnnexEligibility.KeptSettlement("Defender", "Oakvale")), 0, 0),
 					option.preview());
@@ -148,7 +149,7 @@ class DeJureAnnexEligibilityTest {
 			titleManager.when(() -> TitleManager.getProvinces(title)).thenReturn(List.of(11, 12));
 
 			DeJureTitleOption option = DeJureAnnexEligibility.evaluate(attacker, defender, title);
-			assertTrue(option.eligible(), option.blockReason());
+			assertTrue(option.eligible(), () -> Said.text(option.refusal()));
 		}
 	}
 
@@ -170,8 +171,8 @@ class DeJureAnnexEligibilityTest {
 
 			DeJureTitleOption option = DeJureAnnexEligibility.evaluate(attacker, defender, title);
 			assertFalse(option.eligible());
-			assertEquals("§cYou must hold a province in this unowned title, or border it by land or sea.",
-					option.blockReason());
+			Said.refusal("You must hold a province in this unowned title, or border it by land or sea.",
+					option.refusal());
 		}
 	}
 

@@ -22,6 +22,7 @@ import net.tfminecraft.simplefactions.war.campaign.runtime.BattleScheduleService
 import net.tfminecraft.simplefactions.war.campaign.runtime.BattleWindowService;
 import net.tfminecraft.simplefactions.war.campaign.runtime.CampaignClock;
 import net.tfminecraft.simplefactions.war.core.War;
+import net.tfminecraft.simplefactions.messages.MenuText;
 
 public final class CampaignWarbandSignupService {
 	private CampaignWarbandSignupService() {
@@ -60,15 +61,15 @@ public final class CampaignWarbandSignupService {
 	public static String signupClosedLore(War war, Instant now) {
 		java.time.LocalDate day = war.getBattleDay();
 		if (day == null) {
-			return "§cSignup closed: no battle day yet";
+			return MenuText.text("menu.warband.signup-no-day");
 		}
 		if (day.isBefore(BattleScheduleService.battleDayDate(now))) {
-			return "§cSignup closed: the battle day has passed";
+			return MenuText.text("menu.warband.signup-passed");
 		}
 		if (!BattleScheduleService.isOnBattleDay(war, now)) {
-			return "§cSignup opens " + day + " at " + signupOpens();
+			return MenuText.text("menu.warband.signup-on-day", "day", day, "time", signupOpens());
 		}
-		return "§cSignup opens at " + signupOpens();
+		return MenuText.text("menu.warband.signup-today", "time", signupOpens());
 	}
 
 	private static String signupOpens() {

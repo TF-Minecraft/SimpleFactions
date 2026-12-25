@@ -47,7 +47,7 @@ public final class CampaignUiTimeFormatter {
 		String cetPart = cet.format(TIME_FORMAT) + " CET";
 		String estPart = est.format(TIME_FORMAT) + " EST";
 		if (!cet.toLocalDate().equals(est.toLocalDate())) {
-			estPart += CampaignUiCopy.MUTED + " (" + CampaignUiCopy.formatBattleDay(est.toLocalDate()) + ")";
+			estPart += " (" + CampaignUiCopy.formatBattleDay(est.toLocalDate()) + ")";
 		}
 		return cetPart + " / " + estPart;
 	}

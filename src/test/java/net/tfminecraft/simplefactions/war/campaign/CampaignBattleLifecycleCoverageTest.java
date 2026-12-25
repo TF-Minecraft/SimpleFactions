@@ -50,6 +50,9 @@ import net.tfminecraft.simplefactions.war.campaign.runtime.BattleWindowService;
 import net.tfminecraft.simplefactions.war.campaign.runtime.pick.BattleInstallationPickService;
 import net.tfminecraft.simplefactions.war.campaign.schedule.ScheduledCampaignBattle;
 import net.tfminecraft.simplefactions.war.enums.*;
+import net.tfminecraft.simplefactions.messages.OwnTexts;
+import java.nio.file.Path;
+import org.junit.jupiter.api.io.TempDir;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -118,8 +121,8 @@ class CampaignBattleLifecycleCoverageTest {
     assertTrue(BattleInstallationPickService.getPicks(rig.war, rig.attacker.getId()).isEmpty());
     assertFalse(rig.top(rig.alice).getItem(12).getItemMeta().hasEnchants());
     assertEquals(before + 2, rig.warWrites());
-    verify(rig.alice).sendMessage("§aCommitted " + rig.source.getName() + " for this battle.");
-    verify(rig.alice).sendMessage("§7Uncommitted " + rig.source.getName() + ".");
+    Said.worked(rig.alice, "Committed " + rig.source.getName() + " for this battle.");
+    Said.told(rig.alice, "Uncommitted " + rig.source.getName() + ".");
   }
 
   @Test
@@ -144,11 +147,11 @@ class CampaignBattleLifecycleCoverageTest {
             : reason.equals("outsider") ? rig.domain.saved("pick_outsider", "Guest") : rig.attacker;
     if (reason.equals("ended")) rig.war.end(WarEndReason.ADMIN_END);
     picks.open(rig.alice, reason.equals("missing") ? null : rig.war, faction);
-    verify(rig.alice)
-        .sendMessage(
-            reason.equals("outsider")
-                ? "§cYou are not a belligerent in this war."
-                : "§cWar not found.");
+    Said.refused(
+        rig.alice,
+        reason.equals("outsider")
+            ? "You are not a belligerent in this war."
+            : "War not found.");
     verify(rig.alice, never()).openInventory(any(Inventory.class));
   }
 
@@ -175,8 +178,7 @@ class CampaignBattleLifecycleCoverageTest {
     assertTrue(rig.war.getBattleInstallationPicks().values().stream().allMatch(Set::isEmpty));
     assertEquals(before, rig.warWrites());
     assertSame(rig.target, rig.defender.getInstallationHandler().getById(rig.target.getId()));
-    verify(rig.alice, never())
-        .sendMessage("§aCommitted " + rig.source.getName() + " for this battle.");
+    Said.parts(0, rig.alice, "Committed");
   }
 
   @Test
@@ -193,7 +195,7 @@ class CampaignBattleLifecycleCoverageTest {
     assertEquals(
         Set.of(rig.target.getId()),
         BattleInstallationPickService.getPicks(rig.war, rig.defender.getId()));
-    verify(rig.bob).sendMessage("§cThe ZOC port is required for this naval battle.");
+    Said.refused(rig.bob, "The ZOC port is required for this naval battle.");
   }
 
   @Test
@@ -961,5 +963,24 @@ class CampaignBattleLifecycleCoverageTest {
       assertTrue(battle.hasStarted());
     }
     return battle;
+  }
+
+  @Test
+  void pickClicksDoNotDependOnWhatTheTextsSay(@TempDir Path folder) {
+    rig.attacker.setName("§x§4§4§5§5§6§6Aldmark");
+    picks.open(rig.alice, rig.war, rig.attacker);
+    assertTrue(rig.alice.getOpenInventory().getTitle().contains("§x§4§4§5§5§6§6Aldmark"));
+    try (OwnTexts own = OwnTexts.renamedMenus(folder)) {
+      picks.open(rig.alice, rig.war, rig.attacker);
+      assertEquals(
+          OwnTexts.RENAMED,
+          org.bukkit.ChatColor.stripColor(rig.alice.getOpenInventory().getTitle()));
+      click(12);
+      assertEquals(
+          Set.of(rig.source.getId()),
+          BattleInstallationPickService.getPicks(rig.war, rig.attacker.getId()));
+      click(53);
+      verify(rig.navigation.campaignView).campaignView(rig.alice, rig.war, true);
+    }
   }
 }

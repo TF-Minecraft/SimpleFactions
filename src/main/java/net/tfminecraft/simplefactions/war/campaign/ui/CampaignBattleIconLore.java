@@ -17,18 +17,18 @@ import net.tfminecraft.simplefactions.SimpleFactions;
 import net.tfminecraft.simplefactions.war.campaign.runtime.pick.BattleInstallationPickService;
 import net.tfminecraft.simplefactions.war.campaign.runtime.pick.BattleSiegeFortService;
 import net.tfminecraft.simplefactions.war.campaign.runtime.CampaignClock;
-import net.tfminecraft.simplefactions.war.campaign.ui.CampaignUiCopy;
 import net.tfminecraft.simplefactions.war.core.Participant;
 import net.tfminecraft.simplefactions.war.core.Side;
 import net.tfminecraft.simplefactions.war.core.War;
 import net.tfminecraft.simplefactions.vehicles.registry.PlayerVehicleRecord;
 import net.tfminecraft.simplefactions.vehicles.registry.PlayerVehicleRegistry;
-import net.tfminecraft.tlibs.objects.api.subapi.StringFormatter;
+import net.tfminecraft.simplefactions.messages.MenuText;
 
 final class CampaignBattleIconLore {
 	private static final List<String> VEHICLE_CATEGORY_ORDER = List.of("ships", "aircraft", "land_vehicles");
 	private static final Map<String, String> VEHICLE_CATEGORY_LABELS = Map.of(
-			"ships", "Ships", "aircraft", "Aircraft", "land_vehicles", "Land");
+			"ships", "menu.campaign.ships",
+			"aircraft", "menu.campaign.aircraft", "land_vehicles", "menu.campaign.land-vehicles");
 
 	private CampaignBattleIconLore() {}
 
@@ -36,10 +36,8 @@ final class CampaignBattleIconLore {
 		if (lore == null || war == null) {
 			return;
 		}
-		lore.add(StringFormatter.formatHex(
-				CampaignUiCopy.LABEL + "Attackers: " + CampaignUiCopy.VALUE + countSoldiers(war.getAttackers())));
-		lore.add(StringFormatter.formatHex(
-				CampaignUiCopy.LABEL + "Defenders: " + CampaignUiCopy.VALUE + countSoldiers(war.getDefenders())));
+		MenuText.add(lore, "menu.campaign.attackers", "count", countSoldiers(war.getAttackers()));
+		MenuText.add(lore, "menu.campaign.defenders", "count", countSoldiers(war.getDefenders()));
 	}
 
 	static void appendVehiclesIfLocked(List<String> lore, War war) {
@@ -83,16 +81,15 @@ final class CampaignBattleIconLore {
 		if (!any) {
 			return;
 		}
-		lore.add(StringFormatter.formatHex(CampaignUiCopy.VALUE + "Vehicles"));
+		MenuText.add(lore, "menu.campaign.vehicles");
 		for (String category : VEHICLE_CATEGORY_ORDER) {
 			Map<String, Integer> byType = counts.get(category);
 			if (byType == null || byType.isEmpty()) {
 				continue;
 			}
-			lore.add(StringFormatter.formatHex(CampaignUiCopy.LABEL + VEHICLE_CATEGORY_LABELS.get(category)));
+			MenuText.add(lore, VEHICLE_CATEGORY_LABELS.get(category));
 			for (Map.Entry<String, Integer> entry : byType.entrySet()) {
-				lore.add(StringFormatter.formatHex(
-						CampaignUiCopy.MUTED + "  " + entry.getKey() + ": " + CampaignUiCopy.VALUE + entry.getValue()));
+				MenuText.add(lore, "menu.campaign.vehicle", "vehicle", entry.getKey(), "count", entry.getValue());
 			}
 		}
 	}

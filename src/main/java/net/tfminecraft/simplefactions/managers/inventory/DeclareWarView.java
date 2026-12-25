@@ -14,7 +14,6 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemStack;
-import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 
 import net.tfminecraft.simplefactions.Cache;
@@ -45,6 +44,8 @@ import net.tfminecraft.simplefactions.war.declare.WarValidationResult;
 import net.tfminecraft.simplefactions.enums.SFGUI;
 import net.tfminecraft.simplefactions.laws.Law;
 import net.tfminecraft.simplefactions.laws.LawGroup;
+import net.tfminecraft.simplefactions.messages.MenuText;
+import net.tfminecraft.simplefactions.messages.Texts;
 
 public class DeclareWarView {
 	public InventoryManager inv;
@@ -73,7 +74,7 @@ public class DeclareWarView {
 		if(open) {
 			DeclareWarHolder holder = new DeclareWarHolder(attacker.getId(), defender.getId(), SFGUI.WAR_DECLARE_GOAL).withDemand(demand);
 			inventory = SimpleFactions.plugin.getServer().createInventory(
-					holder, 27, title(demand, "Goal"));
+					holder, 27, title(demand, "menu.declare.goal-title", "menu.declare.goal-title-demand"));
 		}
 		inventory.clear();
 		int slot = 10;
@@ -84,29 +85,28 @@ public class DeclareWarView {
 		}
 		// A ruler punishing their own vassal cannot set them free as a tributary.
 		if (!withinRealm) {
-			inventory.setItem(slot++, creator.createTributaryGoalItem(attacker, defender));
+			inventory.setItem(slot++, creator.createTributaryGoalItem(attacker, defender, demand != null));
 		}
 		if (attacker.canHaveVassals()) {
-			inventory.setItem(slot++, creator.createSubjugateGoalItem());
+			inventory.setItem(slot++, creator.createSubjugateGoalItem(demand != null));
 		}
-		inventory.setItem(slot++, creator.createOpenMarketGoalItem(defender));
-		inventory.setItem(slot++, creator.createChangeGovernmentGoalItem());
+		inventory.setItem(slot++, creator.createOpenMarketGoalItem(defender, demand != null));
+		inventory.setItem(slot++, creator.createChangeGovernmentGoalItem(demand != null));
 		// Pillage is fought over its own settlement, so it can only be a war's first goal.
 		if (demand == null) {
 			inventory.setItem(slot++, creator.createPillageGoalItem(
 					WarGoalPreview.bestPillage(PillageEligibility.options(attacker, defender))));
 		}
 		if (!withinRealm && WarDeclareHelper.canDeclareUsurp(attacker, defender)) {
-			inventory.setItem(slot++, creator.createUsurpGoalItem(defender));
+			inventory.setItem(slot++, creator.createUsurpGoalItem(defender, demand != null));
 		}
 		if (!titleOptions(attacker, defender, demand).isEmpty()) {
-			inventory.setItem(slot++, creator.createDeJureGoalItem());
+			inventory.setItem(slot++, creator.createDeJureGoalItem(demand != null));
 		}
 		if (attacker.canHaveVassals() && !subjects(defender, demand).isEmpty()) {
-			inventory.setItem(slot, creator.createTransferSubjectGoalItem());
+			inventory.setItem(slot, creator.createTransferSubjectGoalItem(demand != null));
 		}
 		inventory.setItem(26, inv.createBackButton(SFGUI.WAR_DECLARE_GOAL));
-		relabelForDemand(inventory, demand);
 		if(open) player.openInventory(inventory);
 	}
 
@@ -125,16 +125,15 @@ public class DeclareWarView {
 		boolean open = inventory == null;
 		if(open) {
 			DeclareWarHolder holder = new DeclareWarHolder(attacker.getId(), defender.getId(), SFGUI.WAR_DECLARE_RELATION_TYPE).withDemand(demand);
-			inventory = SimpleFactions.plugin.getServer().createInventory(holder, 27, title(demand, "Type"));
+			inventory = SimpleFactions.plugin.getServer().createInventory(holder, 27, title(demand, "menu.declare.type-title", "menu.declare.type-title-demand"));
 		}
 		inventory.clear();
 		int slot = 0;
 		for (RelationType type : subjectTypes(demand)) {
 			if (slot >= 26) break;
-			inventory.setItem(slot++, creator.createRelationTypeItem(type, attacker, defender));
+			inventory.setItem(slot++, creator.createRelationTypeItem(type, attacker, defender, demand != null));
 		}
 		inventory.setItem(26, inv.createBackButton(SFGUI.WAR_DECLARE_RELATION_TYPE));
-		relabelForDemand(inventory, demand);
 		if(open) player.openInventory(inventory);
 	}
 
@@ -153,16 +152,15 @@ public class DeclareWarView {
 		boolean open = inventory == null;
 		if(open) {
 			DeclareWarHolder holder = new DeclareWarHolder(attacker.getId(), defender.getId(), SFGUI.WAR_DECLARE_TITLE).withDemand(demand);
-			inventory = SimpleFactions.plugin.getServer().createInventory(holder, 27, title(demand, "Title"));
+			inventory = SimpleFactions.plugin.getServer().createInventory(holder, 27, title(demand, "menu.declare.title-title", "menu.declare.title-title-demand"));
 		}
 		inventory.clear();
 		int slot = 0;
 		for (DeJureTitleOption option : titleOptions(attacker, defender, demand)) {
 			if (slot >= 26) break;
-			inventory.setItem(slot++, creator.createTitleItem(option));
+			inventory.setItem(slot++, creator.createTitleItem(option, demand != null));
 		}
 		inventory.setItem(26, inv.createBackButton(SFGUI.WAR_DECLARE_TITLE));
-		relabelForDemand(inventory, demand);
 		if(open) player.openInventory(inventory);
 	}
 
@@ -181,16 +179,15 @@ public class DeclareWarView {
 		boolean open = inventory == null;
 		if(open) {
 			DeclareWarHolder holder = new DeclareWarHolder(attacker.getId(), defender.getId(), SFGUI.WAR_DECLARE_SUBJECT).withDemand(demand);
-			inventory = SimpleFactions.plugin.getServer().createInventory(holder, 27, title(demand, "Subject"));
+			inventory = SimpleFactions.plugin.getServer().createInventory(holder, 27, title(demand, "menu.declare.subject-title", "menu.declare.subject-title-demand"));
 		}
 		inventory.clear();
 		int slot = 0;
 		for (Faction subject : subjects(defender, demand)) {
 			if (slot >= 26) break;
-			inventory.setItem(slot++, creator.createSubjectItem(subject));
+			inventory.setItem(slot++, creator.createSubjectItem(subject, demand != null));
 		}
 		inventory.setItem(26, inv.createBackButton(SFGUI.WAR_DECLARE_SUBJECT));
-		relabelForDemand(inventory, demand);
 		if(open) player.openInventory(inventory);
 	}
 
@@ -209,16 +206,15 @@ public class DeclareWarView {
 		boolean open = inventory == null;
 		if(open) {
 			DeclareWarHolder holder = new DeclareWarHolder(attacker.getId(), defender.getId(), SFGUI.WAR_DECLARE_SETTLEMENT).withDemand(demand);
-			inventory = SimpleFactions.plugin.getServer().createInventory(holder, 27, title(demand, "Settlement"));
+			inventory = SimpleFactions.plugin.getServer().createInventory(holder, 27, title(demand, "menu.declare.settlement-title", "menu.declare.settlement-title-demand"));
 		}
 		inventory.clear();
 		int slot = 0;
 		for (PillageEligibility.PillageSettlementOption option : PillageEligibility.options(attacker, defender)) {
 			if (slot >= 26) break;
-			inventory.setItem(slot++, creator.createSettlementItem(option));
+			inventory.setItem(slot++, creator.createSettlementItem(option, demand != null));
 		}
 		inventory.setItem(26, inv.createBackButton(SFGUI.WAR_DECLARE_SETTLEMENT));
-		relabelForDemand(inventory, demand);
 		if(open) player.openInventory(inventory);
 	}
 
@@ -261,7 +257,7 @@ public class DeclareWarView {
 		if(open) {
 			DeclareWarHolder holder = new DeclareWarHolder(
 					attacker.getId(), defender.getId(), SFGUI.WAR_DECLARE_GOVERNMENT, govId, leadId).withDemand(demand);
-			inventory = SimpleFactions.plugin.getServer().createInventory(holder, 27, title(demand, "Government"));
+			inventory = SimpleFactions.plugin.getServer().createInventory(holder, 27, title(demand, "menu.declare.government-title", "menu.declare.government-title-demand"));
 		}
 		inventory.clear();
 		LawGroup government = ChangeGovernmentEligibility.group(defender, ChangeGovernmentEligibility.GOVERNMENT_GROUP);
@@ -273,10 +269,9 @@ public class DeclareWarView {
 			inventory.setItem(15, creator.createGovernmentAxisItem(leadership, lawInGroup(leadership, leadId)));
 		}
 		if (!ChangeGovernmentEligibility.combinationEqualsCurrent(defender, govId, leadId)) {
-			inventory.setItem(22, creator.createGovernmentConfirmItem());
+			inventory.setItem(22, creator.createGovernmentConfirmItem(demand != null));
 		}
 		inventory.setItem(26, inv.createBackButton(SFGUI.WAR_DECLARE_GOVERNMENT));
-		relabelForDemand(inventory, demand);
 		if(open) player.openInventory(inventory);
 	}
 
@@ -403,7 +398,7 @@ public class DeclareWarView {
 				|| FactionManager.getByString(defender.getId()) != defender
 				|| !attacker.isLeader(Members.key(player))) {
 			WarDeclareCodeService.clearSession(player);
-			player.sendMessage("§cThis war declaration is no longer available.");
+			Texts.send(player, "war.declare.gone");
 			return;
 		}
 		if (!confirmed) {
@@ -498,7 +493,7 @@ public class DeclareWarView {
 	private void finishDemand(Player player, WarDeclareRequest request, WarDemandDraft demand) {
 		War war = WarManager.getById(demand.warId());
 		if (war == null || !war.isActive()) {
-			player.sendMessage("§cThat war has ended.");
+			Texts.send(player, "war.demand.war-over");
 			player.closeInventory();
 			return;
 		}
@@ -520,13 +515,14 @@ public class DeclareWarView {
 		Faction beneficiary = request.getAttacker();
 		Faction target = request.getDefender();
 		player.playSound(player, Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
-		player.sendMessage((WarDemandRules.isCivilWar(war) ? "§aWar goal set: §f" : "§aSecond demand set: §f") + set.describeGoal() + " §aof " + target.getName()
-				+ " §afor " + beneficiary.getName() + "§a.");
+		Texts.send(player, WarDemandRules.isCivilWar(war) ? "war.demand.ruler-goal-set" : "war.demand.second-set",
+				"goal", Texts.name(set.describeGoal()), "target", Texts.name(target.getName()),
+				"faction", Texts.name(beneficiary.getName()));
 		if (editor != null && !editor.getId().equalsIgnoreCase(beneficiary.getId())) {
 			Player ally = Members.player(beneficiary.getLeader());
 			if (ally != null && ally.isOnline()) {
-				ally.sendMessage(editor.getName() + " §7will demand §f" + set.describeGoal() + " §7of "
-						+ target.getName() + " §7for you if your side wins.");
+				Texts.send(ally, "war.demand.second-set-for-you", "leader", Texts.name(editor.getName()),
+						"goal", Texts.name(set.describeGoal()), "target", Texts.name(target.getName()));
 			}
 		}
 		returnToDemands(player, demand);
@@ -618,7 +614,7 @@ public class DeclareWarView {
 				governmentLawId,
 				leadershipLawId,
 				groupId).withDemand(demand);
-		Inventory inventory = SimpleFactions.plugin.getServer().createInventory(holder, 27, title(demand, "Law"));
+		Inventory inventory = SimpleFactions.plugin.getServer().createInventory(holder, 27, title(demand, "menu.declare.law-title", "menu.declare.law-title-demand"));
 		int slot = 0;
 		for (Law law : group.getLaws().values()) {
 			if (slot >= 26) break;
@@ -626,7 +622,6 @@ public class DeclareWarView {
 			inventory.setItem(slot++, creator.createGovernmentLawItem(law, selected));
 		}
 		inventory.setItem(26, inv.createBackButton(SFGUI.WAR_DECLARE_GOVERNMENT_LAW));
-		relabelForDemand(inventory, demand);
 		player.openInventory(inventory);
 	}
 
@@ -661,35 +656,8 @@ public class DeclareWarView {
 				: WarDeclareHelper.defenderSubjects(defender);
 	}
 
-	private static String title(WarDemandDraft demand, String step) {
-		return (demand == null ? "§7Declare War - " : "§7War Demand - ") + step;
-	}
-
-	/**
-	 * The pickers are written for a declaration. A second demand can fall on the attacker,
-	 * so it names the target neutrally and asks the player to choose rather than declare.
-	 */
-	// Keep the existing legacy text representation, formatting, and exact-string comparisons.
-	@SuppressWarnings("deprecation")
-	private static void relabelForDemand(Inventory inventory, WarDemandDraft demand) {
-		if (demand == null) {
-			return;
-		}
-		for (ItemStack item : inventory.getContents()) {
-			ItemMeta meta = item == null ? null : item.getItemMeta();
-			if (meta == null || meta.getLore() == null) {
-				continue;
-			}
-			List<String> lore = new ArrayList<>();
-			for (String line : meta.getLore()) {
-				lore.add(line.replace("Click to declare", "Click to choose")
-						.replace("The defender becomes", "They become")
-						.replace("the defender's", "their")
-						.replace("the defender", "them"));
-			}
-			meta.setLore(lore);
-			item.setItemMeta(meta);
-		}
+	private static String title(WarDemandDraft demand, String declareKey, String demandKey) {
+		return MenuText.title(demand == null ? declareKey : demandKey);
 	}
 
 	private static Law lawInGroup(LawGroup group, String lawId) {

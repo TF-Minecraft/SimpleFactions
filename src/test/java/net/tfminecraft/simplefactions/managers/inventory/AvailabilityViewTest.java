@@ -10,7 +10,6 @@ import static org.mockito.Mockito.CALLS_REAL_METHODS;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -33,7 +32,6 @@ import org.bukkit.inventory.ItemStack;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
 import org.mockito.MockedStatic;
 
 import net.kyori.adventure.text.Component;
@@ -53,6 +51,11 @@ import net.tfminecraft.simplefactions.war.core.War;
 import net.tfminecraft.simplefactions.war.enums.BattleSchedulePhase;
 import net.tfminecraft.simplefactions.war.history.WarHistoryEvents;
 import net.tfminecraft.simplefactions.war.history.WarHistoryJson;
+import net.tfminecraft.simplefactions.testsupport.Said;
+import net.tfminecraft.simplefactions.messages.OwnTexts;
+import net.tfminecraft.simplefactions.war.campaign.availability.AvailabilityMarks;
+import org.junit.jupiter.api.io.TempDir;
+import java.nio.file.Path;
 
 class AvailabilityViewTest {
 	/** Wednesday 18 November: Friday, the first date shown, is decided at 21:00 tonight. */
@@ -115,6 +118,42 @@ class AvailabilityViewTest {
 			Cache.warAvailabilityVoteUrl = (String) saved.get(6);
 			Cache.warAvailabilityMinPerSide = (Integer) saved.get(7);
 			fixture.close();
+		}
+	}
+
+	private static boolean opens(Component text, String url) {
+		return ClickEvent.openUrl(url).equals(text.clickEvent())
+				|| text.children().stream().anyMatch(child -> opens(child, url));
+	}
+
+	@Test
+	void theMenuSaysEveryRefusalInItsOwnWords() {
+		for (String refusal : List.of(AvailabilityMarks.NOT_ELIGIBLE, AvailabilityMarks.NO_SCHEDULE,
+				AvailabilityMarks.NOT_SHOWN, AvailabilityMarks.LOCKED, AvailabilityMarks.BAD_HOUR)) {
+			Said.refusal(refusal, AvailabilityView.refusal(refusal));
+		}
+	}
+
+	@Test
+	void namesKeepTheirOwnColours() {
+		war.getAttackers().getMainParticipants().get(0).getLeader().setName("§x§4§4§5§5§6§6Aldmark");
+		view.open(player, war);
+		assertTrue(player.getOpenInventory().getTitle().contains("§x§4§4§5§5§6§6Aldmark"));
+	}
+
+	@Test
+	void clicksDoNotDependOnWhatTheTextsSay(@TempDir Path folder) {
+		try (OwnTexts own = OwnTexts.renamedMenus(folder)) {
+			view.open(player, war);
+			assertEquals(OwnTexts.RENAMED, name(top().getItem(10)));
+			click(10);
+			assertEquals(1, marks(FRI).size());
+			click(1);
+			assertTrue(marks(FRI).size() > 1);
+			click(26);
+			assertTrue(marks(FRI).isEmpty());
+			click(53);
+			verify(navigation).openCampaignView(player, war);
 		}
 	}
 
@@ -221,10 +260,9 @@ class AvailabilityViewTest {
 	void theWebsiteAndBackButtonsAndEmptySlotsDoWhatTheySay() {
 		view.open(player, war);
 		click(35);
-		ArgumentCaptor<Component> link = ArgumentCaptor.forClass(Component.class);
-		verify(player).sendMessage(link.capture());
-		assertEquals(ClickEvent.openUrl("https://www.example.test/wars/" + WarHistoryJson.warKey(war) + "#vote"),
-				link.getValue().clickEvent());
+		String url = "https://www.example.test/wars/" + WarHistoryJson.warKey(war) + "#vote";
+		Said.told(player, "[Vote on the website] " + url);
+		assertTrue(opens(Said.messages(player).get(0).component(), url));
 
 		click(53);
 		verify(navigation).openCampaignView(player, war);
@@ -240,7 +278,7 @@ class AvailabilityViewTest {
 		view.open(player, war);
 		assertEquals(Material.GRAY_STAINED_GLASS_PANE, top().getItem(35).getType());
 		click(35);
-		verify(player, times(1)).sendMessage(any(Component.class));
+		Said.total(1, player);
 	}
 
 	@Test
@@ -269,7 +307,7 @@ class AvailabilityViewTest {
 				lore(grid.getItem(8)).lines().findFirst().orElseThrow().replace("⚔ ", ""));
 
 		click(11);
-		verify(player).sendMessage("§cThat day is decided and can no longer change.");
+		Said.refused(player, "That day is decided and can no longer change.");
 		wars.verify(() -> WarManager.persist(any()), never());
 
 		war.getAvailability().removeBattleDay(FRI);
@@ -281,11 +319,11 @@ class AvailabilityViewTest {
 	void onlyThoseWhoFightCanOpenAndAnEndedWarClosesTheGrid() {
 		Player outsider = fixture.player("Outsider");
 		view.open(outsider, war);
-		verify(outsider).sendMessage("§cOnly members of the warring factions and their hired mercenaries mark when they can fight.");
+		Said.refused(outsider, "Only members of the warring factions and their hired mercenaries mark when they can fight.");
 		view.open(player, null);
 		war.setBattleSchedulePhase(BattleSchedulePhase.IDLE);
 		view.open(player, war);
-		verify(player, times(2)).sendMessage("§cThis war has no battles to plan.");
+		Said.times(2, player, "This war has no battles to plan.");
 
 		war.setBattleSchedulePhase(BattleSchedulePhase.VOTING);
 		view.open(player, war);
@@ -296,7 +334,7 @@ class AvailabilityViewTest {
 
 		wars.when(() -> WarManager.getById(7)).thenReturn(null);
 		click(10);
-		verify(player).sendMessage("§cWar not found.");
+		Said.refused(player, "War not found.");
 		verify(player).closeInventory();
 		assertTrue(war.getAvailability().marks().isEmpty());
 	}
@@ -330,7 +368,7 @@ class AvailabilityViewTest {
 		assertEquals("Fri 20/11: no battle", name(top().getItem(1)));
 		assertTrue(lore(top().getItem(1)).startsWith("It was decided too late to plan a battle."));
 		assertTrue(lore(top().getItem(2)).startsWith("Battles were already planned."));
-		assertEquals("Not enough people could come at the same time.", AvailabilityView.noBattleText(null));
+		assertEquals("menu.availability.no-battle-people", AvailabilityView.noBattleKey(null));
 	}
 
 	@Test

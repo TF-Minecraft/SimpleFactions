@@ -24,9 +24,9 @@ import net.tfminecraft.simplefactions.war.campaign.schedule.CampaignScheduleServ
 import net.tfminecraft.simplefactions.war.campaign.schedule.CampaignScheduleService.ScheduleLeg;
 import net.tfminecraft.simplefactions.war.campaign.runtime.CampaignClock;
 import net.tfminecraft.simplefactions.war.campaign.ui.CampaignScheduleCountdown;
-import net.tfminecraft.simplefactions.war.campaign.ui.CampaignUiCopy;
 import net.tfminecraft.simplefactions.war.campaign.schedule.ScheduledCampaignBattle;
-import net.tfminecraft.tlibs.objects.api.subapi.StringFormatter;
+import net.tfminecraft.simplefactions.messages.MenuText;
+import net.tfminecraft.simplefactions.messages.Texts;
 
 public final class CampaignRouteRenderer {
 	private CampaignRouteRenderer() {}
@@ -171,7 +171,7 @@ public final class CampaignRouteRenderer {
 
 		String objectiveLine = resolveObjectiveLine(war, entry);
 		if (objectiveLine != null) {
-			lore.add(StringFormatter.formatHex(CampaignUiCopy.OBJECTIVE + objectiveLine));
+			MenuText.add(lore, objectiveLine);
 		}
 
 		if (entry.hasBattleSlot()) {
@@ -189,15 +189,15 @@ public final class CampaignRouteRenderer {
 		}
 
 		if (conceded) {
-			lore.add(StringFormatter.formatHex(CampaignUiCopy.MUTED + CampaignUiCopy.RETREATED_LABEL));
+			MenuText.add(lore, "menu.campaign.retreated");
 		} else if (fought) {
-			lore.add(StringFormatter.formatHex(CampaignUiCopy.MUTED + CampaignUiCopy.FOUGHT_LABEL));
+			MenuText.add(lore, "menu.campaign.fought");
 		} else if (entry.hasBattleSlot()
 				&& entry.scheduleLeg() == CampaignScheduleService.activeLeg(war)
 				&& entry.scheduleIndex() == CampaignScheduleService.getActiveScheduleIndex(war)) {
-			lore.add(StringFormatter.formatHex(CampaignUiCopy.NEXT_BATTLE + "Next battle"));
+			MenuText.add(lore, "menu.campaign.next-battle");
 			CampaignScheduleCountdown.formatNextMilestone(war, CampaignClock.now())
-					.ifPresent(text -> lore.add(StringFormatter.formatHex(CampaignUiCopy.MUTED + text)));
+					.ifPresent(lore::add);
 			CampaignBattleIconLore.appendVehiclesIfLocked(lore, war);
 		}
 		return lore;
@@ -209,10 +209,13 @@ public final class CampaignRouteRenderer {
 	}
 
 	private static void appendBattleKindLine(List<String> lore, ScheduledCampaignBattle slot) {
-		String label = CampaignUiCopy.formatBattleKind(slot.kind());
-		if (label != null) {
-			lore.add(StringFormatter.formatHex(CampaignUiCopy.BATTLE_KIND + label));
-		}
+		CampaignBattleKind kind = slot.kind() == null ? CampaignBattleKind.FIELD : slot.kind();
+		MenuText.add(lore, switch (kind) {
+			case FIELD -> "menu.campaign.kind-field";
+			case SIEGE -> "menu.campaign.kind-siege";
+			case NAVAL -> "menu.campaign.kind-naval";
+			case NAVAL_INVASION -> "menu.campaign.kind-naval-invasion";
+		});
 	}
 
 	private static String resolveObjectiveLine(War war, CampaignRouteEntry entry) {
@@ -235,11 +238,11 @@ public final class CampaignRouteRenderer {
 	private static String resolveObjectiveLineForProvince(War war, int provinceId) {
 		Integer attackerCapital = war.getAttackers().getLeader().getCapital();
 		if (attackerCapital != null && attackerCapital > 0 && attackerCapital == provinceId) {
-			return "Attacker Capital";
+			return "menu.campaign.attacker-capital";
 		}
 		Integer defenderCapital = war.getDefenders().getLeader().getCapital();
 		if (defenderCapital != null && defenderCapital > 0 && defenderCapital == provinceId) {
-			return "Defender Capital";
+			return "menu.campaign.defender-capital";
 		}
 		Integer objectiveId = war.getObjectiveProvinceId();
 		if (objectiveId == null || objectiveId != provinceId) {
@@ -247,9 +250,9 @@ public final class CampaignRouteRenderer {
 		}
 		ObjectiveHolder holder = war.getObjectiveHeldBy();
 		if (holder == ObjectiveHolder.ATTACKER) {
-			return "Attacker Target Region";
+			return "menu.campaign.attacker-target";
 		}
-		return "Defender Target Region";
+		return "menu.campaign.defender-target";
 	}
 
 	private static void appendRealmLines(
@@ -273,11 +276,10 @@ public final class CampaignRouteRenderer {
 				? war.getAttackers().getLeader()
 				: war.getDefenders().getLeader();
 		String leaderName = sideLeader.getName();
-		lore.add(StringFormatter.formatHex(
-				CampaignUiCopy.LABEL + "Part of " + CampaignUiCopy.VALUE + leaderName + CampaignUiCopy.LABEL + " Realm"));
+		MenuText.add(lore, "menu.campaign.realm", "faction", Texts.name(leaderName));
 
 		if (!normalizeId(owner.getId()).equals(normalizeId(sideLeader.getId()))) {
-			lore.add(StringFormatter.formatHex(CampaignUiCopy.MUTED + "(Owned by " + owner.getName() + ")"));
+			MenuText.add(lore, "menu.campaign.owner", "faction", Texts.name(owner.getName()));
 		}
 	}
 
