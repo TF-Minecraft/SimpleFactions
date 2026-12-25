@@ -11,6 +11,7 @@ import net.tfminecraft.simplefactions.government.movement.Action;
 import net.tfminecraft.simplefactions.government.movement.PoliticalAction;
 import net.tfminecraft.simplefactions.government.proposal.*;
 import net.tfminecraft.simplefactions.guild.Guild;
+import net.tfminecraft.simplefactions.guild.TestCharacters;
 import net.tfminecraft.simplefactions.laws.*;
 import net.tfminecraft.simplefactions.managers.FactionManager;
 import net.tfminecraft.simplefactions.objects.Faction;
@@ -141,6 +142,13 @@ class LoreWriterCoverageTest {
     Proposal proposal=proposal();render(proposal);assertEquals(List.of("Existing description"),lore);
     proposal.setPoliticalActionProposal(new PoliticalAction(Action.CHANGE_LEADER));proposal.setTarget("Bob");render(proposal);
     assertTrue(text().contains("Target: Bob"));assertFalse(text().contains("No target"));
+  }
+
+  @Test void leadershipProposalShowsTheCharacterNameInsteadOfItsKey() {
+    TestCharacters characters=TestCharacters.install();
+    String key=characters.character(java.util.UUID.randomUUID(),"Bob Miller");
+    Proposal proposal=proposal();proposal.setPoliticalActionProposal(new PoliticalAction(Action.CHANGE_LEADER));proposal.setTarget(key);render(proposal);
+    assertTrue(text().contains("Target: Bob Miller"),text());assertFalse(text().contains(key),text());
   }
 
   @ParameterizedTest @EnumSource(Scope.class)

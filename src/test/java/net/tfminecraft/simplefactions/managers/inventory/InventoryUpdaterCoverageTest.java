@@ -212,7 +212,8 @@ class InventoryUpdaterCoverageTest {
   @ValueSource(booleans = {false, true})
   void loanDetailsRefreshTheCorrectTakenOrIssuedDirection(boolean taken) {
     Loan loan = mock(Loan.class);
-    when(guild.getLoanHandler().getLoanById("loan")).thenReturn(loan);
+    when(guild.getLoanHandler().getLoanById("loan")).thenReturn(taken ? null : loan);
+    when(guild.getLoanHandler().getTakenLoanById("loan")).thenReturn(taken ? loan : null);
     Inventory inventory = sf(taken ? SFGUI.TAKEN_LOAN_DETAIL_VIEW : SFGUI.ISSUED_LOAN_DETAIL_VIEW, "guild", "loan");
     updater.updateInventory();
     verify(manager).loanDetailView(player, guild, loan, taken, inventory);
@@ -240,6 +241,7 @@ class InventoryUpdaterCoverageTest {
   void deletedDetailsOpenAFreshFullSizeListInsteadOfReusingTheDetailInventory(SFGUI type) {
     when(guild.getCompany().getContractHandler().getById("gone")).thenReturn(null);
     when(guild.getLoanHandler().getLoanById("gone")).thenReturn(null);
+    when(guild.getLoanHandler().getTakenLoanById("gone")).thenReturn(null);
     InventoryManager realManager = new InventoryManager();
     InventoryUpdater realUpdater = new InventoryUpdater(realManager);
     Inventory detail = open(new SFInventoryHolder("guild", type, "gone"), 27, "Detail");

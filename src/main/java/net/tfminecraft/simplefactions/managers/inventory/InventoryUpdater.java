@@ -191,7 +191,7 @@ public class InventoryUpdater {
 			case TAKEN_LOAN_DETAIL_VIEW -> {
 				String loanId = h.getSecondaryId();
 				if (loanId == null) return;
-				Loan loan = guild.getLoanHandler().getLoanById(loanId);
+				Loan loan = guild.getLoanHandler().getTakenLoanById(loanId);
 				if (loan == null) {
 					// Loan gone - bounce to parent list
 					inv.loansTakenView(p, guild);
