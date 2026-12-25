@@ -14,6 +14,6 @@ public enum Stance {
     }
 
     public String getDisplay() {
-        return MenuText.text(key);
+        return MenuText.name(key);
     }
 }

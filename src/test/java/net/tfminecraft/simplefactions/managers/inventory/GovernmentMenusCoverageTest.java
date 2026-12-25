@@ -422,6 +422,16 @@ class GovernmentMenusCoverageTest {
   }
 
   @ParameterizedTest
+  @EnumSource(Stance.class)
+  void aBlankedStanceDoesNotShowTheBlockName(Stance stance, @TempDir Path folder) {
+    Guild guild = guild("artisans", "Artisans");
+    when(guild.getStance(faction)).thenReturn(stance);
+    try (OwnTexts own = new OwnTexts(folder, "menu: {stance: {oppose: '', neutral: '', support: ''}}")) {
+      assertEquals(" ", creator.createStanceItem(faction, guild).getItemMeta().getDisplayName());
+    }
+  }
+
+  @ParameterizedTest
   @ValueSource(booleans = {true, false})
   void councilRefusalCardsExplainTheCurrentChoice(boolean refuses) {
     when(council.refuses("Alice")).thenReturn(refuses);
