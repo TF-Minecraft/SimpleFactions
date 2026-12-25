@@ -1868,6 +1868,7 @@ class InventoryManagerCoverageTest {
   @org.junit.jupiter.params.provider.EnumSource(BattleMenuHolder.Kind.class)
   void everyWayToMoveAnItemIsBlockedInBattleMenus(BattleMenuHolder.Kind kind) {
     when(player.hasPermission(anyString())).thenReturn(true);
+    assertNull(new BattleMenuHolder(kind).getInventory());
     assertItemsStay(gui.inventory(new BattleMenuHolder(kind), 27, "Anything"), click -> {
       new BattleManager().invenClick(click);
       new WarbandManager().invenClick(click);

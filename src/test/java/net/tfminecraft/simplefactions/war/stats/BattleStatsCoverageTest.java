@@ -878,6 +878,12 @@ class BattleStatsCoverageTest {
 		assertEquals("the raid was called off", BattleStatsView.reason("RAID_CLEARED"));
 		assertEquals("ended", BattleStatsView.reason(null));
 		assertEquals("Battle", BattleStatsView.kind(new BattleRecord()));
+		BattleRecord siege = new BattleRecord();
+		siege.type = "SIEGE";
+		assertEquals("Siege", BattleStatsView.kind(siege));
+		siege.naval = true;
+		siege.raid = true;
+		assertEquals("Naval siege raid", BattleStatsView.kind(siege));
 		FighterStats low = new FighterStats();
 		FighterStats high = new FighterStats();
 		high.kills = 3;
