@@ -15,6 +15,8 @@ import net.tfminecraft.simplefactions.tiers.Title;
 import net.tfminecraft.simplefactions.utils.Formatter;
 import net.tfminecraft.simplefactions.war.resolution.PillageApplyService;
 import net.tfminecraft.simplefactions.war.resolution.WarReparationsService;
+import net.tfminecraft.simplefactions.messages.MenuText;
+import net.tfminecraft.simplefactions.messages.Texts;
 
 /**
  * What a war would win, shown while a leader browses the declare menus, so they can
@@ -29,12 +31,9 @@ public final class WarGoalPreview {
 		String percent = percent(Cache.warReparationsIncomePercent);
 		int days = Cache.warReparationsDays;
 		double won = dailyReparations(defender);
-		lines.add("§aIf you win: §7" + defender.getName() + " §7and its subjects pay you");
-		lines.add("§7" + percent + "% of their trade income for " + days + " days");
-		lines.add("§7(about §e" + money(won) + "d §7a day, §e" + money(won * days) + "d §7in total)");
-		double lost = dailyReparations(attacker);
-		lines.add("§cIf you lose: §7you and your subjects pay them");
-		lines.add("§7the same share (about §e" + money(lost) + "d §7a day)");
+		MenuText.add(lines, "menu.declare.if-you-win", "faction", Texts.name(defender.getName()), "percent", percent,
+				"days", days, "daily", money(won), "total", money(won * days));
+		MenuText.add(lines, "menu.declare.if-you-lose", "daily", money(dailyReparations(attacker)));
 		return lines;
 	}
 
@@ -57,15 +56,17 @@ public final class WarGoalPreview {
 			return lines;
 		}
 		if (type.hasGiveModifiers()) {
-			lines.add("§7You get:");
+			MenuText.add(lines, "menu.declare.you-get");
 			for (FactionModifier mod : type.getGiveModifiers()) {
-				lines.add("§7- " + new FactionModifier(defender, mod).getString(attacker));
+				MenuText.add(lines, "menu.declare.effect", "effect",
+						Texts.name(new FactionModifier(defender, mod).getString(attacker)));
 			}
 		}
 		if (type.hasRecieveModifiers()) {
-			lines.add("§7They get:");
+			MenuText.add(lines, "menu.declare.they-get");
 			for (FactionModifier mod : type.getRecieveModifiers()) {
-				lines.add("§7- " + new FactionModifier(attacker, mod).getString(defender));
+				MenuText.add(lines, "menu.declare.effect", "effect",
+						Texts.name(new FactionModifier(attacker, mod).getString(defender)));
 			}
 		}
 		return lines;
@@ -75,29 +76,26 @@ public final class WarGoalPreview {
 		List<String> lines = new ArrayList<>();
 		Title title = defender.getHighestTitle();
 		if (title != null) {
-			lines.add("§7Title: §f" + title.getName());
+			MenuText.add(lines, "menu.declare.usurp-title", "title", MenuText.coloured(title.getName()));
 		}
 		int subjects = RelationManager.getSubjects(defender).size();
 		if (subjects > 0) {
-			lines.add("§7Subjects that become yours: §f" + subjects);
+			MenuText.add(lines, "menu.declare.usurp-subjects", "count", subjects);
 		}
-		lines.add("§7They become your subject");
+		MenuText.add(lines, "menu.declare.usurp-result");
 		return lines;
 	}
 
 	public static List<String> pillage(Settlement settlement) {
-		List<String> lines = new ArrayList<>();
 		List<Guild> guilds = PillageApplyService.guildsIn(settlement);
-		lines.add("§7Loot: §e" + money(PillageApplyService.previewLoot(guilds)) + "d");
-		lines.add("§7(" + Cache.pillageLootDays + " days of trade income from " + guilds.size()
-				+ (guilds.size() == 1 ? " guild)" : " guilds)"));
-		lines.add("§7Their guilds there lose " + percent(Math.abs(Cache.pillageTradeHitPercent)) + "%");
-		lines.add("§7of their trade income, recovering over " + Cache.pillageTradeHitDays + " days");
-		return lines;
+		return MenuText.lines(guilds.size() == 1 ? "menu.declare.loot-one-guild" : "menu.declare.loot",
+				"amount", money(PillageApplyService.previewLoot(guilds)), "days", Cache.pillageLootDays,
+				"guilds", guilds.size(), "percent", percent(Math.abs(Cache.pillageTradeHitPercent)),
+				"recovery", Cache.pillageTradeHitDays);
 	}
 
 	/** The richest settlement the attacker may pillage, or null when none is eligible. */
-	public static String bestPillage(List<PillageEligibility.PillageSettlementOption> options) {
+	public static List<String> bestPillage(List<PillageEligibility.PillageSettlementOption> options) {
 		double best = -1;
 		String name = null;
 		for (PillageEligibility.PillageSettlementOption option : options) {
@@ -110,7 +108,8 @@ public final class WarGoalPreview {
 				name = option.settlement().getName();
 			}
 		}
-		return name == null ? null : "§7Best loot: §e" + money(best) + "d §7from " + name;
+		return name == null ? null : MenuText.lines("menu.declare.best-loot", "amount", money(best),
+				"settlement", Texts.name(name));
 	}
 
 	private static String money(double amount) {

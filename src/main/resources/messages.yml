@@ -100,6 +100,7 @@ war:
 
   # Why a war cannot be declared, or a demand made.
   declare:
+    gone: { type: error, sound: none, text: "This war declaration is no longer available." }
     failed: { type: error, sound: none, text: "Could not declare war." }
     no-route: { type: error, sound: none, text: "Could not declare war: no campaign route could be generated." }
     no-regiment: { type: error, sound: none, text: "You need at least one offensive regiment to declare war." }
@@ -178,6 +179,17 @@ war:
     not-direct-vassal: { type: error, sound: none, text: "Only your direct vassals can be given a new subject type." }
     same-type: { type: error, sound: none, text: "They are already your <val>{type}</val>." }
     not-their-subject: { type: error, sound: none, text: "That faction is not a subject of <val>{faction}</val>." }
+    # While the demands are chosen in their menu.
+    counter-not-leader: { type: error, sound: none, text: "Only the defending nation's leader can set a counter goal before the first battle begins." }
+    counter-set: { type: success, sound: none, text: "Defender counter goal set to <val>{goal}</val>." }
+    counter-cleared: { type: success, sound: none, text: "Defender counter goal cleared. War reparations still apply." }
+    second-set: { type: success, sound: none, text: "Second demand set: <val>{goal}</val> of <val>{target}</val> for <val>{faction}</val>." }
+    ruler-goal-set: { type: success, sound: none, text: "War goal set: <val>{goal}</val> of <val>{target}</val> for <val>{faction}</val>." }
+    second-set-for-you: { type: info, sound: none, text: "<val>{leader}</val> will demand <val>{goal}</val> of <val>{target}</val> for you if your side wins." }
+    second-removed: { type: success, sound: none, text: "Second demand removed." }
+    second-gone-too: { type: info, sound: none, text: "Your second demand was removed with it." }
+    second-clashed: { type: info, sound: none, text: "Your second demand clashed with the new counter goal and was removed." }
+    war-over: { type: error, sound: none, text: "That war has ended." }
 
   # The staff code a leader types to declare.
   code:
@@ -3633,3 +3645,288 @@ menu:
     you-in-war: "<accent>You in this war"
     war-attackers: "the war's attackers"
     war-defenders: "the war's defenders"
+
+  # The list of wars, one war, who fights in it and the companies hired for it.
+  war:
+    title: "{war}"
+    list-title: "War List"
+    companies-title: "Hired Companies"
+    # {action} of "Click to {action}".
+    click:
+      campaign: "view the campaign route"
+      contract: "view the contract"
+      call: "call them"
+      set-goal: "set a war goal"
+    name: "<accent>{war}"
+    id: "<muted>ID: {id}"
+    status: "Status: <val>{status}"
+    active: "Active"
+    ended: "Ended"
+    attacker: "Attacker: <val>{faction}"
+    defender: "Defender: <val>{faction}"
+    goal: "War Goal: <val>{goal}"
+    title-target: "Title: <val>{title}"
+    government: "Government: <val>{law}"
+    leadership: "Leadership: <val>{law}"
+    primary-title: "Primary title: <val>{title}"
+    counter: "Defender counter: <val>{goal}"
+    reparations: "The loser pays <val>War Reparations"
+    # The button of the campaign.
+    campaign: "<accent>Campaign"
+    initiative-attacker: "Attacker initiative: <val>{points}"
+    initiative-defender: "Defender initiative: <val>{points}"
+    phase: "Phase: <val>{phase}"
+    phase-invasion: "invasion"
+    phase-retake: "retake"
+    phase-counter-push: "counter push"
+    # A nation on one of the two sides.
+    nation: "<accent>{faction}"
+    main-attacker: "<accent>Main Attacker"
+    main-defender: "<accent>Main Defender"
+    secondary: "<accent>Secondary Participant"
+    civil-war: "{role} <muted>(Civil War)"
+    soldiers: "Soldiers: <val>{count}"
+    contributes: "Contributes: <val>{count}</val> Soldiers"
+    subject: |-
+      This nation is a subject
+      and is therefore automatically called
+    backer: "<accent>Backer"
+    coalition-member: "<accent>Coalition member"
+    called: "<success>Called!"
+    call-sent: |-
+      <working>Call to arms sent
+      Waiting for their leader to answer
+    not-called: "<error>Not Called!"
+    others: "<accent>Secondary Participants:"
+    allies: "- Allies: <val>{count}"
+    coalition: "- Coalition: <val>{count}"
+    backers: "- Backers: <val>{count}"
+    subjects: "- Subjects: <val>{count}"
+    no-others: "<muted>No Secondary Participants"
+    your-goal: "<accent>Your War Goal:"
+    goal-name: "<val>{goal}"
+    goal-unset: "<error>Not Set!"
+    other-goals: "<accent>Other War Goals:"
+    other-goal: "<val>{faction}</val> - <val>{goal}"
+    # A hired company.
+    company: "<accent>{company}"
+    company-unknown: "<accent>Mercenary"
+    company-attacker: "<accent>Mercenary (Attacker)"
+    company-defender: "<accent>Mercenary (Defender)"
+    host: "Host guild: <val>{guild}"
+    home: "Home: <val>{place}"
+    slots: "Promised slots: <val>{slots}"
+    reputation: "Reputation: {reputation}"
+    days-left: "Days remaining: <val>{days}"
+    more-companies: "<accent>More mercenaries"
+    more-companies-hidden: "+{count} not shown"
+    # What a war can be about, in the menus and in chat.
+    goals:
+      annex: "De Jure Annex"
+      subjugate: "Subjugate"
+      transfer: "Transfer Subject"
+      war: "War"
+      tributary: "Tributary"
+      usurp: "Usurp"
+      market: "Open Market"
+      government: "Change Government"
+      pillage: "Pillage"
+      overthrow: "Overthrow"
+      law: "Change Law"
+      tax: "Change Tax"
+      peace: "Force Peace"
+      independence: "Independence"
+      nationhood: "Nationhood"
+
+  # What each side of a war demands. The attackers are red and the defenders blue.
+  demand:
+    title: "War Demands"
+    counter-title: "Defender Counter Goal"
+    for-title: "Second Demand - For"
+    of-title: "Second Demand - Of"
+    click:
+      view-change: "view or change"
+      set-change: "set or change"
+      add: "add a demand, for your nation or an ally"
+      add-ruler: "make a demand of a vassal that backed the rebels"
+      make-for: "make the demand for this nation"
+      make-of: "make the demand of this nation"
+    name: "<accent>War Demands"
+    attackers: "<red>Attackers:"
+    defenders: "<blue>Defenders:"
+    entry: "- <val>{demand}</val> of <val>{faction}"
+    reparations-too: "The loser also pays war reparations."
+    attacker-goal: "<red>Attackers: War Goal"
+    rebel-demands: "<red>Rebels: Movement Demands"
+    attacker-second: "<red>Attackers: Second Demand"
+    defender-second: "<blue>Defenders: Second Demand"
+    ruler-goal: "<blue>Ruler: War Goal"
+    defender-counter: "<blue>Defenders: Counter Goal"
+    selected: "Selected: <val>{goal}"
+    set-at-declaration: "<muted>Set when the war was declared"
+    set-by-movement: "<muted>The movement's causes apply if the rebels win"
+    set-by-attacker: "<muted>Set by the attacking nation before battle"
+    set-by-defender: "<muted>Set by the defending nation before battle"
+    locked: "<error>Locked after the first battle began"
+    needs-counter: "<muted>Needs a counter goal first"
+    no-rebel-vassals: "<muted>No vassal backed the rebellion"
+    remove: "<hint>Right-click to remove"
+    demand: "Demand: <val>{demand}"
+    target: "Of: <val>{faction}"
+    beneficiary: "For: <val>{faction}"
+    not-in-civil-war: "<muted>Not used in a civil war"
+    reparations: "<accent>War Reparations"
+    reparations-lore: |-
+      Always paid by the losing side
+      <val>{percent}%</val> of each payer guild's gross
+      trade income for <val>{days}</val> days
+    # The defenders' counter goal.
+    option: "<accent>{goal}"
+    option-subjugate: "<accent>Subjugate: <val>{type}"
+    tributary: "Make the attacker a tributary"
+    market: "Force the attacker's market law open"
+    usurp: "Take the attacker's highest title"
+    subjugate: "Make the attacker your <val>{type}"
+    reparations-as-well: "<muted>War reparations apply as well"
+    no-counter: "<accent>No Counter Goal"
+    no-counter-lore: "Only war reparations apply if the attacker loses"
+
+  # Declaring a war. The texts ending in "-demand" are for a demand within a war, which can also fall on the attacker.
+  declare:
+    goal-title: "Declare War - Goal"
+    type-title: "Declare War - Type"
+    title-title: "Declare War - Title"
+    subject-title: "Declare War - Subject"
+    settlement-title: "Declare War - Settlement"
+    government-title: "Declare War - Government"
+    law-title: "Declare War - Law"
+    goal-title-demand: "War Demand - Goal"
+    type-title-demand: "War Demand - Type"
+    title-title-demand: "War Demand - Title"
+    subject-title-demand: "War Demand - Subject"
+    settlement-title-demand: "War Demand - Settlement"
+    government-title-demand: "War Demand - Government"
+    law-title-demand: "War Demand - Law"
+    click:
+      select: "select"
+      declare: "declare"
+      declare-demand: "choose"
+    overview: "<accent>War with <val>{faction}"
+    hover: "Hover over a goal to see what it wins."
+    code: |-
+      You only need a staff war code
+      when you confirm the declaration.
+    # The goals.
+    goal: "<accent>{goal}"
+    tributary: "Make the defender your tributary."
+    tributary-demand: "Make them your tributary."
+    subjugate: |-
+      Force the defender to become
+      your subject.
+    subjugate-demand: |-
+      Force them to become
+      your subject.
+    usurp: |-
+      Take the defender's primary title
+      and become their liege.
+    usurp-demand: |-
+      Take their primary title
+      and become their liege.
+    market: |-
+      Force the defender to adopt
+      the configured free-trade law.
+    market-demand: |-
+      Force them to adopt
+      the configured free-trade law.
+    government: |-
+      Force the defender to adopt a
+      government and leadership combo.
+    government-demand: |-
+      Force them to adopt a
+      government and leadership combo.
+    pillage: |-
+      Raid a nearby settlement for
+      trade income and loot.
+    pillage-none: "<error>No settlement in range to pillage."
+    annex: |-
+      Take land in a title you own,
+      or in one the defender holds
+      or nobody holds, if you hold
+      a province in it or border it
+      by land or sea.
+    annex-demand: |-
+      Take land in a title you own,
+      or in one they hold
+      or nobody holds, if you hold
+      a province in it or border it
+      by land or sea.
+    transfer: |-
+      Take one of the defender's
+      subjects as your own.
+    transfer-demand: |-
+      Take one of their
+      subjects as your own.
+    # The choices of a goal.
+    choice: "<accent>{name}"
+    new-subject: |-
+      The defender becomes this
+      kind of subject.
+    new-subject-demand: |-
+      They become this
+      kind of subject.
+    at-limit: "<error>At limit"
+    tier: "Tier: <val>{tier}"
+    annex-count: "Annex <val>{taken}</val> of <val>{count}</val> provinces"
+    annex-count-one: "Annex <val>{taken}</val> of <val>{count}</val> province"
+    annex-kept: "Kept by <val>{faction}</val>: <val>{settlement}</val> <muted>(settlement)"
+    annex-road: "Road to their capital: <val>{count}</val> provinces"
+    annex-road-one: "Road to their capital: <val>{count}</val> province"
+    annex-whole: "Kept so their land stays whole: <val>{count}</val> provinces"
+    annex-whole-one: "Kept so their land stays whole: <val>{count}</val> province"
+    blocked: "<error>{reason}"
+    subject: "Subject faction"
+    selected: "Selected: <val>{law}"
+    selected-now: "<success>Currently selected"
+    # What a goal wins or costs.
+    if-you-win: |-
+      <success>If you win:</success> <val>{faction}</val> and its subjects pay you
+      <val>{percent}%</val> of their trade income for <val>{days}</val> days
+      (about <val>{daily}d</val> a day, <val>{total}d</val> in total)
+    if-you-lose: |-
+      <error>If you lose:</error> you and your subjects pay them
+      the same share (about <val>{daily}d</val> a day)
+    you-get: "<accent>You get:"
+    they-get: "<accent>They get:"
+    effect: "- {effect}"
+    usurp-title: "Title: <val>{title}"
+    usurp-subjects: "Subjects that become yours: <val>{count}"
+    usurp-result: "They become your subject"
+    loot: |-
+      Loot: <val>{amount}d
+      (<val>{days}</val> days of trade income from <val>{guilds}</val> guilds)
+      Their guilds there lose <val>{percent}%
+      of their trade income, recovering over <val>{recovery}</val> days
+    loot-one-guild: |-
+      Loot: <val>{amount}d
+      (<val>{days}</val> days of trade income from <val>{guilds}</val> guild)
+      Their guilds there lose <val>{percent}%
+      of their trade income, recovering over <val>{recovery}</val> days
+    best-loot: "Best loot: <val>{amount}d</val> from <val>{settlement}"
+    # The last look before a war is declared.
+    confirm: "<accent>Declare War?"
+    target: "Target: <val>{faction}"
+    goal-chosen: "Goal: <val>{goal}"
+    title-chosen: "Title: <val>{title}"
+    subject-chosen: "Subject: <val>{faction}"
+    type-chosen: "Subject type: <val>{type}"
+    law-chosen: "Law: <val>{law}"
+    government-chosen: "Government: <val>{law}"
+    leadership-chosen: "Leadership: <val>{law}"
+    settlement-chosen: "Settlement: <val>{settlement}"
+    primary-title: "Primary title: <val>{title}"
+    coalition-against: |-
+      <warning><val>{faction}</val> is in the <val>{coalition}</val> coalition, which targets you.
+      <warning>Its members can be called into this war.
+    coalition-with: "<success>You can call members of the <val>{coalition}</val> coalition into this war."
+    code-next: "<warning>Confirming asks for your staff war code."
+    no-undo: "<error>This cannot be undone easily."

@@ -29,9 +29,9 @@ public final class DeJureAnnexEligibility {
 	private DeJureAnnexEligibility() {}
 
 	public record DeJureTitleOption(
-			Title title, boolean eligible, String blockReason, Reply refusal, DeJureAnnexPreview preview) {
-		public DeJureTitleOption(Title title, boolean eligible, String blockReason, Reply refusal) {
-			this(title, eligible, blockReason, refusal, null);
+			Title title, boolean eligible, Reply refusal, DeJureAnnexPreview preview) {
+		public DeJureTitleOption(Title title, boolean eligible, Reply refusal) {
+			this(title, eligible, refusal, null);
 		}
 	}
 
@@ -61,53 +61,44 @@ public final class DeJureAnnexEligibility {
 
 	public static DeJureTitleOption evaluate(Faction attacker, Faction defender, Title title) {
 		if (attacker == null || defender == null || title == null || title.getId() == null || title.getId().isBlank()) {
-			return new DeJureTitleOption(title, false, "§cThat title does not exist.",
-					Reply.of("war.declare.title-unknown"));
+			return new DeJureTitleOption(title, false, Reply.of("war.declare.title-unknown"));
 		}
 
 		int incoming = incomingLandCount(attacker, defender, title);
 		if (incoming < 1) {
-			return blocked(title, "§cThat faction holds no land in this title.", Reply.of("war.declare.title-no-land"));
+			return blocked(title, Reply.of("war.declare.title-no-land"));
 		}
 
 		int attackerTier = attacker.getTier() != null ? attacker.getTier().getTier() : 0;
 		int titleTier = title.getTier() != null ? title.getTier().getTier() : 0;
 		if (!WarGoalValidator.canAnnexByRank(attackerTier, titleTier)) {
-			return blocked(title, "§cYou cannot de jure annex a title above your rank.", Reply.of("war.declare.title-rank"));
+			return blocked(title, Reply.of("war.declare.title-rank"));
 		}
 
 		if (!attackerOwnsTitle(attacker, title)) {
 			Faction owner = TitleManager.getOwner(title);
 			if (owner != null && !inDefenderRealm(owner, defender)) {
-				return blocked(title, "§cThis title is held by " + owner.getName()
-						+ "§c, outside the realm you are declaring on.",
+				return blocked(title,
 						Reply.of("war.declare.title-held-elsewhere", "faction", Texts.name(owner.getName())));
 			}
 			// An unowned title, or one held in the defender's realm: the attacker has to reach it.
 			if (!attackerReachesTitle(attacker, title)) {
-				return blocked(title, owner == null
-						? "§cYou must hold a province in this unowned title, or border it by land or sea."
-						: "§cYou must hold a province in this title, or border it by land or sea.",
-						owner == null ? Reply.of("war.declare.title-unowned-out-of-reach")
-								: Reply.of("war.declare.title-out-of-reach"));
+				return blocked(title, Reply.of(owner == null
+						? "war.declare.title-unowned-out-of-reach" : "war.declare.title-out-of-reach"));
 			}
 		}
 
 		AnnexPartition.Result partition = partition(attacker, defender, title);
 		DeJureAnnexPreview preview = preview(attacker, defender, title, partition);
 		if (partition.taken().isEmpty()) {
-			return new DeJureTitleOption(title, false,
-					"§cNothing in this title can be taken: it is all settlements or the road to them.",
-					Reply.of("war.declare.title-all-settled"), preview);
+			return new DeJureTitleOption(title, false, Reply.of("war.declare.title-all-settled"), preview);
 		}
 
 		if (overProjectedProvinceCap(attacker, partition.taken().size())) {
-			return new DeJureTitleOption(title, false,
-					"§cYou do not have enough prestige for the incoming provinces.",
-					Reply.of("war.declare.title-prestige"), preview);
+			return new DeJureTitleOption(title, false, Reply.of("war.declare.title-prestige"), preview);
 		}
 
-		return new DeJureTitleOption(title, true, null, null, preview);
+		return new DeJureTitleOption(title, true, null, preview);
 	}
 
 	/**
@@ -251,8 +242,8 @@ public final class DeJureAnnexEligibility {
 		return incoming;
 	}
 
-	private static DeJureTitleOption blocked(Title title, String reason, Reply refusal) {
-		return new DeJureTitleOption(title, false, reason, refusal);
+	private static DeJureTitleOption blocked(Title title, Reply refusal) {
+		return new DeJureTitleOption(title, false, refusal);
 	}
 
 	private static boolean attackerOwnsTitle(Faction attacker, Title title) {

@@ -31,55 +31,44 @@ import net.tfminecraft.simplefactions.war.enums.WarGoalType;
 import net.tfminecraft.simplefactions.laws.Law;
 import net.tfminecraft.simplefactions.laws.LawGroup;
 import net.tfminecraft.simplefactions.settlement.Settlement;
-import net.tfminecraft.tlibs.objects.api.subapi.StringFormatter;
+import net.tfminecraft.simplefactions.messages.MenuText;
+import net.tfminecraft.simplefactions.messages.Texts;
 
 public class DeclareWarCreator {
 
-	public ItemStack createTributaryGoalItem(Faction attacker, Faction defender) {
-		List<String> lore = new ArrayList<>(List.of("§7Make the defender your tributary."));
+	public ItemStack createTributaryGoalItem(Faction attacker, Faction defender, boolean demand) {
+		List<String> lore = MenuText.lines(demand ? "menu.declare.tributary-demand" : "menu.declare.tributary");
 		lore.addAll(WarGoalPreview.subjectEffects(RelationLoader.getType("tributary"), attacker, defender));
-		return createGoalItem(WarGoalType.TRIBUTARY, "§lTributary", lore);
+		return createGoalItem(WarGoalType.TRIBUTARY, lore);
 	}
 
-	public ItemStack createSubjugateGoalItem() {
-		return createGoalItem(WarGoalType.SUBJUGATE, "§lSubjugate", List.of(
-				"§7Force the defender to become",
-				"§7your subject."));
+	public ItemStack createSubjugateGoalItem(boolean demand) {
+		return createGoalItem(WarGoalType.SUBJUGATE,
+				MenuText.lines(demand ? "menu.declare.subjugate-demand" : "menu.declare.subjugate"));
 	}
 
-	public ItemStack createUsurpGoalItem(Faction defender) {
-		List<String> lore = new ArrayList<>(List.of(
-				"§7Take the defender's primary title",
-				"§7and become their liege."));
+	public ItemStack createUsurpGoalItem(Faction defender, boolean demand) {
+		List<String> lore = MenuText.lines(demand ? "menu.declare.usurp-demand" : "menu.declare.usurp");
 		lore.addAll(WarGoalPreview.usurp(defender));
-		return createGoalItem(WarGoalType.USURP, "§lUsurp", lore);
+		return createGoalItem(WarGoalType.USURP, lore);
 	}
 
-	public ItemStack createOpenMarketGoalItem(Faction defender) {
-		List<String> lore = new ArrayList<>(List.of(
-				"§7Force the defender to adopt",
-				"§7the configured free-trade law."));
-		OpenMarketEligibility.ResolvedLaw resolved =
-				OpenMarketEligibility.resolve(defender, Cache.openMarketApplyDefenderLaw);
-		if (resolved != null && resolved.law() != null && resolved.law().getName() != null) {
-			lore.add("§7Law: §f" + resolved.law().getName());
-		}
-		return createGoalItem(WarGoalType.OPEN_MARKET, "§lOpen Market", lore);
+	public ItemStack createOpenMarketGoalItem(Faction defender, boolean demand) {
+		List<String> lore = MenuText.lines(demand ? "menu.declare.market-demand" : "menu.declare.market");
+		addResolvedLawLore(lore, defender, Cache.openMarketApplyDefenderLaw, "menu.declare.law-chosen");
+		return createGoalItem(WarGoalType.OPEN_MARKET, lore);
 	}
 
-	public ItemStack createChangeGovernmentGoalItem() {
-		return createGoalItem(WarGoalType.CHANGE_GOVERNMENT, "§lChange Government", List.of(
-				"§7Force the defender to adopt a",
-				"§7government and leadership combo."));
+	public ItemStack createChangeGovernmentGoalItem(boolean demand) {
+		return createGoalItem(WarGoalType.CHANGE_GOVERNMENT,
+				MenuText.lines(demand ? "menu.declare.government-demand" : "menu.declare.government"));
 	}
 
 	/** {@code bestLoot}: the richest eligible settlement's line, or null when none is in range. */
-	public ItemStack createPillageGoalItem(String bestLoot) {
-		List<String> lore = new ArrayList<>(List.of(
-				"§7Raid a nearby settlement for",
-				"§7trade income and loot."));
-		lore.add(bestLoot != null ? bestLoot : "§cNo settlement in range to pillage.");
-		return createGoalItem(WarGoalType.PILLAGE, "§lPillage", lore);
+	public ItemStack createPillageGoalItem(List<String> bestLoot) {
+		List<String> lore = MenuText.lines("menu.declare.pillage");
+		lore.addAll(bestLoot != null ? bestLoot : MenuText.lines("menu.declare.pillage-none"));
+		return createGoalItem(WarGoalType.PILLAGE, lore);
 	}
 
 	/** Shown above the goals: what every war wins or costs, and when the staff code is asked for. */
@@ -88,43 +77,37 @@ public class DeclareWarCreator {
 	public ItemStack createOverviewItem(Faction attacker, Faction defender, boolean codeRequired) {
 		ItemStack item = new ItemStack(Material.GOLD_NUGGET);
 		ItemMeta meta = item.getItemMeta();
-		meta.setDisplayName("§6War with " + defender.getName());
+		meta.setDisplayName(MenuText.name("menu.declare.overview", "faction", Texts.name(defender.getName())));
 		List<String> lore = new ArrayList<>(WarGoalPreview.reparations(attacker, defender));
 		lore.add(" ");
-		lore.add("§7Hover over a goal to see what it wins.");
+		MenuText.add(lore, "menu.declare.hover");
 		if (codeRequired) {
-			lore.add("§7You only need a staff war code");
-			lore.add("§7when you confirm the declaration.");
+			MenuText.add(lore, "menu.declare.code");
 		}
 		meta.setLore(lore);
 		item.setItemMeta(meta);
 		return item;
 	}
 
-	public ItemStack createDeJureGoalItem() {
-		return createGoalItem(WarGoalType.DE_JURE_ANNEX, "§lDe Jure Annex", List.of(
-				"§7Take land in a title you own,",
-				"§7or in one the defender holds",
-				"§7or nobody holds, if you hold",
-				"§7a province in it or border it",
-				"§7by land or sea."));
+	public ItemStack createDeJureGoalItem(boolean demand) {
+		return createGoalItem(WarGoalType.DE_JURE_ANNEX,
+				MenuText.lines(demand ? "menu.declare.annex-demand" : "menu.declare.annex"));
 	}
 
-	public ItemStack createTransferSubjectGoalItem() {
-		return createGoalItem(WarGoalType.TRANSFER_SUBJECT, "§lTransfer Subject", List.of(
-				"§7Take one of the defender's",
-				"§7subjects as your own."));
+	public ItemStack createTransferSubjectGoalItem(boolean demand) {
+		return createGoalItem(WarGoalType.TRANSFER_SUBJECT,
+				MenuText.lines(demand ? "menu.declare.transfer-demand" : "menu.declare.transfer"));
 	}
 
 	// Keep the existing legacy text representation, formatting, and exact-string comparisons.
 	@SuppressWarnings("deprecation")
-	private ItemStack createGoalItem(WarGoalType goal, String name, List<String> description) {
+	private ItemStack createGoalItem(WarGoalType goal, List<String> description) {
 		ItemStack item = IconGetter.getIcon("war");
 		ItemMeta meta = item.getItemMeta();
-		meta.setDisplayName(StringFormatter.formatHex("#d42300" + name));
+		meta.setDisplayName(MenuText.name("menu.declare.goal", "goal", goal.getDisplayName()));
 		List<String> lore = new ArrayList<>(description);
 		lore.add(" ");
-		lore.add("§eClick to select");
+		MenuText.click(lore, "menu.declare.click.select");
 		meta.setLore(lore);
 		NamespacedKey goalKey = new NamespacedKey(SimpleFactions.plugin, "goal");
 		meta.getPersistentDataContainer().set(goalKey, PersistentDataType.STRING, goal.toJson());
@@ -134,19 +117,18 @@ public class DeclareWarCreator {
 
 	// Keep the existing legacy text representation, formatting, and exact-string comparisons.
 	@SuppressWarnings("deprecation")
-	public ItemStack createRelationTypeItem(RelationType type, Faction attacker, Faction defender) {
+	public ItemStack createRelationTypeItem(RelationType type, Faction attacker, Faction defender, boolean demand) {
 		ItemStack item = IconGetter.getIcon("war");
 		ItemMeta meta = item.getItemMeta();
-		meta.setDisplayName(type.getName());
+		meta.setDisplayName(MenuText.name("menu.declare.choice", "name", MenuText.coloured(type.getName())));
 		List<String> lore = new ArrayList<>();
-		lore.add("§7The defender becomes this");
-		lore.add("§7kind of subject.");
+		MenuText.add(lore, demand ? "menu.declare.new-subject-demand" : "menu.declare.new-subject");
 		lore.addAll(WarGoalPreview.subjectEffects(type, attacker, defender));
 		if (attacker != null && RelationManager.atLimit(attacker, type)) {
-			lore.add("§cAt limit");
+			MenuText.add(lore, "menu.declare.at-limit");
 		}
 		lore.add(" ");
-		lore.add("§eClick to declare");
+		addDeclareClick(lore, demand);
 		meta.setLore(lore);
 		NamespacedKey idKey = new NamespacedKey(SimpleFactions.plugin, "id");
 		meta.getPersistentDataContainer().set(idKey, PersistentDataType.STRING, type.getId());
@@ -156,19 +138,19 @@ public class DeclareWarCreator {
 
 	// Keep the existing legacy text representation, formatting, and exact-string comparisons.
 	@SuppressWarnings("deprecation")
-	public ItemStack createTitleItem(DeJureTitleOption option) {
+	public ItemStack createTitleItem(DeJureTitleOption option, boolean demand) {
 		Title title = option.title();
 		ItemStack item = new ItemStack(Material.PAPER, 1);
 		ItemMeta meta = item.getItemMeta();
-		meta.setDisplayName("§7" + title.getName());
+		meta.setDisplayName(MenuText.name("menu.declare.choice", "name", MenuText.coloured(title.getName())));
 		List<String> lore = new ArrayList<>();
-		lore.add("§7Tier: §f" + title.getTier().getName());
+		MenuText.add(lore, "menu.declare.tier", "tier", MenuText.coloured(title.getTier().getName()));
 		addAnnexPreviewLore(lore, option.preview());
 		lore.add(" ");
 		if (option.eligible()) {
-			lore.add("§eClick to declare");
-		} else if (option.blockReason() != null) {
-			lore.add(option.blockReason());
+			addDeclareClick(lore, demand);
+		} else if (option.refusal() != null) {
+			MenuText.add(lore, "menu.declare.blocked", "reason", option.refusal());
 		}
 		meta.setLore(lore);
 		NamespacedKey idKey = new NamespacedKey(SimpleFactions.plugin, "id");
@@ -185,36 +167,39 @@ public class DeclareWarCreator {
 		if (preview == null || preview.incoming() < 1) {
 			return;
 		}
-		lore.add("§7Annex §f" + preview.taken() + " §7of §f" + preview.incoming()
-				+ " §7" + provinces(preview.incoming()));
+		MenuText.add(lore, preview.incoming() == 1 ? "menu.declare.annex-count-one" : "menu.declare.annex-count",
+				"taken", preview.taken(), "count", preview.incoming());
 		for (KeptSettlement kept : preview.keptSettlements()) {
-			lore.add("§7Kept by " + kept.holderName() + ": §f" + kept.settlementName() + " §7(settlement)");
+			MenuText.add(lore, "menu.declare.annex-kept", "faction", Texts.name(kept.holderName()),
+					"settlement", Texts.name(kept.settlementName()));
 		}
 		if (preview.roadSize() > 0) {
-			lore.add("§7Road to their capital: §f" + preview.roadSize() + " §7" + provinces(preview.roadSize()));
+			MenuText.add(lore, preview.roadSize() == 1 ? "menu.declare.annex-road-one" : "menu.declare.annex-road",
+					"count", preview.roadSize());
 		}
 		if (preview.otherKept() > 0) {
-			lore.add("§7Kept so their land stays whole: §f" + preview.otherKept() + " §7" + provinces(preview.otherKept()));
+			MenuText.add(lore, preview.otherKept() == 1 ? "menu.declare.annex-whole-one" : "menu.declare.annex-whole",
+					"count", preview.otherKept());
 		}
 	}
 
-	private static String provinces(int count) {
-		return count == 1 ? "province" : "provinces";
+	private static void addDeclareClick(List<String> lore, boolean demand) {
+		MenuText.click(lore, demand ? "menu.declare.click.declare-demand" : "menu.declare.click.declare");
 	}
 
 	// Keep the existing legacy text representation, formatting, and exact-string comparisons.
 	@SuppressWarnings("deprecation")
-	public ItemStack createSettlementItem(PillageEligibility.PillageSettlementOption option) {
+	public ItemStack createSettlementItem(PillageEligibility.PillageSettlementOption option, boolean demand) {
 		Settlement settlement = option.settlement();
 		ItemStack item = new ItemStack(Material.PAPER, 1);
 		ItemMeta meta = item.getItemMeta();
-		meta.setDisplayName("§7" + settlement.getName());
+		meta.setDisplayName(MenuText.name("menu.declare.choice", "name", Texts.name(settlement.getName())));
 		List<String> lore = new ArrayList<>(WarGoalPreview.pillage(settlement));
 		lore.add(" ");
 		if (option.eligible()) {
-			lore.add("§eClick to declare");
-		} else if (option.blockReason() != null) {
-			lore.add(option.blockReason());
+			addDeclareClick(lore, demand);
+		} else if (option.refusal() != null) {
+			MenuText.add(lore, "menu.declare.blocked", "reason", option.refusal());
 		}
 		meta.setLore(lore);
 		NamespacedKey idKey = new NamespacedKey(SimpleFactions.plugin, "id");
@@ -229,14 +214,14 @@ public class DeclareWarCreator {
 
 	// Keep the existing legacy text representation, formatting, and exact-string comparisons.
 	@SuppressWarnings("deprecation")
-	public ItemStack createSubjectItem(Faction subject) {
+	public ItemStack createSubjectItem(Faction subject, boolean demand) {
 		ItemStack item = subject.getBanner();
 		ItemMeta meta = item.getItemMeta();
-		meta.setDisplayName(subject.getName());
+		meta.setDisplayName(MenuText.name("menu.declare.choice", "name", Texts.name(subject.getName())));
 		List<String> lore = new ArrayList<>();
-		lore.add("§7Subject faction");
+		MenuText.add(lore, "menu.declare.subject");
 		lore.add(" ");
-		lore.add("§eClick to declare");
+		addDeclareClick(lore, demand);
 		meta.setLore(lore);
 		NamespacedKey idKey = new NamespacedKey(SimpleFactions.plugin, "id");
 		meta.getPersistentDataContainer().set(idKey, PersistentDataType.STRING, subject.getId());
@@ -250,13 +235,13 @@ public class DeclareWarCreator {
 		ItemStack item = IconGetter.getIcon("war");
 		ItemMeta meta = item.getItemMeta();
 		String groupName = group.getName() != null ? group.getName() : group.getId();
-		meta.setDisplayName("§7" + groupName);
+		meta.setDisplayName(MenuText.name("menu.declare.choice", "name", MenuText.coloured(groupName)));
 		List<String> lore = new ArrayList<>();
 		if (selected != null && selected.getName() != null) {
-			lore.add("§7Selected: §f" + selected.getName());
+			MenuText.add(lore, "menu.declare.selected", "law", MenuText.coloured(selected.getName()));
 		}
 		lore.add(" ");
-		lore.add("§eClick to change");
+		MenuText.click(lore, "menu.click.change");
 		meta.setLore(lore);
 		NamespacedKey idKey = new NamespacedKey(SimpleFactions.plugin, "id");
 		meta.getPersistentDataContainer().set(idKey, PersistentDataType.STRING, group.getId());
@@ -270,13 +255,13 @@ public class DeclareWarCreator {
 		ItemStack item = new ItemStack(Material.PAPER, 1);
 		ItemMeta meta = item.getItemMeta();
 		String name = law.getName() != null ? law.getName() : law.getId();
-		meta.setDisplayName("§7" + name);
+		meta.setDisplayName(MenuText.name("menu.declare.choice", "name", MenuText.coloured(name)));
 		List<String> lore = new ArrayList<>();
 		if (selected) {
-			lore.add("§aCurrently selected");
+			MenuText.add(lore, "menu.declare.selected-now");
 		}
 		lore.add(" ");
-		lore.add("§eClick to select");
+		MenuText.click(lore, "menu.declare.click.select");
 		meta.setLore(lore);
 		NamespacedKey idKey = new NamespacedKey(SimpleFactions.plugin, "id");
 		meta.getPersistentDataContainer().set(idKey, PersistentDataType.STRING, law.getId());
@@ -286,11 +271,13 @@ public class DeclareWarCreator {
 
 	// Keep the existing legacy text representation, formatting, and exact-string comparisons.
 	@SuppressWarnings("deprecation")
-	public ItemStack createGovernmentConfirmItem() {
+	public ItemStack createGovernmentConfirmItem(boolean demand) {
 		ItemStack item = IconGetter.getIcon("war");
 		ItemMeta meta = item.getItemMeta();
-		meta.setDisplayName(StringFormatter.formatHex("#d42300§lConfirm"));
-		meta.setLore(List.of("§eClick to declare"));
+		meta.setDisplayName(MenuText.button("confirm"));
+		List<String> lore = new ArrayList<>();
+		addDeclareClick(lore, demand);
+		meta.setLore(lore);
 		NamespacedKey idKey = new NamespacedKey(SimpleFactions.plugin, "id");
 		meta.getPersistentDataContainer().set(idKey, PersistentDataType.STRING, "confirm");
 		item.setItemMeta(meta);
@@ -302,50 +289,46 @@ public class DeclareWarCreator {
 	public ItemStack createConfirmSummaryItem(WarDeclareRequest request, boolean asksForCode) {
 		ItemStack item = IconGetter.getIcon("war");
 		ItemMeta meta = item.getItemMeta();
-		meta.setDisplayName(StringFormatter.formatHex("#d42300§lDeclare War?"));
+		meta.setDisplayName(MenuText.name("menu.declare.confirm"));
 		List<String> lore = new ArrayList<>();
-		lore.add(StringFormatter.formatHex("#a89977Target: "+request.getDefender().getName()));
-		lore.add(StringFormatter.formatHex("#a89977Goal: "+request.getGoal().getDisplayName()));
+		MenuText.add(lore, "menu.declare.target", "faction", Texts.name(request.getDefender().getName()));
+		MenuText.add(lore, "menu.declare.goal-chosen", "goal", request.getGoal().getDisplayName());
 		if (request.getGoal() == WarGoalType.DE_JURE_ANNEX) {
 			Title title = TitleLoader.getById(request.getTargetTitleId());
 			if (title != null) {
-				lore.add(StringFormatter.formatHex("#a89977Title: "+title.getName()));
+				MenuText.add(lore, "menu.declare.title-chosen", "title", MenuText.coloured(title.getName()));
 			}
 		}
 		if (request.getGoal() == WarGoalType.TRANSFER_SUBJECT) {
 			Faction subject = FactionManager.getByString(request.getSubjectFactionId());
 			if (subject != null) {
-				lore.add(StringFormatter.formatHex("#a89977Subject: "+subject.getName()));
+				MenuText.add(lore, "menu.declare.subject-chosen", "faction", Texts.name(subject.getName()));
 			}
 		}
 		if (request.getGoal() == WarGoalType.SUBJUGATE) {
 			RelationType type = RelationLoader.getType(request.getRelationTypeId());
 			if (type != null) {
-				lore.add(StringFormatter.formatHex("#a89977Subject type: "+type.getName()));
+				MenuText.add(lore, "menu.declare.type-chosen", "type", MenuText.coloured(type.getName()));
 			}
 		}
 		if (request.getGoal() == WarGoalType.OPEN_MARKET) {
-			OpenMarketEligibility.ResolvedLaw resolved =
-					OpenMarketEligibility.resolve(request.getDefender(), Cache.openMarketApplyDefenderLaw);
-			if (resolved != null && resolved.law() != null && resolved.law().getName() != null) {
-				lore.add(StringFormatter.formatHex("#a89977Law: §7" + resolved.law().getName()));
-			}
+			addResolvedLawLore(lore, request.getDefender(), Cache.openMarketApplyDefenderLaw, "menu.declare.law-chosen");
 		}
 		if (request.getGoal() == WarGoalType.CHANGE_GOVERNMENT) {
-			addResolvedLawLore(lore, request.getDefender(), request.getGovernmentLawId(), "Government");
-			addResolvedLawLore(lore, request.getDefender(), request.getLeadershipLawId(), "Leadership");
+			addResolvedLawLore(lore, request.getDefender(), request.getGovernmentLawId(), "menu.declare.government-chosen");
+			addResolvedLawLore(lore, request.getDefender(), request.getLeadershipLawId(), "menu.declare.leadership-chosen");
 		}
 		if (request.getGoal() == WarGoalType.PILLAGE) {
 			Settlement settlement = PillageEligibility.findSettlement(request.getTargetSettlementId(), request.getDefender());
 			if (settlement != null && settlement.getName() != null) {
-				lore.add(StringFormatter.formatHex("#a89977Settlement: "+settlement.getName()));
+				MenuText.add(lore, "menu.declare.settlement-chosen", "settlement", Texts.name(settlement.getName()));
 				lore.addAll(WarGoalPreview.pillage(settlement));
 			}
 		}
 		if (request.getGoal() == WarGoalType.USURP) {
 			Title title = request.getDefender().getHighestTitle();
 			if (title != null) {
-				lore.add(StringFormatter.formatHex("#a89977Primary title: "+title.getName()));
+				MenuText.add(lore, "menu.declare.primary-title", "title", MenuText.coloured(title.getName()));
 			}
 		}
 		List<String> coalitionWarnings = CoalitionWars.declareWarnings(request.getAttacker(), request.getDefender());
@@ -357,18 +340,18 @@ public class DeclareWarCreator {
 		lore.addAll(WarGoalPreview.reparations(request.getAttacker(), request.getDefender()));
 		lore.add(" ");
 		if (asksForCode) {
-			lore.add("§eConfirming asks for your staff war code.");
+			MenuText.add(lore, "menu.declare.code-next");
 		}
-		lore.add(StringFormatter.formatHex("#c74c3fThis cannot be undone easily."));
+		MenuText.add(lore, "menu.declare.no-undo");
 		meta.setLore(lore);
 		item.setItemMeta(meta);
 		return item;
 	}
 
-	private static void addResolvedLawLore(List<String> lore, Faction defender, String lawId, String label) {
+	private static void addResolvedLawLore(List<String> lore, Faction defender, String lawId, String key) {
 		OpenMarketEligibility.ResolvedLaw resolved = OpenMarketEligibility.resolve(defender, lawId);
 		if (resolved != null && resolved.law() != null && resolved.law().getName() != null) {
-			lore.add(StringFormatter.formatHex("#a89977" + label + ": §7" + resolved.law().getName()));
+			MenuText.add(lore, key, "law", MenuText.coloured(resolved.law().getName()));
 		}
 	}
 }

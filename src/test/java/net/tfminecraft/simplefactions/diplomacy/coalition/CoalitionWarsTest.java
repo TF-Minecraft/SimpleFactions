@@ -170,12 +170,12 @@ class CoalitionWarsTest extends CoalitionTestBase {
 	void declaringWarAcrossACoalitionWarnsBothWays() {
 		Coalition league = league();
 		assertEquals(List.of(
-				"§cthalendor §cis in the Grand League §ccoalition, which targets you.",
-				"§cIts members can be called into this war."), CoalitionWars.declareWarnings(holy, thalendor));
+				"thalendor is in the Grand League coalition, which targets you.",
+				"Its members can be called into this war."), plain(CoalitionWars.declareWarnings(holy, thalendor)));
 		assertTrue(CoalitionWars.declareWarnings(thalendor, holy).isEmpty());
 		league.setOffensive(true);
-		assertEquals(List.of("§aYou can call members of the Grand League §acoalition into this war."),
-				CoalitionWars.declareWarnings(thalendor, holy));
+		assertEquals(List.of("You can call members of the Grand League coalition into this war."),
+				plain(CoalitionWars.declareWarnings(thalendor, holy)));
 		league.setTargetLostAt(CoalitionRegistry.now());
 		assertTrue(CoalitionWars.declareWarnings(thalendor, holy).isEmpty());
 		assertTrue(CoalitionWars.declareWarnings(holy, thalendor).isEmpty());
@@ -315,5 +315,9 @@ class CoalitionWarsTest extends CoalitionTestBase {
 		league();
 		Said.refusal("You cannot declare war on a member of your coalition.",
 				new WarGoalValidator().validate(WarDeclareRequest.of(bog, fig, WarGoalType.TRIBUTARY)).getMessage());
+	}
+
+	private static List<String> plain(List<String> lines) {
+		return lines.stream().map(org.bukkit.ChatColor::stripColor).toList();
 	}
 }

@@ -14,6 +14,7 @@ import net.tfminecraft.simplefactions.war.core.CallToArmsEligibility;
 import net.tfminecraft.simplefactions.war.core.Participant;
 import net.tfminecraft.simplefactions.war.core.Side;
 import net.tfminecraft.simplefactions.war.core.War;
+import net.tfminecraft.simplefactions.messages.MenuText;
 
 /**
  * When coalition members may be called into a war. A member that is a main participant
@@ -117,15 +118,14 @@ public final class CoalitionWars {
 		List<String> lines = new ArrayList<>();
 		Coalition defending = CoalitionService.of(defender);
 		if (defending != null && defending.isTarget(attacker.getId()) && !CoalitionService.targetLost(defending)) {
-			lines.add("§c" + defender.getName() + " §cis in the " + CoalitionService.displayName(defending)
-					+ " §ccoalition, which targets you.");
-			lines.add("§cIts members can be called into this war.");
+			MenuText.add(lines, "menu.declare.coalition-against", "faction", Texts.name(defender.getName()),
+					"coalition", Texts.name(CoalitionService.displayName(defending)));
 		}
 		Coalition attacking = CoalitionService.of(attacker);
 		if (attacking != null && attacking.isOffensive() && attacking.isTarget(defender.getId())
 				&& !CoalitionService.targetLost(attacking)) {
-			lines.add("§aYou can call members of the " + CoalitionService.displayName(attacking)
-					+ " §acoalition into this war.");
+			MenuText.add(lines, "menu.declare.coalition-with",
+					"coalition", Texts.name(CoalitionService.displayName(attacking)));
 		}
 		return lines;
 	}
