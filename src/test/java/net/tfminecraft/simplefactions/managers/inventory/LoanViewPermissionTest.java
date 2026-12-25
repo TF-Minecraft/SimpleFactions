@@ -1,13 +1,13 @@
 package net.tfminecraft.simplefactions.managers.inventory;
 
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import net.tfminecraft.simplefactions.testsupport.Said;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
 import org.bukkit.event.inventory.InventoryClickEvent;
@@ -74,7 +74,7 @@ class LoanViewPermissionTest {
 
 		click(SFGUI.LOAN_MAIN_VIEW, 6);
 
-		verify(player).sendMessage(anyString());
+		Said.total(1, player);
 	}
 
 	@Test

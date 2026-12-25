@@ -1,5 +1,6 @@
 package net.tfminecraft.simplefactions.managers.inventory;
 
+import net.kyori.adventure.text.Component;
 import net.tfminecraft.simplefactions.identity.Members;
 
 import net.tfminecraft.simplefactions.espionage.EspionageService;
@@ -33,6 +34,8 @@ import net.tfminecraft.simplefactions.espionage.SpecialPositionAssignment;
 import net.tfminecraft.simplefactions.managers.FactionManager;
 import net.tfminecraft.simplefactions.managers.InventoryManager;
 import net.tfminecraft.simplefactions.managers.holder.SFInventoryHolder;
+import net.tfminecraft.simplefactions.messages.MenuText;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.objects.Faction;
 
 /** Foreign reports retain normal navigation through read-only, masked menus. */
@@ -40,12 +43,16 @@ import net.tfminecraft.simplefactions.objects.Faction;
 public final class EspionageView {
     private EspionageView() {}
 
+    /** A menu item from finished texts. */
     public static ItemStack item(Material material, String title, String... lore) {
+        return item(material, title, List.of(lore));
+    }
+
+    private static ItemStack item(Material material, String title, List<String> lore) {
         ItemStack item = new ItemStack(material);
         var meta = item.getItemMeta();
-        meta.setDisplayName(net.tfminecraft.tlibs.objects.api.subapi.StringFormatter.formatHex("§e" + title));
-        meta.setLore(java.util.Arrays.stream(lore)
-                .map(net.tfminecraft.tlibs.objects.api.subapi.StringFormatter::formatHex).toList());
+        meta.setDisplayName(title);
+        meta.setLore(new ArrayList<>(lore));
         item.setItemMeta(meta);
         return item;
     }
@@ -74,18 +81,20 @@ public final class EspionageView {
         var observer = FactionManager.getByMember(Members.key(viewer));
         var spy = observer == null ? null : observer.getEspionage().getSpymaster();
         boolean missingSpymaster = !EspionageService.hasSpymaster(observer);
-        String last = missingSpymaster ? "\u00a77The Spymaster's office stands vacant; no findings reach your court."
-                : "\u00a77These are today\u2019s findings, delivered by your spymaster, " + Members.display(spy.playerName) + ".";
-        List<String> lore = new ArrayList<>(List.of("\u00a77Report quality: \u00a7e" + (missingSpymaster ? "Absent"
-                        : report == null ? IntelligenceTier.UNKNOWN.label() : report.qualityLabel()),
-                report == null ? "\u00a77No dated account has yet reached your court." : "\u00a77Dated " + report.loreDate(), last));
+        List<String> lore = new ArrayList<>(MenuText.lines("menu.espionage.quality", "quality", missingSpymaster
+                ? MenuText.word("menu.espionage.quality-absent")
+                : report == null ? IntelligenceTier.UNKNOWN.label() : report.qualityLabel()));
+        if (report == null) MenuText.add(lore, "menu.espionage.undated");
+        else MenuText.add(lore, "menu.espionage.dated", "date", report.loreDate());
+        if (missingSpymaster) MenuText.add(lore, "menu.espionage.no-findings");
+        else MenuText.add(lore, "menu.espionage.findings", "spymaster", Texts.name(Members.display(spy.playerName)));
         if (!missingSpymaster && report != null && EspionageConfig.sharingAllowed() && report.sharedTier() != IntelligenceTier.UNKNOWN)
-            lore.add("\u00a7aTheir Spymaster shares everything up to " + report.sharedTier().label() + " exactly.");
-        return item(Material.SPYGLASS, "Foreign intelligence", lore.toArray(String[]::new));
+            MenuText.add(lore, "menu.espionage.shared-exactly", "tier", report.sharedTier().label());
+        return item(Material.SPYGLASS, MenuText.name("menu.espionage.report"), lore);
     }
 
     public static ItemStack ledgerItem(IntelligenceReport report, Guild guild) {
-        return styled(Material.WRITABLE_BOOK, "#d6cf69Ledger", IntelligenceLedger.summary(report, guild).toArray(String[]::new));
+        return item(Material.WRITABLE_BOOK, MenuText.name("menu.ledger.name"), IntelligenceLedger.summary(report, guild));
     }
 
     public static void guild(Inventory inventory, Player viewer, Guild guild, InventoryManager manager) {
@@ -95,29 +104,35 @@ public final class EspionageView {
         inventory.setItem(4, reportHeader(viewer, report));
         inventory.setItem(10, creator.createMenuItem(viewer, guild, MenuItemType.BANNER));
         inventory.setItem(11, creator.createMenuItem(viewer, guild, MenuItemType.LEADER));
-        inventory.setItem(12, styled(Material.GOLD_NUGGET, "#d1b43fWealth: " + IntelligenceLedger.value(report, guild, "Wealth", "d")));
-        inventory.setItem(13, styled(Material.EMERALD, "#338651Trade Breakdown",
-                "#d4c9aeIncome from trade: " + IntelligenceLedger.value(report, guild, "Cashflow:TRADE", "d/day"),
-                "#d4c9aeUpkeep from trade: " + IntelligenceLedger.value(report, guild, "Cashflow:TRADE_UPKEEP", "d/day"),
-                "#d4c9aeTariffs Paid: " + IntelligenceLedger.value(report, guild, "Cashflow:TARIFF_PAYMENTS", "d/day"),
-                "#d4c9aeTotal Trade Power: " + IntelligenceLedger.value(report, guild, "Trade power", "")));
+        inventory.setItem(12, item(Material.GOLD_NUGGET, MenuText.name("menu.wealth.name", "wealth", value(report, guild, "Wealth", "d"))));
+        List<String> trade = new ArrayList<>();
+        MenuText.add(trade, "menu.trade.income", "income", value(report, guild, "Cashflow:TRADE", "d/day"));
+        MenuText.add(trade, "menu.trade.upkeep", "upkeep", value(report, guild, "Cashflow:TRADE_UPKEEP", "d/day"));
+        MenuText.add(trade, "menu.trade.tariffs", "tariffs", value(report, guild, "Cashflow:TARIFF_PAYMENTS", "d/day"));
+        MenuText.add(trade, "menu.trade.power", "power", value(report, guild, "Trade power", ""));
+        inventory.setItem(13, item(Material.EMERALD, MenuText.name("menu.trade.name"), trade));
         inventory.setItem(14, ledgerItem(report, guild));
         List<String> roster = net.tfminecraft.simplefactions.espionage.RosterLore.guild(viewer, guild);
-        inventory.setItem(15, styled(Material.PLAYER_HEAD, "#b8ae61Members: "
-                + IntelligenceLedger.value(report, guild, "Members", "") + "/" + net.tfminecraft.simplefactions.Cache.maxMembers, roster.toArray(String[]::new)));
-        if (guild.hasUpgrades()) inventory.setItem(16, styled(Material.GOLD_INGOT, "#d979c2Upgrades", "\u00a77Click to inspect upgrades."));
+        inventory.setItem(15, head(MenuText.name("menu.guild.members-name", "members", value(report, guild, "Members", ""),
+                "max", net.tfminecraft.simplefactions.Cache.maxMembers), roster));
+        if (guild.hasUpgrades()) inventory.setItem(16, item(Material.GOLD_INGOT, MenuText.name("menu.upgrade.list-name"), click("menu.click.inspect-upgrades")));
         for (int group = 0; group < 10; group++) {
             var branch = guild.getBranch(group);
             if (branch != null) inventory.setItem(group + 29, ReportedMenus.branch(viewer, guild, branch));
         }
-        inventory.setItem(GuildView.COMPANY_SLOT, styled(Material.IRON_SWORD, "Mercenary Company", "\u00a77Company details: Unknown", "\u00a77Click to inspect."));
-        if (!guild.isBase()) inventory.setItem(17, styled(Material.GOLD_INGOT, "#c49e5cDividends",
-                "#d4c9aeRate: " + IntelligenceLedger.value(report, guild, "Dividend rate", "%"),
-                "#d4c9aePool: " + IntelligenceLedger.value(report, guild, "Dividend pool", "d"),
-                "#d4c9aeTax withheld: " + IntelligenceLedger.value(report, guild, "Dividend tax", "d"),
-                "#d4c9aePer member: " + IntelligenceLedger.value(report, guild, "Dividend per member", "d")));
+        List<String> company = new ArrayList<>(MenuText.lines("menu.report.company-details"));
+        MenuText.click(company, "menu.click.inspect");
+        inventory.setItem(GuildView.COMPANY_SLOT, item(Material.IRON_SWORD, MenuText.name("menu.report.company"), company));
+        if (!guild.isBase()) {
+            List<String> dividends = new ArrayList<>();
+            MenuText.add(dividends, "menu.report.dividend-rate", "rate", value(report, guild, "Dividend rate", "%"));
+            MenuText.add(dividends, "menu.report.dividend-pool", "amount", value(report, guild, "Dividend pool", "d"));
+            MenuText.add(dividends, "menu.report.dividend-tax", "amount", value(report, guild, "Dividend tax", "d"));
+            MenuText.add(dividends, "menu.report.dividend-share", "amount", value(report, guild, "Dividend per member", "d"));
+            inventory.setItem(17, item(Material.GOLD_INGOT, MenuText.name("menu.dividends.name"), dividends));
+        }
         inventory.setItem(25, ReportedMenus.mask(IconGetter.getIconOrDefault("guild_loans", Material.BLACK_DYE),
-                "#e8c65fLoans", List.of("\u00a77Loans: Unknown")));
+                        MenuText.name("menu.loans.name"), MenuText.lines("menu.report.loans")));
         inventory.setItem(GuildView.HOST_FACTION_SLOT, creator.createHostFactionItem(guild));
         inventory.setItem(53, manager.createBackButton(SFGUI.GUILD_VIEW));
         for (var entry : java.util.Map.of(12, MenuItemType.WEALTH, 13, MenuItemType.TRADE_BREAKDOWN, 15, MenuItemType.MEMBERS).entrySet())
@@ -126,46 +141,58 @@ public final class EspionageView {
 
     public static void foreignLedger(Player viewer, Guild guild, InventoryManager manager) {
         Inventory inventory = Bukkit.createInventory(new SFInventoryHolder(guild.getId(), SFGUI.FOREIGN_LEDGER_VIEW),
-                27, MenuTitles.legacy("Ledger for " + guild.getName()));
+                27, MenuText.title("menu.ledger.title", "guild", guild.getName()));
         var report = EspionageService.report(viewer, guild.getFaction());
         if (guild.isBase()) {
             Material[] icons = {Material.PLAYER_HEAD, Material.BARREL, Material.IRON_INGOT, Material.GOLD_INGOT,
                     Material.EMERALD, Material.CHEST};
-            String[] titles = {"#94b572Citizens", "#b89448Guild Taxes", "#7299b5Vassals", "#ab8568Tributes",
-                    "#5cc46aTariffs", "#c9a25eDeposits"};
+            String[] titles = {"menu.ledger.citizens.name", "menu.ledger.guild-taxes.name", "menu.ledger.vassals.name", "menu.ledger.tributes.name",
+                    "menu.ledger.tariffs.name", "menu.ledger.deposits.name"};
             Cashflow[] flows = {Cashflow.CITIZENS, Cashflow.GUILDS, Cashflow.VASSALS, Cashflow.TRIBUTES,
                     Cashflow.TARIFFS, null};
-            for (int index = 0; index < icons.length; index++) inventory.setItem(10 + index, styled(icons[index], titles[index],
-                    "\u00a77Today's amount: " + (flows[index] == null ? "Unknown" : IntelligenceLedger.value(report, guild, "Cashflow:" + flows[index].name(), "d/day")),
-                    "\u00a77Contributors and history: Unknown"));
+            for (int index = 0; index < icons.length; index++) {
+                List<String> lore = new ArrayList<>(MenuText.lines("menu.report.today", "amount", flows[index] == null ? ReportedMenus.unknown()
+                        : value(report, guild, "Cashflow:" + flows[index].name(), "d/day")));
+                MenuText.add(lore, "menu.report.contributors");
+                inventory.setItem(10 + index, icons[index] == Material.PLAYER_HEAD ? head(MenuText.name(titles[index]), lore)
+                        : item(icons[index], MenuText.name(titles[index]), lore));
+            }
         }
         inventory.setItem(26, manager.createBackButton(SFGUI.FOREIGN_LEDGER_VIEW));
         viewer.openInventory(inventory);
     }
 
-    private static String value(IntelligenceReport report, String metric, String units) {
-        String value = report == null ? "Unknown" : report.display(metric);
-        return value.equals("Unknown") ? "\u00a77" + value : value + units;
+    /** A guild's reported number: green or red, or "Unknown". */
+    private static Component value(IntelligenceReport report, Guild guild, String metric, String units) {
+        return MenuText.coloured(IntelligenceLedger.value(report, guild, metric, units));
     }
 
-    private static ItemStack styled(Material material, String title, String... lore) {
-        ItemStack result = item(material, title, lore);
+    private static ItemStack head(String title, List<String> lore) {
+        ItemStack result = item(Material.PLAYER_HEAD, title, lore);
         var meta = result.getItemMeta();
-        meta.setDisplayName(StringFormatter.formatHex(title));
-        if (material == Material.PLAYER_HEAD) meta.addItemFlags(org.bukkit.inventory.ItemFlag.HIDE_ADDITIONAL_TOOLTIP);
+        meta.addItemFlags(org.bukkit.inventory.ItemFlag.HIDE_ADDITIONAL_TOOLTIP);
         result.setItemMeta(meta);
         return result;
     }
 
+    /** Lore of only "Click to ...". */
+    private static List<String> click(String action) {
+        List<String> lore = new ArrayList<>();
+        MenuText.click(lore, action);
+        return lore;
+    }
+
     public static ItemStack factionItem(Player viewer, Faction target, MenuItemType type) {
         IntelligenceReport report = EspionageService.report(viewer, target);
+        List<String> lore = new ArrayList<>();
         return switch (type) {
             case GOVERNMENT -> {
-                ItemStack head = styled(Material.PLAYER_HEAD, "#93c9a7Government:",
-                        "#9c9775§l" + target.getRulerTitle() + ": #c2bea7" + Members.display(viewer, target.getLeader()),
-                        "#85c265Administrative Power§7: §e" + value(report, "Administrative power", ""),
-                        "#85c265Stability: " + IntelligenceReport.stabilityRange(report), " ",
-                        "#b8ae61Ruling System: #d4c9ae" + target.getGovernmentString());
+                MenuText.add(lore, "menu.faction.ruler", "title", target.getRulerTitle(), "leader", Texts.name(Members.display(viewer, target.getLeader())));
+                MenuText.add(lore, "menu.report.admin-power", "power", ReportedMenus.known(report, "Administrative power", ""));
+                MenuText.add(lore, "menu.report.stability", "stability", MenuText.coloured(IntelligenceReport.stabilityRange(report)));
+                lore.add(" ");
+                MenuText.add(lore, "menu.faction.ruling-system", "system", target.getGovernmentString());
+                ItemStack head = head(MenuText.name("menu.faction.government"), lore);
                 SkullMeta meta = (SkullMeta) head.getItemMeta();
                 MemberHeads.apply(meta, target.getLeader());
                 head.setItemMeta(meta);
@@ -174,30 +201,39 @@ public final class EspionageView {
             case WEALTH -> {
                 Integer rank = new net.tfminecraft.simplefactions.utils.FactionRanker()
                         .getVisibleRank(viewer, target, net.tfminecraft.simplefactions.enums.RankType.WEALTH);
-                yield styled(Material.GOLD_NUGGET, "#d1b43fWealth: #ccbb76" + value(report, "Wealth", "d"),
-                        rank == null ? "§7Ranking: Unknown" : "#7fbd73Estimated ranking: #" + rank);
+                if (rank == null) MenuText.add(lore, "menu.report.ranking-unknown");
+                else MenuText.add(lore, "menu.report.ranking", "rank", rank);
+                yield item(Material.GOLD_NUGGET, MenuText.name("menu.wealth.name", "wealth", ReportedMenus.known(report, "Wealth", "d")), lore);
             }
-            case PRESTIGE -> styled(Material.DIAMOND, "#4793bfPrestige: #6eafba" + target.getPrestige(),
-                    "#7fbd73Current Rank: " + target.getRank().getName(),
-                    "#7fbd73Prestige ranking: #" + new net.tfminecraft.simplefactions.utils.FactionRanker().getPrestigeRank(target));
-            case MEMBERS -> {
-                List<String> lore = net.tfminecraft.simplefactions.espionage.RosterLore.faction(viewer, target);
-                yield styled(Material.PLAYER_HEAD, "#b8ae61Members: #7fbd73" + value(report, "Members", ""), lore.toArray(String[]::new));
+            case PRESTIGE -> {
+                MenuText.add(lore, "menu.faction.rank.current", "rank", MenuText.coloured(target.getRank().getName()));
+                MenuText.add(lore, "menu.report.prestige-ranking", "rank", new net.tfminecraft.simplefactions.utils.FactionRanker().getPrestigeRank(target));
+                yield item(Material.DIAMOND, MenuText.name("menu.faction.prestige", "prestige", target.getPrestige()), lore);
             }
-            case MODIFIERS -> styled(Material.GOLDEN_APPLE, "#c49760Modifiers",
-                    "#4bb244Prosperity: #4fd945" + value(report, "Prosperity", ""), "§7Faction modifiers: Unknown");
-            case TAX -> styled(Material.GOLD_INGOT, "#c77c32Tax Rates", "§7Tax rates: Unknown");
-            case LAWS -> styled(Material.WRITABLE_BOOK, "#9c64b0Laws", "§7Laws: Unknown");
+            case MEMBERS -> head(MenuText.name("menu.members-name", "members", ReportedMenus.known(report, "Members", "")),
+                    net.tfminecraft.simplefactions.espionage.RosterLore.faction(viewer, target));
+            case MODIFIERS -> {
+                MenuText.add(lore, "menu.faction.prosperity", "prosperity", ReportedMenus.known(report, "Prosperity", ""));
+                MenuText.add(lore, "menu.report.faction-modifiers");
+                yield item(Material.GOLDEN_APPLE, MenuText.name("menu.faction.modifiers"), lore);
+            }
+            case TAX -> item(Material.GOLD_INGOT, MenuText.name("menu.faction.tax-rates"), MenuText.lines("menu.report.tax-rates"));
+            case LAWS -> item(Material.WRITABLE_BOOK, MenuText.name("menu.faction.laws"), MenuText.lines("menu.report.laws"));
             // The public faction view opens military and diplomacy through the item's faction id.
-            case MILITARY -> withFactionId(styled(Material.IRON_SWORD, "#a6659fMilitary",
-                    "#d4c9aeArmy: §e" + value(report, "Army", ""),
-                    "#d4c9aeProfessional army: §e" + value(report, "Professional army", ""),
-                    "#d4c9aeLevies: §e" + value(report, "Levies", ""),
-                    "#d4c9aeMercenaries: §e" + value(report, "Mercenaries", "")), target);
-            case INSTALLATIONS -> styled(Material.GREEN_CONCRETE, "#706964Installations",
-                    "#d4c9aeInstallations: §e" + value(report, "Installations", ""));
-            case DIPLOMACY -> withFactionId(styled(Material.WRITABLE_BOOK, "#35f2bdDiplomacy",
-                    "#7fbd73Diplomatic Capacity: §7Unknown", "§7Click to view Diplomacy"), target);
+            case MILITARY -> {
+                MenuText.add(lore, "menu.report.army", "soldiers", ReportedMenus.known(report, "Army", ""));
+                MenuText.add(lore, "menu.report.professional-army", "soldiers", ReportedMenus.known(report, "Professional army", ""));
+                MenuText.add(lore, "menu.report.army-levies", "soldiers", ReportedMenus.known(report, "Levies", ""));
+                MenuText.add(lore, "menu.report.mercenaries", "soldiers", ReportedMenus.known(report, "Mercenaries", ""));
+                yield withFactionId(item(Material.IRON_SWORD, MenuText.name("menu.faction.military"), lore), target);
+            }
+            case INSTALLATIONS -> item(Material.GREEN_CONCRETE, MenuText.name("menu.faction.installations"),
+                    MenuText.lines("menu.report.installations", "installations", ReportedMenus.known(report, "Installations", "")));
+            case DIPLOMACY -> {
+                MenuText.add(lore, "menu.report.diplomatic-capacity");
+                MenuText.click(lore, "menu.click.view-diplomacy");
+                yield withFactionId(item(Material.WRITABLE_BOOK, MenuText.name("menu.faction.diplomacy"), lore), target);
+            }
             default -> throw new IllegalArgumentException("No private faction item for " + type);
         };
     }
@@ -210,8 +246,9 @@ public final class EspionageView {
     }
 
     public static ItemStack positionButton() {
-        return item(Material.ENDER_EYE, "Special Positions", "§7Inspect your faction's special offices.",
-                "§aClick to view offices.");
+        List<String> lore = new ArrayList<>(MenuText.lines("menu.espionage.positions-lore"));
+        MenuText.click(lore, "menu.click.view-offices");
+        return item(Material.ENDER_EYE, MenuText.name("menu.espionage.positions"), lore);
     }
 
     public static ItemStack foreignPositionsItem(Player viewer, Faction faction) {
@@ -220,25 +257,28 @@ public final class EspionageView {
         for (var office : SpecialPosition.values()) {
             var holder = EspionageService.canViewExact(viewer, faction) ? faction.getEspionage().holder(office) : null;
             String name = EspionageService.canViewExact(viewer, faction)
-                    ? holder == null ? "Vacant" : Members.display(viewer, holder.playerName)
-                    : report == null ? "Unknown" : report.officeHolder(office);
+                    ? holder == null ? IntelligenceReport.VACANT : Members.display(viewer, holder.playerName)
+                    : report == null ? IntelligenceReport.UNKNOWN : report.officeHolder(office);
             String aptitude = EspionageService.canViewExact(viewer, faction)
                     ? Integer.toString(switch (office) {
-                        case SPYMASTER -> EspionageService.effectiveAptitude(faction, holder);
-                    })
-                    : report == null ? "Unknown" : report.display(IntelligenceReport.officeAptitudeKey(office));
-            lore.add("\u00a77" + office.label() + ": " + name);
-            lore.add("\u00a77Aptitude: " + aptitude + (aptitude.equals("Unknown") ? "" : "/100"));
-        }
-        lore.add("\u00a7aClick to inspect offices.");
-        return item(Material.ENDER_EYE, "Special Positions", lore.toArray(String[]::new));
+                            case SPYMASTER -> EspionageService.effectiveAptitude(faction, holder);
+            })
+            : report == null ? IntelligenceReport.UNKNOWN : report.display(IntelligenceReport.officeAptitudeKey(office));
+            MenuText.add(lore, "menu.espionage.office-line", "office", office.label(), "holder",
+                    name.equals(IntelligenceReport.UNKNOWN) ? ReportedMenus.unknown()
+                            : name.equals(IntelligenceReport.VACANT) ? MenuText.word("menu.espionage.vacant") : Texts.name(name));
+            if (aptitude.equals(IntelligenceReport.UNKNOWN)) MenuText.add(lore, "menu.espionage.aptitude-unknown");
+            else MenuText.add(lore, "menu.espionage.aptitude", "aptitude", aptitude);
+            }
+        MenuText.click(lore, "menu.click.inspect-offices");
+        return item(Material.ENDER_EYE, MenuText.name("menu.espionage.positions"), lore);
     }
 
     public static void foreignPositions(Player viewer, Faction faction, InventoryManager manager) {
         Inventory inventory = Bukkit.createInventory(new SFInventoryHolder(faction.getId(), SFGUI.FOREIGN_POSITIONS_VIEW),
-                27, "\u00a77Foreign Special Positions");
+                27, MenuText.title("menu.espionage.foreign-title"));
         inventory.setItem(4, EspionageService.canViewExact(viewer, faction)
-                ? item(Material.PAPER, "Court offices", "\u00a77Exact information") : reportHeader(viewer, EspionageService.report(viewer, faction)));
+                ? item(Material.PAPER, MenuText.name("menu.espionage.court-offices"), MenuText.lines("menu.espionage.exact")) : reportHeader(viewer, EspionageService.report(viewer, faction)));
         inventory.setItem(13, foreignPositionsItem(viewer, faction));
         inventory.setItem(26, manager.createBackButton(SFGUI.FOREIGN_POSITIONS_VIEW));
         viewer.openInventory(inventory);
@@ -247,13 +287,13 @@ public final class EspionageView {
     public static void positions(Player viewer, Faction faction, InventoryManager manager) {
         if (!EspionageService.isOwn(viewer, faction)) { foreignPositions(viewer, faction, manager); return; }
         Inventory inventory = Bukkit.createInventory(new SFInventoryHolder(faction.getId(), SFGUI.SPECIAL_POSITIONS),
-                27, "\u00a77Special Positions");
+                27, MenuText.title("menu.espionage.positions-title"));
         int slot = 10;
         for (SpecialPosition office : SpecialPosition.values()) {
             var holder = office == SpecialPosition.SPYMASTER ? EspionageService.spymaster(faction) : faction.getEspionage().holder(office);
-            ItemStack option = item(Material.ENDER_EYE, office.label(),
-                    "\u00a77Office holder: " + (holder == null ? "Vacant" : Members.display(viewer, holder.playerName)),
-                    "\u00a7aClick to inspect this office.");
+            List<String> lore = new ArrayList<>(MenuText.lines("menu.espionage.holder", "holder", holderName(viewer, holder)));
+            MenuText.click(lore, "menu.click.inspect-office");
+            ItemStack option = item(Material.ENDER_EYE, MenuText.name("menu.espionage.office-name", "office", office.label()), lore);
             var meta = option.getItemMeta();
             meta.getPersistentDataContainer().set(new NamespacedKey(SimpleFactions.plugin, "special-office"),
                     PersistentDataType.STRING, office.name());
@@ -267,22 +307,19 @@ public final class EspionageView {
     public static void spymasterOffice(Player viewer, Faction faction, InventoryManager manager) {
         if (!EspionageService.isOwn(viewer, faction)) return;
         Inventory inventory = Bukkit.createInventory(new SFInventoryHolder(faction.getId(), SFGUI.SPYMASTER_VIEW),
-                27, "\u00a77Spymaster's Office");
+                27, MenuText.title("menu.espionage.spymaster-title"));
         SpecialPositionAssignment holder = EspionageService.spymaster(faction);
         long now = System.currentTimeMillis();
-        ItemStack head = item(Material.PLAYER_HEAD, "Spymaster: " + (holder == null ? "Vacant" : Members.display(viewer, holder.playerName)),
-                "§7Aptitude: §e" + EspionageService.effectiveAptitude(faction, holder) + "/100",
-                buildUpLine(holder, now),
-                holder == null ? "§7Falls to the faction leader once they have an active character."
-                        : holder.automatic ? "§7Held by the faction leader until a member is appointed."
-                        : "§7Appointed by the faction leader.",
-                "§7Gathers foreign intelligence and guards your secrets.",
-                holder == null ? "\u00a7cWithout a Spymaster, " + (EspionageConfig.militaryOnly()
-                        ? "your regiments and vehicles are public too." : "all faction and guild information is public.")
-                        : "\u00a77An eligible Spymaster protects your " + (EspionageConfig.militaryOnly()
-                        ? "regiments and vehicles." : "faction and guild information."),
-                holder != null && holder.isHolder(viewer.getUniqueId())
-                        ? "§aClick your own head to inspect your private conduct." : "§8Private conduct is known only to the office holder.");
+        List<String> about = new ArrayList<>(MenuText.lines("menu.espionage.aptitude", "aptitude", EspionageService.effectiveAptitude(faction, holder)));
+        buildUpLine(about, holder, now);
+        MenuText.add(about, holder == null ? "menu.espionage.falls-to-leader"
+                : holder.automatic ? "menu.espionage.held-by-leader" : "menu.espionage.appointed-by-leader");
+        MenuText.add(about, "menu.espionage.duties");
+        if (holder == null) MenuText.add(about, EspionageConfig.militaryOnly() ? "menu.espionage.open-military" : "menu.espionage.open-all");
+        else MenuText.add(about, EspionageConfig.militaryOnly() ? "menu.espionage.guarded-military" : "menu.espionage.guarded-all");
+        if (holder != null && holder.isHolder(viewer.getUniqueId())) MenuText.click(about, "menu.click.inspect-conduct");
+        else MenuText.add(about, "menu.espionage.conduct-private");
+        ItemStack head = item(Material.PLAYER_HEAD, MenuText.name("menu.espionage.spymaster", "spymaster", holderName(viewer, holder)), about);
         if (holder != null) {
             SkullMeta meta = (SkullMeta) head.getItemMeta();
             meta.setOwningPlayer(Bukkit.getOfflinePlayer(holder.playerId));
@@ -291,17 +328,15 @@ public final class EspionageView {
         inventory.setItem(13, head);
         if (faction.isLeader(Members.key(viewer))) {
             long next = EspionageService.nextAppointmentAt(faction);
-            inventory.setItem(11, item(Material.NAME_TAG, "Appoint Spymaster", "§7Choose a member of your faction.",
-                    buildUpTerms(),
-                    faction.getEspionage().appointmentCount(SpecialPosition.SPYMASTER) == 0
-                            ? "\u00a77The first appointment brings no unrest."
-                            : EspionageConfig.stabilityPenalty() <= 0 || EspionageConfig.penaltyDays() <= 0
-                            ? "\u00a77Changing Spymaster brings no unrest."
-                            : "\u00a77Unrest: -" + EspionageConfig.stabilityPenalty() + " points, fading over " + EspionageConfig.penaltyDays() + " days.",
-                    now < next ? "\u00a7cNext appointment in " + EspionageService.duration(next - now) + "."
-                            : "\u00a7aAn appointment can be made now."));
-            inventory.setItem(15, item(Material.REDSTONE, "Remove Spymaster",
-                    "\u00a77Dismisses the appointee. The office returns to you."));
+            List<String> appoint = new ArrayList<>(MenuText.lines("menu.espionage.appoint-lore"));
+            buildUpTerms(appoint);
+            if (faction.getEspionage().appointmentCount(SpecialPosition.SPYMASTER) == 0) MenuText.add(appoint, "menu.espionage.first-appointment");
+            else if (EspionageConfig.stabilityPenalty() <= 0 || EspionageConfig.penaltyDays() <= 0) MenuText.add(appoint, "menu.espionage.no-unrest");
+            else MenuText.add(appoint, "menu.espionage.unrest", "points", EspionageConfig.stabilityPenalty(), "days", EspionageConfig.penaltyDays());
+            if (now < next) MenuText.add(appoint, "menu.espionage.next-appointment", "time", EspionageService.duration(next - now));
+            else MenuText.add(appoint, "menu.espionage.can-appoint");
+            inventory.setItem(11, item(Material.NAME_TAG, MenuText.name("menu.espionage.appoint"), appoint));
+            inventory.setItem(15, item(Material.REDSTONE, MenuText.name("menu.espionage.remove"), MenuText.lines("menu.espionage.remove-lore")));
         }
         inventory.setItem(26, manager.createBackButton(SFGUI.SPYMASTER_VIEW));
         viewer.openInventory(inventory);
@@ -311,49 +346,54 @@ public final class EspionageView {
         SpecialPositionAssignment holder = EspionageService.spymaster(faction);
         if (!EspionageService.isOwn(viewer, faction) || holder == null || !holder.isHolder(viewer.getUniqueId())) return;
         Inventory inventory = Bukkit.createInventory(new SFInventoryHolder(faction.getId(), SFGUI.SPYMASTER_SETTINGS),
-                27, "§7Spymaster's Private Conduct");
-        inventory.setItem(4, item(Material.PAPER, "Your sealed instructions",
-                "§7Aptitude: §e" + EspionageService.effectiveAptitude(faction, holder) + "/100",
-                buildUpLine(holder, System.currentTimeMillis()),
-                "§7Sabotage is voluntary and disabled on appointment.",
-                "§7Only you can see or change these choices.",
-                "§7Sabotage changes affect your next daily rolls.", "§7Existing daily rolls and reports never reroll."));
+                        27, MenuText.title("menu.espionage.conduct-title"));
+        List<String> about = new ArrayList<>(MenuText.lines("menu.espionage.aptitude", "aptitude", EspionageService.effectiveAptitude(faction, holder)));
+        buildUpLine(about, holder, System.currentTimeMillis());
+        MenuText.add(about, "menu.espionage.instructions-lore");
+        inventory.setItem(4, item(Material.PAPER, MenuText.name("menu.espionage.instructions"), about));
         inventory.setItem(11, conduct(true, holder.offenseReduction));
         inventory.setItem(15, conduct(false, holder.defenseReduction));
         if (EspionageConfig.sharingAllowed()) {
             var overlord = faction.getOverlord();
-            inventory.setItem(SHARE_OVERLORD_SLOT, sharing("Share with your overlord", faction.getEspionage().sharing(SharingPartner.OVERLORD),
-                    overlord == null ? "\u00a78Your faction has no overlord." : "\u00a77Overlord: \u00a7f" + overlord.getName()));
+            inventory.setItem(SHARE_OVERLORD_SLOT, sharing(MenuText.name("menu.espionage.share-overlord"), faction.getEspionage().sharing(SharingPartner.OVERLORD),
+                    overlord == null ? MenuText.lines("menu.espionage.no-overlord")
+                            : MenuText.lines("menu.espionage.overlord", "faction", Texts.name(overlord.getName()))));
             int vassals = faction.getVassals().size();
-            inventory.setItem(SHARE_VASSALS_SLOT, sharing("Share with your vassals", faction.getEspionage().sharing(SharingPartner.VASSALS),
-                    vassals == 0 ? "\u00a78Your faction has no vassals." : "\u00a77Vassals: \u00a7f" + vassals));
+            inventory.setItem(SHARE_VASSALS_SLOT, sharing(MenuText.name("menu.espionage.share-vassals"), faction.getEspionage().sharing(SharingPartner.VASSALS),
+                    vassals == 0 ? MenuText.lines("menu.espionage.no-vassals") : MenuText.lines("menu.espionage.vassals", "vassals", vassals)));
             int allies = net.tfminecraft.simplefactions.managers.RelationManager.getAllies(faction).size();
-            inventory.setItem(SHARE_ALLIES_SLOT, sharing("Share with your allies", faction.getEspionage().sharing(SharingPartner.ALLIES),
-                    allies == 0 ? "\u00a78Your faction has no allies." : "\u00a77Allies: \u00a7f" + allies));
+            inventory.setItem(SHARE_ALLIES_SLOT, sharing(MenuText.name("menu.espionage.share-allies"), faction.getEspionage().sharing(SharingPartner.ALLIES),
+                    allies == 0 ? MenuText.lines("menu.espionage.no-allies") : MenuText.lines("menu.espionage.allies", "allies", allies)));
         }
         inventory.setItem(26, manager.createBackButton(SFGUI.SPYMASTER_SETTINGS));
         viewer.openInventory(inventory);
     }
 
-    private static String buildUpLine(SpecialPositionAssignment holder, long now) {
-        long remaining = EspionageService.buildUpRemaining(holder, now);
-        return remaining <= 0 ? "\u00a77Network: \u00a7aestablished"
-                : "\u00a77Network: \u00a7ebuilding\u00a77, full aptitude in " + EspionageService.duration(remaining);
+    private static Object holderName(Player viewer, SpecialPositionAssignment holder) {
+        return holder == null ? MenuText.word("menu.espionage.vacant") : Texts.name(Members.display(viewer, holder.playerName));
     }
 
-    private static String buildUpTerms() {
-        if (!EspionageConfig.buildsUp()) return "\u00a77A new Spymaster serves at full aptitude at once.";
-        return "\u00a77A new Spymaster starts at " + Math.round(EspionageConfig.startingAptitude() * 100)
-                + "% aptitude, reaching full over " + EspionageService.duration(Math.round(EspionageConfig.buildUpDays() * 86_400_000)) + ".";
+    private static void buildUpLine(List<String> lore, SpecialPositionAssignment holder, long now) {
+        long remaining = EspionageService.buildUpRemaining(holder, now);
+        if (remaining <= 0) MenuText.add(lore, "menu.espionage.network-established");
+        else MenuText.add(lore, "menu.espionage.network-building", "time", EspionageService.duration(remaining));
+    }
+
+    private static void buildUpTerms(List<String> lore) {
+        if (!EspionageConfig.buildsUp()) MenuText.add(lore, "menu.espionage.full-at-once");
+        else MenuText.add(lore, "menu.espionage.builds-up", "percent", Math.round(EspionageConfig.startingAptitude() * 100),
+                "time", EspionageService.duration(Math.round(EspionageConfig.buildUpDays() * 86_400_000)));
     }
 
     private static final int SHARE_OVERLORD_SLOT = 21, SHARE_ALLIES_SLOT = 22, SHARE_VASSALS_SLOT = 23;
 
-    private static ItemStack sharing(String title, IntelligenceTier tier, String partner) {
-        return item(tier == IntelligenceTier.UNKNOWN ? Material.BOOK : Material.WRITABLE_BOOK, title, partner,
-                tier == IntelligenceTier.UNKNOWN ? "\u00a7cSharing nothing" : "\u00a7aSharing up to " + tier.label(),
-                "\u00a77Information shown at this tier or lower", "\u00a77reaches them exactly, not as ranges.",
-                "\u00a77Click to cycle: nothing, rumours, broad, reliable, detailed.");
+    private static ItemStack sharing(String title, IntelligenceTier tier, List<String> partner) {
+        List<String> lore = new ArrayList<>(partner);
+        if (tier == IntelligenceTier.UNKNOWN) MenuText.add(lore, "menu.espionage.sharing-nothing");
+        else MenuText.add(lore, "menu.espionage.sharing", "tier", tier.label());
+        MenuText.add(lore, "menu.espionage.sharing-lore");
+        MenuText.click(lore, "menu.click.cycle-sharing");
+        return item(tier == IntelligenceTier.UNKNOWN ? Material.BOOK : Material.WRITABLE_BOOK, title, lore);
     }
 
     static IntelligenceTier nextSharing(IntelligenceTier tier) {
@@ -370,8 +410,9 @@ public final class EspionageView {
         List<String> footer = SabotageText.footer();
         if (!footer.isEmpty()) lore.add("");
         lore.addAll(footer);
-        return item(reduction == 0 ? Material.LIME_DYE : Material.RED_DYE, SabotageText.title(offense),
-                lore.toArray(String[]::new));
+        return item(reduction == 0 ? Material.LIME_DYE : Material.RED_DYE,
+                MenuText.name("menu.espionage.conduct", "conduct", MenuText.coloured(SabotageText.title(offense))),
+                lore.stream().map(StringFormatter::formatHex).toList());
     }
 
     private static void candidates(Player viewer, Faction faction, InventoryManager manager, int page) {
@@ -381,22 +422,24 @@ public final class EspionageView {
                 .sorted(java.util.Comparator.comparing(Members::display, String.CASE_INSENSITIVE_ORDER)).toList();
         int safePage = Math.max(0, Math.min(page, Math.max(0, (members.size() - 1) / 45)));
         Inventory inventory = Bukkit.createInventory(new SFInventoryHolder(faction.getId(), SFGUI.SPYMASTER_SELECT, safePage),
-                54, "§7Appoint Spymaster");
+                54, MenuText.title("menu.espionage.appoint-title"));
         int start = safePage * 45;
         for (int index = start; index < Math.min(start + 45, members.size()); index++) {
             String name = members.get(index);
-            ItemStack head = item(Material.PLAYER_HEAD, Members.display(viewer, name),
-                    "§7Guild: " + net.tfminecraft.simplefactions.utils.Represents.represents(faction, name),
-                    buildUpTerms(),
-                    !Members.isOnline(name) ? "§8Must be online with an active character." : "§aClick to appoint as Spymaster.");
+            List<String> lore = new ArrayList<>(MenuText.lines("menu.espionage.candidate-guild", "represents",
+                    MenuText.coloured(net.tfminecraft.simplefactions.utils.Represents.represents(faction, name))));
+            buildUpTerms(lore);
+            if (!Members.isOnline(name)) MenuText.add(lore, "menu.espionage.candidate-offline");
+            else MenuText.click(lore, "menu.click.appoint-spymaster");
+            ItemStack head = item(Material.PLAYER_HEAD, MenuText.name("menu.member", "member", Texts.name(Members.display(viewer, name))), lore);
             var meta = head.getItemMeta();
             meta.getPersistentDataContainer().set(new NamespacedKey(SimpleFactions.plugin, "spy-candidate"),
                     PersistentDataType.STRING, name);
             head.setItemMeta(meta);
             inventory.setItem(index - start, head);
         }
-        if (safePage > 0) inventory.setItem(45, item(Material.ARROW, "Previous page"));
-        if (start + 45 < members.size()) inventory.setItem(52, item(Material.ARROW, "Next page"));
+        if (safePage > 0) inventory.setItem(45, item(Material.ARROW, MenuText.name("menu.previous-page")));
+        if (start + 45 < members.size()) inventory.setItem(52, item(Material.ARROW, MenuText.name("menu.next-page")));
         inventory.setItem(53, manager.createBackButton(SFGUI.SPYMASTER_SELECT));
         viewer.openInventory(inventory);
     }

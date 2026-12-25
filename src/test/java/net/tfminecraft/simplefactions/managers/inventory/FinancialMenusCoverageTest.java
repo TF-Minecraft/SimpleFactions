@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -21,9 +22,12 @@ import net.tfminecraft.simplefactions.loaders.VehiclesConfigLoader;
 import net.tfminecraft.simplefactions.managers.FactionManager;
 import net.tfminecraft.simplefactions.managers.InventoryManager;
 import net.tfminecraft.simplefactions.managers.holder.SFInventoryHolder;
+import net.tfminecraft.simplefactions.messages.OwnTexts;
 import net.tfminecraft.simplefactions.objects.Bracket;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.testsupport.FactionDomainFixture;
+import net.tfminecraft.simplefactions.testsupport.PaintedName;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.vehicles.fees.VfBuildersCatalog;
 import net.tfminecraft.tlibs.TLibs;
 import net.tfminecraft.tlibs.objects.api.ItemAPI;
@@ -39,6 +43,7 @@ import org.bukkit.persistence.PersistentDataType;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -249,7 +254,7 @@ class FinancialMenusCoverageTest {
     } else {
       assertSame(held, leader.getInventory().getItem(0));
       assertSame(menu, top(leader));
-      if (state.equals("wrong_item")) verify(leader).sendMessage(contains("book and quill"));
+      if (state.equals("wrong_item")) Said.part(leader, "book and quill");
     }
   }
 
@@ -451,8 +456,7 @@ class FinancialMenusCoverageTest {
             .contains("Charge: " + (kind.isPercent() ? "2.00d per day" : "200.00d")));
     fees.click(fixture.ui.click(leader, 0), vehicles, leader);
     verify(navigation).setChangingFee(faction, leader, kind, "car");
-    verify(leader)
-        .sendMessage(contains(kind.isPercent() ? "percentage of upkeep" : "multiple of upkeep"));
+    Said.part(leader, kind.isPercent() ? "percentage of upkeep" : "multiple of upkeep");
     fees.feeCategoryView(leader, faction, kind, null);
     fees.click(fixture.ui.click(leader, 0), top(leader), leader);
     verify(navigation).setChangingFee(faction, leader, kind, null);
@@ -472,7 +476,7 @@ class FinancialMenusCoverageTest {
     }
     fees.click(fixture.ui.click(actor, 0), top(actor), actor);
     verify(navigation, never()).setChangingFee(any(), any(), any(), any());
-    verify(actor).sendMessage(contains("cannot propose right now"));
+    Said.part(actor, "cannot propose right now");
     fees.feeCategoryView(actor, faction, kind, top(actor));
     assertTrue(lore(top(actor).getItem(0)).contains("Another proposal is active"));
   }
@@ -592,5 +596,28 @@ class FinancialMenusCoverageTest {
     MockedStatic<T> scope = mockStatic(type);
     scopes.add(scope);
     return scope;
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"borrower", "new loan", "fee pages", "fee back"})
+  void clicksDoNotDependOnWhatTheTextsSay(String flow, @TempDir Path folder) {
+    try (OwnTexts own = OwnTexts.renamedMenus(folder)) {
+      switch (flow) {
+        case "borrower" -> borrowerActionsToggleAutopayAndDefaultWithoutDirectlyChangingBalances();
+        case "new loan" -> issuingUsesTheCurrentLeaderAndRequiresABookAndQuill("book");
+        case "fee pages" -> feeMenuCapacityAndRefreshDoNotLeaveStaleItemsOrOverwriteBackNavigation();
+        case "fee back" -> vehicleFeeBackReturnsToTheSameFeeCategorySelection();
+        default -> throw new IllegalArgumentException(flow);
+      }
+    }
+  }
+
+  @Test
+  void namesKeepTheirOwnColoursInMenus() {
+    borrower.getFaction().setName(PaintedName.NAME);
+    faction.setName(PaintedName.NAME);
+    Loan loan = loan("painted", System.currentTimeMillis());
+    PaintedName.inName(new LoanCreator().createLoanItem(loan, true));
+    PaintedName.inName(new LoanCreator().createLoanItem(loan, false));
   }
 }

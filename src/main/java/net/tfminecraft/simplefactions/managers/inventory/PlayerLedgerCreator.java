@@ -9,11 +9,11 @@ import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 
+import net.tfminecraft.simplefactions.messages.MenuText;
 import net.tfminecraft.simplefactions.player.PlayerEconomyManager;
 import net.tfminecraft.simplefactions.player.income.PlayerCashflow;
 import net.tfminecraft.simplefactions.player.income.PlayerLedger;
 import net.tfminecraft.simplefactions.vehicles.maintenance.VehicleUpkeepProjection;
-import net.tfminecraft.tlibs.objects.api.subapi.StringFormatter;
 
 public final class PlayerLedgerCreator {
 
@@ -28,7 +28,7 @@ public final class PlayerLedgerCreator {
     public ItemStack createLedgerBook(PlayerLedger ledger, UUID playerUuid) {
         ItemStack item = new ItemStack(Material.WRITABLE_BOOK, 1);
         ItemMeta meta = item.getItemMeta();
-        meta.setDisplayName(StringFormatter.formatHex("#d6cf69Ledger"));
+        meta.setDisplayName(MenuText.name("menu.ledger.name"));
         meta.setLore(buildLore(ledger, playerUuid));
         item.setItemMeta(meta);
         return item;
@@ -40,12 +40,11 @@ public final class PlayerLedgerCreator {
 
     public List<String> buildLore(PlayerLedger ledger, UUID playerUuid) {
         List<String> lore = new ArrayList<>();
-        lore.add(StringFormatter.formatHex("#4c5250§oToday's cashflow"));
-        lore.add(StringFormatter.formatHex("#4c5250§oResets at the next daily tick"));
+        MenuText.add(lore, "menu.ledger.today-only");
         lore.add(LedgerDayCountdown.loreLine());
         lore.add("");
-        lore.add(StringFormatter.formatHex("#4fd945Income"));
-        lore.add(StringFormatter.formatHex("#2f3b2f────────────"));
+        MenuText.add(lore, "menu.ledger.income-header");
+        MenuText.add(lore, "menu.divider");
         boolean hasIncome = false;
         for (PlayerCashflow cashflow : PlayerCashflow.values()) {
             double value = ledger.getAmount(cashflow);
@@ -53,20 +52,14 @@ public final class PlayerLedgerCreator {
                 continue;
             }
             hasIncome = true;
-            lore.add(StringFormatter.formatHex(
-                "#cfc7a2• "
-                + cashflow.getDisplay()
-                + "#d6cf69: #7fbd73"
-                + String.format("+%.2f", value)
-                + "d"
-            ));
+            line(lore, cashflow, "menu.value.good", String.format("+%.2f", value));
         }
         if (!hasIncome) {
-            lore.add(StringFormatter.formatHex("#7a706aNo income sources."));
+            MenuText.add(lore, "menu.ledger.no-income");
         }
         lore.add("");
-        lore.add(StringFormatter.formatHex("#cf493aExpenses"));
-        lore.add(StringFormatter.formatHex("#3b2f2f────────────"));
+        MenuText.add(lore, "menu.ledger.expenses-header");
+        MenuText.add(lore, "menu.divider");
         boolean hasExpenses = false;
         for (PlayerCashflow cashflow : PlayerCashflow.values()) {
             double value = cashflow == PlayerCashflow.VEHICLE_UPKEEP
@@ -78,27 +71,21 @@ public final class PlayerLedgerCreator {
                 continue;
             }
             hasExpenses = true;
-            lore.add(StringFormatter.formatHex(
-                "#cfc7a2• "
-                + cashflow.getDisplay()
-                + "#d6cf69: #cf493a"
-                + String.format("%.2f", value)
-                + "d"
-            ));
+            line(lore, cashflow, "menu.value.bad", String.format("%.2f", value));
         }
         if (!hasExpenses) {
-            lore.add(StringFormatter.formatHex("#7a706aNo expenses."));
+            MenuText.add(lore, "menu.ledger.no-expenses");
         }
         lore.add("");
         double net = VehicleUpkeepProjection.displayNetDaily(ledger, playerUuid);
-        String netColor = net >= 0 ? "#4fd945" : "#cf493a";
-        lore.add(StringFormatter.formatHex("#f2e5c2Net Income"));
-        lore.add(StringFormatter.formatHex(
-            "#d6cf69Total#7a706a: "
-            + netColor
-            + String.format("%+.2f", net)
-            + "d"
-        ));
+        MenuText.add(lore, "menu.ledger.net-header");
+        MenuText.add(lore, "menu.ledger.total", "total", MenuText.coloured(MenuText.text(net >= 0 ? "menu.value.good" : "menu.value.bad",
+                "value", String.format("%+.2f", net) + "d")));
         return lore;
+    }
+
+    private static void line(List<String> lore, PlayerCashflow cashflow, String amount, String value) {
+        MenuText.add(lore, "menu.ledger.line", "source", MenuText.coloured(cashflow.getDisplay()),
+                "amount", MenuText.coloured(MenuText.text(amount, "value", value + "d")));
     }
 }

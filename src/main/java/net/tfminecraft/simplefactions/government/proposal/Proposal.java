@@ -10,7 +10,8 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.Material;
 import java.util.ArrayList;
 import java.util.List;
-import net.tfminecraft.tlibs.objects.api.subapi.StringFormatter;
+import net.tfminecraft.simplefactions.messages.MenuText;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.utils.EconomicImpact;
 import net.tfminecraft.simplefactions.utils.EconomicImpactService;
@@ -179,31 +180,33 @@ public class Proposal {
 
         // First page: basic info
         List<String> first = new ArrayList<>();
-        first.add(StringFormatter.formatHex("#93c9a7" + title));
+        MenuText.addToPage(first, isLawProposal() ? "menu.proposal.law-name" : isTaxProposal() ? "menu.proposal.tax-name"
+                : isFeeProposal() ? "menu.proposal.fee-name" : "menu.proposal.political-action-name");
         first.add("");
-        first.add(StringFormatter.formatHex("#85c265Proposed by: #c2bea7" + Members.display(proposer)));
+        MenuText.addToPage(first, "menu.proposal.by", "member", Texts.name(Members.display(proposer)));
 
         if (isLawProposal() && law != null) {
             LawGroup group = f != null ? f.getLawHandler().getGroup(law.getGroup()) : null;
             String groupName = group != null ? group.getName() : (law.getGroup() != null ? law.getGroup() : "unknown");
-            first.add(StringFormatter.formatHex("#b8ae61Group: #c2bea7" + groupName));
+            MenuText.addToPage(first, "menu.proposal.group", "group", MenuText.coloured(groupName));
             if (group != null && group.getCurrent() != null) {
-                first.add(StringFormatter.formatHex(group.getCurrent().getName() + " §7-> " + law.getName()));
+                MenuText.addToPage(first, "menu.proposal.law", "old", MenuText.coloured(group.getCurrent().getName()),
+                        "new", MenuText.coloured(law.getName()));
             } else {
-                first.add(StringFormatter.formatHex(law.getName()));
+                MenuText.addToPage(first, "menu.proposal.law-only", "law", MenuText.coloured(law.getName()));
             }
         } else if (isTaxProposal() && tax != null) {
             TaxTarget target = tax.getTarget();
-            String name = target != null ? target.getDisplayName() : "Unknown";
-            String type = "";
+            String name = target != null ? target.getDisplayName() : MenuText.word("menu.unknown");
+            String type = null;
             if (target == TaxTarget.GUILD_ID) {
                 name = tax.getId() != null ? tax.getId() : name;
             } else if (target == TaxTarget.VASSAL_ID) {
                 name = tax.getId() != null ? tax.getId() : name;
-                type = " #4269a8Vassal";
+                type = "menu.proposal.vassal";
             } else if (target == TaxTarget.TARIFF_ID) {
                 name = tax.getId() != null ? tax.getId() : name;
-                type = " #79bf6dTariff";
+                type = "menu.proposal.tariff";
             }
 
             String oldRate = "";
@@ -217,40 +220,41 @@ public class Proposal {
                 }
             }
 
-            first.add(StringFormatter.formatHex("#b8ae61Target: #c2bea7" + name + (type.isEmpty() ? "" : " §7(" + type + "§7)")));
-            first.add(StringFormatter.formatHex("#b8ae61Change: #c2bea7" + oldRate + "% §7-> #c2bea7" + tax.getNewTax() + "%"));
+            if (type == null) MenuText.addToPage(first, "menu.proposal.target", "target", name);
+            else MenuText.addToPage(first, "menu.proposal.target-type", "target", name, "type", MenuText.word(type));
+            MenuText.addToPage(first, "menu.proposal.change", "old", oldRate, "new", tax.getNewTax());
             if (f != null && (target == TaxTarget.GUILD_ID || target == TaxTarget.VASSAL_ID || target == TaxTarget.TARIFF_ID)) {
                 double baseRate = f.getTaxRate(target, null, false);
-                first.add(StringFormatter.formatHex("#3f4040(#767a77Base Rate: #928d7a" + baseRate + "%#3f4040)"));
+                MenuText.addToPage(first, "menu.proposal.base-rate", "rate", baseRate);
             }
         } else if (isFeeProposal()) {
-            first.addAll(FeeProposalText.lines(f, fee));
+            FeeProposalText.addToPage(first, f, fee);
         } else if(isPoliticalActionProposal()) {
             Action action = getPoliticalAction().getAction();
-            first.add(StringFormatter.formatHex("#b8ae61Action: #c2bea7"+action.getDisplay()));
+            MenuText.addToPage(first, "menu.proposal.action", "action", action.getDisplay());
             switch(action) {
                 case CHANGE_LEADER:
-                    first.add(StringFormatter.formatHex("#d4c9aeTarget: "+ (hasTarget() ? "#51e0a2"+ Members.display(target) : "#a3462cNo target")));
+                if (hasTarget()) MenuText.addToPage(first, "menu.proposal.leader", "leader", Texts.name(Members.display(target)));
+                else MenuText.addToPage(first, "menu.proposal.no-leader");
                     break;
                 case WHITE_PEACE:
                 case SURRENDER:
-                    first.add(StringFormatter.formatHex("#d4c9aeWar: "+ warTargetLabel()));
+                addWarTarget(first);
                     break;
                 case DISSOLVE:
-                    first.add(StringFormatter.formatHex("#d4c9aeUnder an overlord, the faction dissolves into it"));
-                    first.add(StringFormatter.formatHex("#d4c9aeWithout one, its guilds and vassals are released and the faction keeps its land"));
+                MenuText.addToPage(first, "menu.proposal.dissolve");
                     break;
                 case INDEPENDENCE:
-                    first.add(StringFormatter.formatHex("#d4c9aeMembers of the cause are granted independence"));
+                MenuText.addToPage(first, "menu.proposal.independence");
                     break;
                 case USURP:
-                    first.add(StringFormatter.formatHex("#d4c9aeThe cause leader's faction takes this faction's highest title"));
+                MenuText.addToPage(first, "menu.proposal.usurp");
                     break;
                 case NATIONHOOD:
-                    first.add(StringFormatter.formatHex("#d4c9aeMembers of the cause are elevated to nationhood"));
+                MenuText.addToPage(first, "menu.proposal.nationhood");
                     break;
                 case SNAP_ELECTIONS:
-                    first.add(StringFormatter.formatHex("#d4c9aeElections will immediately begin, voting lasts for a week"));
+                MenuText.addToPage(first, "menu.proposal.snap-elections");
                     break;
                 //handled outside or none
                 case TAX_CHANGE:
@@ -276,8 +280,7 @@ public class Proposal {
                 }
             }
         } else if (affectsEconomy()) {
-            econ.add(StringFormatter.formatHex("#89504eEconomic preview unavailable"));
-            econ.add(StringFormatter.formatHex("#b8ae61Open this book while online to view impact"));
+            MenuText.addToPage(econ, "menu.proposal.no-preview");
         }
 
         List<String> pages = new ArrayList<>();
@@ -290,14 +293,9 @@ public class Proposal {
         return item;
     }
 
-    private String warTargetLabel() {
-        if (!hasTarget()) {
-            return "#a3462cNo target";
-        }
-        War war = CouncilPeaceQueries.warFromTarget(target);
-        if (war == null) {
-            return "#a3462cInvalid war";
-        }
-        return "#51e0a2" + war.getName();
+    private void addWarTarget(List<String> page) {
+        War war = hasTarget() ? CouncilPeaceQueries.warFromTarget(target) : null;
+        if (war != null) MenuText.addToPage(page, "menu.proposal.war", "war", Texts.name(war.getName()));
+        else MenuText.addToPage(page, hasTarget() ? "menu.proposal.invalid-war" : "menu.proposal.no-war");
     }
 }

@@ -1,16 +1,18 @@
 package net.tfminecraft.simplefactions.government.election;
 
-public enum Candidate {
-    LEADER("Leader"),
-    COUNCIL("Council");
+import net.tfminecraft.simplefactions.messages.MenuText;
 
-    private final String name;
+public enum Candidate {
+    LEADER("menu.candidate.leader"),
+    COUNCIL("menu.candidate.council");
+
+    private final String key;
 
     public String getName() {
-        return name;
+        return MenuText.word(key);
     }
 
-    Candidate(String name) {
-        this.name = name;
+    Candidate(String key) {
+        this.key = key;
     }
 }

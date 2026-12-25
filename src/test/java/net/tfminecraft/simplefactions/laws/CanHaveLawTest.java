@@ -1,6 +1,5 @@
 package net.tfminecraft.simplefactions.laws;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -12,6 +11,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import net.tfminecraft.simplefactions.testsupport.Said;
 import org.junit.jupiter.api.Test;
 
 import net.tfminecraft.simplefactions.objects.Faction;
@@ -41,7 +41,7 @@ class CanHaveLawTest {
 		Law trade = law("trade", "isolationism", List.of(), Map.of());
 		Faction faction = factionWithCurrent("trade", trade);
 		assertFalse(CanHaveLaw.canHave(faction, wanted));
-		assertEquals("§cRequires law: free_trade.", CanHaveLaw.blockReason(faction, wanted));
+		Said.refusal("Requires law: free_trade.", CanHaveLaw.blockReason(faction, wanted));
 	}
 
 	@Test
@@ -58,7 +58,7 @@ class CanHaveLawTest {
 		Law trade = law("trade", "isolationism", List.of(), Map.of());
 		Faction faction = factionWithCurrent("trade", trade);
 		assertFalse(CanHaveLaw.canHave(faction, wanted));
-		assertEquals("§cCannot have law: isolationism.", CanHaveLaw.blockReason(faction, wanted));
+		Said.refusal("Cannot have law: isolationism.", CanHaveLaw.blockReason(faction, wanted));
 	}
 
 	@Test
@@ -66,7 +66,7 @@ class CanHaveLawTest {
 		Law wanted = law("trade", "free_trade", List.of("prestige 100"), Map.of());
 		Faction faction = factionWithCurrent("trade", law("trade", "mercantilism", List.of(), Map.of()));
 		assertFalse(CanHaveLaw.canHave(faction, wanted));
-		assertEquals("§cInvalid law requirement.", CanHaveLaw.blockReason(faction, wanted));
+		Said.refusal("Invalid law requirement.", CanHaveLaw.blockReason(faction, wanted));
 	}
 
 	@Test
@@ -75,8 +75,8 @@ class CanHaveLawTest {
 		Law current = law("trade", "free_trade", List.of(), Map.of());
 		Faction faction = factionWithCurrent("trade", current);
 		assertFalse(CanHaveLaw.canHave(faction, wanted));
-		assertEquals(
-				"§cIncompatible with the current law in this group.",
+		Said.refusal(
+				"Incompatible with the current law in this group.",
 				CanHaveLaw.blockReason(faction, wanted));
 	}
 

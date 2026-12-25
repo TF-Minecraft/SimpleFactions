@@ -23,6 +23,7 @@ import net.tfminecraft.simplefactions.keys.Keys;
 import net.tfminecraft.simplefactions.mercenary.MercenaryResult;
 import net.tfminecraft.simplefactions.mercenary.company.MercenaryCompany;
 import net.tfminecraft.simplefactions.mercenary.company.MercenaryCompanyService;
+import net.tfminecraft.simplefactions.messages.MenuText;
 
 public class CompanyView {
 	private static final int SLOTS_BUTTON = 11;
@@ -48,7 +49,7 @@ public class CompanyView {
 	@SuppressWarnings("deprecation")
 	public void companyView(Player player, Guild guild) {
 		Inventory i = SimpleFactions.plugin.getServer().createInventory(
-				new SFInventoryHolder(guild.getId(), SFGUI.COMPANY_VIEW), 27, "§7Company View");
+				new SFInventoryHolder(guild.getId(), SFGUI.COMPANY_VIEW), 27, MenuText.title("menu.company.title"));
 		companyView(player, guild, i);
 		player.openInventory(i);
 	}
@@ -80,7 +81,7 @@ public class CompanyView {
 	@SuppressWarnings("deprecation")
 	public void slotsView(Player player, Guild guild) {
 		Inventory i = SimpleFactions.plugin.getServer().createInventory(
-				new SFInventoryHolder(guild.getId(), SFGUI.COMPANY_SLOTS_VIEW), 54, "§7Company Slots");
+				new SFInventoryHolder(guild.getId(), SFGUI.COMPANY_SLOTS_VIEW), 54, MenuText.title("menu.company.slots-title"));
 		slotsView(player, guild, i);
 		player.openInventory(i);
 	}
@@ -112,7 +113,7 @@ public class CompanyView {
 	@SuppressWarnings("deprecation")
 	public void rosterView(Player player, Guild guild) {
 		Inventory i = SimpleFactions.plugin.getServer().createInventory(
-				new SFInventoryHolder(guild.getId(), SFGUI.COMPANY_ROSTER_VIEW), 54, "§7Company Roster");
+				new SFInventoryHolder(guild.getId(), SFGUI.COMPANY_ROSTER_VIEW), 54, MenuText.title("menu.company.roster-title"));
 		rosterView(player, guild, i);
 		player.openInventory(i);
 	}
@@ -137,7 +138,7 @@ public class CompanyView {
 	public void companyUpgradeView(Player player, Guild guild) {
 		Inventory i = SimpleFactions.plugin.getServer().createInventory(
 				new SFInventoryHolder(guild.getId(), SFGUI.COMPANY_UPGRADE_VIEW), 54,
-				"§7Company Upgrades");
+				MenuText.title("menu.company.upgrades-title"));
 		companyUpgradeView(player, guild, i);
 		player.openInventory(i);
 	}
@@ -226,7 +227,7 @@ public class CompanyView {
 		String queuePayload = queueCancelPayload(e.getCurrentItem());
 		if (queuePayload != null) {
 			if (!company.isLeader(Members.key(p))) return;
-			inv.openQueueCancelConfirm(p, guild.getFaction(), queuePayload, "§eCancel queued slot expansion?");
+			inv.openQueueCancelConfirm(p, guild.getFaction(), queuePayload, MenuText.name("menu.company.cancel-slot"));
 			chirp(p);
 		}
 	}
@@ -244,7 +245,7 @@ public class CompanyView {
 		String queuePayload = queueCancelPayload(e.getCurrentItem());
 		if (queuePayload != null) {
 			if (!company.isLeader(Members.key(p))) return;
-			inv.openQueueCancelConfirm(p, guild.getFaction(), queuePayload, "§eCancel queued company upgrade?");
+			inv.openQueueCancelConfirm(p, guild.getFaction(), queuePayload, MenuText.name("menu.company.cancel-upgrade"));
 			chirp(p);
 			return;
 		}

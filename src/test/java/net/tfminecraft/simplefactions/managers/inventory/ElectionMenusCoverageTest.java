@@ -3,17 +3,23 @@ package net.tfminecraft.simplefactions.managers.inventory;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import java.nio.file.Path;
 import java.util.*;
 import net.tfminecraft.simplefactions.government.election.*;
 import net.tfminecraft.simplefactions.keys.Keys;
 import net.tfminecraft.simplefactions.managers.InventoryManager;
 import net.tfminecraft.simplefactions.managers.holder.SFInventoryHolder;
+import net.tfminecraft.simplefactions.messages.OwnTexts;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.testsupport.FactionDomainFixture;
+import net.tfminecraft.simplefactions.testsupport.PaintedName;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.*;
 import org.bukkit.persistence.PersistentDataType;
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class ElectionMenusCoverageTest {
   private org.mockito.MockedStatic<net.tfminecraft.tlibs.TLibs> items;
@@ -192,5 +198,25 @@ class ElectionMenusCoverageTest {
     assertEquals("Candidate0", key(menu.getItem(0)));
     assertNull(menu.getItem(53));
     assertNull(election.getVote(Candidate.LEADER, "Alice"));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"pages", "stale ballot"})
+  void clicksDoNotDependOnWhatTheTextsSay(String flow, @TempDir Path folder) {
+    try (OwnTexts own = OwnTexts.renamedMenus(folder)) {
+      switch (flow) {
+        case "pages" -> previousPageAndRefreshAfterWithdrawalsKeepCandidatesAccessible();
+        case "stale ballot" -> staleCandidateMetadataDoesNotCastOrOverwriteABallot();
+        default -> throw new IllegalArgumentException(flow);
+      }
+    }
+  }
+
+  @Test
+  void namesKeepTheirOwnColoursInMenus() {
+    home.addMember("Bob");
+    var guild = fixture.guild(home, "Merchants", "Bob");
+    guild.setName(PaintedName.NAME);
+    PaintedName.inLore(new ElectionCreator().createCandidateItem(home, Candidate.LEADER, "Bob"));
   }
 }

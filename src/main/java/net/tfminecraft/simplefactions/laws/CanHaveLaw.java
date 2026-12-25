@@ -2,6 +2,7 @@ package net.tfminecraft.simplefactions.laws;
 
 import java.util.List;
 
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.objects.Faction;
 
 public final class CanHaveLaw {
@@ -11,22 +12,22 @@ public final class CanHaveLaw {
 		return blockReason(faction, law) == null;
 	}
 
-	public static String blockReason(Faction faction, Law law) {
+	public static Reply blockReason(Faction faction, Law law) {
 		if (law == null) {
-			return "§cThat law does not exist.";
+			return Reply.of("law.unknown");
 		}
 		if (isCurrentInGroup(faction, law)) {
 			return null;
 		}
-		String lockReason = lockReason(faction, law, System.currentTimeMillis());
+		Reply lockReason = lockReason(faction, law, System.currentTimeMillis());
 		if (lockReason != null) {
 			return lockReason;
 		}
-		String requirementReason = requirementsReason(faction, law);
+		Reply requirementReason = requirementsReason(faction, law);
 		if (requirementReason != null) {
 			return requirementReason;
 		}
-		String communityReason = communityReason(faction, law);
+		Reply communityReason = communityReason(faction, law);
 		if (communityReason != null) {
 			return communityReason;
 		}
@@ -34,7 +35,7 @@ public final class CanHaveLaw {
 	}
 
 	/** Why the law's group cannot be switched yet, or null if it can. */
-	public static String lockReason(Faction faction, Law law, long now) {
+	public static Reply lockReason(Faction faction, Law law, long now) {
 		if (faction == null || faction.getLawHandler() == null || law == null || law.getGroup() == null) {
 			return null;
 		}
@@ -49,7 +50,7 @@ public final class CanHaveLaw {
 		if (remaining <= 0) {
 			return null;
 		}
-		return "§cThis law was changed recently. It can change again in " + formatRemaining(remaining) + ".";
+		return Reply.of("law.locked", "time", formatRemaining(remaining));
 	}
 
 	public static String formatRemaining(long millis) {
@@ -78,7 +79,7 @@ public final class CanHaveLaw {
 		return group.getCurrent();
 	}
 
-	private static String requirementsReason(Faction faction, Law law) {
+	private static Reply requirementsReason(Faction faction, Law law) {
 		List<String> requirements = law.getRequirements();
 		if (requirements == null || requirements.isEmpty()) {
 			return null;
@@ -87,7 +88,7 @@ public final class CanHaveLaw {
 			if (line == null || line.isBlank()) {
 				continue;
 			}
-			String reason = requirementReason(faction, line.trim());
+			Reply reason = requirementReason(faction, line.trim());
 			if (reason != null) {
 				return reason;
 			}
@@ -95,30 +96,30 @@ public final class CanHaveLaw {
 		return null;
 	}
 
-	private static String requirementReason(Faction faction, String line) {
+	private static Reply requirementReason(Faction faction, String line) {
 		String[] parts = line.split("\\s+");
 		String verb = parts[0].toLowerCase();
 		if ("has_law".equals(verb)) {
 			if (parts.length < 2) {
-				return "§cInvalid law requirement.";
+				return Reply.of("law.bad-requirement");
 			}
 			String id = parts[1];
 			if (!hasCurrentLaw(faction, id)) {
-				return "§cRequires law: " + id + ".";
+				return Reply.of("law.requires", "law", id);
 			}
 			return null;
 		}
 		if ("not_law".equals(verb)) {
 			if (parts.length < 2) {
-				return "§cInvalid law requirement.";
+				return Reply.of("law.bad-requirement");
 			}
 			String id = parts[1];
 			if (hasCurrentLaw(faction, id)) {
-				return "§cCannot have law: " + id + ".";
+				return Reply.of("law.excludes", "law", id);
 			}
 			return null;
 		}
-		return "§cInvalid law requirement.";
+		return Reply.of("law.bad-requirement");
 	}
 
 	private static boolean hasCurrentLaw(Faction faction, String lawId) {
@@ -134,7 +135,7 @@ public final class CanHaveLaw {
 		return false;
 	}
 
-	private static String communityReason(Faction faction, Law law) {
+	private static Reply communityReason(Faction faction, Law law) {
 		if (faction == null || faction.getLawHandler() == null || law.getGroup() == null) {
 			return null;
 		}
@@ -151,9 +152,9 @@ public final class CanHaveLaw {
 		}
 		Law current = currentInGroup(faction, law);
 		if (current != null && current.getId() != null && current.getId().equalsIgnoreCase("decentralized")) {
-			return "§cCommunity rule cannot change this. Economy and Military stay Decentralized.";
+			return Reply.of("law.community-fixed");
 		}
-		return "§cAlready off Decentralized. Community cannot replace it. Another government can.";
+		return Reply.of("law.community-replaced");
 	}
 
 	private static Law currentLaw(Faction faction, String groupId) {
@@ -162,13 +163,13 @@ public final class CanHaveLaw {
 		return group.getCurrent();
 	}
 
-	private static String compatibilityReason(Faction faction, Law law) {
+	private static Reply compatibilityReason(Faction faction, Law law) {
 		Law current = currentInGroup(faction, law);
 		if (current == null || current.getId() == null) {
 			return null;
 		}
 		if (law.getCompatibility(current.getId()) <= 0) {
-			return "§cIncompatible with the current law in this group.";
+			return Reply.of("law.incompatible");
 		}
 		return null;
 	}

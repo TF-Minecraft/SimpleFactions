@@ -16,7 +16,7 @@ final class ReportDetails {
         if (report.allows("office-holder")) report.details.put("leader-offices", java.util.Arrays.stream(SpecialPosition.values()).filter(office -> {
             var holder = target.getEspionage().holder(office);
             return holder != null && target.isLeader(holder.memberKey());
-        }).map(SpecialPosition::label).toList());
+        }).map(SpecialPosition::saved).toList());
         if (report.allows("training")) {
             report.details.put("training", target.getMilitary().getQueue().stream()
                     .map(entry -> entry.getRegiment().getName()).limit(3).toList());

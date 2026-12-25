@@ -46,13 +46,13 @@ class GuildIntelligenceTest {
         var report = new IntelligenceReport();
         report.quality = "Detailed estimates";
         report.estimates.put("Guild:guild:Dividend rate", new EspionageMath.Estimate(80, 200));
-        assertEquals("#7fbd7380 to 100%", IntelligenceLedger.value(report, guild, "Dividend rate", "%"));
+        assertEquals("§x§8§7§d§6§5§c80 to 100%", IntelligenceLedger.value(report, guild, "Dividend rate", "%"));
         report.estimates.put("Guild:guild:Dividend rate", new EspionageMath.Estimate(0, 200));
-        assertEquals("\u00a77Unknown", IntelligenceLedger.value(report, guild, "Dividend rate", "%"));
+        assertEquals("§x§7§a§7§a§7§aUnknown", IntelligenceLedger.value(report, guild, "Dividend rate", "%"));
         report.estimates.put("Guild:guild:Cashflow:MILITARY_UPKEEP", new EspionageMath.Estimate(-3, 2));
-        assertEquals("#cf493a-3 to 0d", IntelligenceLedger.value(report, guild, "Cashflow:MILITARY_UPKEEP", "d"));
+        assertEquals("§x§e§8§7§0§6§a-3 to 0d", IntelligenceLedger.value(report, guild, "Cashflow:MILITARY_UPKEEP", "d"));
         report.estimates.put("Guild:guild:Cashflow:TRADE", new EspionageMath.Estimate(-3, 3));
-        assertEquals("#7fbd730 to 3d", IntelligenceLedger.value(report, guild, "Cashflow:TRADE", "d"));
+        assertEquals("§x§8§7§d§6§5§c0 to 3d", IntelligenceLedger.value(report, guild, "Cashflow:TRADE", "d"));
     }
 
     @Test
@@ -70,7 +70,7 @@ class GuildIntelligenceTest {
         try (var names = mockStatic(net.tfminecraft.simplefactions.identity.Members.class, CALLS_REAL_METHODS);
              var represents = mockStatic(Represents.class)) {
             names.when(() -> net.tfminecraft.simplefactions.identity.Members.display(anyString())).thenAnswer(call -> "Character " + call.getArgument(0).toString().substring(7));
-            represents.when(() -> Represents.represents(eq(target), anyString())).thenReturn("Guild");
+            represents.when(() -> Represents.forReport(eq(target), anyString())).thenReturn("Guild");
             EspionageService.captureMembers(report, target, 65, new Random(2));
         }
         assertEquals(6, report.members.size());

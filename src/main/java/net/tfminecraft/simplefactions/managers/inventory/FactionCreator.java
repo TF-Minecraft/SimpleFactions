@@ -196,12 +196,12 @@ public class FactionCreator {
 				"gives", rank.hasModifiers() ? MenuText.coloured(MenuText.text("menu.faction.rank.gives")) : ""};
 	}
 
-	private static Component tick(boolean yes) {
+	static Component tick(boolean yes) {
 		return MenuText.coloured(MenuText.text(yes ? "menu.tick" : "menu.cross"));
 	}
 
 	/** A number, in the error colour when it is below zero. */
-	private static Object number(double value) {
+	static Object number(double value) {
 		return value < 0 ? MenuText.coloured(MenuText.text("menu.value.bad", "value", value)) : value;
 	}
 

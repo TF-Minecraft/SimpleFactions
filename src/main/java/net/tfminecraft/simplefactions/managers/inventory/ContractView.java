@@ -15,6 +15,7 @@ import net.tfminecraft.simplefactions.guild.Guild;
 import net.tfminecraft.simplefactions.managers.FactionManager;
 import net.tfminecraft.simplefactions.managers.InventoryManager;
 import net.tfminecraft.simplefactions.managers.holder.SFInventoryHolder;
+import net.tfminecraft.simplefactions.messages.MenuText;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.enums.SFGUI;
 import net.tfminecraft.simplefactions.keys.Keys;
@@ -55,7 +56,7 @@ public class ContractView {
     public void listView(Player player, Guild guild) {
         Inventory i = SimpleFactions.plugin.getServer().createInventory(
                 new SFInventoryHolder(guild.getId(), SFGUI.CONTRACT_LIST_VIEW), 54,
-                "§7Company Contracts");
+                MenuText.title("menu.contract.list-title"));
         listView(player, guild, i);
         player.openInventory(i);
     }
@@ -85,7 +86,7 @@ public class ContractView {
     public void detailView(Player player, Guild guild, String contractId) {
         Inventory i = SimpleFactions.plugin.getServer().createInventory(
                 new SFInventoryHolder(guild.getId(), SFGUI.CONTRACT_DETAIL_VIEW, contractId), 27,
-                "§7Contract");
+                MenuText.title("menu.contract.title"));
         detailView(player, guild, i, contractId);
         player.openInventory(i);
     }

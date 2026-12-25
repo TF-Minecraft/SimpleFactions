@@ -9,6 +9,8 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 
 import net.tfminecraft.simplefactions.Cache;
+import net.tfminecraft.simplefactions.messages.MenuText;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.utils.Formatter;
 import net.tfminecraft.simplefactions.keys.Keys;
@@ -17,20 +19,17 @@ import net.tfminecraft.simplefactions.mercenary.contract.ContractBook;
 import net.tfminecraft.simplefactions.mercenary.contract.ContractStatus;
 import net.tfminecraft.simplefactions.mercenary.contract.MercenaryContract;
 import net.tfminecraft.simplefactions.mercenary.contract.SlotReservations;
-import net.tfminecraft.tlibs.objects.api.subapi.StringFormatter;
 import net.tfminecraft.tlibs.utils.TimeFormatter;
 
 public class ContractCreator {
     /** Stated on every contract item, because reading it as either/or is ruinous. */
-    public static final String BOTH_PRICES_NOTE =
-            "#857e59§oA battle day costs the day price AND the battle price";
 
     // Keep the existing legacy text representation, formatting, and exact-string comparisons.
     @SuppressWarnings("deprecation")
     public ItemStack createContractsButton(MercenaryCompany company) {
         ItemStack item = new ItemStack(Material.PAPER, 1);
         ItemMeta meta = item.getItemMeta();
-        meta.setDisplayName(StringFormatter.formatHex("#baa875Contracts"));
+        meta.setDisplayName(MenuText.name("menu.contract.list-name"));
         meta.setLore(buildContractsButtonLore(company));
         item.setItemMeta(meta);
         return item;
@@ -38,14 +37,13 @@ public class ContractCreator {
 
     public List<String> buildContractsButtonLore(MercenaryCompany company) {
         List<String> lore = new ArrayList<>();
-        lore.add("§7Active: §e" + company.getContractHandler().getActive().size());
-        lore.add("§7Offered: §e" + company.getContractHandler().getOffered().size());
+        MenuText.add(lore, "menu.contract.active", "contracts", company.getContractHandler().getActive().size());
+        MenuText.add(lore, "menu.contract.offered", "contracts", company.getContractHandler().getOffered().size());
         long now = System.currentTimeMillis();
-        lore.add("§7Free today: §e"
-                + SlotReservations.remaining(company, now, now + 86400000L)
-                + "§7/§e" + company.getSlots());
+        MenuText.add(lore, "menu.contract.free-today-of", "slots", SlotReservations.remaining(company, now, now + 86400000L),
+                "max", company.getSlots());
         lore.add(" ");
-        lore.add(StringFormatter.formatHex("#877e7cUse /company draft to write an offer"));
+        MenuText.add(lore, "menu.contract.list-lore");
         return lore;
     }
 
@@ -55,8 +53,8 @@ public class ContractCreator {
         ItemStack item = new ItemStack(material(contract.getStatus()), 1);
         ItemMeta meta = item.getItemMeta();
         Faction hirer = contract.getHirer();
-        meta.setDisplayName(StringFormatter.formatHex("#b7aae3"
-                + (hirer != null ? hirer.getName() : "Unknown faction")));
+        meta.setDisplayName(hirer != null ? MenuText.name("menu.contract.name", "faction", Texts.name(hirer.getName()))
+                : MenuText.name("menu.contract.name-unknown"));
         meta.setLore(buildContractLore(contract));
         meta.getPersistentDataContainer()
                 .set(Keys.CONTRACT_ID, PersistentDataType.STRING, contract.getId());
@@ -66,22 +64,22 @@ public class ContractCreator {
 
     public List<String> buildContractLore(MercenaryContract contract) {
         List<String> lore = new ArrayList<>();
-        lore.add("§7Status: §e" + label(contract.getStatus()));
-        lore.add("§7Slots: §e" + contract.getSlots());
-        lore.add("§7Per day: §e" + Formatter.formatMoney(contract.getDailyPrice()) + "d");
-        lore.add("§7Per battle: §e" + Formatter.formatMoney(contract.getBattlePrice()) + "d");
-        lore.add(StringFormatter.formatHex(BOTH_PRICES_NOTE));
+        MenuText.add(lore, "menu.contract.status", "status", label(contract.getStatus()));
+        MenuText.add(lore, "menu.contract.slots", "slots", contract.getSlots());
+        MenuText.add(lore, "menu.contract.per-day", "price", Formatter.formatMoney(contract.getDailyPrice()));
+        MenuText.add(lore, "menu.contract.per-battle", "price", Formatter.formatMoney(contract.getBattlePrice()));
+        MenuText.add(lore, "menu.contract.both-prices");
         lore.add(" ");
-        lore.add("§7Duration: §e" + contract.getDurationDays() + " days");
+        MenuText.add(lore, "menu.contract.duration", "days", contract.getDurationDays());
         if (contract.isOffered()) {
-            lore.add("§7Lapses in: §e" + TimeFormatter.formatTime(
+            MenuText.add(lore, "menu.contract.lapses-in", "time", TimeFormatter.formatTime(
                     (int) Math.max(0, (contract.getOfferExpiry() - System.currentTimeMillis()) / 1000)));
         } else if (contract.isActive()) {
-            lore.add("§7Days left: §e" + Math.max(0, contract.getDaysRemaining()));
-            lore.add("§7Days served: §e" + contract.getDaysServed());
+            MenuText.add(lore, "menu.contract.days-left", "days", Math.max(0, contract.getDaysRemaining()));
+            MenuText.add(lore, "menu.contract.days-served", "days", contract.getDaysServed());
             Integer pending = contract.getPendingSlots(System.currentTimeMillis());
             if (pending != null) {
-                lore.add("§7Slot change waiting: §e" + pending);
+                MenuText.add(lore, "menu.contract.change-waiting", "slots", pending);
             }
         }
         return lore;
@@ -92,8 +90,7 @@ public class ContractCreator {
     public ItemStack createDetailItem(MercenaryContract contract) {
         ItemStack item = new ItemStack(Material.WRITTEN_BOOK, 1);
         ItemMeta meta = item.getItemMeta();
-        meta.setDisplayName(StringFormatter.formatHex("#b7aae3"
-                + contract.getKind().getDisplay()));
+        meta.setDisplayName(MenuText.name("menu.contract.kind-name", "contract", contract.getKind().getDisplay()));
         meta.setLore(buildDetailLore(contract));
         item.setItemMeta(meta);
         return item;
@@ -102,41 +99,34 @@ public class ContractCreator {
     public List<String> buildDetailLore(MercenaryContract contract) {
         List<String> lore = new ArrayList<>();
         Faction hirer = contract.getHirer();
-        lore.add("§7Hirer: §e" + (hirer != null ? hirer.getName() : "Unknown"));
-        lore.add("§7Company: §e" + contract.getCompany().getName());
-        lore.add("§7Status: §e" + label(contract.getStatus()));
+        if (hirer != null) MenuText.add(lore, "menu.contract.hirer", "faction", Texts.name(hirer.getName()));
+        else MenuText.add(lore, "menu.contract.hirer-unknown");
+        MenuText.add(lore, "menu.company.of", "company", Texts.name(contract.getCompany().getName()));
+        MenuText.add(lore, "menu.contract.status", "status", label(contract.getStatus()));
         lore.add(" ");
-        lore.add("§7Slots hired: §e" + contract.getSlots());
-        lore.add("§7Per slot per day: §e"
-                + Formatter.formatMoney(contract.getPricePerSlotPerDay()) + "d");
-        lore.add("§7Per slot per battle: §e"
-                + Formatter.formatMoney(contract.getPricePerSlotPerBattle()) + "d");
-        lore.add(StringFormatter.formatHex(BOTH_PRICES_NOTE));
+        MenuText.add(lore, "menu.contract.slots-hired", "slots", contract.getSlots());
+        MenuText.add(lore, "menu.contract.per-slot-day", "price", Formatter.formatMoney(contract.getPricePerSlotPerDay()));
+        MenuText.add(lore, "menu.contract.per-slot-battle", "price", Formatter.formatMoney(contract.getPricePerSlotPerBattle()));
+        MenuText.add(lore, "menu.contract.both-prices");
         lore.add(" ");
-        lore.add("§7Absence refund: §e"
-                + Formatter.formatMoney(contract.getAbsenceRefundPerSlotPerBattle())
-                + "d §7per slot per battle");
-        lore.add("§7Breach refund: §e" + Formatter.formatMoney(contract.getBreachRefund()) + "d");
-        lore.add("§7Owed for days served: §e"
-                + Formatter.formatMoney(contract.getServedDaysOwed()) + "d");
+        MenuText.add(lore, "menu.contract.absence-refund", "amount", Formatter.formatMoney(contract.getAbsenceRefundPerSlotPerBattle()));
+        MenuText.add(lore, "menu.contract.breach-refund", "amount", Formatter.formatMoney(contract.getBreachRefund()));
+        MenuText.add(lore, "menu.contract.owed", "amount", Formatter.formatMoney(contract.getServedDaysOwed()));
         lore.add(" ");
-        lore.add("§7Signed at reputation: §e" + contract.getReputationAtSigning());
-        lore.add("§7Opened: §e" + Cache.getFantasyDate(contract.getIssueDate()));
-        lore.add("§7Ends: §e" + Cache.getFantasyDate(contract.getDueDate()));
+        MenuText.add(lore, "menu.contract.signed-at", "reputation", contract.getReputationAtSigning());
+        MenuText.add(lore, "menu.contract.opened", "date", Cache.getFantasyDate(contract.getIssueDate()));
+        MenuText.add(lore, "menu.contract.ends", "date", Cache.getFantasyDate(contract.getDueDate()));
         Integer pending = contract.getPendingSlots(System.currentTimeMillis());
         if (pending != null) {
             lore.add(" ");
-            lore.add("§7Slot change waiting: §e" + contract.getSlots() + " §7→ §e" + pending);
-            lore.add("§7Per day if accepted: §e"
-                    + Formatter.formatMoney(contract.getPricePerSlotPerDay() * pending) + "d");
-            lore.add("§7Per battle if accepted: §e"
-                    + Formatter.formatMoney(contract.getPricePerSlotPerBattle() * pending) + "d");
-            lore.add("§7Lapses in: §e" + TimeFormatter.formatTime(
+            MenuText.add(lore, "menu.contract.change-waiting-from", "old", contract.getSlots(), "new", pending);
+            MenuText.add(lore, "menu.contract.per-day-accepted", "price", Formatter.formatMoney(contract.getPricePerSlotPerDay() * pending));
+            MenuText.add(lore, "menu.contract.per-battle-accepted", "price", Formatter.formatMoney(contract.getPricePerSlotPerBattle() * pending));
+            MenuText.add(lore, "menu.contract.lapses-in", "time", TimeFormatter.formatTime(
                     (int) Math.max(0, (contract.getPendingExpiry() - System.currentTimeMillis()) / 1000)));
         }
         lore.add(" ");
-        lore.add(StringFormatter.formatHex(
-                "#877e7cNames no war: the company serves in all of them"));
+        MenuText.add(lore, "menu.contract.all-wars");
         return lore;
     }
 
@@ -146,12 +136,12 @@ public class ContractCreator {
     public ItemStack createAcceptButton(MercenaryContract contract) {
         ItemStack item = new ItemStack(Material.LIME_DYE, 1);
         ItemMeta meta = item.getItemMeta();
-        meta.setDisplayName(StringFormatter.formatHex("#7ba85fAccept the contract"));
+        meta.setDisplayName(MenuText.name("menu.contract.accept"));
         List<String> lore = new ArrayList<>();
-        lore.add("§7Cost per day: §e" + Formatter.formatMoney(contract.getDailyPrice()) + "d");
-        lore.add("§7Plus per battle: §e" + Formatter.formatMoney(contract.getBattlePrice()) + "d");
+        MenuText.add(lore, "menu.contract.cost-per-day", "price", Formatter.formatMoney(contract.getDailyPrice()));
+        MenuText.add(lore, "menu.contract.cost-per-battle", "price", Formatter.formatMoney(contract.getBattlePrice()));
         lore.add(" ");
-        lore.add(StringFormatter.formatHex("#877e7cAny government member may accept"));
+        MenuText.add(lore, "menu.contract.who-accepts");
         meta.setLore(lore);
         item.setItemMeta(meta);
         return item;
@@ -162,9 +152,9 @@ public class ContractCreator {
     public ItemStack createDeclineButton() {
         ItemStack item = new ItemStack(Material.GRAY_DYE, 1);
         ItemMeta meta = item.getItemMeta();
-        meta.setDisplayName(StringFormatter.formatHex("#c74d32Decline the offer"));
+        meta.setDisplayName(MenuText.name("menu.contract.decline"));
         List<String> lore = new ArrayList<>();
-        lore.add(StringFormatter.formatHex("#877e7cReleases the slots the offer holds"));
+        MenuText.add(lore, "menu.contract.decline-lore");
         meta.setLore(lore);
         item.setItemMeta(meta);
         return item;
@@ -176,11 +166,9 @@ public class ContractCreator {
     public ItemStack createChangeSlotsButton() {
         ItemStack item = new ItemStack(Material.LIME_DYE, 1);
         ItemMeta meta = item.getItemMeta();
-        meta.setDisplayName(StringFormatter.formatHex("#baa875Change slots"));
+        meta.setDisplayName(MenuText.name("menu.contract.change-slots"));
         List<String> lore = new ArrayList<>();
-        lore.add(StringFormatter.formatHex("#877e7cType the new number of slots in chat"));
-        lore.add(StringFormatter.formatHex("#877e7cThe hiring government must accept"));
-        lore.add(StringFormatter.formatHex("#877e7cPrices and the end date stay the same"));
+        MenuText.add(lore, "menu.contract.change-slots-lore");
         meta.setLore(lore);
         item.setItemMeta(meta);
         return item;
@@ -191,9 +179,9 @@ public class ContractCreator {
     public ItemStack createWithdrawSlotsButton() {
         ItemStack item = new ItemStack(Material.ORANGE_DYE, 1);
         ItemMeta meta = item.getItemMeta();
-        meta.setDisplayName(StringFormatter.formatHex("#c74d32Withdraw the slot change"));
+        meta.setDisplayName(MenuText.name("menu.contract.withdraw-slots"));
         List<String> lore = new ArrayList<>();
-        lore.add(StringFormatter.formatHex("#877e7cThe signed slot count stays"));
+        MenuText.add(lore, "menu.contract.slots-stay");
         meta.setLore(lore);
         item.setItemMeta(meta);
         return item;
@@ -207,16 +195,14 @@ public class ContractCreator {
         int slots = pending == null ? contract.getSlots() : pending;
         ItemStack item = new ItemStack(Material.LIME_DYE, 1);
         ItemMeta meta = item.getItemMeta();
-        meta.setDisplayName(StringFormatter.formatHex("#7ba85fAccept the slot change"));
+        meta.setDisplayName(MenuText.name("menu.contract.accept-slots"));
         List<String> lore = new ArrayList<>();
-        lore.add("§7Slots: §e" + contract.getSlots() + " §7→ §e" + slots);
-        lore.add("§7Per day: §e"
-                + Formatter.formatMoney(contract.getPricePerSlotPerDay() * slots) + "d");
-        lore.add("§7Per battle: §e"
-                + Formatter.formatMoney(contract.getPricePerSlotPerBattle() * slots) + "d");
-        lore.add(StringFormatter.formatHex(BOTH_PRICES_NOTE));
+        MenuText.add(lore, "menu.contract.slots-from", "old", contract.getSlots(), "new", slots);
+        MenuText.add(lore, "menu.contract.per-day", "price", Formatter.formatMoney(contract.getPricePerSlotPerDay() * slots));
+        MenuText.add(lore, "menu.contract.per-battle", "price", Formatter.formatMoney(contract.getPricePerSlotPerBattle() * slots));
+        MenuText.add(lore, "menu.contract.both-prices");
         lore.add(" ");
-        lore.add(StringFormatter.formatHex("#877e7cAny government member may accept"));
+        MenuText.add(lore, "menu.contract.who-accepts");
         meta.setLore(lore);
         item.setItemMeta(meta);
         return item;
@@ -227,9 +213,9 @@ public class ContractCreator {
     public ItemStack createDeclineSlotsButton() {
         ItemStack item = new ItemStack(Material.GRAY_DYE, 1);
         ItemMeta meta = item.getItemMeta();
-        meta.setDisplayName(StringFormatter.formatHex("#c74d32Decline the slot change"));
+        meta.setDisplayName(MenuText.name("menu.contract.decline-slots"));
         List<String> lore = new ArrayList<>();
-        lore.add(StringFormatter.formatHex("#877e7cThe signed slot count stays"));
+        MenuText.add(lore, "menu.contract.slots-stay");
         meta.setLore(lore);
         item.setItemMeta(meta);
         return item;
@@ -240,23 +226,22 @@ public class ContractCreator {
     public ItemStack createDraftButton(MercenaryCompany company) {
         ItemStack item = new ItemStack(Material.WRITABLE_BOOK, 1);
         ItemMeta meta = item.getItemMeta();
-        meta.setDisplayName(StringFormatter.formatHex("#baa875Draft a contract"));
+        meta.setDisplayName(MenuText.name("menu.contract.draft"));
         List<String> lore = new ArrayList<>();
-        lore.add(StringFormatter.formatHex("#877e7cEdit the terms page, then sign"));
-        lore.add(StringFormatter.formatHex("#877e7c" + ContractBook.minimumsSummary()));
+        MenuText.add(lore, "menu.contract.draft-lore", "minimums", ContractBook.minimumsSummary());
         meta.setLore(lore);
         item.setItemMeta(meta);
         return item;
     }
 
     public static String label(ContractStatus status) {
-        return switch (status) {
-            case OFFERED -> "Offered";
-            case ACTIVE -> "Active";
-            case COMPLETED -> "Completed";
-            case BREACHED -> "Breached";
-            case TERMINATED -> "Terminated";
-        };
+        return MenuText.word(switch (status) {
+            case OFFERED -> "menu.contract.state.offered";
+            case ACTIVE -> "menu.contract.state.active";
+            case COMPLETED -> "menu.contract.state.completed";
+            case BREACHED -> "menu.contract.state.breached";
+            case TERMINATED -> "menu.contract.state.terminated";
+        });
     }
 
     private static Material material(ContractStatus status) {

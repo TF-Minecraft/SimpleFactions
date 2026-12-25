@@ -21,6 +21,8 @@ import org.bukkit.persistence.PersistentDataType;
 import net.tfminecraft.simplefactions.managers.FactionManager;
 import net.tfminecraft.simplefactions.managers.holder.SFInventoryHolder;
 import net.tfminecraft.simplefactions.managers.InventoryManager;
+import net.tfminecraft.simplefactions.messages.MenuText;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.loaders.InstallationConfigLoader;
 import net.tfminecraft.simplefactions.SimpleFactions;
@@ -45,7 +47,7 @@ public class InstallationView {
     @SuppressWarnings("deprecation")
     public void installationsView(Inventory inventory, Player player, Faction f, boolean open) {
 		if (!EspionageService.canViewExact(player, f)) {
-            if (open || inventory == null) inventory = ReportedMenus.open(player, f.getId(), SFGUI.INSTALLATIONS_VIEW, 54, "Installations View");
+            if (open || inventory == null) inventory = ReportedMenus.open(player, f.getId(), SFGUI.INSTALLATIONS_VIEW, 54, MenuText.title("menu.installation.list-title"));
             ReportedMenus.installations(inventory, player, f, inv);
             if (open) player.openInventory(inventory);
             return;
@@ -57,7 +59,7 @@ public class InstallationView {
                             .createInventory(
                                     new SFInventoryHolder(f.getId(), SFGUI.INSTALLATIONS_VIEW),
                                     54,
-                                    "§7Installations View");
+                                    MenuText.title("menu.installation.list-title"));
         }
 
         InstallationHandler handler = f.getInstallationHandler();
@@ -102,7 +104,7 @@ public class InstallationView {
     public void installationDetailView(Player player, Faction f, String installationId, Inventory inventory) {
 		if (!EspionageService.canViewExact(player, f)) {
             boolean show = inventory == null;
-            if (show) inventory = ReportedMenus.open(player, f.getId(), SFGUI.INSTALLATION_DETAIL_VIEW, 54, "Installation Details");
+            if (show) inventory = ReportedMenus.open(player, f.getId(), SFGUI.INSTALLATION_DETAIL_VIEW, 54, MenuText.title("menu.installation.detail-title"));
             ReportedMenus.installationDetail(inventory, player, f, installationId, inv);
             if (show) player.openInventory(inventory);
             return;
@@ -115,7 +117,7 @@ public class InstallationView {
 
         if (!isPending && installation == null) {
             if (inventory == null) {
-                player.sendMessage("§cNo installation with id §f" + installationId);
+                Texts.send(player, "installation.unknown-id", "id", installationId);
             }
             installationsView(null, player, f, true);
             return;
@@ -129,7 +131,7 @@ public class InstallationView {
                             .createInventory(
                                     new SFInventoryHolder(f.getId(), SFGUI.INSTALLATION_DETAIL_VIEW, installationId),
                                     54,
-                                    "§7Installation Details");
+                                    MenuText.title("menu.installation.detail-title"));
         }
         inventory.clear();
 
@@ -212,7 +214,7 @@ public class InstallationView {
                 if (!Members.is(player, f.getLeader())) {
                     return;
                 }
-                inv.openQueueCancelConfirm(player, f, queuePayload, "§eCancel construction?");
+                inv.openQueueCancelConfirm(player, f, queuePayload, MenuText.name("menu.installation.cancel-queued"));
                 player.playSound(player, Sound.BLOCK_NOTE_BLOCK_BIT, 1f, 1f);
                 return;
             }

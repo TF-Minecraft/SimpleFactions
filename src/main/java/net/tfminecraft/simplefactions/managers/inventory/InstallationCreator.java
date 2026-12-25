@@ -1,5 +1,7 @@
 package net.tfminecraft.simplefactions.managers.inventory;
 
+import net.tfminecraft.simplefactions.messages.MenuText;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.war.freeze.PreparationFreeze;
 import java.util.ArrayList;
 import java.util.List;
@@ -22,7 +24,6 @@ import net.tfminecraft.simplefactions.installation.handler.InstallationHandler;
 import net.tfminecraft.simplefactions.keys.Keys;
 import net.tfminecraft.simplefactions.vehicles.registry.PlayerVehicleRecord;
 import net.tfminecraft.simplefactions.vehicles.berth.VehicleFindMessages;
-import net.tfminecraft.tlibs.objects.api.subapi.StringFormatter;
 import net.tfminecraft.tlibs.utils.TimeFormatter;
 
 public class InstallationCreator {
@@ -59,12 +60,11 @@ public class InstallationCreator {
 
         ItemStack item = new ItemStack(Material.GREEN_CONCRETE, 1);
         ItemMeta meta = item.getItemMeta();
-        meta.setDisplayName(StringFormatter.formatHex("#706964Installations"));
+        meta.setDisplayName(MenuText.name("menu.faction.installations"));
         List<String> lore = new ArrayList<>();
-        lore.add("§7Total: §e" + handler.getAll().size());
-        lore.add("§7Forts: §e" + forts + " §7Ports: §e" + ports + " §7Airports: §e" + airports
-                + " §7Train Stations: §e" + trainStations);
-        lore.add("§7Total Upkeep: §e" + Formatter.formatDouble(totalUpkeep) + "d/day");
+        MenuText.add(lore, "menu.installation.total", "installations", handler.getAll().size());
+        MenuText.add(lore, "menu.faction.installation-counts", "forts", forts, "ports", ports, "airports", airports, "stations", trainStations);
+        MenuText.add(lore, "menu.faction.installation-upkeep", "upkeep", Formatter.formatDouble(totalUpkeep));
         meta.setLore(lore);
         item.setItemMeta(meta);
         return item;
@@ -75,7 +75,7 @@ public class InstallationCreator {
     public ItemStack createInstallationIcon(Installation installation) {
         ItemStack item = iconFor(installation.getKind());
         ItemMeta meta = item.getItemMeta();
-        meta.setDisplayName(installation.getName());
+        meta.setDisplayName(name(installation));
         meta.setLore(createOperationalLore(installation));
         meta.getPersistentDataContainer()
                 .set(Keys.STRING_KEY, PersistentDataType.STRING, installation.getId());
@@ -88,24 +88,11 @@ public class InstallationCreator {
     public ItemStack createConstructionIcon(InstallationConstruction construction, Faction faction) {
         ItemStack item = new ItemStack(Material.YELLOW_CONCRETE, 1);
         ItemMeta meta = item.getItemMeta();
-        meta.setDisplayName(
-                construction.isUpgrade()
-                        ? "§eUpgrading " + construction.getName()
-                        : "§eBuilding " + construction.getName());
-        List<String> lore = new ArrayList<>();
-        lore.add("§7Kind: §e" + construction.getKind().getDisplayName());
-        if (construction.isUpgrade()) {
-            Installation current = faction.getInstallationHandler().getById(construction.getId());
-            if (current != null) {
-                lore.add("§7Upgrade to level: §e" + (current.getLevel() + 1));
-            }
-        }
-        lore.add("§7Province: §e" + construction.getProvince());
-        lore.add("§7Coords: §e" + construction.getCenterX() + ", " + construction.getCenterZ());
-        lore.add("§7Time left: §e" + TimeFormatter.formatTime(construction.getTimeLeft()));
+        meta.setDisplayName(name(construction));
+        List<String> lore = createConstructionLore(construction, faction.getInstallationHandler().getById(construction.getId()));
         String frozen = PreparationFreeze.frozenLore(PreparationFreeze.freeze(faction, net.tfminecraft.simplefactions.war.campaign.runtime.CampaignClock.now()));
         if (frozen != null) lore.add(frozen);
-        lore.add("§cClick to cancel");
+        MenuText.click(lore, "menu.click.cancel");
         meta.setLore(lore);
         meta.getPersistentDataContainer()
                 .set(Keys.STRING_KEY, PersistentDataType.STRING, construction.getId());
@@ -114,6 +101,27 @@ public class InstallationCreator {
                         QueueCancelPayload.installation(faction.getId(), construction.getId()));
         item.setItemMeta(meta);
         return item;
+    }
+
+    private static String name(Installation installation) {
+        return MenuText.name("menu.report.installation", "installation", Texts.name(installation.getName()));
+    }
+
+    private static String name(InstallationConstruction construction) {
+        return MenuText.name(construction.isUpgrade() ? "menu.installation.upgrading" : "menu.installation.building",
+                "installation", Texts.name(construction.getName()));
+    }
+
+    private static List<String> createConstructionLore(InstallationConstruction construction, Installation current) {
+        List<String> lore = new ArrayList<>();
+        MenuText.add(lore, "menu.installation.kind", "kind", construction.getKind().getDisplayName());
+        if (construction.isUpgrade() && current != null) {
+            MenuText.add(lore, "menu.installation.upgrade-to", "level", current.getLevel() + 1);
+        }
+        MenuText.add(lore, "menu.installation.province", "id", construction.getProvince());
+        MenuText.add(lore, "menu.installation.coordinates", "x", construction.getCenterX(), "z", construction.getCenterZ());
+        MenuText.add(lore, "menu.upgrade.time-left", "time", TimeFormatter.formatTime(construction.getTimeLeft()));
+        return lore;
     }
 
     // Keep the existing legacy text representation, formatting, and exact-string comparisons.
@@ -127,7 +135,7 @@ public class InstallationCreator {
             Installation installation, InstallationConstruction pendingUpgrade) {
         ItemStack item = iconFor(installation.getKind());
         ItemMeta meta = item.getItemMeta();
-        meta.setDisplayName(installation.getName());
+        meta.setDisplayName(name(installation));
         meta.setLore(createOperationalLore(installation, pendingUpgrade));
         meta.getPersistentDataContainer()
                 .set(Keys.STRING_KEY, PersistentDataType.STRING, installation.getId());
@@ -145,19 +153,9 @@ public class InstallationCreator {
             InstallationConstruction construction, Installation current) {
         ItemStack item = new ItemStack(Material.YELLOW_CONCRETE, 1);
         ItemMeta meta = item.getItemMeta();
-        meta.setDisplayName(
-                construction.isUpgrade()
-                        ? "§eUpgrading " + construction.getName()
-                        : "§eBuilding " + construction.getName());
-        List<String> lore = new ArrayList<>();
-        lore.add("§7Kind: §e" + construction.getKind().getDisplayName());
-        if (construction.isUpgrade() && current != null) {
-            lore.add("§7Upgrade to level: §e" + (current.getLevel() + 1));
-        }
-        lore.add("§7Province: §e" + construction.getProvince());
-        lore.add("§7Coords: §e" + construction.getCenterX() + ", " + construction.getCenterZ());
-        lore.add("§7Time left: §e" + TimeFormatter.formatTime(construction.getTimeLeft()));
-        lore.add("§7Status: §e" + (construction.isUpgrade() ? "Upgrading" : "Under construction"));
+        meta.setDisplayName(name(construction));
+        List<String> lore = createConstructionLore(construction, current);
+        MenuText.add(lore, construction.isUpgrade() ? "menu.installation.status-upgrading" : "menu.installation.status-building");
         meta.setLore(lore);
         meta.getPersistentDataContainer()
                 .set(Keys.STRING_KEY, PersistentDataType.STRING, construction.getId());
@@ -175,13 +173,15 @@ public class InstallationCreator {
     public ItemStack createDeconstructButton(String id, boolean pending, boolean upgrade) {
         ItemStack item = new ItemStack(Material.RED_CONCRETE, 1);
         ItemMeta meta = item.getItemMeta();
+        List<String> lore = new ArrayList<>();
         if (pending) {
-            meta.setDisplayName("§cCancel " + (upgrade ? "Upgrade" : "Construction"));
-            meta.setLore(List.of("§7Click to cancel this " + (upgrade ? "upgrade" : "build")));
+            meta.setDisplayName(MenuText.name(upgrade ? "menu.installation.cancel-upgrade" : "menu.installation.cancel-construction"));
+            MenuText.click(lore, upgrade ? "menu.click.cancel-upgrade" : "menu.click.cancel-build");
         } else {
-            meta.setDisplayName("§cDeconstruct");
-            meta.setLore(List.of("§7Click to deconstruct this installation"));
+            meta.setDisplayName(MenuText.name("menu.installation.deconstruct"));
+            MenuText.click(lore, "menu.click.deconstruct");
         }
+        meta.setLore(lore);
         meta.getPersistentDataContainer().set(Keys.STRING_KEY, PersistentDataType.STRING, id);
         item.setItemMeta(meta);
         return item;
@@ -192,11 +192,12 @@ public class InstallationCreator {
             Installation installation, InstallationConstruction upgrade) {
         ItemStack item = new ItemStack(Material.BARRIER, 1);
         ItemMeta meta = item.getItemMeta();
-        meta.setDisplayName("§cCancel Upgrade");
-        meta.setLore(List.of(
-                "§7Target level: §e" + (installation.getLevel() + 1),
-                "§7Time left: §e" + TimeFormatter.formatTime(upgrade.getTimeLeft()),
-                "§eClick to cancel"));
+        meta.setDisplayName(MenuText.name("menu.installation.cancel-upgrade"));
+        List<String> lore = new ArrayList<>();
+        MenuText.add(lore, "menu.installation.target-level", "level", installation.getLevel() + 1);
+        MenuText.add(lore, "menu.upgrade.time-left", "time", TimeFormatter.formatTime(upgrade.getTimeLeft()));
+        MenuText.click(lore, "menu.click.cancel");
+        meta.setLore(lore);
         meta.getPersistentDataContainer()
                 .set(Keys.STRING_KEY, PersistentDataType.STRING, upgrade.getId());
         item.setItemMeta(meta);
@@ -210,30 +211,29 @@ public class InstallationCreator {
     private List<String> createOperationalLore(
             Installation installation, InstallationConstruction pendingUpgrade) {
         List<String> lore = new ArrayList<>();
-        lore.add("§7Kind: §e" + installation.getKind().getDisplayName());
+        MenuText.add(lore, "menu.installation.kind", "kind", installation.getKind().getDisplayName());
         int maximum = InstallationConfigLoader.getMaximumLevel(installation.getKind());
         if (maximum > 1) {
-            lore.add("§7Level: §e" + installation.getLevel() + "/" + maximum);
+            MenuText.add(lore, "menu.installation.level", "level", installation.getLevel(), "max", maximum);
         }
         if (pendingUpgrade != null && pendingUpgrade.isUpgrade()) {
-            lore.add("§7Upgrading to level " + (installation.getLevel() + 1) + ": §e"
-                    + TimeFormatter.formatTime(pendingUpgrade.getTimeLeft()));
+            MenuText.add(lore, "menu.installation.upgrading-to", "level", installation.getLevel() + 1,
+                    "time", TimeFormatter.formatTime(pendingUpgrade.getTimeLeft()));
         }
-        lore.add("§7Province: §e" + installation.getProvince());
-        lore.add(
-                "§7Coords: §e" + installation.getCenterX() + ", " + installation.getCenterZ());
-        lore.add(
-                "§7Upkeep: §e"
-                        + Formatter.formatDouble(
-                                InstallationConfigLoader.getDailyUpkeep(
-                                        installation.getKind(), installation.getLevel()))
-                        + "d/day");
+        MenuText.add(lore, "menu.installation.province", "id", installation.getProvince());
+        MenuText.add(lore, "menu.installation.coordinates", "x", installation.getCenterX(), "z", installation.getCenterZ());
+        MenuText.add(lore, "menu.installation.upkeep", "upkeep", Formatter.formatDouble(
+                InstallationConfigLoader.getDailyUpkeep(installation.getKind(), installation.getLevel())));
         for (var slot : InstallationConfigLoader
                 .getCategorySlots(installation.getKind(), installation.getLevel())
                 .entrySet()) {
-            lore.add("§7" + categoryDisplayName(slot.getKey()) + " slots: §e" + slot.getValue());
+            addSlots(lore, slot.getKey(), slot.getValue());
         }
         return lore;
+    }
+
+    private static void addSlots(List<String> lore, String category, int slots) {
+        MenuText.add(lore, "menu.installation.slots", "category", MenuText.coloured(categoryDisplayName(category)), "slots", slots);
     }
 
     @SuppressWarnings("deprecation")
@@ -241,22 +241,19 @@ public class InstallationCreator {
         int nextLevel = installation.getLevel() + 1;
         ItemStack item = new ItemStack(Material.ANVIL, 1);
         ItemMeta meta = item.getItemMeta();
-        meta.setDisplayName("§eUpgrade");
+        meta.setDisplayName(MenuText.name("menu.installation.upgrade"));
         List<String> lore = new ArrayList<>();
-        lore.add("§7Next level: §e" + nextLevel);
-        lore.add("§7Upkeep: §e"
-                + Formatter.formatDouble(InstallationConfigLoader.getDailyUpkeep(
-                        installation.getKind(), nextLevel))
-                + "d/day");
-        lore.add("§7Build time: §e"
-                + TimeFormatter.formatTime(InstallationConfigLoader.getConstructionTimeSeconds(
-                        installation.getKind(), nextLevel)));
+        MenuText.add(lore, "menu.installation.next-level", "level", nextLevel);
+        MenuText.add(lore, "menu.installation.upkeep", "upkeep", Formatter.formatDouble(
+                InstallationConfigLoader.getDailyUpkeep(installation.getKind(), nextLevel)));
+        MenuText.add(lore, "menu.installation.build-time", "time", TimeFormatter.formatTime(
+                InstallationConfigLoader.getConstructionTimeSeconds(installation.getKind(), nextLevel)));
         for (var slot : InstallationConfigLoader
                 .getCategorySlots(installation.getKind(), nextLevel)
                 .entrySet()) {
-            lore.add("§7" + categoryDisplayName(slot.getKey()) + " slots: §e" + slot.getValue());
+            addSlots(lore, slot.getKey(), slot.getValue());
         }
-        lore.add("§eClick to upgrade");
+        MenuText.click(lore, "menu.click.upgrade");
         meta.setLore(lore);
         meta.getPersistentDataContainer()
                 .set(Keys.STRING_KEY, PersistentDataType.STRING, installation.getId());
@@ -269,7 +266,7 @@ public class InstallationCreator {
         if (configuredName != null) {
             return configuredName;
         }
-        return categoryId.replace('_', ' ');
+        return VehicleFindMessages.typeName(categoryId);
     }
 
     static ItemStack iconFor(InstallationKind kind) {
@@ -290,13 +287,12 @@ public class InstallationCreator {
             PlayerVehicleRecord record, Optional<Location> location, boolean leader) {
         ItemStack item = vehicleIcon(record.getVehicleTypeId());
         ItemMeta meta = item.getItemMeta();
-        String displayName = VehicleFindMessages.resolveVehicleName(record.getVehicleUuid());
-        meta.setDisplayName("§e" + displayName);
+        meta.setDisplayName(MenuText.name("menu.vehicle.name", "vehicle", Texts.name(VehicleFindMessages.resolveVehicleName(record.getVehicleUuid()))));
         List<String> lore = new ArrayList<>();
-        lore.add("§7Type: §f" + record.getVehicleTypeId());
-        lore.add("§7Location: " + VehicleFindMessages.formatLocation(location));
+        MenuText.add(lore, "menu.vehicle.type-line", "type", VehicleFindMessages.typeName(record.getVehicleTypeId()));
+        MenuText.add(lore, "menu.vehicle.location", "location", VehicleFindMessages.location(location));
         if (leader) {
-            lore.add("§cClick to take as your vehicle");
+            MenuText.click(lore, "menu.click.take-vehicle");
         }
         meta.setLore(lore);
         meta.getPersistentDataContainer()

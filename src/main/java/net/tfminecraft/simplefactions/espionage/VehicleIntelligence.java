@@ -7,7 +7,9 @@ import java.util.TreeMap;
 
 import net.tfminecraft.simplefactions.SimpleFactions;
 import net.tfminecraft.simplefactions.loaders.VehiclesConfigLoader;
+import net.tfminecraft.simplefactions.messages.MenuText;
 import net.tfminecraft.simplefactions.objects.Faction;
+import net.tfminecraft.simplefactions.vehicles.berth.VehicleFindMessages;
 import net.tfminecraft.simplefactions.vehicles.registry.PlayerVehicleRecord;
 import net.tfminecraft.simplefactions.vehicles.registry.PlayerVehicleRegistry;
 
@@ -59,25 +61,27 @@ public final class VehicleIntelligence {
     /** Foreign lore for the whole faction (null installation) or one installation's berths. */
     public static List<String> lore(IntelligenceReport report, String installationId) {
         List<String> lore = new ArrayList<>();
-        lore.add("§7Vehicles: " + value(report, installationId == null ? TOTAL : berthedKey(installationId)));
+        MenuText.add(lore, "menu.report.vehicles", "vehicles", value(report, installationId == null ? TOTAL : berthedKey(installationId)));
         if (installationId == null && report != null) {
             for (String category : new java.util.TreeSet<>(VehiclesConfigLoader.getCategoryIds())) {
                 var estimate = report.estimate(categoryKey(category));
-                if (estimate != null) lore.add("§7- " + categoryName(category) + "§7: §e" + estimate.display());
+                if (estimate != null) MenuText.add(lore, "menu.report.vehicle-category",
+                        "category", MenuText.coloured(categoryName(category)), "vehicles", estimate.display());
             }
         }
         var types = report == null ? List.<String>of() : report.details("vehicle-types", typesKey(installationId));
-        if (!types.isEmpty()) lore.add("§7" + (installationId == null ? "Types in pool: " : "Types: ") + "§f" + String.join(", ", types));
+        if (!types.isEmpty()) MenuText.add(lore, installationId == null ? "menu.report.types-in-pool" : "menu.report.types",
+                "types", String.join(", ", types.stream().map(VehicleFindMessages::typeName).toList()));
         return lore;
     }
 
-    private static String value(IntelligenceReport report, String metric) {
+    private static Object value(IntelligenceReport report, String metric) {
         String value = report == null ? IntelligenceReport.UNKNOWN : report.display(metric);
-        return (value.equals(IntelligenceReport.UNKNOWN) ? "§7" : "§e") + value;
+        return value.equals(IntelligenceReport.UNKNOWN) ? MenuText.coloured(MenuText.text("menu.unknown")) : value;
     }
 
     private static String categoryName(String category) {
         String name = VehiclesConfigLoader.getCategoryDisplayName(category);
-        return name != null ? name : category.replace('_', ' ');
+        return name != null ? name : VehicleFindMessages.typeName(category);
     }
 }

@@ -18,13 +18,14 @@ import net.tfminecraft.simplefactions.guild.Guild;
 import net.tfminecraft.simplefactions.managers.FactionManager;
 import net.tfminecraft.simplefactions.managers.InventoryManager;
 import net.tfminecraft.simplefactions.managers.holder.SFInventoryHolder;
+import net.tfminecraft.simplefactions.messages.MenuText;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.utils.Formatter;
 import net.tfminecraft.simplefactions.enums.SFGUI;
 import net.tfminecraft.simplefactions.keys.Keys;
 import net.tfminecraft.simplefactions.mercenary.MercenaryResult;
 import net.tfminecraft.simplefactions.mercenary.company.MercenaryCompany;
 import net.tfminecraft.simplefactions.mercenary.contract.MercenaryMarket;
-import net.tfminecraft.tlibs.objects.api.subapi.StringFormatter;
 
 /**
  * The hiring hall: every formed company, best reputation first. Paged after
@@ -58,7 +59,7 @@ public class MercenaryMarketView {
         if (open) {
             inventory = SimpleFactions.plugin.getServer().createInventory(
                     new SFInventoryHolder(null, SFGUI.MERCENARY_MARKET_LIST), INVENTORY_SIZE,
-                    "§7Mercenary Market");
+                    MenuText.title("menu.market.title"));
         }
         populateMarketList(inventory, p);
         if (open) p.openInventory(inventory);
@@ -96,7 +97,7 @@ public class MercenaryMarketView {
         ItemStack banner = guild == null ? null : guild.getBanner();
         ItemStack item = banner == null ? new ItemStack(Material.IRON_SWORD, 1) : banner.clone();
         ItemMeta meta = item.getItemMeta();
-        meta.setDisplayName(StringFormatter.formatHex("#b7aae3" + company.getName()));
+        meta.setDisplayName(MenuText.name("menu.company.name", "company", Texts.name(company.getName())));
         meta.setLore(buildListingLore(viewer, company));
         meta.getPersistentDataContainer().set(
                 Keys.STRING_KEY, PersistentDataType.STRING,
@@ -111,20 +112,18 @@ public class MercenaryMarketView {
      */
     public List<String> buildListingLore(Player viewer, MercenaryCompany company) {
         List<String> lore = new ArrayList<>();
-        lore.add("§7Reputation: " + company.getReputationString());
-        lore.add("§7Home: §e" + MercenaryMarket.homeSettlement(company));
-        lore.add("§7Slots: §e" + company.getFilledSlots() + "§7/§e" + company.getSlots());
-        lore.add("§7Free today: §e" + MercenaryMarket.availableToday(company));
+        MenuText.add(lore, "menu.company.reputation", "reputation", MenuText.coloured(company.getReputationString()));
+        MenuText.add(lore, "menu.company.home", "place", Texts.name(MercenaryMarket.homeSettlement(company)));
+        MenuText.add(lore, "menu.company.slots", "used", company.getFilledSlots(), "max", company.getSlots());
+        MenuText.add(lore, "menu.market.free-today", "slots", MercenaryMarket.availableToday(company));
         lore.add(" ");
-        lore.add("§7Per slot per day: §e"
-                + Formatter.formatMoney(company.getSlotUpkeep() / Math.max(1, company.getSlots()))
-                + "d §7upkeep");
-        lore.add(StringFormatter.formatHex(ContractCreator.BOTH_PRICES_NOTE));
+        MenuText.add(lore, "menu.market.upkeep", "amount",
+                Formatter.formatMoney(company.getSlotUpkeep() / Math.max(1, company.getSlots())));
+        MenuText.add(lore, "menu.contract.both-prices");
         lore.add(" ");
         if (viewer == null) return lore;
         MercenaryResult canSign = MercenaryMarket.canSign(company, viewer);
-        lore.add(StringFormatter.formatHex(
-                (canSign.ok() ? "#7ba85f" : "#c74d32") + canSign.message().plain()));
+        MenuText.add(lore, canSign.ok() ? "menu.market.can-sign" : "menu.market.cannot-sign", "answer", canSign.message().plain());
         return lore;
     }
 

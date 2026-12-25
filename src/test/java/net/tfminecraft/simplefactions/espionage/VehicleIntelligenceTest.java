@@ -11,6 +11,7 @@ import java.util.Optional;
 import java.util.Random;
 import java.util.Set;
 import java.util.UUID;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -91,20 +92,20 @@ class VehicleIntelligenceTest {
         VehicleIntelligence.captureTypes(report, faction);
         assertEquals(List.of("horse_cart", "mystery_raft"), report.details("vehicle-types", VehicleIntelligence.typesKey(null)));
         assertEquals(List.of("galleon"), report.details("vehicle-types", VehicleIntelligence.typesKey("fort")));
-        var pool = String.join("\n", VehicleIntelligence.lore(report, null));
-        assertFalse(pool.contains("Vehicles: §7Unknown"));
+        var pool = Said.plain(String.join("\n", VehicleIntelligence.lore(report, null)));
+        assertFalse(pool.contains("Vehicles: Unknown"));
         assertTrue(pool.contains("Ships"));
         assertTrue(pool.contains("land vehicles"), "Categories without a display name use their id");
-        assertTrue(pool.contains("Types in pool: §fhorse_cart, mystery_raft"));
-        var berth = String.join("\n", VehicleIntelligence.lore(report, "fort"));
-        assertTrue(berth.contains("Types: §fgalleon"));
+        assertTrue(pool.contains("Types in pool: horse cart, mystery raft"));
+        var berth = Said.plain(String.join("\n", VehicleIntelligence.lore(report, "fort")));
+        assertTrue(berth.contains("Types: galleon"));
 
         var broad = EspionageService.createReport(values, 40, new Random(1));
         VehicleIntelligence.captureTypes(broad, faction);
         assertTrue(broad.details("vehicle-types", VehicleIntelligence.typesKey(null)).isEmpty(), "Types need Detailed");
-        assertTrue(String.join("\n", VehicleIntelligence.lore(broad, "fort")).contains("Vehicles: §7Unknown"),
+        assertTrue(Said.plain(String.join("\n", VehicleIntelligence.lore(broad, "fort"))).contains("Vehicles: Unknown"),
                 "Berths need Reliable");
-        assertEquals(List.of("§7Vehicles: §7Unknown"), VehicleIntelligence.lore(null, null));
+        assertEquals(List.of("Vehicles: Unknown"), VehicleIntelligence.lore(null, null).stream().map(Said::plain).toList());
     }
 
     @Test

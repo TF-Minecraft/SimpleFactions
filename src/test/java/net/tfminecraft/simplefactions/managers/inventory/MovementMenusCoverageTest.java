@@ -3,7 +3,10 @@ package net.tfminecraft.simplefactions.managers.inventory;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import java.nio.file.Path;
+import net.tfminecraft.simplefactions.messages.OwnTexts;
 import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.testsupport.PaintedName;
 import net.tfminecraft.simplefactions.testsupport.Said;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -50,6 +53,7 @@ import org.bukkit.persistence.PersistentDataType;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -157,7 +161,7 @@ class MovementMenusCoverageTest {
     cause.getProposal().setTarget("Cara");
     crackdown = scoped(MovementCrackdownQueries.class);
     crackdown.when(() -> MovementCrackdownQueries.canCrush(faction, movement)).thenReturn(true);
-    crackdown.when(() -> MovementCrackdownQueries.denyReason(faction, movement)).thenReturn("Movement is too strong");
+    crackdown.when(() -> MovementCrackdownQueries.denyReason(faction, movement)).thenReturn(Reply.finished("Movement is too strong"));
     outcomes = scoped(MovementOutcomeService.class);
     civilWars = scoped(CivilWarStartService.class);
     scoped(LogManager.class);
@@ -396,7 +400,7 @@ class MovementMenusCoverageTest {
     if (scenario.equals("join")) lookup.verify(() -> FactionManager.requestMovementJoin(player, movement, "foreign_backer", null));
     else lookup.verify(() -> FactionManager.requestMovementJoin(any(), any(), anyString(), nullable(Cause.class)), never());
     if (scenario.equals("leave")) { verify(movement).leaveAsForeignBacker(foreign); assertTrue(backers.isEmpty()); }
-    if (scenario.equals("supporter")) { assertEquals(List.of(foreign), backers); verify(player).sendMessage(contains("while you are a supporter")); }
+    if (scenario.equals("supporter")) { assertEquals(List.of(foreign), backers); Said.part(player, "while you are a supporter"); }
     if (scenario.equals("blocked")) Said.told(player, "Backer prohibited");
   }
 
@@ -412,11 +416,11 @@ class MovementMenusCoverageTest {
     click(19);
     if (scenario.equals("online")) {
       assertEquals(SFGUI.MOVEMENT_DEMANDS, menu(ruler));
-      verify(player).sendMessage(contains("Demands sent to Bob"));
+      Said.part(player, "Demands sent to Bob");
     } else {
       verify(ruler, never()).openInventory(any(Inventory.class));
-      if (scenario.equals("missingTarget")) verify(player).sendMessage(contains("lack a target"));
-      if (scenario.equals("offline")) verify(player).sendMessage(contains("must be online"));
+      if (scenario.equals("missingTarget")) Said.part(player, "lack a target");
+      if (scenario.equals("offline")) Said.part(player, "must be online");
       if (scenario.equals("cooldown")) Said.told(player, "Too soon");
     }
   }
@@ -433,11 +437,11 @@ class MovementMenusCoverageTest {
     click(ruler, 25);
     if (scenario.equals("allowed")) {
       assertEquals(SFGUI.MOVEMENT_CRACKDOWN, menu(player));
-      verify(ruler).sendMessage(contains("Disband demand sent"));
+      Said.part(ruler, "Disband demand sent");
     } else {
       verify(player, never()).openInventory(any(Inventory.class));
       if (scenario.equals("cooldown")) Said.told(ruler, "Too soon");
-      else if (!scenario.equals("notRuler")) verify(ruler).sendMessage(anyString());
+      else if (!scenario.equals("notRuler")) Said.total(1, ruler);
     }
   }
 
@@ -453,7 +457,7 @@ class MovementMenusCoverageTest {
     assertEquals(Material.RED_CONCRETE, top().getItem(31).getType());
     click(30);
     assertEquals(Phase.AGITATED, phase.get());
-    verify(player).sendMessage(contains("Phase changed"));
+    Said.part(player, "Phase changed");
     when(movement.getOrganization()).thenReturn(20.0);
     assertTrue(text(creator.createPhaseItem(player, Phase.REBELLIOUS, movement)).contains("Organization 20.0/75"));
     assertTrue(text(creator.createPhaseItem(ruler, Phase.REBELLIOUS, movement)).contains("Only the movement leader"));
@@ -479,7 +483,7 @@ class MovementMenusCoverageTest {
     view.handleEndConfirm(player, "movement-1", true);
     verify(government).endMovement(movement);
     assertEquals(SFGUI.MOVEMENT_LIST, menu(player));
-    verify(player).sendMessage(contains("has been disbanded"));
+    Said.part(player, "has been disbanded");
   }
 
   @Test
@@ -565,7 +569,7 @@ class MovementMenusCoverageTest {
     if (scenario.equals("removedCause")) causes.clear();
     click(10);
     lookup.verify(() -> FactionManager.requestMovementLeaderTarget(any(), any(), any(), anyString()), never());
-    if (scenario.equals("ineligible")) verify(player).sendMessage(contains("cannot become"));
+    if (scenario.equals("ineligible")) Said.part(player, "cannot become");
   }
 
   @Test
@@ -609,14 +613,14 @@ class MovementMenusCoverageTest {
       Said.nothing(notified);
     } else {
       verify(decider).closeInventory();
-      verify(notified, atLeastOnce()).sendMessage(anyString());
+      Said.something(notified);
       if (decision.equals("accept")) {
         if (demands) outcomes.verify(() -> MovementOutcomeService.apply(movement, MovementOutcomeSource.ACCEPTED));
         else verify(government).endMovement(movement);
         civilWars.verifyNoInteractions();
       } else {
         civilWars.verify(() -> CivilWarStartService.start(movement));
-        verify(decider).sendMessage(contains("civil war has begun"));
+        Said.part(decider, "civil war has begun");
       }
     }
   }
@@ -632,7 +636,7 @@ class MovementMenusCoverageTest {
     view.movementListView(player, faction, null);
     assertNotNull(top().getItem(25));
     assertNull(top().getItem(26));
-    assertTrue(text(creator.createSendDemandsItem(movement)).contains("Click to Send"));
+    assertTrue(text(creator.createSendDemandsItem(movement)).contains("Click to send"));
     when(movement.getOrganization()).thenReturn(50.0);
     when(movement.getOrganizationGain()).thenReturn(-5.0);
     assertTrue(text(creator.createSendDemandsItem(movement)).contains("Unavailable"));
@@ -786,5 +790,36 @@ class MovementMenusCoverageTest {
     click(14);
     verify(movement).leave("Alice", displayed);
     verify(movement, never()).leave("Alice", later);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"join a cause", "send demands", "demand disband", "choose a leader", "accept demands"})
+  void clicksDoNotDependOnWhatTheTextsSay(String flow, @TempDir Path folder) {
+    try (OwnTexts own = OwnTexts.renamedMenus(folder)) {
+      switch (flow) {
+        case "join a cause" -> joiningCauseRequestsTheSelectedCauseRatherThanGeneralSupport();
+        case "send demands" -> sendingDemandsRequiresLeadershipOrganizationTargetsAndAnOnlineRuler("online");
+        case "demand disband" -> disbandDemandsRecheckCrackdownRulesAndCurrentLeaders("allowed");
+        case "choose a leader" -> leaderTargetPickerFiltersCandidatesAndRequestsTheSelectedEligibleMember();
+        case "accept demands" -> demandAndCrackdownDecisionsApplyTheRightOutcomeAndNotifyTheOtherLeader("demands", "accept");
+        default -> throw new IllegalArgumentException(flow);
+      }
+    }
+  }
+
+  @Test
+  void namesKeepTheirOwnColoursInMenus() {
+    when(faction.getName()).thenReturn(PaintedName.NAME);
+    Faction backer = mock(Faction.class);
+    when(backer.getId()).thenReturn("backer");
+    when(backer.getName()).thenReturn(PaintedName.NAME);
+    backers.add(backer);
+    Guild guild = mock(Guild.class);
+    when(guild.getName()).thenReturn(PaintedName.NAME);
+    supporters.addGuild(guild);
+    PaintedName.inLore(creator.createJoinAsForeignBackerButton(player, movement));
+    PaintedName.inLore(creator.createJoinAsSupporterButton(player, movement));
+    view.movementListView(player, faction, null);
+    PaintedName.inLore(top().getItem(10));
   }
 }

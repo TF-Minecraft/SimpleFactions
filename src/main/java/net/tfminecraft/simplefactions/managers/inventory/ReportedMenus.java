@@ -164,8 +164,9 @@ public final class ReportedMenus {
         lore.add("");
         MenuText.add(lore, "menu.faction.ruling-system", "system", faction.getGovernmentString());
         inventory.setItem(10, mask(new ItemStack(Material.WRITABLE_BOOK), MenuText.name("menu.faction.government"), lore));
-        inventory.setItem(11, mask(IconGetter.getIconOrDefault("stability", Material.GREEN_DYE), IntelligenceReport.stabilityState(report)
-                + ": " + IntelligenceReport.stabilityRange(report), MenuText.lines("menu.report.modifiers")));
+        inventory.setItem(11, mask(IconGetter.getIconOrDefault("stability", Material.GREEN_DYE), MenuText.name("menu.state.name",
+                "status", MenuText.coloured(IntelligenceReport.stabilityState(report)),
+                "stability", MenuText.coloured(IntelligenceReport.stabilityRange(report))), MenuText.lines("menu.report.modifiers")));
         inventory.setItem(12, mask(IconGetter.getIconOrDefault("overlord", Material.BLACK_DYE),
                 MenuText.name("menu.report.legitimacy", "legitimacy", known(report, "Legitimacy", "")), MenuText.lines("menu.report.effects")));
         List<String> council = MenuText.lines("menu.report.council-size", "members", known(report, "Council size", ""));
@@ -209,14 +210,14 @@ public final class ReportedMenus {
         for (var group : faction.getLawHandler().getGroupList()) {
             if (index >= slots.length) break;
             var current = report == null ? List.<String>of() : report.details("laws", "law:" + group.getId());
-            inventory.setItem(slots[index++], EspionageView.item(Material.WRITABLE_BOOK, group.getName(),
+            inventory.setItem(slots[index++], EspionageView.item(Material.WRITABLE_BOOK, StringFormatter.formatHex(group.getName()),
                     MenuText.text("menu.report.current-law", "law", reported(current))));
         }
         inventory.setItem(53, manager.createBackButton(SFGUI.LAW_VIEW));
     }
 
     public static Inventory open(Player viewer, String id, SFGUI type, int size, String title) {
-        return create(id, type, size, MenuTitles.legacy(title));
+        return create(id, type, size, title);
     }
 
     private static Inventory create(String id, SFGUI type, int size, String title) {

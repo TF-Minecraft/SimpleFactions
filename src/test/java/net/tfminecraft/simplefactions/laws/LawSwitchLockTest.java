@@ -81,9 +81,9 @@ class LawSwitchLockTest {
 		group.switchTo(group.getLaw("high"), NOW);
 		Faction faction = factionWith(group);
 
-		String reason = CanHaveLaw.lockReason(faction, group.getLaw("low"), NOW + DAY);
-		assertNotNull(reason);
-		assertTrue(reason.contains("2d 0h"), reason);
+		var lock = CanHaveLaw.lockReason(faction, group.getLaw("low"), NOW + DAY);
+		assertNotNull(lock);
+		assertTrue(lock.plain().contains("2d 0h"), lock.plain());
 		assertNull(CanHaveLaw.lockReason(faction, group.getLaw("low"), NOW + 3 * DAY));
 	}
 

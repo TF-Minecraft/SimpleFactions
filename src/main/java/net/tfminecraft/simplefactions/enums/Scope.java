@@ -1,26 +1,28 @@
 package net.tfminecraft.simplefactions.enums;
 
+import net.tfminecraft.simplefactions.messages.MenuText;
+
 public enum Scope {
 
-    FACTION("Faction"),
-    VASSALS("All Vassals"),
-    THEIR_GUILDS("Their Guilds"),
-    FAVOURED_VASSALS("Favoured Vassals"),
-    REPRESSED_VASSALS("Repressed Vassals"),
-    FAVOURED_GUILDS("Favoured Guilds"),
-    REPRESSED_GUILDS("Repressed Guilds"),
-    DOMESTIC_GUILDS("Domestic Guilds"),
-    FOREIGN_GUILDS("Foreign Guilds"),
-    VASSAL_GUILDS("Vassal Guilds"),
-    OVERLORD_GUILDS("Overlord Guilds");
+    FACTION("menu.scope.faction"),
+    VASSALS("menu.scope.vassals"),
+    THEIR_GUILDS("menu.scope.their-guilds"),
+    FAVOURED_VASSALS("menu.scope.favoured-vassals"),
+    REPRESSED_VASSALS("menu.scope.repressed-vassals"),
+    FAVOURED_GUILDS("menu.scope.favoured-guilds"),
+    REPRESSED_GUILDS("menu.scope.repressed-guilds"),
+    DOMESTIC_GUILDS("menu.scope.domestic-guilds"),
+    FOREIGN_GUILDS("menu.scope.foreign-guilds"),
+    VASSAL_GUILDS("menu.scope.vassal-guilds"),
+    OVERLORD_GUILDS("menu.scope.overlord-guilds");
 
-    private final String display;
+    private final String key;
 
-    Scope(String display) {
-        this.display = display;
+    Scope(String key) {
+        this.key = key;
     }
 
     public String getDisplay() {
-        return display;
+        return MenuText.word(key);
     }
 }

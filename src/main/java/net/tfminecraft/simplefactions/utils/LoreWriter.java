@@ -124,6 +124,11 @@ public class LoreWriter {
     }
 
     public static void writeEffect(Scope scope, LawEffect effect, List<String> lore) {
+        writeEffect(scope, effect, lore, false);
+    }
+
+    /** What a law does for one scope; the size of the council is only shown where laws are compared. */
+    public static void writeEffect(Scope scope, LawEffect effect, List<String> lore, boolean councilSize) {
         boolean factionScope = scope == Scope.FACTION;
         // Scope header
         if (!factionScope) {
@@ -131,6 +136,10 @@ public class LoreWriter {
         }
 
         String indent = factionScope ? "  " : "    ";
+
+        if (councilSize && effect.affectsCouncilSize()) {
+            MenuText.add(lore, "menu.law-effect.council-size", "indent", indent, "size", effect.getCouncilSize());
+        }
 
         // ---- Rules ----
         if (effect.hasRules()) {

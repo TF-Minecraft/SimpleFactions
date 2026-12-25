@@ -1,23 +1,25 @@
 package net.tfminecraft.simplefactions.government.movement;
 
-public enum Phase {
-    GATHERING("#65c97cGathering", 20, 0),
-    PRESSURING("#75a7d9Pressuring", 40, 1),
-    AGITATED("#edbd4cAgitated", 75, 2),
-    REBELLIOUS("#e33320Rebellious", 100, 3);
+import net.tfminecraft.simplefactions.messages.MenuText;
 
-    private final String displayName;
+public enum Phase {
+    GATHERING("menu.movement.phases.gathering", 20, 0),
+    PRESSURING("menu.movement.phases.pressuring", 40, 1),
+    AGITATED("menu.movement.phases.agitated", 75, 2),
+    REBELLIOUS("menu.movement.phases.rebellious", 100, 3);
+
+    private final String key;
     private final int maxOrganization;
     private final int index;
 
-    Phase(String displayName, int maxOrganization, int index) {
-        this.displayName = displayName;
+    Phase(String key, int maxOrganization, int index) {
+        this.key = key;
         this.maxOrganization = maxOrganization;
         this.index = index;
     }
 
     public String getDisplayName() {
-        return displayName;
+        return MenuText.text(key);
     }
 
     public int getMaxOrganization() {

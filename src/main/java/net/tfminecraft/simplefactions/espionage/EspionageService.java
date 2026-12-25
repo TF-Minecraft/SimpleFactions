@@ -274,7 +274,7 @@ public final class EspionageService {
             boolean occupied = office != SpecialPosition.SPYMASTER ? holder != null : validHolder(faction, holder);
             double penalty = EspionageConfig.vacancyPenalty(office);
             if (!occupied && penalty > 0) result.add(new net.tfminecraft.simplefactions.government.StabilityModifier(
-                    "Vacant " + office.label(), -penalty, 0));
+                    "Vacant " + office.saved(), -penalty, 0));
         }
         return result;
     }
@@ -567,7 +567,7 @@ public final class EspionageService {
         var rolled = prefix(shuffled, rosterFraction(margin));
         var sample = report.exact("roster") ? prefix(shuffled, 1) : rolled;
         report.members = sample.stream().map(name -> Members.display(name) + " §7— "
-                + net.tfminecraft.simplefactions.utils.Represents.represents(target, name)).toList();
+                + net.tfminecraft.simplefactions.utils.Represents.forReport(target, name)).toList();
         for (var guild : target.getGuildHandler().getGuilds()) {
             report.guildMembers.put(guild.getId(), sample.stream().filter(guild::isMember)
                     .filter(name -> !guild.isLeader(name)).map(Members::display).toList());
@@ -627,7 +627,7 @@ public final class EspionageService {
         for (var office : SpecialPosition.values()) {
             var holder = target.getEspionage().holder(office);
             if (report.allows("office-holder")) report.officeHolders.put(office,
-                    holder == null ? "Vacant" : Members.display(holder.memberKey()));
+                    holder == null ? IntelligenceReport.VACANT : Members.display(holder.memberKey()));
             String key = IntelligenceReport.officeAptitudeKey(office);
             if (!report.allows(key)) continue;
             double aptitude = office == SpecialPosition.SPYMASTER ? effectiveAptitude(target, holder)

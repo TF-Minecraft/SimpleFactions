@@ -19,6 +19,7 @@ import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.checkerframework.checker.units.qual.t;
 
+import net.tfminecraft.simplefactions.messages.MenuText;
 import net.tfminecraft.simplefactions.war.civilwar.CivilWarHostMovementRules;
 import net.tfminecraft.simplefactions.war.resolution.CouncilPeaceQueries;
 import net.tfminecraft.simplefactions.Cache;
@@ -670,7 +671,7 @@ public class Government {
     public String getTimeUntilNextElection() {
         // If elections are disabled
         if (!hasElections()) {
-            return "N/A";
+            return MenuText.word("menu.election.not-held");
         }
 
         LocalDate nextDate = getNextElectionStartDate();
@@ -679,7 +680,7 @@ public class Government {
         Instant now = Instant.now();
         Instant next = nextDate.atStartOfDay(zone).toInstant();
         if (!next.isAfter(now) && nextDate.equals(LocalDate.ofInstant(now, zone))) {
-            return "Today";
+            return MenuText.word("menu.election.today");
         }
         return formatTimeUntil(now, next);
     }
@@ -696,7 +697,7 @@ public class Government {
 
     public String getLastElectionString() {
         if (lastElectionDate == null || lastElectionDate.getTime() == 0) {
-            return "Never";
+            return MenuText.word("menu.election.never");
         }
 
         LocalDate date = getLastElectionStartDate();
@@ -727,11 +728,11 @@ public class Government {
 
     public String getTimeUntilElectionEnds() {
         if (!hasElection()) {
-            return "N/A";
+            return MenuText.word("menu.election.not-held");
         }
 
         LocalDate endDate = getElectionEndDate();
-        if(endDate == null) return "N/A";
+        if(endDate == null) return MenuText.word("menu.election.not-held");
         Instant end = endDate
                 .atStartOfDay(ZoneId.systemDefault())
                 .toInstant();

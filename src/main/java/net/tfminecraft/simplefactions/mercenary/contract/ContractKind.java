@@ -1,5 +1,7 @@
 package net.tfminecraft.simplefactions.mercenary.contract;
 
+import net.tfminecraft.simplefactions.messages.MenuText;
+
 /**
  * What a contract buys. The discriminator exists from the first version so the
  * assassin program could reuse this object instead of copying it.
@@ -10,16 +12,16 @@ package net.tfminecraft.simplefactions.mercenary.contract;
  * nothing if hired violence ever returns.
  */
 public enum ContractKind {
-    MERCENARY("Mercenary Contract"),
-    ASSASSIN("Assassination Contract");
+    MERCENARY("menu.contract.mercenary"),
+    ASSASSIN("menu.contract.assassination");
 
-    private final String display;
+    private final String key;
 
-    ContractKind(String display) {
-        this.display = display;
+    ContractKind(String key) {
+        this.key = key;
     }
 
     public String getDisplay() {
-        return display;
+        return MenuText.word(key);
     }
 }

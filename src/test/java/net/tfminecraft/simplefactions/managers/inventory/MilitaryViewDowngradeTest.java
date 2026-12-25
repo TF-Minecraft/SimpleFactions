@@ -19,6 +19,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import net.tfminecraft.simplefactions.testsupport.Said;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.Sound;
@@ -136,7 +137,7 @@ class MilitaryViewDowngradeTest {
 		verify(manager).confirmView(player, faction, "regiment", "professional");
 		assertSame(faction, manager.confirming.get(player));
 		verify(player).playSound(player, Sound.BLOCK_NOTE_BLOCK_BIT, 1f, 1f);
-		verify(player, never()).sendMessage("§cQueue is full");
+		Said.times(0, player, "Queue is full");
 		verify(view, never()).militaryView(any(), any(), any(), anyBoolean());
 	}
 

@@ -1,5 +1,6 @@
 package net.tfminecraft.simplefactions.managers.inventory;
 
+import net.kyori.adventure.text.Component;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -22,7 +23,8 @@ import net.tfminecraft.simplefactions.managers.InventoryManager;
 import net.tfminecraft.simplefactions.SimpleFactions;
 import net.tfminecraft.simplefactions.enums.SFGUI;
 import net.tfminecraft.simplefactions.keys.Keys;
-import net.tfminecraft.tlibs.objects.api.subapi.StringFormatter;
+import net.tfminecraft.simplefactions.messages.MenuText;
+import net.tfminecraft.simplefactions.messages.Texts;
 
 public class LoanView {
     public InventoryManager inv;
@@ -41,7 +43,7 @@ public class LoanView {
     public void loanMainView(Player player, Guild guild, Inventory i) {
         if (!net.tfminecraft.simplefactions.espionage.EspionageService.canViewExact(player, guild.getFaction())) {
             boolean show = i == null;
-            if (show) i = ReportedMenus.open(player, guild.getId(), SFGUI.LOAN_MAIN_VIEW, 9, "Loans - " + guild.getName());
+            if (show) i = ReportedMenus.open(player, guild.getId(), SFGUI.LOAN_MAIN_VIEW, 9, MenuText.title("menu.loan.title", "guild", guild.getName()));
             ReportedMenus.loans(i, inv);
             if (show) player.openInventory(i);
             return;
@@ -50,7 +52,7 @@ public class LoanView {
         if(open) i = SimpleFactions.plugin.getServer().createInventory(
             new SFInventoryHolder(guild.getId(), SFGUI.LOAN_MAIN_VIEW),
             9,
-            MenuTitles.legacy("Loans - " + guild.getName())
+            MenuText.title("menu.loan.title", "guild", guild.getName())
         );
         i.clear();
         i.setItem(2, creator.createLoansGivenButton(guild));
@@ -71,7 +73,7 @@ public class LoanView {
         if(open) i = SimpleFactions.plugin.getServer().createInventory(
             new SFInventoryHolder(guild.getId(), SFGUI.LOANS_GIVEN_VIEW),
             54,
-            "§7Loans Given - " + guild.getName()
+            MenuText.title("menu.loan.given-title", "guild", guild.getName())
         );
         i.clear();
         List<Loan> loansGiven = guild.getLoanHandler().getLoansGiven();
@@ -96,7 +98,7 @@ public class LoanView {
         if(open) i = SimpleFactions.plugin.getServer().createInventory(
             new SFInventoryHolder(guild.getId(), SFGUI.LOANS_TAKEN_VIEW),
             54,
-            "§7Loans Taken - " + guild.getName()
+            MenuText.title("menu.loan.taken-title", "guild", guild.getName())
         );
         i.clear();
         List<Loan> loansTaken = guild.getLoanHandler().getLoansTaken();
@@ -121,7 +123,7 @@ public class LoanView {
         if(open) i = SimpleFactions.plugin.getServer().createInventory(
             new SFInventoryHolder(guild.getId(), isTaken ? SFGUI.TAKEN_LOAN_DETAIL_VIEW : SFGUI.ISSUED_LOAN_DETAIL_VIEW, loan.getId()),
             27,
-            "§7Loan Details"
+            MenuText.title("menu.loan.detail-title")
         );
         i.clear();
         i.setItem(15, creator.createLoanItem(loan, !isTaken));
@@ -184,7 +186,7 @@ public class LoanView {
                 // The button is only drawn for the leader, so check the click too.
                 if(!guild.isLeader(p)) return;
                 if(!p.getInventory().getItemInMainHand().getType().equals(Material.WRITABLE_BOOK)) {
-                    p.sendMessage("§cYou must have a book and quill in your hand to issue a new loan!");
+                    Texts.send(p, "menu.loan.no-book");
                     return;
                 }
                 p.getInventory().setItemInMainHand(LoanBook.getBaseBook(guild));
@@ -240,7 +242,7 @@ public class LoanView {
                     inv.setPayingLoan(p, loan);
                     p.playSound(p, Sound.BLOCK_NOTE_BLOCK_BIT, 1f, 1f);
                     p.closeInventory();
-                    p.sendTitle("", StringFormatter.formatHex("#d6cf69Enter the amount in chat."), 5, 80, 5);;
+                    Texts.title(p, Component.empty(), Texts.part("menu.loan.ask"), 5, 80, 5);
                 }
             } else if(e.getSlot() == 12) {
                 // Toggle auto-pay

@@ -20,8 +20,13 @@ class ReportPresentationTest {
     @Test void missingReportsAreBotchedAndColouredNamesProduceCleanWindowTitles() {
         assertEquals("Botched report", new IntelligenceReport().qualityLabel());
         assertFalse(new IntelligenceReport().allows("members"));
-        assertEquals("\u00a77Ledger for Holy Order", net.tfminecraft.simplefactions.managers.inventory.MenuTitles.legacy("Ledger for \u00a7x\u00a71\u00a72\u00a73\u00a74\u00a75\u00a76Holy Order"));
-        assertEquals("\u00a77Loans - Holy Order", net.tfminecraft.simplefactions.managers.inventory.MenuTitles.legacy("Loans - \u00a76Holy Order\u00a7"));
+        assertEquals("Ledger for Holy Order", org.bukkit.ChatColor.stripColor(net.tfminecraft.simplefactions.messages.MenuText.title("menu.ledger.title", "guild", "\u00a7x\u00a71\u00a72\u00a73\u00a74\u00a75\u00a76Holy Order")));
+        assertEquals("Loans - Holy Order", org.bukkit.ChatColor.stripColor(net.tfminecraft.simplefactions.messages.MenuText.title("menu.loan.title", "guild", "\u00a76Holy Order\u00a7")));
+    }
+
+    @Test void savedOfficeNamesAreShownInTheirCurrentWording() {
+        assertEquals("Spymaster", SpecialPosition.labelOf("Spymaster"));
+        assertEquals("Herald", SpecialPosition.labelOf("Herald"), "An office that is gone keeps its saved name");
     }
 
     @Test void installationAndUpgradeRangesRespectTheirConfiguredMaximums() {

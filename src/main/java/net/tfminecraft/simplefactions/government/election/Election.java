@@ -14,8 +14,8 @@ import org.bukkit.entity.Player;
 import net.tfminecraft.simplefactions.guild.Guild;
 import net.tfminecraft.simplefactions.enums.Rules;
 import net.tfminecraft.simplefactions.government.Government;
+import net.tfminecraft.simplefactions.messages.MenuText;
 import net.tfminecraft.simplefactions.messages.Texts;
-import net.tfminecraft.tlibs.objects.api.subapi.StringFormatter;
 
 public class Election {
     private Government gov;
@@ -206,26 +206,24 @@ public class Election {
         String key = Members.key(p);
         if(isCandiate(type, key)) return;
         if(!canBeCandidate(type, key)) {
-            lore.add(StringFormatter.formatHex("§cYou cannot apply for this position:"));
+            MenuText.add(lore, "menu.election.cannot-apply");
             if(active) {
-                lore.add(StringFormatter.formatHex("§7- #ba7872Election is in the voting phase"));
+                MenuText.add(lore, "menu.election.voting-phase");
             }
             if(type == Candidate.LEADER) {
                 if(!gov.getFaction().isMember(key)) {
-                    lore.add(StringFormatter.formatHex("§7- #ba7872You must be a member of the faction to be Leader"));
+                    MenuText.add(lore, "menu.election.not-a-member");
                 }
                 Guild g = gov.getFaction().getGuild(key);
                 if (g != null && !g.isBase() && g.isLeader(key)) {
-                    lore.add(StringFormatter.formatHex(
-                        "§7- #ba7872Guild leaders cannot be faction leaders"
-                    ));
+                    MenuText.add(lore, "menu.election.guild-leader");
                 }
                 if(otherCandidateExists(Candidate.LEADER, key)) {
-                    lore.add(StringFormatter.formatHex("§7- #ba7872Your guild already has a Leader candidate"));
+                    MenuText.add(lore, "menu.election.guild-has-leader-candidate");
                 }
             } else if(type == Candidate.COUNCIL) {
                 if(otherCandidateExists(Candidate.COUNCIL, key)) {
-                    lore.add(StringFormatter.formatHex("§7- #ba7872Your guild already has a Council candidate"));
+                    MenuText.add(lore, "menu.election.guild-has-council-candidate");
                 }
             }
         }

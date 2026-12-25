@@ -5,7 +5,9 @@ import java.util.List;
 import java.util.Set;
 
 import net.tfminecraft.simplefactions.loaders.VehiclesConfigLoader;
+import net.tfminecraft.simplefactions.messages.MenuText;
 import net.tfminecraft.simplefactions.utils.Formatter;
+import net.tfminecraft.simplefactions.vehicles.berth.VehicleFindMessages;
 import net.tfminecraft.simplefactions.vehicles.registry.PlayerVehicleRecord;
 
 public final class FactionVehiclePoolLore {
@@ -27,10 +29,10 @@ public final class FactionVehiclePoolLore {
         }
 
         List<String> lore = new ArrayList<>();
-        lore.add("§7Artillery: §e" + artillery + "/" + slots);
-        lore.add("§7Leader: §e/faction vehicle take §7or §egive <player>");
+        MenuText.add(lore, "menu.vehicle-pool.artillery", "used", artillery, "max", slots);
+        MenuText.add(lore, "menu.vehicle-pool.leader");
         if (vehicles.isEmpty()) {
-            lore.add("§7No vehicles in the pool.");
+            MenuText.add(lore, "menu.vehicle-pool.empty");
             return lore;
         }
 
@@ -41,7 +43,7 @@ public final class FactionVehiclePoolLore {
             }
         }
         if (unpaid > 0) {
-            lore.add("§cUnpaid: " + unpaid + " of " + vehicles.size());
+            MenuText.add(lore, "menu.vehicle-pool.unpaid", "unpaid", unpaid, "vehicles", vehicles.size());
         }
 
         int listed = 0;
@@ -50,18 +52,15 @@ public final class FactionVehiclePoolLore {
                 break;
             }
             double upkeep = VehiclesConfigLoader.getUpkeep(record.getVehicleTypeId());
-            String line = "§7- §f" + record.getVehicleTypeId()
-                    + " §8#" + shortId(record.getVehicleUuid())
-                    + " §8" + Formatter.formatMoney(upkeep) + "d/day";
-            if (unpaidUuids != null && unpaidUuids.contains(record.getVehicleUuid())) {
-                line = line + " §cunpaid";
-            }
-            lore.add(line);
+            boolean unpaidUpkeep = unpaidUuids != null && unpaidUuids.contains(record.getVehicleUuid());
+            MenuText.add(lore, unpaidUpkeep ? "menu.vehicle-pool.entry-unpaid" : "menu.vehicle-pool.entry",
+                    "vehicle", VehicleFindMessages.typeName(record.getVehicleTypeId()), "id", shortId(record.getVehicleUuid()),
+                    "upkeep", Formatter.formatMoney(upkeep));
             listed++;
         }
         int remaining = vehicles.size() - listed;
         if (remaining > 0) {
-            lore.add("§7And " + remaining + " more...");
+            MenuText.add(lore, "menu.vehicle-pool.more", "vehicles", remaining);
         }
         return lore;
     }

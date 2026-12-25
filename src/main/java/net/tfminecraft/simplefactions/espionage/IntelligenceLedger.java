@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.Map;
 import net.tfminecraft.simplefactions.guild.Guild;
 import net.tfminecraft.simplefactions.guild.income.Cashflow;
+import net.tfminecraft.simplefactions.messages.MenuText;
 
 /** Financial estimates are captured with the daily report, never read live in foreign menus. */
 public final class IntelligenceLedger {
@@ -31,22 +32,28 @@ public final class IntelligenceLedger {
 
     public static String value(IntelligenceReport report, Guild guild, String metric, String units) {
         var range = report == null ? null : report.estimate(key(guild, metric));
-        if (range == null) return "\u00a77Unknown";
-        String color = range.midpoint() < 0 || metric.equals("Expense total") || metric.equals("Dividend tax") ? "#cf493a" : "#7fbd73";
-        return color + range.display() + units;
+        if (range == null) return MenuText.text("menu.unknown");
+        boolean bad = range.midpoint() < 0 || metric.equals("Expense total") || metric.equals("Dividend tax");
+        return MenuText.text(bad ? "menu.value.bad" : "menu.value.good", "value", range.display() + units);
     }
 
     public static List<String> summary(IntelligenceReport report, Guild guild) {
-        var lore = new java.util.ArrayList<>(List.of("#4c5250\u00a7oAdded to the bank at the", "#4c5250\u00a7ostart of a new day", "", "#4fd945Income"));
+        var lore = new java.util.ArrayList<>(MenuText.lines("menu.ledger.about"));
+        lore.add("");
+        MenuText.add(lore, "menu.ledger.income-header");
         cashflowLines(lore, report, guild, false);
-        lore.add("#d6cf69Total: " + value(report, guild, "Income total", "d/day"));
-        lore.add(""); lore.add("#cf493aExpenses");
+        total(lore, report, guild, "Income total");
+        lore.add(""); MenuText.add(lore, "menu.ledger.expenses-header");
         cashflowLines(lore, report, guild, true);
-        lore.add("#d6cf69Total: " + value(report, guild, "Expense total", "d/day"));
-        lore.add(""); lore.add("#f2e5c2Net Income");
-        lore.add("#d6cf69Total: " + value(report, guild, "Income", "d/day"));
-        lore.add(""); lore.add("\u00a77Click to inspect the reported accounts.");
+        total(lore, report, guild, "Expense total");
+        lore.add(""); MenuText.add(lore, "menu.ledger.net-header");
+        total(lore, report, guild, "Income");
+        lore.add(""); MenuText.click(lore, "menu.click.inspect-accounts");
         return lore;
+    }
+
+    private static void total(List<String> lore, IntelligenceReport report, Guild guild, String metric) {
+        MenuText.add(lore, "menu.ledger.total", "total", MenuText.coloured(value(report, guild, metric, "d/day")));
     }
 
     private static void cashflowLines(List<String> lore, IntelligenceReport report, Guild guild, boolean expenses) {
@@ -55,7 +62,8 @@ public final class IntelligenceLedger {
             String metric = "Cashflow:" + flow.name();
             var range = report.estimate(key(guild, metric));
             if (range != null && (expenses ? range.upper() < 0 : range.lower() > 0))
-                lore.add(flow.getDisplay() + ": " + value(report, guild, metric, "d/day"));
+                MenuText.add(lore, "menu.ledger.reported-line", "source", MenuText.coloured(flow.getDisplay()),
+                        "amount", MenuText.coloured(value(report, guild, metric, "d/day")));
         }
     }
 }

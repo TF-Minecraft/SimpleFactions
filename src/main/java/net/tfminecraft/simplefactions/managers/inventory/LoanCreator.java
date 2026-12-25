@@ -1,5 +1,6 @@
 package net.tfminecraft.simplefactions.managers.inventory;
 
+import net.kyori.adventure.text.Component;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -13,37 +14,30 @@ import net.tfminecraft.simplefactions.guild.Guild;
 import net.tfminecraft.simplefactions.guild.loans.CreditCalculator;
 import net.tfminecraft.simplefactions.guild.loans.Loan;
 import net.tfminecraft.simplefactions.guild.loans.LoanStatus;
+import net.tfminecraft.simplefactions.messages.MenuText;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.utils.Formatter;
 import net.tfminecraft.simplefactions.keys.Keys;
 import net.tfminecraft.tlibs.TLibs;
-import net.tfminecraft.tlibs.objects.api.subapi.StringFormatter;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 
 public class LoanCreator {
-    private static final String CHECK = "✔";
-	private static final String CROSS = "✖";
-
-	private static final String GREEN = "#87d65c";
-	private static final String RED   = "#d65c5c";
-	private static final String GRAY  = "#6f776a";
-	private static final String LIGHT_GRAY  = "#9cb68c";
 
     // Keep the existing legacy text representation, formatting, and exact-string comparisons.
     @SuppressWarnings("deprecation")
     public ItemStack createLoansGivenButton(Guild guild) {
         ItemStack i = IconGetter.getIconOrDefault("loans_given", Material.BLACK_DYE);
         ItemMeta meta = i.getItemMeta();
-        meta.setDisplayName(StringFormatter.formatHex("#7ad65eLoans Given"));
+        meta.setDisplayName(MenuText.name("menu.loan.given-name"));
         
         List<String> lore = new ArrayList<>();
-        lore.add(StringFormatter.formatHex("#7a706aView all loans you have issued"));
+        MenuText.add(lore, "menu.loan.given-lore");
         lore.add("");
-        lore.add(StringFormatter.formatHex("#d6cf69Total Lent: #ccbb76" + 
-            String.format("%.2f", guild.getLoanHandler().getTotalLent()) + "d"));
+        MenuText.add(lore, "menu.loan.total-lent", "amount", String.format("%.2f", guild.getLoanHandler().getTotalLent()));
         lore.add("");
-        lore.add(StringFormatter.formatHex("#50e846Click to View"));
+        MenuText.click(lore, "menu.click.view");
         
         meta.setLore(lore);
         i.setItemMeta(meta);
@@ -55,17 +49,15 @@ public class LoanCreator {
     public ItemStack createLoansTakenButton(Guild guild) {
         ItemStack i = IconGetter.getIconOrDefault("loans_taken", Material.BLACK_DYE);
         ItemMeta meta = i.getItemMeta();
-        meta.setDisplayName(StringFormatter.formatHex("#d45b48Loans Taken"));
+        meta.setDisplayName(MenuText.name("menu.loan.taken-name"));
         
         List<String> lore = new ArrayList<>();
-        lore.add(StringFormatter.formatHex("#7a706aView all loans you have borrowed"));
+        MenuText.add(lore, "menu.loan.taken-lore");
         lore.add("");
-        lore.add(StringFormatter.formatHex("#d6cf69Total Owed: #ccbb76" + 
-            Formatter.formatDouble(guild.getLoanHandler().getTotalOwed()) + "d"));
-        lore.add(StringFormatter.formatHex("#d6cf69Daily Interest: #ccbb76" + 
-            Formatter.formatDouble(guild.getLoanHandler().getDailyInterestChange()) + "d"));
+        MenuText.add(lore, "menu.loan.total-owed", "amount", Formatter.formatDouble(guild.getLoanHandler().getTotalOwed()));
+        MenuText.add(lore, "menu.loan.daily-interest", "amount", Formatter.formatDouble(guild.getLoanHandler().getDailyInterestChange()));
         lore.add("");
-        lore.add(StringFormatter.formatHex("#50e846Click to View"));
+        MenuText.click(lore, "menu.click.view");
         
         meta.setLore(lore);
         i.setItemMeta(meta);
@@ -77,10 +69,9 @@ public class LoanCreator {
     public ItemStack createIssueNewLoanButton() {
         ItemStack i = new ItemStack(Material.WRITABLE_BOOK);
         ItemMeta meta = i.getItemMeta();
-        meta.setDisplayName(StringFormatter.formatHex("#d6cf69Issue New Loan"));
+        meta.setDisplayName(MenuText.name("menu.loan.issue-name"));
         
-        List<String> lore = new ArrayList<>();
-        lore.add(StringFormatter.formatHex("#7a706a§oCreate a new loan agreement"));
+        List<String> lore = new ArrayList<>(MenuText.lines("menu.loan.issue-lore"));
         
         meta.setLore(lore);
         i.setItemMeta(meta);
@@ -95,79 +86,53 @@ public class LoanCreator {
         ItemMeta meta = item.getItemMeta();
 
         // Determine perspective
-        String otherPartyName = asIssuerView
-                ? loan.getBorrower().getName()
-                : loan.getIssuer().getName();
+        Object otherParty = Texts.name(asIssuerView ? loan.getBorrower().getName() : loan.getIssuer().getName());
 
-        String titlePrefix = asIssuerView ? "Loan to " : "Loan from ";
-        String partyLabel = asIssuerView ? "Borrower: " : "Issuer: ";
-
-        meta.setDisplayName(StringFormatter.formatHex(
-                (asIssuerView ? "#7ad65e" : "#d45b48") + titlePrefix + otherPartyName
-        ));
+        meta.setDisplayName(MenuText.name(asIssuerView ? "menu.loan.name-given" : "menu.loan.name-taken", "guild", otherParty));
 
         List<String> lore = new ArrayList<>();
 
-        lore.add(StringFormatter.formatHex("#7a706a" + partyLabel + "#c2bea7" + otherPartyName));
+        MenuText.add(lore, asIssuerView ? "menu.loan.borrower" : "menu.loan.issuer", "guild", otherParty);
 
         // Status
         if (loan.hasDefaulted()) {
-            lore.add(StringFormatter.formatHex("#d65c5c§l§oThis loan is in default"));
+            MenuText.add(lore, "menu.loan.in-default");
         } else if (loan.isPaidOff()) {
-            lore.add(StringFormatter.formatHex("#87d65c§l§oThis loan is paid off"));
+            MenuText.add(lore, "menu.loan.paid-off");
         } else if (loan.isOverdue()) {
-            lore.add(StringFormatter.formatHex("#d65c5c§l§oThis loan is overdue"));
+            MenuText.add(lore, "menu.loan.overdue");
         }
 
         lore.add("");
 
         // Financials
-        lore.add(StringFormatter.formatHex("#d6cf69Original Amount: #ccbb76"
-                + Formatter.formatDouble(loan.getAmount()) + "d"));
-
-        lore.add(StringFormatter.formatHex("#d6cf69Amount Paid: #4fd945"
-                + Formatter.formatDouble(loan.getPaid()) + "d"));
-
-        lore.add(StringFormatter.formatHex("#d6cf69Amount Owed: #cf493a"
-                + Formatter.formatDouble(loan.getTotalOwed()) + "d"));
+        MenuText.add(lore, "menu.loan.amount", "amount", Formatter.formatDouble(loan.getAmount()));
+        MenuText.add(lore, "menu.loan.paid", "amount", Formatter.formatDouble(loan.getPaid()));
+        MenuText.add(lore, "menu.loan.owed", "amount", Formatter.formatDouble(loan.getTotalOwed()));
 
         if (loan.getUnpaidInterest() > 0) {
-            lore.add(StringFormatter.formatHex("#5a5a53(#cf493a"
-                    + Formatter.formatDouble(loan.getUnpaidInterest())
-                    + "d #5a5a53in unpaid interest)"));
+            MenuText.add(lore, "menu.loan.unpaid-interest", "amount", Formatter.formatDouble(loan.getUnpaidInterest()));
         }
 
         // Daily penalty (calculate once!)
         int dailyPenalty = CreditCalculator.calculateDailyOverduePenalty(loan);
         if (dailyPenalty < 0) {
-            lore.add(StringFormatter.formatHex("#d65c5cDue to being overdue and not in default:"));
-            lore.add(StringFormatter.formatHex("#d65c5cDaily Penalty: #b51717"
-                    + dailyPenalty + " Credit Score"));
-            lore.add(StringFormatter.formatHex("#454343(Currently "
-                    + loan.getBorrower().getLoanHandler().getCreditScoreString()
-                    + "#454343)"));
+            MenuText.add(lore, "menu.loan.daily-penalty", "points", dailyPenalty);
+            MenuText.add(lore, "menu.loan.score-now", "score", score(loan));
         }
 
         lore.add("");
 
         // Interest
-        lore.add(StringFormatter.formatHex("#d6cf69Weekly Interest Rate: #ccbb76"
-                + Formatter.formatDouble(loan.getInterestRate()) + "%"));
-
-        lore.add(StringFormatter.formatHex("#d6cf69Daily Interest: #ccbb76"
-                + Formatter.formatDouble(loan.getDailyInterestChange()) + "d"));
-
-        lore.add(StringFormatter.formatHex("#d6cf69Automatic Payments: "
-                + (loan.isAutoPay() ? (GREEN + CHECK) : (RED + CROSS))));
+        MenuText.add(lore, "menu.loan.weekly-rate", "percent", Formatter.formatDouble(loan.getInterestRate()));
+        MenuText.add(lore, "menu.loan.daily-interest", "amount", Formatter.formatDouble(loan.getDailyInterestChange()));
+        MenuText.add(lore, "menu.loan.automatic", "answer", MenuText.coloured(MenuText.text(loan.isAutoPay() ? "menu.tick" : "menu.cross")));
 
         lore.add("");
 
         // Dates
-        lore.add(StringFormatter.formatHex("#d1bf92Issue Date: #d4c9ae"
-                + formatDate(loan.getIssueDate())));
-
-        lore.add(StringFormatter.formatHex("#d1bf92Due Date: #d4c9ae"
-                + formatDate(loan.getDueDate())));
+        MenuText.add(lore, "menu.loan.issue-date", "date", formatDate(loan.getIssueDate()));
+        MenuText.add(lore, "menu.loan.due-date", "date", formatDate(loan.getDueDate()));
 
         // Persistent data
         meta.getPersistentDataContainer().set(
@@ -190,6 +155,11 @@ public class LoanCreator {
         return item;
     }
 
+    /** The borrower's credit score in its own colour, from red to green. */
+    private static Component score(Loan loan) {
+        return MenuText.coloured(loan.getBorrower().getLoanHandler().getCreditScoreString());
+    }
+
     private static final DateTimeFormatter DATE_FORMAT =
             DateTimeFormatter.ofPattern("dd/MM")
                     .withZone(ZoneId.systemDefault());
@@ -204,26 +174,23 @@ public class LoanCreator {
     public ItemStack createPayOffLoanButton(Loan loan) {
         ItemStack i = TLibs.getItemAPI().getCreator().getItemFromPath("m.currency.pouch_of_coins");
         ItemMeta meta = i.getItemMeta();
-        meta.setDisplayName(StringFormatter.formatHex("#87d65cPay Off Loan"));
+        meta.setDisplayName(MenuText.name("menu.loan.pay-name"));
         
         List<String> lore = new ArrayList<>();
-        lore.add(StringFormatter.formatHex("#7a706a§oMake a payment on this loan"));
-        lore.add(StringFormatter.formatHex("#d6cf69Total Owed: #ccbb76" + 
-            Formatter.formatDouble(loan.getTotalOwed()) + "d"));
+        MenuText.add(lore, "menu.loan.pay-lore");
+        MenuText.add(lore, "menu.loan.total-owed", "amount", Formatter.formatDouble(loan.getTotalOwed()));
         if(loan.getStatus() != LoanStatus.PAID_OFF) {
             lore.add("");
             int bonus = CreditCalculator.calculatePayoffBonus(loan);
             if(bonus > 0) {
-                lore.add(StringFormatter.formatHex("#87d65cPaying off this loan now would give "));
-                lore.add(StringFormatter.formatHex("#87d65cyou a credit score bonus of #19be2a" + bonus));
-                lore.add(StringFormatter.formatHex("#454343(Currently "+loan.getBorrower().getLoanHandler().getCreditScoreString()+"#454343)"));
+                MenuText.add(lore, "menu.loan.payoff-bonus", "points", bonus);
+                MenuText.add(lore, "menu.loan.score-now", "score", score(loan));
             } else {
-                lore.add(StringFormatter.formatHex("#6f776aPaying off this loan now would"));
-                lore.add(StringFormatter.formatHex("#6f776ahave no effect on your credit score"));
+                MenuText.add(lore, "menu.loan.payoff-no-effect");
             }
         }
         lore.add("");
-        lore.add(StringFormatter.formatHex("#50e846Click to Pay"));
+        MenuText.click(lore, "menu.click.pay");
         meta.getPersistentDataContainer().set(Keys.STRING_KEY, PersistentDataType.STRING, loan.getId());
         meta.getPersistentDataContainer().set(Keys.SECONDARY_STRING_KEY, PersistentDataType.STRING, loan.getIssuer().getId());
         meta.setLore(lore);
@@ -236,14 +203,14 @@ public class LoanCreator {
     public ItemStack createToggleAutoPayButton(Loan loan, boolean button) {
         ItemStack i = TLibs.getItemAPI().getCreator().getItemsAdderItem(loan.isAutoPay() ? "mcicons:icon_confirm" : "mcicons:icon_cancel");
         ItemMeta meta = i.getItemMeta();
-        meta.setDisplayName(StringFormatter.formatHex(button ? "#87d65cToggle Automatic Payments" : "#87d65cAutomatic Payments"));
+        meta.setDisplayName(MenuText.name(button ? "menu.loan.automatic-toggle-name" : "menu.loan.automatic-name"));
         
         List<String> lore = new ArrayList<>();
-        lore.add(StringFormatter.formatHex("#ccc396Automatic Payments are currently " + (loan.isAutoPay() ? (GREEN + "ON") : (RED + "OFF"))));
+        MenuText.add(lore, loan.isAutoPay() ? "menu.loan.automatic-on" : "menu.loan.automatic-off");
         if(button) {
-            lore.add(StringFormatter.formatHex("#7a706a§oToggle automatic daily payments for this loan"));
+            MenuText.add(lore, "menu.loan.automatic-lore");
             lore.add("");
-            lore.add(StringFormatter.formatHex("#50e846Click to Toggle"));
+            MenuText.click(lore, "menu.click.toggle");
         }
         meta.getPersistentDataContainer().set(Keys.STRING_KEY, PersistentDataType.STRING, loan.getId());
         meta.getPersistentDataContainer().set(Keys.SECONDARY_STRING_KEY, PersistentDataType.STRING, loan.getIssuer().getId());
@@ -257,49 +224,37 @@ public class LoanCreator {
     public ItemStack createDefaultItem(Loan loan) {
         ItemStack i = TLibs.getItemAPI().getCreator().getItemsAdderItem("iasurvival:sword_skin_bloodnite");
         ItemMeta meta = i.getItemMeta();
-        meta.setDisplayName(StringFormatter.formatHex(loan.hasDefaulted() ? "#81e072Resume Payments" : "#a94141Default Loan"));
+        meta.setDisplayName(MenuText.name(loan.hasDefaulted() ? "menu.loan.resume-name" : "menu.loan.default-name"));
         
         List<String> lore = new ArrayList<>();
         if(loan.hasDefaulted()) {
-            lore.add(StringFormatter.formatHex("#ccc396This loan is currently in default"));
-            lore.add(StringFormatter.formatHex("#ccc396Clicking this will allow you to resume payments"));
-            lore.add(StringFormatter.formatHex("#ccc396However, the credit score hit from defaulting"));
-            lore.add(StringFormatter.formatHex("#ccc396will still apply."));
+            MenuText.add(lore, "menu.loan.resume-lore");
             lore.add("");
-            lore.add(StringFormatter.formatHex("#454343(Current Credit Score "+loan.getBorrower().getLoanHandler().getCreditScoreString()+"#454343)"));
+            MenuText.add(lore, "menu.loan.score-current", "score", score(loan));
         } else {
-            lore.add(StringFormatter.formatHex("#ccc396Defaulting is saying you will not pay this loan"));
-            lore.add(StringFormatter.formatHex("#ccc396You can choose to restart payments later, however"));
-            lore.add(StringFormatter.formatHex("#ccc396the credit score hit is permanent."));
+            MenuText.add(lore, "menu.loan.default-lore");
             lore.add("");
-            lore.add(StringFormatter.formatHex("#7a706aDefaulting on a loan has consequences"));
-            lore.add(StringFormatter.formatHex("#7a706aThe issuer may take action to recover the owed amount"));
-            lore.add(StringFormatter.formatHex("#7a706aYour credit score will suffer"));
+            MenuText.add(lore, "menu.loan.default-consequences");
             lore.add("");
-            lore.add(StringFormatter.formatHex("#a94141Defaulting is usually the worst option"));
-            lore.add(StringFormatter.formatHex("#a94141to handle a loan you can't pay."));
-            lore.add(StringFormatter.formatHex("#a94141INTEREST WILL CONTINUE TO ACCRUE WHILE IN DEFAULT"));
-            lore.add(StringFormatter.formatHex("#454343(Unless the issuer pauses interest)"));
+            MenuText.add(lore, "menu.loan.default-warning");
             if(loan.getStatus() != LoanStatus.DEFAULTED) {
                 lore.add("");
                 int penalty = CreditCalculator.calculateDefaultPenalty(loan);
                 if(penalty < 0) {
-                    lore.add(StringFormatter.formatHex("#d88e8eCredit Score Penalty: #b51717" + (-penalty)));
-                    lore.add(StringFormatter.formatHex("#454343(Currently "+loan.getBorrower().getLoanHandler().getCreditScoreString()+"#454343)"));
+                    MenuText.add(lore, "menu.loan.default-penalty", "points", -penalty);
+                    MenuText.add(lore, "menu.loan.score-now", "score", score(loan));
                 } else {
-                    lore.add(StringFormatter.formatHex("#6f776aDefaulting on this loan now would"));
-                    lore.add(StringFormatter.formatHex("#6f776ahave no effect on your credit score"));
+                    MenuText.add(lore, "menu.loan.default-no-effect");
                 }
             } else if(loan.getStatus() == LoanStatus.DEFAULTED) {
                 lore.add("");
-                lore.add(StringFormatter.formatHex("#921f1fSince you already defaulted before"));
-                lore.add(StringFormatter.formatHex("#921f1fthere's no additional penalty for defaulting again"));
+                MenuText.add(lore, "menu.loan.defaulted-before");
                 lore.add("");
-                lore.add(StringFormatter.formatHex("#454343(Current Credit Score "+loan.getBorrower().getLoanHandler().getCreditScoreString()+"#454343)"));
+                MenuText.add(lore, "menu.loan.score-current", "score", score(loan));
             }
             lore.add("");
         }
-        lore.add(StringFormatter.formatHex("#50e846Click to " + (loan.hasDefaulted() ? "Resume Payments" : "Default")));
+        MenuText.click(lore, loan.hasDefaulted() ? "menu.click.resume-payments" : "menu.click.default");
         meta.getPersistentDataContainer().set(Keys.STRING_KEY, PersistentDataType.STRING, loan.getId());
         meta.getPersistentDataContainer().set(Keys.SECONDARY_STRING_KEY, PersistentDataType.STRING, loan.getIssuer().getId());
         meta.setLore(lore);
@@ -312,12 +267,12 @@ public class LoanCreator {
     public ItemStack createPauseInterestItem(Loan loan) {
         ItemStack i = TLibs.getItemAPI().getCreator().getItemFromPath("m.currency.handful_of_coins");
         ItemMeta meta = i.getItemMeta();
-        meta.setDisplayName(StringFormatter.formatHex(loan.isInterestPaused() ? "#81e072Resume Interest" : "#e08172Pause Interest"));
+        meta.setDisplayName(MenuText.name(loan.isInterestPaused() ? "menu.loan.interest-resume-name" : "menu.loan.interest-pause-name"));
         List<String> lore = new ArrayList<>();
-        lore.add(StringFormatter.formatHex("#ccc396Interest is currently "+(loan.isInterestPaused() ? (RED + "PAUSED") : (GREEN + "ENABLED"))));
-        lore.add(StringFormatter.formatHex("#7a706a§oToggle interest accrual on this loan"));
+        MenuText.add(lore, loan.isInterestPaused() ? "menu.loan.interest-paused" : "menu.loan.interest-running");
+        MenuText.add(lore, "menu.loan.interest-lore");
         lore.add("");
-        lore.add(StringFormatter.formatHex("#50e846Click to Toggle"));
+        MenuText.click(lore, "menu.click.toggle");
         meta.getPersistentDataContainer().set(Keys.STRING_KEY, PersistentDataType.STRING, loan.getId());
         meta.getPersistentDataContainer().set(Keys.SECONDARY_STRING_KEY, PersistentDataType.STRING, loan.getIssuer().getId());
         meta.setLore(lore);
@@ -330,21 +285,16 @@ public class LoanCreator {
     public ItemStack createForgiveLoanItem(Loan loan) {
         ItemStack i = TLibs.getItemAPI().getCreator().getItemsAdderItem("iasurvival:sword_skin_vyderlight");
         ItemMeta meta = i.getItemMeta();
-        meta.setDisplayName(StringFormatter.formatHex(loan.isPaidOff() ? "#87d65cSettle Loan" : "#d65c5cForgive Loan"));
+        meta.setDisplayName(MenuText.name(loan.isPaidOff() ? "menu.loan.settle-name" : "menu.loan.forgive-name"));
         
         List<String> lore = new ArrayList<>();
         if(loan.isPaidOff()) {
-            lore.add(StringFormatter.formatHex("#ccc396This loan is already paid off"));
-            lore.add(StringFormatter.formatHex("#ccc396Clicking this will remove it from your records"));
-            lore.add(StringFormatter.formatHex("#ccc396This has no consequences"));
+            MenuText.add(lore, "menu.loan.settle-lore");
         } else {
-            lore.add(StringFormatter.formatHex("#ccc396Forgiving a loan means the borrower does"));
-            lore.add(StringFormatter.formatHex("#ccc396not have to pay it back, but it also means"));
-            lore.add(StringFormatter.formatHex("#ccc396you won't get the money back either."));
-            lore.add(StringFormatter.formatHex("#ccc396The borrower's credit score will not take a hit."));
+            MenuText.add(lore, "menu.loan.forgive-lore");
         }
         lore.add("");
-        lore.add(StringFormatter.formatHex("#50e846Click to " + (loan.isPaidOff() ? "Settle" : "Forgive")));
+        MenuText.click(lore, loan.isPaidOff() ? "menu.click.settle" : "menu.click.forgive");
         meta.getPersistentDataContainer().set(Keys.STRING_KEY, PersistentDataType.STRING, loan.getId());
         meta.getPersistentDataContainer().set(Keys.SECONDARY_STRING_KEY, PersistentDataType.STRING, loan.getIssuer().getId());
         meta.setLore(lore);

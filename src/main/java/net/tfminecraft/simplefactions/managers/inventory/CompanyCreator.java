@@ -2,6 +2,8 @@ package net.tfminecraft.simplefactions.managers.inventory;
 
 import net.tfminecraft.simplefactions.identity.Members;
 
+import net.tfminecraft.simplefactions.messages.MenuText;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.war.freeze.PreparationFreeze;
 import java.util.ArrayList;
 import java.util.List;
@@ -22,14 +24,9 @@ import net.tfminecraft.simplefactions.enums.GuildModifier;
 import net.tfminecraft.simplefactions.keys.Keys;
 import net.tfminecraft.simplefactions.mercenary.company.MercenaryCompany;
 import net.tfminecraft.simplefactions.messages.Reply;
-import net.tfminecraft.tlibs.objects.api.subapi.StringFormatter;
 import net.tfminecraft.tlibs.utils.TimeFormatter;
 
 public class CompanyCreator {
-	/** Repeated on every upgrade item so nobody expects these stats outside a contract. */
-	public static final String BUFF_SCOPE_WARNING =
-			"#857e59§oOnly while fighting as a hired mercenary";
-
 	// Keep the existing legacy text representation, formatting, and exact-string comparisons.
 	@SuppressWarnings("deprecation")
 	public ItemStack createCompanyEntryItem(Guild guild) {
@@ -37,38 +34,39 @@ public class CompanyCreator {
 		ItemStack item = new ItemStack(Material.IRON_SWORD, 1);
 		ItemMeta meta = item.getItemMeta();
 		if (company == null) {
-			meta.setDisplayName(StringFormatter.formatHex("#b7aae3Found a Mercenary Company"));
+			meta.setDisplayName(MenuText.name("menu.company.found-name"));
 			meta.setLore(buildFoundingLore());
 		} else if (company.isForming()) {
-			meta.setDisplayName(StringFormatter.formatHex("#b7aae3" + company.getName()));
+			meta.setDisplayName(name(company));
 			meta.setLore(buildFormingLore(company));
 		} else {
-			meta.setDisplayName(StringFormatter.formatHex("#b7aae3" + company.getName()));
+			meta.setDisplayName(name(company));
 			meta.setLore(buildCompanyLore(guild, company));
 		}
 		item.setItemMeta(meta);
 		return item;
 	}
 
+	private static String name(MercenaryCompany company) {
+		return MenuText.name("menu.company.name", "company", Texts.name(company.getName()));
+	}
+
 	public List<String> buildFoundingLore() {
 		List<String> lore = new ArrayList<>();
-		lore.add("§7Cost: §e" + Formatter.formatMoney(Cache.mercenaryFormationCost) + "d");
-		lore.add("§7Charter time: §e" + TimeFormatter.formatTime(Cache.mercenaryFormationSeconds));
+		MenuText.add(lore, "menu.company.cost", "cost", Formatter.formatMoney(Cache.mercenaryFormationCost));
+		MenuText.add(lore, "menu.company.charter-time", "time", TimeFormatter.formatTime(Cache.mercenaryFormationSeconds));
 		lore.add(" ");
-		lore.add(StringFormatter.formatHex("#877e7cA company starts with one slot"));
-		lore.add(StringFormatter.formatHex("#877e7cUse /company found <name>"));
+		MenuText.add(lore, "menu.company.found-lore");
 		return lore;
 	}
 
 	public List<String> buildFormingLore(MercenaryCompany company) {
 		List<String> lore = new ArrayList<>();
-		lore.add(StringFormatter.formatHex("#baa875Being founded"));
-		lore.add("§7Ready in: §e" + TimeFormatter.formatTime(company.getFormationRemaining()));
-		lore.add("§7Leader: §e" + Members.display(company.getLeader()));
+		MenuText.add(lore, "menu.company.being-founded");
+		MenuText.add(lore, "menu.company.ready-in", "time", TimeFormatter.formatTime(company.getFormationRemaining()));
+		MenuText.add(lore, "menu.company.leader", "leader", Texts.name(Members.display(company.getLeader())));
 		lore.add(" ");
-		lore.add(StringFormatter.formatHex("#877e7cOpens with one slot, costing "
-				+ Formatter.formatMoney(Cache.mercenarySlotUpkeep) + "d a day"));
-		lore.add(StringFormatter.formatHex("#877e7cSlots, roster and contracts open when it is ready"));
+		MenuText.add(lore, "menu.company.forming-lore", "upkeep", Formatter.formatMoney(Cache.mercenarySlotUpkeep));
 		return lore;
 	}
 
@@ -78,7 +76,7 @@ public class CompanyCreator {
 	public ItemStack createFoundConfirmItem(Guild guild, String companyName) {
 		ItemStack item = new ItemStack(Material.IRON_SWORD, 1);
 		ItemMeta meta = item.getItemMeta();
-		meta.setDisplayName(StringFormatter.formatHex("#b7aae3Found " + companyName + "?"));
+		meta.setDisplayName(MenuText.name("menu.company.found-confirm-name", "company", Texts.name(companyName)));
 		meta.setLore(buildFoundConfirmLore(guild));
 		item.setItemMeta(meta);
 		return item;
@@ -86,52 +84,41 @@ public class CompanyCreator {
 
 	public List<String> buildFoundConfirmLore(Guild guild) {
 		List<String> lore = new ArrayList<>();
-		lore.add("§7Cost: §e" + Formatter.formatMoney(Cache.mercenaryFormationCost)
-				+ "d §7from the guild bank");
+		MenuText.add(lore, "menu.company.cost-bank", "cost", Formatter.formatMoney(Cache.mercenaryFormationCost));
 		Double wealth = guild.getBank() == null ? null : guild.getBank().getWealth();
 		if (wealth != null) {
-			lore.add("§7Guild bank: §e" + Formatter.formatMoney(wealth) + "d");
+			MenuText.add(lore, "menu.company.bank", "bank", Formatter.formatMoney(wealth));
 		}
-		lore.add("§7Charter time: §e" + TimeFormatter.formatTime(Cache.mercenaryFormationSeconds));
-		lore.add("§7Slot upkeep: §e" + Formatter.formatMoney(Cache.mercenarySlotUpkeep)
-				+ "d §7per slot per day");
+		MenuText.add(lore, "menu.company.charter-time", "time", TimeFormatter.formatTime(Cache.mercenaryFormationSeconds));
+		MenuText.add(lore, "menu.company.slot-upkeep", "upkeep", Formatter.formatMoney(Cache.mercenarySlotUpkeep));
 		lore.add(" ");
-		lore.add(StringFormatter.formatHex("#877e7cThe company opens with one slot"));
-		lore.add(StringFormatter.formatHex("#c74d32The founding cost is not refunded"));
+		MenuText.add(lore, "menu.company.found-confirm-lore");
 		return lore;
 	}
 
 	public List<String> buildCompanyLore(Guild guild, MercenaryCompany company) {
 		List<String> lore = new ArrayList<>();
-		lore.add("§7Leader: §e" + Members.display(company.getLeader()));
-		lore.add("§7Home: §e" + HomeSettlementNames.of(guild));
-		lore.add("§7Slots: §e" + company.getFilledSlots() + "/" + company.getSlots());
-		lore.add("§7Reputation: " + company.getReputationString());
+		MenuText.add(lore, "menu.company.leader", "leader", Texts.name(Members.display(company.getLeader())));
+		MenuText.add(lore, "menu.company.home", "place", Texts.name(HomeSettlementNames.of(guild)));
+		MenuText.add(lore, "menu.company.slots", "used", company.getFilledSlots(), "max", company.getSlots());
+		MenuText.add(lore, "menu.company.reputation", "reputation", MenuText.coloured(company.getReputationString()));
 		lore.add(" ");
-		lore.add(StringFormatter.formatHex("#d4c9aeDaily burn: §e"
-				+ Formatter.formatMoney(company.getDailyBurn()) + "d"));
-		lore.add("§7- Slots: §e" + Formatter.formatMoney(company.getSlotUpkeep()) + "d");
-		lore.add("§7- Upgrades: §e" + Formatter.formatMoney(company.getUpgradeUpkeep()) + "d");
-		lore.add("§7- Wages: §e" + Formatter.formatMoney(company.getWageUpkeep()) + "d");
+		MenuText.add(lore, "menu.company.burn", "amount", Formatter.formatMoney(company.getDailyBurn()));
+		MenuText.add(lore, "menu.company.burn-slots", "amount", Formatter.formatMoney(company.getSlotUpkeep()));
+		MenuText.add(lore, "menu.company.burn-upgrades", "amount", Formatter.formatMoney(company.getUpgradeUpkeep()));
+		MenuText.add(lore, "menu.company.burn-wages", "amount", Formatter.formatMoney(company.getWageUpkeep()));
 		lore.add(" ");
-		lore.add("§7Contract income: §e"
-				+ Formatter.formatMoney(company.getContractIncome()) + "d §7per day");
+		MenuText.add(lore, "menu.company.contract-income", "amount", Formatter.formatMoney(company.getContractIncome()));
 		double net = company.getNetPosition();
-		lore.add(StringFormatter.formatHex((net < 0 ? "#c74d32" : "#7ba85f") + "Net position: "
-				+ (net < 0 ? "" : "+") + Formatter.formatMoney(net) + "d"));
+		MenuText.add(lore, net < 0 ? "menu.company.net-loss" : "menu.company.net-gain", "amount", Formatter.formatMoney(net));
 		if (burnExceedsIncome(guild, company)) {
 			lore.add(" ");
-			lore.add(StringFormatter.formatHex("#c74d32Burn exceeds what this guild earns"));
-			lore.add(StringFormatter.formatHex(
-					"#877e7cA bankrupt host voids every contract it holds"));
-			lore.add(StringFormatter.formatHex(
-					"#877e7cand takes the reputation hit for each of them"));
+			MenuText.add(lore, "menu.company.burn-warning");
 		}
 		Reply blocked = company.getExpansionBlockedReason();
 		if (blocked != null) {
 			lore.add(" ");
-			lore.add(StringFormatter.formatHex("#c74d32Cannot expand"));
-			lore.add(StringFormatter.formatHex("#877e7c" + blocked.plain()));
+			MenuText.add(lore, "menu.company.cannot-expand", "reason", blocked.plain());
 		}
 		return lore;
 	}
@@ -162,7 +149,7 @@ public class CompanyCreator {
 		ItemStack banner = guild.getBanner();
 		ItemStack item = banner == null ? new ItemStack(Material.WHITE_BANNER, 1) : banner.clone();
 		ItemMeta meta = item.getItemMeta();
-		meta.setDisplayName(StringFormatter.formatHex("#b7aae3" + company.getName()));
+		meta.setDisplayName(name(company));
 		meta.setLore(company.isForming()
 				? buildFormingLore(company) : buildCompanyLore(guild, company));
 		item.setItemMeta(meta);
@@ -175,10 +162,10 @@ public class CompanyCreator {
 		MercenaryCompany company = guild.getCompany();
 		ItemStack item = new ItemStack(Material.IRON_HELMET, 1);
 		ItemMeta meta = item.getItemMeta();
-		meta.setDisplayName(StringFormatter.formatHex("#baa875Slots"));
+		meta.setDisplayName(MenuText.name("menu.company.slots-name"));
 		List<String> lore = new ArrayList<>();
-		lore.add("§7Filled: §e" + company.getFilledSlots() + "/" + company.getSlots());
-		lore.add("§7Upkeep: §e" + Formatter.formatMoney(company.getSlotUpkeep()) + "d");
+		MenuText.add(lore, "menu.company.filled", "used", company.getFilledSlots(), "max", company.getSlots());
+		MenuText.add(lore, "menu.company.upkeep", "amount", Formatter.formatMoney(company.getSlotUpkeep()));
 		meta.setLore(lore);
 		item.setItemMeta(meta);
 		return item;
@@ -190,10 +177,10 @@ public class CompanyCreator {
 		MercenaryCompany company = guild.getCompany();
 		ItemStack item = new ItemStack(Material.PAPER, 1);
 		ItemMeta meta = item.getItemMeta();
-		meta.setDisplayName(StringFormatter.formatHex("#baa875Roster"));
+		meta.setDisplayName(MenuText.name("menu.company.roster-name"));
 		List<String> lore = new ArrayList<>();
-		lore.add("§7Enlisted: §e" + company.getEnlisted().size());
-		lore.add(StringFormatter.formatHex("#877e7cUse /company invite <player>"));
+		MenuText.add(lore, "menu.company.enlisted", "members", company.getEnlisted().size());
+		MenuText.add(lore, "menu.company.roster-lore");
 		meta.setLore(lore);
 		item.setItemMeta(meta);
 		return item;
@@ -205,10 +192,10 @@ public class CompanyCreator {
 		MercenaryCompany company = guild.getCompany();
 		ItemStack item = new ItemStack(Material.WRITABLE_BOOK, 1);
 		ItemMeta meta = item.getItemMeta();
-		meta.setDisplayName(StringFormatter.formatHex("#baa875Company Upgrades"));
+		meta.setDisplayName(MenuText.name("menu.company.upgrades-name"));
 		List<String> lore = new ArrayList<>();
-		lore.add("§7Upkeep: §e" + Formatter.formatMoney(company.getUpgradeUpkeep()) + "d");
-		lore.add(StringFormatter.formatHex(BUFF_SCOPE_WARNING));
+		MenuText.add(lore, "menu.company.upkeep", "amount", Formatter.formatMoney(company.getUpgradeUpkeep()));
+		MenuText.add(lore, "menu.company.hired-only");
 		meta.setLore(lore);
 		item.setItemMeta(meta);
 		return item;
@@ -222,7 +209,7 @@ public class CompanyCreator {
 		ItemStack item = new ItemStack(
 				occupant != null ? Material.IRON_CHESTPLATE : Material.LEATHER_CHESTPLATE, 1);
 		ItemMeta meta = item.getItemMeta();
-		meta.setDisplayName(StringFormatter.formatHex("#baa875Slot " + (index + 1)));
+		meta.setDisplayName(MenuText.name("menu.company.slot-name", "slot", index + 1));
 		meta.setLore(buildSlotLore(occupant));
 		item.setItemMeta(meta);
 		return item;
@@ -231,14 +218,13 @@ public class CompanyCreator {
 	public List<String> buildSlotLore(String occupant) {
 		List<String> lore = new ArrayList<>();
 		if (occupant == null) {
-			lore.add(StringFormatter.formatHex("#877e7cEmpty"));
-			lore.add(StringFormatter.formatHex("#877e7cAn empty slot blocks expansion"));
-			lore.add(StringFormatter.formatHex("#877e7cClick to remove this unused slot"));
+			MenuText.add(lore, "menu.company.slot-empty");
+			MenuText.click(lore, "menu.click.remove-slot");
 		} else {
-			lore.add("§7Mercenary: §e" + Members.display(occupant));
-			lore.add(StringFormatter.formatHex("#877e7cDismiss from Roster before removing a slot"));
+			MenuText.add(lore, "menu.company.slot-mercenary", "member", Texts.name(Members.display(occupant)));
+			MenuText.add(lore, "menu.company.slot-lore");
 		}
-		lore.add("§7Upkeep: §e" + Formatter.formatMoney(Cache.mercenarySlotUpkeep) + "d");
+		MenuText.add(lore, "menu.company.upkeep", "amount", Formatter.formatMoney(Cache.mercenarySlotUpkeep));
 		return lore;
 	}
 
@@ -247,17 +233,17 @@ public class CompanyCreator {
 	public ItemStack createSlotQueueItem(MilitaryExpansion expansion, int index, Guild guild) {
 		ItemStack item = new ItemStack(Material.IRON_HELMET, 1);
 		ItemMeta meta = item.getItemMeta();
-		meta.setDisplayName(StringFormatter.formatHex("#baa875Expanding"));
+		meta.setDisplayName(MenuText.name("menu.company.expanding"));
 		List<String> lore = new ArrayList<>();
 		if (index == 0) {
-			lore.add("§7Time Left: §e" + TimeFormatter.formatTime(expansion.getTimeLeft()));
+			MenuText.add(lore, "menu.upgrade.time-left", "time", TimeFormatter.formatTime(expansion.getTimeLeft()));
 			String frozen = PreparationFreeze.frozenLore(
 					PreparationFreeze.freeze(guild.getCompany(), net.tfminecraft.simplefactions.war.campaign.runtime.CampaignClock.now()));
 			if (frozen != null) lore.add(frozen);
 		} else {
-			lore.add(StringFormatter.formatHex("#857e59Queued..."));
+			MenuText.add(lore, "menu.upgrade.queued");
 		}
-		lore.add("§cClick to cancel");
+		MenuText.click(lore, "menu.click.cancel");
 		meta.setLore(lore);
 		meta.getPersistentDataContainer().set(
 				Keys.QUEUE_CANCEL,
@@ -274,15 +260,14 @@ public class CompanyCreator {
 		ItemStack item = new ItemStack(
 				blocked == null ? Material.LIME_DYE : Material.GRAY_DYE, 1);
 		ItemMeta meta = item.getItemMeta();
-		meta.setDisplayName(StringFormatter.formatHex(
-				blocked == null ? "#baa875Add a Slot" : "#7a706aAdd a Slot"));
+		meta.setDisplayName(MenuText.name(blocked == null ? "menu.company.add-slot" : "menu.company.add-slot-blocked"));
 		List<String> lore = new ArrayList<>();
-		lore.add("§7Time: §e" + TimeFormatter.formatTime(
+		MenuText.add(lore, "menu.upgrade.time", "time", TimeFormatter.formatTime(
 				company.getRegiment() == null ? 0 : company.getRegiment().getExpansionTime()));
-		lore.add("§7Upkeep: §e" + Formatter.formatMoney(Cache.mercenarySlotUpkeep) + "d per slot");
+		MenuText.add(lore, "menu.company.upkeep-per-slot", "amount", Formatter.formatMoney(Cache.mercenarySlotUpkeep));
 		if (blocked != null) {
 			lore.add(" ");
-			lore.add(StringFormatter.formatHex("#c74d32" + blocked.plain()));
+			MenuText.add(lore, blocked);
 		}
 		meta.setLore(lore);
 		item.setItemMeta(meta);
@@ -294,13 +279,13 @@ public class CompanyCreator {
 	public ItemStack createRosterItem(MercenaryCompany company, String member, boolean leader) {
 		ItemStack item = new ItemStack(Material.PLAYER_HEAD, 1);
 		ItemMeta meta = item.getItemMeta();
-		meta.setDisplayName("§e" + Members.display(member));
+		meta.setDisplayName(MenuText.name("menu.member", "member", Texts.name(Members.display(member))));
 		MemberHeads.apply(meta, member);
 		List<String> lore = new ArrayList<>();
-		lore.add("§7Company: §e" + company.getName());
+		MenuText.add(lore, "menu.company.of", "company", Texts.name(company.getName()));
 		if (leader) {
 			lore.add(" ");
-			lore.add(StringFormatter.formatHex("#c74d32Click to dismiss"));
+			MenuText.click(lore, "menu.click.dismiss");
 		}
 		meta.setLore(lore);
 		meta.getPersistentDataContainer().set(Keys.STRING_KEY, PersistentDataType.STRING, member);
@@ -323,21 +308,20 @@ public class CompanyCreator {
 
 	public List<String> buildUpgradeLore(Upgrade upgrade) {
 		List<String> lore = new ArrayList<>();
-		lore.add("§7Level: §e" + upgrade.getLevel()
-				+ (upgrade.hasMaxLevel() ? "§7/§e" + upgrade.getMaxLevel() : ""));
+		if (upgrade.hasMaxLevel()) MenuText.add(lore, "menu.company.level-of", "level", upgrade.getLevel(), "max", upgrade.getMaxLevel());
+		else MenuText.add(lore, "menu.company.level", "level", upgrade.getLevel());
 		for (GuildModifier modifier : upgrade.getModifierKeys()) {
-			lore.add(StringFormatter.formatHex(modifier.getName() + "§7: §e+"
-					+ Formatter.formatMoney(upgrade.getModifier(modifier).getPerLevel())
-					+ " §7per level"));
+			MenuText.add(lore, "menu.company.upgrade-effect", "effect", MenuText.coloured(modifier.getName()),
+					"amount", Formatter.formatMoney(upgrade.getModifier(modifier).getPerLevel()));
 		}
-		lore.add("§7Upkeep: §e" + Formatter.formatMoney(upgrade.getUpkeep()) + "d per level");
+		MenuText.add(lore, "menu.company.upkeep-per-level", "amount", Formatter.formatMoney(upgrade.getUpkeep()));
 		for (String s : upgrade.getDescription()) {
 			lore.add(s);
 		}
 		lore.add(" ");
-		lore.add(StringFormatter.formatHex(BUFF_SCOPE_WARNING));
+		MenuText.add(lore, "menu.company.hired-only");
 		if (upgrade.isMaxed()) {
-			lore.add(StringFormatter.formatHex("#c74d32Maximum level reached"));
+			MenuText.add(lore, "menu.company.max-level");
 		}
 		return lore;
 	}
@@ -347,17 +331,17 @@ public class CompanyCreator {
 	public ItemStack createUpgradeQueueItem(UpgradeExpansion expansion, int index, Guild guild) {
 		ItemStack item = expansion.getUpgrade().getIconItem();
 		ItemMeta meta = item.getItemMeta();
-		meta.setDisplayName("§eTraining " + expansion.getUpgrade().getName());
+		meta.setDisplayName(MenuText.name("menu.company.training", "upgrade", MenuText.coloured(expansion.getUpgrade().getName())));
 		List<String> lore = new ArrayList<>();
 		if (index == 0) {
-			lore.add("§7Time Left: §e" + TimeFormatter.formatTime(expansion.getTimeLeft()));
+			MenuText.add(lore, "menu.upgrade.time-left", "time", TimeFormatter.formatTime(expansion.getTimeLeft()));
 			String frozen = PreparationFreeze.frozenLore(
 					PreparationFreeze.freeze(guild.getCompany(), net.tfminecraft.simplefactions.war.campaign.runtime.CampaignClock.now()));
 			if (frozen != null) lore.add(frozen);
 		} else {
-			lore.add(StringFormatter.formatHex("#857e59Queued..."));
+			MenuText.add(lore, "menu.upgrade.queued");
 		}
-		lore.add("§cClick to cancel");
+		MenuText.click(lore, "menu.click.cancel");
 		meta.setLore(lore);
 		meta.getPersistentDataContainer().set(
 				Keys.QUEUE_CANCEL,

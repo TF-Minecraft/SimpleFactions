@@ -1821,12 +1821,9 @@ class InventoryManagerCoverageTest {
 
   /** No click or drag may move an item into or out of a menu, whatever its title says. */
   @ParameterizedTest
-  @org.junit.jupiter.params.provider.EnumSource(
-      value = SFGUI.class,
-      names = {"FACTION_LIST", "FACTION_VIEW", "FACTION_GUILDS", "GUILD_LIST", "GUILD_VIEW", "LEDGER_VIEW",
-        "UPGRADE_VIEW", "TIER_VIEW", "TITLE_VIEW", "TITLE_TYPE_VIEW", "DIPLOMACY_LIST", "DIPLOMACY_VIEW",
-        "ATTITUDE_VIEW", "RELATION_VIEW", "TRADE_AGREEMENT_VIEW", "TREATY_VIEW", "WAR_LIST"})
+  @org.junit.jupiter.params.provider.EnumSource(SFGUI.class)
   void everyWayToMoveAnItemIsBlockedInMenus(SFGUI type) {
+    when(faction.getEspionage()).thenReturn(mock(net.tfminecraft.simplefactions.espionage.EspionageState.class));
     boolean guildMenu = type.name().startsWith("GUILD") || type == SFGUI.LEDGER_VIEW || type == SFGUI.UPGRADE_VIEW;
     assertItemsStay(gui.inventory(new SFInventoryHolder(guildMenu ? "guild" : "realm", type), 54, "Anything"));
   }
@@ -1914,6 +1911,8 @@ class InventoryManagerCoverageTest {
               InventoryAction.COLLECT_TO_CURSOR,
               InventoryAction.HOTBAR_SWAP,
               InventoryAction.DROP_ONE_SLOT)) {
+        // Some private menus close on the first click of someone who may not see them.
+        if (player.getOpenInventory().getTopInventory() != menu) player.openInventory(menu);
         var click =
             new InventoryClickEvent(
                 player.getOpenInventory(),
@@ -1929,6 +1928,7 @@ class InventoryManagerCoverageTest {
     for (int slot : new int[] {0, menu.getSize() - 1}) {
       var drag = mock(org.bukkit.event.inventory.InventoryDragEvent.class);
       when(drag.getWhoClicked()).thenReturn(player);
+      if (player.getOpenInventory().getTopInventory() != menu) player.openInventory(menu);
       var view = player.getOpenInventory();
       var slots = java.util.Set.of(slot, menu.getSize() + 1);
       when(drag.getView()).thenReturn(view);

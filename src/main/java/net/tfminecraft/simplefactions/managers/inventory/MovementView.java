@@ -1,5 +1,6 @@
 package net.tfminecraft.simplefactions.managers.inventory;
 
+import net.tfminecraft.simplefactions.messages.MenuText;
 import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.identity.Members;
 
@@ -17,6 +18,7 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 import org.checkerframework.checker.units.qual.C;
 
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.war.civilwar.CivilWarStartService;
 import net.tfminecraft.simplefactions.war.resolution.CouncilPeaceQueries;
 import net.tfminecraft.simplefactions.guild.Guild;
@@ -35,7 +37,6 @@ import net.tfminecraft.simplefactions.government.movement.Phase;
 import net.tfminecraft.simplefactions.government.movement.cause.Cause;
 import net.tfminecraft.simplefactions.government.proposal.Proposal;
 import net.tfminecraft.simplefactions.keys.Keys;
-import net.tfminecraft.tlibs.objects.api.subapi.StringFormatter;
 
 public class MovementView {
     public InventoryManager inv;
@@ -81,7 +82,7 @@ public class MovementView {
     public void movementView(Player player, Faction f, Movement movement, Inventory i) {
         boolean open = i == null;
         if (i == null) {
-            i = Bukkit.createInventory(new SFInventoryHolder(movement.getId(), SFGUI.MOVEMENT_VIEW), 54, "Movement: " + Members.display(movement.getLeader()));
+            i = Bukkit.createInventory(new SFInventoryHolder(movement.getId(), SFGUI.MOVEMENT_VIEW), 54, MenuText.title("menu.movement.title", "leader", Members.display(movement.getLeader())));
         }
         i.clear();
         
@@ -128,7 +129,7 @@ public class MovementView {
         boolean open = i == null || !(i.getHolder(false) instanceof CauseInventoryHolder)
                 || ((SFInventoryHolder) i.getHolder(false)).getType() != SFGUI.CAUSES_VIEW;
         if (open) {
-            i = Bukkit.createInventory(new CauseInventoryHolder(movement.getId(), SFGUI.CAUSES_VIEW), 54, "Causes");
+            i = Bukkit.createInventory(new CauseInventoryHolder(movement.getId(), SFGUI.CAUSES_VIEW), 54, MenuText.title("menu.movement.causes-title"));
         }
         ((CauseInventoryHolder) i.getHolder(false)).bind(movement, 0);
         i.clear();
@@ -166,7 +167,7 @@ public class MovementView {
         boolean open = i == null || !(i.getHolder(false) instanceof CauseInventoryHolder)
                 || ((SFInventoryHolder) i.getHolder(false)).getType() != SFGUI.CAUSE_VIEW;
         if (open) {
-            i = Bukkit.createInventory(new CauseInventoryHolder(movement.getId(), SFGUI.CAUSE_VIEW), 54, "Cause Details");
+            i = Bukkit.createInventory(new CauseInventoryHolder(movement.getId(), SFGUI.CAUSE_VIEW), 54, MenuText.title("menu.movement.cause-title"));
         }
         ((CauseInventoryHolder) i.getHolder(false)).bind(movement, cause.getIndex());
         i.clear();
@@ -200,7 +201,7 @@ public class MovementView {
         boolean open = i == null || !(i.getHolder(false) instanceof CauseInventoryHolder)
                 || ((SFInventoryHolder) i.getHolder(false)).getType() != SFGUI.TARGET_SELECT;
         if (open) {
-            i = Bukkit.createInventory(new CauseInventoryHolder(movement.getId(), SFGUI.TARGET_SELECT), 54, "§7Select New Leader");
+            i = Bukkit.createInventory(new CauseInventoryHolder(movement.getId(), SFGUI.TARGET_SELECT), 54, MenuText.title("menu.movement.target-title"));
         }
         ((CauseInventoryHolder) i.getHolder(false)).bind(movement, cause.getIndex());
         i.clear();
@@ -227,7 +228,7 @@ public class MovementView {
     public void movementListView(Player player, Faction f, Inventory i) {
         boolean open = i == null;
         if (i == null) {
-            i = Bukkit.createInventory(new SFInventoryHolder(f.getId(), SFGUI.MOVEMENT_LIST), 54, "Active Movements");
+            i = Bukkit.createInventory(new SFInventoryHolder(f.getId(), SFGUI.MOVEMENT_LIST), 54, MenuText.title("menu.movement.list-title"));
         }
         i.clear();
         
@@ -252,7 +253,7 @@ public class MovementView {
     public void demandsView(Player player, Faction f, Movement movement, Inventory i) {
         boolean open = i == null;
         if (i == null) {
-            i = Bukkit.createInventory(new SFInventoryHolder(movement.getId(), SFGUI.MOVEMENT_DEMANDS), 54, "Movement Demands");
+            i = Bukkit.createInventory(new SFInventoryHolder(movement.getId(), SFGUI.MOVEMENT_DEMANDS), 54, MenuText.title("menu.movement.demands-title"));
         }
         i.clear();
         
@@ -285,7 +286,7 @@ public class MovementView {
     public void crackdownView(Player player, Faction f, Movement movement, Inventory i) {
         boolean open = i == null;
         if (i == null) {
-            i = Bukkit.createInventory(new SFInventoryHolder(movement.getId(), SFGUI.MOVEMENT_CRACKDOWN), 54, "Demand Disband");
+            i = Bukkit.createInventory(new SFInventoryHolder(movement.getId(), SFGUI.MOVEMENT_CRACKDOWN), 54, MenuText.title("menu.movement.disband-title"));
         }
         i.clear();
 
@@ -423,7 +424,7 @@ public class MovementView {
                 if (movement.getForeignBackers().contains(playerFaction)) {
                     if (getSupporterObject(p, movement) != null) {
                         p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1, 1);
-                        p.sendMessage(StringFormatter.formatHex("§cYou cannot leave as a foreign backer while you are a supporter."));
+                        Texts.send(p, "menu.movement.backer-is-supporter");
                         return;
                     }
                     movement.leaveAsForeignBacker(playerFaction);
@@ -452,7 +453,7 @@ public class MovementView {
                 for(Cause cause : movement.getCauses()) {
                     if(cause.getProposal().isPoliticalActionProposal() && cause.getProposal().needsTarget()) {
                         if(!cause.getProposal().hasTarget()) {
-                            p.sendMessage(StringFormatter.formatHex("§cOne or more causes lack a target!"));
+                            Texts.send(p, "menu.movement.target-missing");
                             p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1, 1);
                             return;
                         }
@@ -467,9 +468,9 @@ public class MovementView {
                             movement.getPower());
                     demandsView(factionLeader, f, movement, null);
                     p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 1, 1.5f);
-                    p.sendMessage(StringFormatter.formatHex("§7Demands sent to " + Members.display(f.getLeader())));
+                    Texts.send(p, "menu.movement.demands-sent", "player", Texts.name(Members.display(f.getLeader())));
                 } else {
-                    p.sendMessage(StringFormatter.formatHex("§cThe faction leader must be online to send demands!"));
+                    Texts.send(p, "menu.movement.demands-leader-offline");
                     p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1, 1);
                 }
             }
@@ -485,18 +486,18 @@ public class MovementView {
                 return;
             }
             if (!MovementCrackdownQueries.canCrush(f, movement)) {
-                p.sendMessage(StringFormatter.formatHex("§c" + MovementCrackdownQueries.denyReason(f, movement)));
+                MovementCrackdownQueries.denyReason(f, movement).send(p);
                 p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1, 1);
                 return;
             }
             if (!movement.hasLeader()) {
-                p.sendMessage(StringFormatter.formatHex("§cThe movement leader must be online to demand a disband."));
+                Texts.send(p, "menu.movement.disband-leader-offline");
                 p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1, 1);
                 return;
             }
             Player movementLeader = Members.player(movement.getLeader());
             if (movementLeader == null || !movementLeader.isOnline()) {
-                p.sendMessage(StringFormatter.formatHex("§cThe movement leader must be online to demand a disband."));
+                Texts.send(p, "menu.movement.disband-leader-offline");
                 p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1, 1);
                 return;
             }
@@ -507,7 +508,7 @@ public class MovementView {
                     movement.getPower());
             crackdownView(movementLeader, f, movement, null);
             p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 1, 1.5f);
-            p.sendMessage(StringFormatter.formatHex("§7Disband demand sent to " + Members.display(movement.getLeader())));
+            Texts.send(p, "menu.movement.disband-sent", "player", Texts.name(Members.display(movement.getLeader())));
         }
         // Phase buttons (slots 28-31)
         else if (slot >= 28 && slot <= 31) {
@@ -521,7 +522,7 @@ public class MovementView {
                             movement.setPhase(targetPhase);
                             movementView(p, f, movement, inventory);
                             p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 1, 1.5f);
-                            p.sendMessage(StringFormatter.formatHex("§7Phase changed to " + targetPhase.getDisplayName()));
+                            Texts.send(p, "menu.movement.phase-changed", "phase", MenuText.coloured(targetPhase.getDisplayName()));
                         }
                     } catch (IllegalArgumentException ex) {
                         ex.printStackTrace();
@@ -642,7 +643,7 @@ public class MovementView {
         // Validate target can become leader
         if (!f.canBecomeLeader(targetName)) {
             p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1, 1);
-            p.sendMessage(StringFormatter.formatHex("§c" + targetName + " cannot become the faction leader!"));
+            Texts.send(p, "menu.movement.target-not-eligible", "player", Texts.name(targetName));
             return;
         }
 
@@ -657,7 +658,7 @@ public class MovementView {
         // Accept button (green concrete)
         if (slot == 29) {
             if (Members.is(p, f.getLeader())) {
-                p.sendMessage(StringFormatter.formatHex("§aYou have accepted the movement's demands."));
+                Texts.send(p, "menu.movement.accepted");
                 p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_PLING, 1, 2f);
                 LogManager.movement(
                         "DEMANDS_ACCEPT movementId=%s faction=%s power=%.1f",
@@ -669,7 +670,7 @@ public class MovementView {
                 if (movement.hasLeader()) {
                     Player movementLeader = Members.player(movement.getLeader());
                     if (movementLeader != null && movementLeader.isOnline()) {
-                        movementLeader.sendMessage(StringFormatter.formatHex("§a" + Members.name(p) + " has accepted your demands!"));
+                        Texts.send(movementLeader, "menu.movement.accepted-yours", "player", Texts.name(Members.name(p)));
                     }
                 }
 
@@ -691,16 +692,16 @@ public class MovementView {
                     p.playSound(p.getLocation(), "entity.villager.no", 1, 1f);
                     return;
                 }
-                p.sendMessage(StringFormatter.formatHex("§cYou have declined the movement's demands."));
-                p.sendMessage(StringFormatter.formatHex("§7A civil war has begun!"));
+                Texts.send(p, "menu.movement.declined");
+                Texts.send(p, "menu.movement.civil-war");
                 p.playSound(p.getLocation(), "entity.ender_dragon.growl", 1, 0.8f);
                 
                 // Notify movement leader if online
                 if (movement.hasLeader()) {
                     Player movementLeader = Members.player(movement.getLeader());
                     if (movementLeader != null && movementLeader.isOnline()) {
-                        movementLeader.sendMessage(StringFormatter.formatHex("§c" + Members.name(p) + " has declined your demands!"));
-                        movementLeader.sendMessage(StringFormatter.formatHex("§7A civil war has begun!"));
+                        Texts.send(movementLeader, "menu.movement.declined-yours", "player", Texts.name(Members.name(p)));
+                        Texts.send(movementLeader, "menu.movement.civil-war");
                     }
                 }
 
@@ -715,7 +716,7 @@ public class MovementView {
             return;
         }
         if (slot == 29) {
-            p.sendMessage(StringFormatter.formatHex("§aYou have disbanded the movement."));
+            Texts.send(p, "menu.movement.disbanded");
             p.playSound(p.getLocation(), "block.note_block.pling", 1, 2f);
             LogManager.movement(
                     "CRUSH_ACCEPT movementId=%s faction=%s power=%.1f",
@@ -724,7 +725,7 @@ public class MovementView {
                     movement.getPower());
             Player factionLeader = Members.player(f.getLeader());
             if (factionLeader != null && factionLeader.isOnline()) {
-                factionLeader.sendMessage(StringFormatter.formatHex("§a" + Members.name(p) + " disbanded their movement."));
+                Texts.send(factionLeader, "menu.movement.disbanded-theirs", "player", Texts.name(Members.name(p)));
             }
             f.getGovernment().endMovement(movement);
             p.closeInventory();
@@ -740,13 +741,13 @@ public class MovementView {
                 p.playSound(p.getLocation(), "entity.villager.no", 1, 1f);
                 return;
             }
-            p.sendMessage(StringFormatter.formatHex("§cYou have refused to disband."));
-            p.sendMessage(StringFormatter.formatHex("§7A civil war has begun!"));
+            Texts.send(p, "menu.movement.refused");
+            Texts.send(p, "menu.movement.civil-war");
             p.playSound(p.getLocation(), "entity.ender_dragon.growl", 1, 0.8f);
             Player factionLeader = Members.player(f.getLeader());
             if (factionLeader != null && factionLeader.isOnline()) {
-                factionLeader.sendMessage(StringFormatter.formatHex("§c" + Members.name(p) + " refused to disband!"));
-                factionLeader.sendMessage(StringFormatter.formatHex("§7A civil war has begun!"));
+                Texts.send(factionLeader, "menu.movement.refused-theirs", "player", Texts.name(Members.name(p)));
+                Texts.send(factionLeader, "menu.movement.civil-war");
             }
             p.closeInventory();
         }
@@ -817,6 +818,6 @@ public class MovementView {
         f.getGovernment().endMovement(movement);
         movementListView(player, f, null);
         player.playSound(player.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1, 1);
-        player.sendMessage(StringFormatter.formatHex("§cThe movement has been disbanded."));
+        Texts.send(player, "menu.movement.ended");
     }
 }

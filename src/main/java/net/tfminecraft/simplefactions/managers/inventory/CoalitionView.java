@@ -31,15 +31,14 @@ import net.tfminecraft.simplefactions.managers.FactionManager;
 import net.tfminecraft.simplefactions.managers.InventoryManager;
 import net.tfminecraft.simplefactions.managers.WarManager;
 import net.tfminecraft.simplefactions.managers.holder.CoalitionHolder;
+import net.tfminecraft.simplefactions.messages.MenuText;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.war.core.War;
 import net.tfminecraft.simplefactions.war.truce.TruceService;
-import net.tfminecraft.tlibs.objects.api.subapi.StringFormatter;
 
 /** {@code /coalition list} and {@code /coalition menu}. Anyone may look; only members act. */
 public class CoalitionView {
-	public static final String LIST_TITLE = "§7Coalitions";
-	public static final String MENU_TITLE = "§7Coalition";
 	static final int PAGE_SIZE = 45;
 	static final int PREV_PAGE_SLOT = 45;
 	static final int NEXT_PAGE_SLOT = 53;
@@ -64,14 +63,14 @@ public class CoalitionView {
 		int pages = Math.max(1, (coalitions.size() + PAGE_SIZE - 1) / PAGE_SIZE);
 		int shown = Math.max(0, Math.min(page, pages - 1));
 		Inventory inventory = SimpleFactions.plugin.getServer().createInventory(
-				new CoalitionHolder(CoalitionHolder.Type.LIST, null, shown), 54, LIST_TITLE);
+				new CoalitionHolder(CoalitionHolder.Type.LIST, null, shown), 54, MenuText.title("menu.coalition.list-title"));
 		int start = shown * PAGE_SIZE;
 		for (int index = start; index < Math.min(coalitions.size(), start + PAGE_SIZE); index++) {
 			inventory.setItem(index - start, coalitionItem(coalitions.get(index), true));
 		}
 		if (coalitions.isEmpty()) {
-			inventory.setItem(22, item(new ItemStack(Material.PAPER), "§7No coalitions yet",
-					List.of("§7Form one with §e/coalition create <target> <name>"), null, null));
+			inventory.setItem(22, item(new ItemStack(Material.PAPER), MenuText.name("menu.coalition.nothing"),
+					MenuText.lines("menu.coalition.nothing-lore"), null, null));
 		}
 		if (shown > 0) inventory.setItem(PREV_PAGE_SLOT, DefaultCreator.createPreviousPageButton());
 		if (shown < pages - 1) inventory.setItem(NEXT_PAGE_SLOT, DefaultCreator.createNextPageButton());
@@ -80,7 +79,7 @@ public class CoalitionView {
 
 	public void menu(Player player, Coalition coalition) {
 		Inventory inventory = SimpleFactions.plugin.getServer().createInventory(
-				new CoalitionHolder(CoalitionHolder.Type.MENU, coalition.getId(), 0), 54, MENU_TITLE);
+				new CoalitionHolder(CoalitionHolder.Type.MENU, coalition.getId(), 0), 54, MenuText.title("menu.coalition.title"));
 		inventory.setItem(INFO_SLOT, coalitionItem(coalition, false));
 		Faction target = CoalitionService.target(coalition);
 		if (target != null) inventory.setItem(TARGET_SLOT, targetItem(coalition, target));
@@ -107,85 +106,86 @@ public class CoalitionView {
 		Faction led = FactionManager.getByLeader(Members.key(player));
 		if (led == null || !coalition.isMember(led.getId())) return;
 		if (!coalition.isLeader(led.getId())) {
-			inventory.setItem(49, item(new ItemStack(Material.OAK_DOOR), "§cLeave the coalition",
-					List.of("§7Click twice to leave.", "§7You cannot join or form another", "§7coalition for a while after."),
-					"leave", coalition.getId()));
+			inventory.setItem(49, item(new ItemStack(Material.OAK_DOOR), MenuText.name("menu.coalition.leave"),
+					MenuText.lines("menu.coalition.leave-lore"), "leave", coalition.getId()));
 			return;
 		}
-		inventory.setItem(45, item(new ItemStack(Material.WHITE_BANNER), "§eUse the banner in your hand",
-				List.of("§7Hold a banner and click."), "banner", coalition.getId()));
-		inventory.setItem(46, item(new ItemStack(Material.BRUSH), "§eUse your faction's banner",
-				List.of("§7The coalition shows its leader's banner."), "reset_banner", coalition.getId()));
+		inventory.setItem(45, item(new ItemStack(Material.WHITE_BANNER), MenuText.name("menu.coalition.banner"),
+				MenuText.lines("menu.coalition.banner-lore"), "banner", coalition.getId()));
+		inventory.setItem(46, item(new ItemStack(Material.BRUSH), MenuText.name("menu.coalition.reset-banner"),
+				MenuText.lines("menu.coalition.reset-banner-lore"), "reset_banner", coalition.getId()));
 		if (!coalition.isOffensive() && !CoalitionService.targetLost(coalition)) {
-			inventory.setItem(47, item(new ItemStack(Material.IRON_SWORD), "§cMake the coalition offensive",
-					List.of("§7Needs a code from staff.", "§7Click to enter it in chat."), "offensive", coalition.getId()));
+			inventory.setItem(47, item(new ItemStack(Material.IRON_SWORD), MenuText.name("menu.coalition.make-offensive"),
+					MenuText.lines("menu.coalition.make-offensive-lore"), "offensive", coalition.getId()));
 		}
-		inventory.setItem(48, item(new ItemStack(Material.WRITABLE_BOOK), "§aInvite a faction",
-				List.of("§7Use §e/coalition invite <faction>"), null, null));
+		inventory.setItem(48, item(new ItemStack(Material.WRITABLE_BOOK), MenuText.name("menu.coalition.invite"),
+				MenuText.lines("menu.coalition.invite-lore"), null, null));
 		if (CoalitionService.targetLost(coalition)) {
-			inventory.setItem(50, item(new ItemStack(Material.TARGET), "§eChoose a new target",
-					List.of("§7Use §e/coalition target <faction>"), null, null));
+			inventory.setItem(50, item(new ItemStack(Material.TARGET), MenuText.name("menu.coalition.choose-target"),
+					MenuText.lines("menu.coalition.choose-target-lore"), null, null));
 		}
-		inventory.setItem(49, item(new ItemStack(Material.TNT), "§cDisband the coalition",
-				List.of("§7Click twice to disband.", "§7Every member waits a while", "§7before joining another."),
-				"disband", coalition.getId()));
+		inventory.setItem(49, item(new ItemStack(Material.TNT), MenuText.name("menu.coalition.disband"),
+				MenuText.lines("menu.coalition.disband-lore"), "disband", coalition.getId()));
 	}
 
 	/** The banner item standing for a coalition, in the list or at the top of its menu. */
 	public static ItemStack coalitionItem(Coalition coalition, boolean clickable) {
 		List<String> lore = new ArrayList<>();
-		lore.add(coalition.isOffensive() ? hex("#c74c3fOffensive coalition") : hex("#7fbd73Defensive coalition"));
+		MenuText.add(lore, coalition.isOffensive() ? "menu.coalition.offensive" : "menu.coalition.defensive");
 		Faction leader = CoalitionService.leader(coalition);
 		Faction target = CoalitionService.target(coalition);
-		lore.add(hex("#b8ae61Leader: #d4c9ae") + (leader == null ? "-" : leader.getName()));
-		lore.add(hex("#b8ae61Target: #d4c9ae") + (target == null ? coalition.getTargetId() : target.getName()));
-		lore.add(hex("#b8ae61Members: #d4c9ae") + coalition.getMembers().size());
+		MenuText.add(lore, "menu.coalition.leader", "faction", leader == null ? "-" : Texts.name(leader.getName()));
+		MenuText.add(lore, "menu.coalition.target", "faction", target == null ? coalition.getTargetId() : Texts.name(target.getName()));
+		MenuText.add(lore, "menu.coalition.members", "members", coalition.getMembers().size());
 		String colour = CoalitionService.colour(coalition);
-		lore.add(hex("#b8ae61Map colour: #d4c9ae") + (colour == null ? "-" : colour)
-				+ (coalition.getRgb() == null ? hex(" #a39ba8(leader's)") : ""));
+		MenuText.add(lore, coalition.getRgb() == null ? "menu.coalition.colour-leader" : "menu.coalition.colour",
+				"colour", colour == null ? "-" : colour);
 		Duration remaining = CoalitionService.targetLossRemaining(coalition);
 		if (remaining != null) {
 			lore.add(" ");
-			lore.add(hex("#c74c3fTarget lost. Disbands in ") + TruceService.formatRemaining(remaining));
+			MenuText.add(lore, "menu.coalition.target-lost", "time", TruceService.formatRemaining(remaining));
 		}
 		if (clickable) {
 			lore.add(" ");
-			lore.add(hex("#28ed70Click to view"));
+			MenuText.click(lore, "menu.click.view");
 		}
-		return item(CoalitionService.banner(coalition), CoalitionService.displayName(coalition), lore,
+		return item(CoalitionService.banner(coalition), MenuText.name("menu.coalition.name", "coalition",
+				Texts.name(CoalitionService.displayName(coalition))), lore,
 				clickable ? "open" : null, coalition.getId());
 	}
 
 	private ItemStack targetItem(Coalition coalition, Faction target) {
 		List<String> lore = new ArrayList<>();
-		lore.add(hex("#c74c3fTarget"));
-		lore.add(hex("#4793bfRealm prestige: #6eafba") + Math.round(CoalitionCost.realmPrestige(target)));
-		if (CoalitionService.targetLost(coalition)) lore.add(hex("#c74c3fNo longer a valid target"));
-		return item(bannerOf(target), target.getName(), lore, null, null);
+		MenuText.add(lore, "menu.coalition.is-target");
+		MenuText.add(lore, "menu.coalition.realm-prestige", "prestige", Math.round(CoalitionCost.realmPrestige(target)));
+		if (CoalitionService.targetLost(coalition)) MenuText.add(lore, "menu.coalition.invalid-target");
+		return item(bannerOf(target), MenuText.name("menu.faction.name", "faction", Texts.name(target.getName())), lore, null, null);
 	}
 
 	private ItemStack seatItem(Faction viewer) {
 		double cost = CoalitionCost.costFor(viewer);
 		double free = viewer.getDiplomacyHandler().getAvailableCapacity();
-		return item(new ItemStack(Material.PAPER), hex("#a89977Your seat"), List.of(
-				hex("#a39ba8Diplomatic capacity used: #d4c9ae") + Math.round(cost),
-				hex("#a39ba8Capacity left: #d4c9ae") + Math.round(free)), null, null);
+		List<String> lore = new ArrayList<>(MenuText.lines("menu.coalition.seat-used", "capacity", Math.round(cost)));
+		MenuText.add(lore, "menu.coalition.seat-left", "capacity", Math.round(free));
+		return item(new ItemStack(Material.PAPER), MenuText.name("menu.coalition.seat"), lore, null, null);
 	}
 
 	private ItemStack memberItem(Coalition coalition, Faction member) {
 		List<String> lore = new ArrayList<>();
-		lore.add(coalition.isLeader(member.getId()) ? hex("#d4bb98Leader") : hex("#a39ba8Member"));
-		lore.add(hex("#4793bfRealm prestige: #6eafba") + Math.round(CoalitionCost.realmPrestige(member)));
-		lore.add(hex("#a39ba8Seat cost: #d4c9ae") + Math.round(CoalitionCost.costFor(member)) + hex(" #a39ba8DC"));
-		return item(bannerOf(member), member.getName(), lore, null, null);
+		MenuText.add(lore, coalition.isLeader(member.getId()) ? "menu.coalition.is-leader" : "menu.coalition.is-member");
+		MenuText.add(lore, "menu.coalition.realm-prestige", "prestige", Math.round(CoalitionCost.realmPrestige(member)));
+		MenuText.add(lore, "menu.coalition.seat-cost", "capacity", Math.round(CoalitionCost.costFor(member)));
+		return item(bannerOf(member), MenuText.name("menu.faction.name", "faction", Texts.name(member.getName())), lore, null, null);
 	}
 
 	private ItemStack warItem(War war, Faction caller) {
 		int callable = CoalitionWars.callableMembers(war, caller).size();
-		return item(new ItemStack(Material.IRON_SWORD), war.getName(), List.of(
-				hex("#a39ba8Can be called by: ") + caller.getName(),
-				hex("#a39ba8Members left to call: #d4c9ae") + callable,
-				" ", hex("#28ed70Click to view")), "war", String.valueOf(war.getId()));
+		List<String> lore = new ArrayList<>(MenuText.lines("menu.coalition.called-by", "faction", Texts.name(caller.getName())));
+		MenuText.add(lore, "menu.coalition.left-to-call", "members", callable);
+		lore.add(" ");
+		MenuText.click(lore, "menu.click.view");
+		return item(new ItemStack(Material.IRON_SWORD), MenuText.name("menu.coalition.war", "war", Texts.name(war.getName())),
+				lore, "war", String.valueOf(war.getId()));
 	}
 
 	/** Each running war the coalition can be called into, with the member that can call it. */
@@ -207,8 +207,8 @@ public class CoalitionView {
 		Coalition shown = coalition != null ? coalition : against.get(0);
 		List<String> lore = new ArrayList<>(coalitionLore(faction));
 		lore.add(" ");
-		lore.add(hex("#28ed70Click to view"));
-		return item(CoalitionService.banner(shown), hex("#c97a4aCoalitions"), lore, "open", shown.getId());
+		MenuText.click(lore, "menu.click.view");
+		return item(CoalitionService.banner(shown), MenuText.name("menu.coalition.of-faction"), lore, "open", shown.getId());
 	}
 
 	/** {@code Part of X (Coalition)} and {@code Targeted by Y (Coalition)} lines. */
@@ -216,10 +216,10 @@ public class CoalitionView {
 		List<String> lore = new ArrayList<>();
 		Coalition coalition = CoalitionService.of(faction);
 		if (coalition != null) {
-			lore.add(hex("#c97a4aPart of ") + CoalitionService.displayName(coalition) + hex(" #a39ba8(Coalition)"));
+			MenuText.add(lore, "menu.coalition.part-of", "coalition", Texts.name(CoalitionService.displayName(coalition)));
 		}
 		for (Coalition against : CoalitionService.targeting(faction)) {
-			lore.add(hex("#c74c3fTargeted by ") + CoalitionService.displayName(against) + hex(" #a39ba8(Coalition)"));
+			MenuText.add(lore, "menu.coalition.targeted-by", "coalition", Texts.name(CoalitionService.displayName(against)));
 		}
 		return lore;
 	}
@@ -298,7 +298,7 @@ public class CoalitionView {
 			return true;
 		}
 		confirms.put(player.getUniqueId(), new PendingConfirm(key, now + CONFIRM_MILLIS));
-		player.sendMessage("§7Click again to confirm.");
+		Texts.send(player, "menu.coalition.click-again");
 		return false;
 	}
 
@@ -332,7 +332,4 @@ public class CoalitionView {
 		return new NamespacedKey(SimpleFactions.plugin, name);
 	}
 
-	private static String hex(String text) {
-		return StringFormatter.formatHex(text);
-	}
 }

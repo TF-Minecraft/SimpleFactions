@@ -8,6 +8,7 @@ import net.tfminecraft.simplefactions.managers.holder.SFInventoryHolder;
 import net.tfminecraft.simplefactions.managers.InventoryManager;
 import net.tfminecraft.simplefactions.SimpleFactions;
 import net.tfminecraft.simplefactions.enums.SFGUI;
+import net.tfminecraft.simplefactions.messages.MenuText;
 
 public final class PlayerLedgerView {
     private final InventoryManager inventoryManager;
@@ -29,7 +30,7 @@ public final class PlayerLedgerView {
             inventory = SimpleFactions.plugin.getServer().createInventory(
                 new SFInventoryHolder(player.getUniqueId().toString(), SFGUI.PLAYER_LEDGER_VIEW),
                 27,
-                "§7Your Ledger"
+                MenuText.title("menu.ledger.your-title")
             );
         }
         inventory.clear();

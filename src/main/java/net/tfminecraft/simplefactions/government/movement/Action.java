@@ -1,25 +1,27 @@
 package net.tfminecraft.simplefactions.government.movement;
 
+import net.tfminecraft.simplefactions.messages.MenuText;
+
 public enum Action {
-    CHANGE_LEADER("#c5e0e3Change Leader"),
-    NATIONHOOD("#c5e0e3Demand Nationhood"),
-    INDEPENDENCE("#c5e0e3Declare Independence"),
-    USURP("#c5e0e3Usurp the Title"),
-    SNAP_ELECTIONS("#c5e0e3Call Snap Elections"),
-    DISSOLVE("#c5e0e3Dissolve Faction"),
-    WHITE_PEACE("#c5e0e3White Peace"),
-    SURRENDER("#c5e0e3Surrender"),
-    TAX_CHANGE("#c5e0e3Change Tax"),
-    LAW_CHANGE("#c5e0e3Change Law"),
-    NONE("#c5e0e3Do Nothing");
+    CHANGE_LEADER("menu.action.change-leader"),
+    NATIONHOOD("menu.action.nationhood"),
+    INDEPENDENCE("menu.action.independence"),
+    USURP("menu.action.usurp"),
+    SNAP_ELECTIONS("menu.action.snap-elections"),
+    DISSOLVE("menu.action.dissolve"),
+    WHITE_PEACE("menu.action.white-peace"),
+    SURRENDER("menu.action.surrender"),
+    TAX_CHANGE("menu.action.tax-change"),
+    LAW_CHANGE("menu.action.law-change"),
+    NONE("menu.action.do-nothing");
 
-    private String displayName;
+    private final String key;
 
-    Action(String displayName) {
-        this.displayName = displayName;
+    Action(String key) {
+        this.key = key;
     }
 
     public String getDisplay() {
-        return displayName;
+        return MenuText.word(key);
     }
 }

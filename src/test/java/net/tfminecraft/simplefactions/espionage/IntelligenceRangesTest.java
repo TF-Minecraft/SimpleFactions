@@ -1,5 +1,6 @@
 package net.tfminecraft.simplefactions.espionage;
 
+import static net.tfminecraft.tlibs.objects.api.subapi.StringFormatter.formatHex;
 import static org.junit.jupiter.api.Assertions.*;
 
 import java.util.Map;
@@ -19,13 +20,13 @@ class IntelligenceRangesTest {
     void cachedStabilityUsesBoundedMidpointForBothStateAndRangeColor() {
         var report = report("Stability", 80, 200);
         assertEquals(new EspionageMath.Estimate(80, 100), report.estimate("Stability"));
-        assertEquals("#45c46fStable State", IntelligenceReport.stabilityState(report));
-        assertEquals("#45c46f80 to 100%", IntelligenceReport.stabilityRange(report));
+        assertEquals(formatHex("#45c46fStable State"), IntelligenceReport.stabilityState(report));
+        assertEquals(formatHex("#45c46f80 to 100%"), IntelligenceReport.stabilityRange(report));
         assertEquals(new EspionageMath.Estimate(80, 200), report.estimates.get("Stability"),
                 "Display sanitization must not rewrite the daily snapshot");
         var struggling = report("Stability", 40, 70);
-        assertEquals("#c76734Struggling State", IntelligenceReport.stabilityState(struggling));
-        assertEquals("#c7673440 to 70%", IntelligenceReport.stabilityRange(struggling));
+        assertEquals(formatHex("#c76734Struggling State"), IntelligenceReport.stabilityState(struggling));
+        assertEquals(formatHex("#c7673440 to 70%"), IntelligenceReport.stabilityRange(struggling));
     }
 
     @Test
@@ -33,11 +34,11 @@ class IntelligenceRangesTest {
         for (long[] bounds : new long[][]{{0, 200}, {0, 100}, {201, 300}, {-100, -1}, {100, 100}, {100, 200}, {80, 20}}) {
             var report = report("Stability", bounds[0], bounds[1]);
             assertEquals("Unknown", report.display("Stability"));
-            assertEquals("\u00a77Unknown State", IntelligenceReport.stabilityState(report));
-            assertEquals("\u00a77Unknown", IntelligenceReport.stabilityRange(report));
+            assertEquals("§x§7§a§7§a§7§aUnknown State", IntelligenceReport.stabilityState(report));
+            assertEquals("§x§7§a§7§a§7§aUnknown", IntelligenceReport.stabilityRange(report));
         }
-        assertEquals("\u00a77Unknown State", IntelligenceReport.stabilityState(null));
-        assertEquals("\u00a77Unknown", IntelligenceReport.stabilityRange(null));
+        assertEquals("§x§7§a§7§a§7§aUnknown State", IntelligenceReport.stabilityState(null));
+        assertEquals("§x§7§a§7§a§7§aUnknown", IntelligenceReport.stabilityRange(null));
     }
 
     @Test

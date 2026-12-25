@@ -17,6 +17,8 @@ import net.tfminecraft.simplefactions.guild.Guild;
 import net.tfminecraft.simplefactions.managers.FactionManager;
 import net.tfminecraft.simplefactions.managers.InventoryManager;
 import net.tfminecraft.simplefactions.managers.holder.SFInventoryHolder;
+import net.tfminecraft.simplefactions.messages.MenuText;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.enums.SFGUI;
 import net.tfminecraft.simplefactions.government.Government;
@@ -45,7 +47,7 @@ public class ElectionView {
     @SuppressWarnings("deprecation")
     public void electionView(Player p, Faction f, Inventory i) {
         boolean open = i == null;
-        if(open) i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(f.getId(), SFGUI.ELECTION_VIEW), 9, "§7Election View");
+        if(open) i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(f.getId(), SFGUI.ELECTION_VIEW), 9, MenuText.title("menu.election.title"));
         i.clear();
 		Government gov = f.getGovernment();
         int x = 0;
@@ -66,7 +68,7 @@ public class ElectionView {
     @SuppressWarnings("deprecation")
     public void votingView(Player p, Faction f, Candidate candidateType, Inventory i) {
         boolean open = i == null;
-        if(open) i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(f.getId(), SFGUI.ELECTION_VOTING_VIEW, candidateType.name()), 54, "§7Vote for " + candidateType.getName());
+        if(open) i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(f.getId(), SFGUI.ELECTION_VOTING_VIEW, candidateType.name()), 54, MenuText.title("menu.election.vote-title", "position", candidateType.getName()));
         i.clear();
         Election election = f.getGovernment().getElection();
         List<String> candidates = election.getCandidates(candidateType);
@@ -112,12 +114,12 @@ public class ElectionView {
                     if(election.isCandiate(c, Members.key(p))) {
                         election.removeCandidate(c, Members.key(p));
                         p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
-                        p.sendMessage("§aWithdrawn from candidacy for "+c.getName());
+                        Texts.send(p, "menu.election.withdrawn", "position", c.getName());
                         electionView(p, f);
                     } else if(election.canBeCandidate(c, Members.key(p))) {
                         election.addCandidate(c, Members.key(p));
                         p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
-                        p.sendMessage("§aSigned up as a candidate for "+c.getName());
+                        Texts.send(p, "menu.election.signed-up", "position", c.getName());
                         electionView(p, f);
                     }
                 }
@@ -136,7 +138,7 @@ public class ElectionView {
                         election.getCandidates(type).contains(candidateName)) {
                         election.addVote(type, Members.key(p), candidateName);
                         p.playSound(p.getLocation(), Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
-                        p.sendMessage("§aVoted for " + Members.display(candidateName) + " as " + type.getName());
+                        Texts.send(p, "menu.election.voted", "candidate", Texts.name(Members.display(candidateName)), "position", type.getName());
                         p.closeInventory();
                         return;
                     }
