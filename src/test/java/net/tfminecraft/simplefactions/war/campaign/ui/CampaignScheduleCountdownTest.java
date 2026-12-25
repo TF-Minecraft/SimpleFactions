@@ -52,7 +52,7 @@ class CampaignScheduleCountdownTest {
 		war.setBattleSchedulePhase(BattleSchedulePhase.SCHEDULED);
 		war.setScheduledBattleAt(scheduledAt);
 
-		Optional<String> text = CampaignScheduleCountdown.formatNextMilestone(war, now);
+		Optional<String> text = CampaignScheduleCountdown.formatNextMilestone(war, now).map(Said::plain);
 
 		assertTrue(text.isPresent());
 		assertEquals("Starts in 1h 32m", text.get());
@@ -63,7 +63,7 @@ class CampaignScheduleCountdownTest {
 		War war = votingWar();
 		Instant now = BattleWindowService.atScheduleHour(BATTLE_DAY, 12);
 
-		Optional<String> text = CampaignScheduleCountdown.formatNextMilestone(war, now);
+		Optional<String> text = CampaignScheduleCountdown.formatNextMilestone(war, now).map(Said::plain);
 
 		assertTrue(text.isPresent());
 		assertTrue(text.get().startsWith("Picks lock in "));
@@ -75,7 +75,7 @@ class CampaignScheduleCountdownTest {
 		Instant now = BATTLE_DAY.minusDays(1).atTime(12, 0)
 				.atZone(BattleWindowService.SCHEDULE_ZONE).toInstant();
 
-		Optional<String> text = CampaignScheduleCountdown.formatNextMilestone(war, now);
+		Optional<String> text = CampaignScheduleCountdown.formatNextMilestone(war, now).map(Said::plain);
 
 		assertTrue(text.isPresent());
 		assertTrue(text.get().startsWith("Battle day in "));
@@ -88,7 +88,7 @@ class CampaignScheduleCountdownTest {
 		war.setBattleSchedulePhase(BattleSchedulePhase.SCHEDULED);
 		war.setScheduledBattleAt(fightAt);
 
-		Optional<String> text = CampaignScheduleCountdown.formatNextMilestone(war, fightAt);
+		Optional<String> text = CampaignScheduleCountdown.formatNextMilestone(war, fightAt).map(Said::plain);
 
 		assertEquals(Optional.of("Starting now"), text);
 	}
@@ -105,7 +105,7 @@ class CampaignScheduleCountdownTest {
 			battle.setWarId(war.getId());
 			BattleManager.addBattle(battle);
 
-			Optional<String> text = CampaignScheduleCountdown.formatNextMilestone(war, fightAt.plusSeconds(30));
+			Optional<String> text = CampaignScheduleCountdown.formatNextMilestone(war, fightAt.plusSeconds(30)).map(Said::plain);
 
 			assertTrue(text.isPresent());
 			assertTrue(text.get().startsWith("Cannot start: "));
@@ -120,7 +120,7 @@ class CampaignScheduleCountdownTest {
 		War war = votingWar();
 		Instant now = BattleWindowService.atScheduleHour(BATTLE_DAY, 17);
 
-		Optional<String> text = CampaignScheduleCountdown.formatNextMilestone(war, now);
+		Optional<String> text = CampaignScheduleCountdown.formatNextMilestone(war, now).map(Said::plain);
 
 		// Picks have locked; what comes next is the next date's decision.
 		assertTrue(text.orElseThrow().startsWith("Next decision in "), text.toString());
@@ -136,7 +136,7 @@ class CampaignScheduleCountdownTest {
 		war.getAvailability().setEarliestBattleDay(BATTLE_DAY.plusDays(2));
 
 		// The first date shown is decided two hours from now.
-		assertEquals(Optional.of("Next decision in 2h"), CampaignScheduleCountdown.formatNextMilestone(war, now));
+		assertEquals(Optional.of("Next decision in 2h"), CampaignScheduleCountdown.formatNextMilestone(war, now).map(Said::plain));
 
 		war.setBattleSchedulePhase(BattleSchedulePhase.IDLE);
 		assertFalse(CampaignScheduleCountdown.formatNextMilestone(war, now).isPresent());

@@ -46,6 +46,7 @@ import net.tfminecraft.simplefactions.war.battle.warband.Warband;
 import net.tfminecraft.simplefactions.war.battle.warband.WarbandManager;
 import net.tfminecraft.tlibs.TLibs;
 import net.tfminecraft.tlibs.objects.api.ItemAPI;
+import net.tfminecraft.simplefactions.war.battle.ui.BattleMenuHolder.Kind;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -125,6 +126,10 @@ class BattleInventoryCoverageTest {
     ui.close();
   }
 
+  private Kind menu() {
+    return BattleMenuHolder.kindOf(alice.getOpenInventory().getTopInventory());
+  }
+
   private Player player(String name) {
     Player player = ui.player(name);
     online.put(name, player);
@@ -143,12 +148,12 @@ class BattleInventoryCoverageTest {
 
   private String name(ItemStack item) {
     assertNotNull(item);
-    return item.getItemMeta().getDisplayName();
+    return org.bukkit.ChatColor.stripColor(item.getItemMeta().getDisplayName());
   }
 
   private void lore(ItemStack item, String expected) {
     assertNotNull(item);
-    assertTrue(item.getItemMeta().getLore().stream().anyMatch(line -> line.contains(expected)), () -> item.getItemMeta().getLore().toString());
+    assertTrue(item.getItemMeta().getLore().stream().anyMatch(line -> org.bukkit.ChatColor.stripColor(line).contains(expected)), () -> item.getItemMeta().getLore().toString());
   }
 
   private CapturePoint point(Battle battle, String id, int sequence, int progress) {
@@ -168,7 +173,7 @@ class BattleInventoryCoverageTest {
     ItemStack button = top().getItem(1);
     assertNotNull(button);
     assertFalse(button.isEmpty());
-    assertEquals(locked ? "§cLocked" : "§aUnlocked", name(button));
+    assertEquals(locked ? "Locked" : "Unlocked", name(button));
     lore(button, locked ? "cannot join" : "can join");
   }
 
@@ -179,7 +184,7 @@ class BattleInventoryCoverageTest {
     when(items.getCreator().getItemsAdderItem(anyString())).thenReturn(empty);
     assertDoesNotThrow(() -> menus.battleView(alice, battle));
     assertFalse(top().getItem(1).isEmpty());
-    assertEquals("§cLocked", name(top().getItem(1)));
+    assertEquals("Locked", name(top().getItem(1)));
   }
 
   @Test
@@ -190,11 +195,11 @@ class BattleInventoryCoverageTest {
     }
     assertDoesNotThrow(() -> menus.battleList(alice));
     assertEquals(27, top().getSize());
-    assertEquals("§ebattle-0", name(top().getItem(0)));
-    assertEquals("§aNext page", name(top().getItem(25)));
+    assertEquals("battle-0", name(top().getItem(0)));
+    assertEquals("Next Page", name(top().getItem(25)));
     Set<String> names = collectPages();
     assertEquals(80, names.size());
-    assertTrue(names.contains("§ebattle-79"));
+    assertTrue(names.contains("battle-79"));
   }
 
   @ParameterizedTest
@@ -219,7 +224,7 @@ class BattleInventoryCoverageTest {
     });
     assertEquals(27, top().getSize());
     assertNotNull(top().getItem(0));
-    if (!screen.equals("spawns")) assertEquals("§cBACK", name(top().getItem(26)));
+    if (!screen.equals("spawns")) assertEquals("Back", name(top().getItem(26)));
     Set<String> names = collectPages();
     assertEquals(screen.startsWith("side") ? 37 : 35, names.size());
     assertTrue(names.stream().anyMatch(label -> label.contains(screen.startsWith("side") ? "side-34" : "point-34")));
@@ -238,26 +243,26 @@ class BattleInventoryCoverageTest {
     battle.setTeleport(true);
     menus.battleView(alice, battle);
     Inventory inventory = top();
-    assertEquals("§7Battle View", alice.getOpenInventory().getTitle());
-    assertEquals("§fSides: §e2", name(inventory.getItem(0)));
-    assertEquals("§aUnlocked", name(inventory.getItem(1)));
-    assertEquals("§eLife Mode: §aCollective", name(inventory.getItem(2)));
-    assertEquals("§ePer-side lives", name(inventory.getItem(3)));
-    assertEquals("§fFriendly Fire: §cFALSE", name(inventory.getItem(4)));
-    assertEquals("§fKeep Inventory: §bTRUE", name(inventory.getItem(5)));
-    assertEquals("§fTP on start: §bTRUE", name(inventory.getItem(6)));
-    assertEquals("§fTemplate: §eplains", name(inventory.getItem(7)));
-    assertEquals("§fSequential capture: §bTRUE", name(inventory.getItem(8)));
-    assertEquals("§fBattle: §eNorthern Front", name(inventory.getItem(13)));
+    assertEquals(Kind.BATTLE, menu());
+    assertEquals("Sides: 2", name(inventory.getItem(0)));
+    assertEquals("Unlocked", name(inventory.getItem(1)));
+    assertEquals("Life Mode: Collective", name(inventory.getItem(2)));
+    assertEquals("Per-side lives", name(inventory.getItem(3)));
+    assertEquals("Friendly Fire: Off", name(inventory.getItem(4)));
+    assertEquals("Keep Inventory: On", name(inventory.getItem(5)));
+    assertEquals("TP on start: On", name(inventory.getItem(6)));
+    assertEquals("Template: plains", name(inventory.getItem(7)));
+    assertEquals("Sequential capture: On", name(inventory.getItem(8)));
+    assertEquals("Battle: Northern Front", name(inventory.getItem(13)));
     lore(inventory.getItem(13), "Id: front");
-    assertEquals("§fBattle Loot: §cFALSE", name(inventory.getItem(14)));
-    assertEquals("§fMana Refill on Respawn: §cFALSE", name(inventory.getItem(15)));
+    assertEquals("Battle Loot: Off", name(inventory.getItem(14)));
+    assertEquals("Mana Refill on Respawn: Off", name(inventory.getItem(15)));
     battle.setManaRefillOnRespawn(true);
     menus.updateView(alice, battle, inventory);
-    assertEquals("§fMana Refill on Respawn: §bTRUE", name(inventory.getItem(15)));
+    assertEquals("Mana Refill on Respawn: On", name(inventory.getItem(15)));
     battle.setManaRefillOnRespawn(false);
     menus.updateView(alice, battle, inventory);
-    assertEquals("§fControl victory: §bTRUE", name(inventory.getItem(16)));
+    assertEquals("Control victory: On", name(inventory.getItem(16)));
     lore(inventory.getItem(16), "enemy builds control that wins the battle");
     lore(inventory.getItem(16), "Click to toggle");
     battle.setControlVictory(false);
@@ -268,26 +273,26 @@ class BattleInventoryCoverageTest {
     } finally {
       net.tfminecraft.simplefactions.Cache.battleControlEnabled = configControl;
     }
-    assertEquals("§fControl victory: §cFALSE", name(inventory.getItem(16)));
+    assertEquals("Control victory: Off", name(inventory.getItem(16)));
     lore(inventory.getItem(16), "Lives only: the battle ends when a side");
     lore(inventory.getItem(16), "Off for every battle in config.yml");
     battle.setControlVictory(true);
     menus.updateView(alice, battle, inventory);
-    assertEquals("§aSTART BATTLE", name(inventory.getItem(18)));
-    assertEquals("§cDelete battle", name(inventory.getItem(22)));
-    assertEquals("§fCapture Points: §e0", name(inventory.getItem(23)));
+    assertEquals("Start Battle", name(inventory.getItem(18)));
+    assertEquals("Delete battle", name(inventory.getItem(22)));
+    assertEquals("Capture Points: 0", name(inventory.getItem(23)));
     battle.setStarted(true);
     battle.setLocked(true);
     battle.setCapturePointsEnabled(false);
     menus.updateView(alice, battle, inventory);
     lore(inventory.getItem(16), "Locked after start");
     assertSame(inventory, top());
-    assertEquals("§cLocked", name(inventory.getItem(1)));
-    assertEquals("§cEnd Battle", name(inventory.getItem(18)));
+    assertEquals("Locked", name(inventory.getItem(1)));
+    assertEquals("End Battle", name(inventory.getItem(18)));
     lore(inventory.getItem(18), "Right-click to end the battle now");
-    assertEquals("§eRestart Battle", name(inventory.getItem(19)));
+    assertEquals("Restart Battle", name(inventory.getItem(19)));
     lore(inventory.getItem(19), "Right-click: " + BattleStaffCommands.RESTART_RISK.plain());
-    assertEquals("§6Stop Battle (no result)", name(inventory.getItem(20)));
+    assertEquals("Stop Battle (no result)", name(inventory.getItem(20)));
     assertNull(inventory.getItem(8));
     assertNull(inventory.getItem(22));
     assertNull(inventory.getItem(23));
@@ -309,8 +314,8 @@ class BattleInventoryCoverageTest {
     }
     if (screen.equals("warbands")) menus.warbandList(alice);
     else menus.templateView(alice, battle("front", BattleType.FIELD));
-    assertEquals("§aNext page", name(top().getItem(25)));
-    if (screen.equals("templates")) assertEquals("§cBACK", name(top().getItem(26)));
+    assertEquals("Next Page", name(top().getItem(25)));
+    if (screen.equals("templates")) assertEquals("Back", name(top().getItem(26)));
     assertEquals(screen.equals("templates") ? 36 : 35, collectPages().size());
   }
 
@@ -322,7 +327,7 @@ class BattleInventoryCoverageTest {
         if (item != null) assertTrue(result.add(name(item)), "duplicate page entry");
       }
       if (top().getItem(25) == null) return result;
-      assertEquals("§aNext page", name(top().getItem(25)));
+      assertEquals("Next Page", name(top().getItem(25)));
       assertTrue(BattleInventoryManager.handlePageClick(ui.click(alice, 25)));
     }
     throw new AssertionError("pagination did not terminate");
@@ -341,21 +346,21 @@ class BattleInventoryCoverageTest {
     if (warbandFirst) { warbandListener.invenClick(next); battleListener.invenClick(next); }
     else { battleListener.invenClick(next); warbandListener.invenClick(next); }
     assertTrue(next.isCancelled());
-    assertEquals("§efront-24", name(top().getItem(0)));
+    assertEquals("front-24", name(top().getItem(0)));
     InventoryClickEvent previous = ui.click(alice, 24);
     if (warbandFirst) { warbandListener.invenClick(previous); battleListener.invenClick(previous); }
     else { battleListener.invenClick(previous); warbandListener.invenClick(previous); }
-    assertEquals("§efront-0", name(top().getItem(0)));
+    assertEquals("front-0", name(top().getItem(0)));
     Battle selected = BattleManager.get().getFirst();
     InventoryClickEvent entry = ui.click(alice, 0);
     if (warbandFirst) { warbandListener.invenClick(entry); battleListener.invenClick(entry); }
     else { battleListener.invenClick(entry); warbandListener.invenClick(entry); }
-    assertEquals("§7Side Selection", alice.getOpenInventory().getTitle());
+    assertEquals(Kind.SIDE_SELECTION, menu());
     assertSame(selected, BattleManager.currentBattle.get(alice));
     InventoryClickEvent back = ui.click(alice, 26);
     if (warbandFirst) { warbandListener.invenClick(back); battleListener.invenClick(back); }
     else { battleListener.invenClick(back); warbandListener.invenClick(back); }
-    assertEquals("§7Battle List", alice.getOpenInventory().getTitle());
+    assertEquals(Kind.BATTLE_LIST, menu());
   }
 
   @Test
@@ -363,15 +368,15 @@ class BattleInventoryCoverageTest {
     for (int index = 0; index < 55; index++) battle("front-" + index, BattleType.FIELD);
     menus.battleList(alice);
     assertTrue(BattleInventoryManager.handlePageClick(ui.click(alice, 25)));
-    menus.populateBattleList(top());
-    assertEquals("§efront-24", name(top().getItem(0)));
+    menus.refreshList(top());
+    assertEquals("front-24", name(top().getItem(0)));
     BattleManager.get().subList(1, 55).clear();
-    menus.populateBattleList(top());
-    assertEquals("§efront-0", name(top().getItem(0)));
+    menus.refreshList(top());
+    assertEquals("front-0", name(top().getItem(0)));
     assertNull(top().getItem(24));
     assertNull(top().getItem(25));
     BattleManager.get().clear();
-    menus.populateBattleList(top());
+    menus.refreshList(top());
     assertNull(top().getItem(0));
   }
 
@@ -384,7 +389,7 @@ class BattleInventoryCoverageTest {
     new BattleManager().invenClick(event);
     new WarbandManager().invenClick(event);
     assertTrue(event.isCancelled());
-    assertEquals("§eband-25", name(top().getItem(25)));
+    assertEquals("band-25", name(top().getItem(25)));
     Said.nothing(alice);
     assertNull(WarbandManager.getByPlayer(alice));
   }
@@ -403,11 +408,11 @@ class BattleInventoryCoverageTest {
         25, ClickType.SHIFT_LEFT, InventoryAction.MOVE_TO_OTHER_INVENTORY);
     assertTrue(BattleInventoryManager.handlePageClick(shift));
     assertTrue(shift.isCancelled());
-    assertEquals("§efront-0", name(top().getItem(0)));
+    assertEquals("front-0", name(top().getItem(0)));
     Player bob = player("Bob");
     bob.openInventory(top());
     assertTrue(BattleInventoryManager.handlePageClick(ui.click(bob, 25)));
-    assertEquals("§efront-0", name(top().getItem(0)));
+    assertEquals("front-0", name(top().getItem(0)));
     InventoryClickEvent normal = ui.click(alice, 0);
     assertFalse(BattleInventoryManager.handlePageClick(normal));
     assertFalse(normal.isCancelled());
@@ -418,25 +423,26 @@ class BattleInventoryCoverageTest {
   }
 
   @Test
-  void smallListsKeepAllOriginalSlotsAndLegacyRefreshClearsRemovedEntries() {
+  void smallListsKeepAllOriginalSlotsAndARefreshClearsRemovedEntries() {
     for (int index = 0; index < 27; index++) battle("front-" + index, BattleType.FIELD);
     menus.battleList(alice);
-    assertEquals("§efront-26", name(top().getItem(26)));
+    assertEquals("front-26", name(top().getItem(26)));
     assertFalse(BattleInventoryManager.handlePageClick(ui.click(alice, 25)));
     BattleManager.get().subList(2, 27).clear();
-    Inventory legacy = ui.inventory(null, 9, "external list");
-    legacy.setItem(8, new ItemStack(Material.DIRT));
-    menus.populateBattleList(legacy);
-    assertEquals("§efront-1", name(legacy.getItem(1)));
-    assertNull(legacy.getItem(8));
+    menus.refreshList(top());
+    assertEquals("front-1", name(top().getItem(1)));
+    assertNull(top().getItem(2));
+    Inventory other = ui.inventory(null, 9, "external list");
+    other.setItem(8, new ItemStack(Material.DIRT));
+    menus.refreshList(other);
+    assertEquals(Material.DIRT, other.getItem(8).getType(), "a refresh leaves every other inventory alone");
     Warband band = new Warband("scouts", alice);
     WarbandManager.addWarband(band);
-    menus.populateWarbandList(legacy);
-    assertEquals("§escouts", name(legacy.getItem(0)));
-    assertNull(legacy.getItem(1));
     menus.warbandList(alice);
+    assertEquals("scouts", name(top().getItem(0)));
+    assertNull(top().getItem(1));
     WarbandManager.get().clear();
-    menus.populateWarbandList(top(), alice);
+    menus.refreshList(top());
     assertNull(top().getItem(0));
   }
 
@@ -450,7 +456,7 @@ class BattleInventoryCoverageTest {
     Battle battle = battle("front", BattleType.FIELD);
     ItemStack button = menus.createLockButton(battle);
     assertNotSame(template, button);
-    assertEquals("§cLocked", name(button));
+    assertEquals("Locked", name(button));
     assertEquals("Original", name(template));
     verify(items.getCreator(), never()).getItemsAdderItem("mcicons:icon_unlock");
   }
@@ -463,18 +469,18 @@ class BattleInventoryCoverageTest {
     band.addPlayer(player("Bob"));
     side.addBand(band);
     ItemStack basic = menus.createSideItem(side);
-    assertEquals("§eattacker: §f2", name(basic));
+    assertEquals("attacker: 2", name(basic));
     assertEquals("attacker", BattleInventoryManager.getSideIdFromItem(basic));
     lore(basic, "scouts: 2");
     menus.sideEditView(alice, battle, side);
     Inventory inventory = top();
-    assertEquals(BattleInventoryManager.SIDE_EDIT_TITLE, alice.getOpenInventory().getTitle());
+    assertEquals(Kind.SIDE_EDIT, menu());
     lore(inventory.getItem(10), "Current: not set");
     lore(inventory.getItem(12), "Current: not set");
-    assertEquals("§aAdd capture point", name(inventory.getItem(14)));
+    assertEquals("Add capture point", name(inventory.getItem(14)));
     lore(inventory.getItem(14), "Auto-names");
-    assertEquals("§fSide lives: §e25", name(inventory.getItem(16)));
-    assertEquals("§cBACK", name(inventory.getItem(26)));
+    assertEquals("Side lives: 25", name(inventory.getItem(16)));
+    assertEquals("Back", name(inventory.getItem(26)));
     side.setSpawn(new Location(ui.world, 2.8, 64.1, 7.8));
     side.setJail(new Location(ui.world, -3.8, 60.1, 1.4));
     side.setLives(13);
@@ -483,7 +489,7 @@ class BattleInventoryCoverageTest {
     lore(inventory.getItem(4), "Jail: x-4, y60, z1");
     lore(inventory.getItem(10), "Current: x3, y64, z8");
     lore(inventory.getItem(12), "Current: x-4, y60, z1");
-    lore(inventory.getItem(16), "Current: §e13§7/§e13");
+    lore(inventory.getItem(16), "Current: 13/13");
     battle.setStarted(true);
     battle.setCapturePointsEnabled(false);
     menus.updateSideEditView(alice, battle, side, inventory);
@@ -493,23 +499,26 @@ class BattleInventoryCoverageTest {
     battle.setWarId(12);
     menus.updateSideEditView(alice, battle, side, inventory);
     assertNull(inventory.getItem(16));
-    assertEquals("§fBattle: §efront", name(menus.createBattleInfoItem(battle)));
+    assertEquals("Battle: front", name(menus.createBattleInfoItem(battle)));
     lore(menus.createBattleItem(battle), "Participants: 2");
     battle.setStaffHold(true);
     lore(menus.createBattleItem(battle), "On hold by staff");
     battle.setStarted(true);
-    lore(menus.createBattleItem(battle), battle.getSides().getFirst().getId() + " lives: §e");
+    lore(menus.createBattleItem(battle), battle.getSides().getFirst().getId() + " lives: ");
   }
 
   @ParameterizedTest
-  @CsvSource({"attacker,100,GREEN_CONCRETE,§a,Friendly Control", "attacker,49,YELLOW_CONCRETE,§e,Contested", "defender,100,RED_CONCRETE,§c,Enemy Control"})
+  @CsvSource({"attacker,100,GREEN_CONCRETE,87d65c,Friendly Control", "attacker,49,YELLOW_CONCRETE,d6cf69,Contested", "defender,100,RED_CONCRETE,e8706a,Enemy Control"})
   void spawnItemsCommunicateControlAndTheRespawnThreshold(String controller, int progress, Material material, String color, String status) {
     Battle battle = battle("front", BattleType.FIELD);
     CapturePoint point = point(battle, "A", 0, progress);
     point.setController(battle.getSideById(controller));
     ItemStack item = menus.createSpawnPointItem(point, battle.getSideById("attacker"));
     assertEquals(material, item.getType());
-    assertEquals(color + "A", name(item));
+    assertEquals("A", name(item));
+    String colour = "§x" + color.replaceAll("(.)", "§$1");
+    assertEquals(colour + "A", item.getItemMeta().getDisplayName().replaceAll("(?i)" + colour, colour));
+    assertTrue(item.getItemMeta().getLore().getFirst().toLowerCase().startsWith(colour), "who holds a point is told by its colour");
     lore(item, status);
     lore(item, "x1, y64, z8");
   }
@@ -522,9 +531,9 @@ class BattleInventoryCoverageTest {
     menus.pointView(alice, battle);
     assertEquals("A", BattleInventoryManager.getPointIdFromItem(top().getItem(0)));
     assertEquals("B", BattleInventoryManager.getPointIdFromItem(top().getItem(1)));
-    assertEquals("§cBACK", name(top().getItem(26)));
+    assertEquals("Back", name(top().getItem(26)));
     ItemStack item = menus.createPointItem(second);
-    assertEquals("§eB: §fattacker §7(72%)", name(item));
+    assertEquals("B: attacker (72%)", name(item));
     lore(item, "Chain #2 (B)");
     lore(item, "x2, y64, z8");
     lore(item, "Click to delete");
@@ -556,7 +565,7 @@ class BattleInventoryCoverageTest {
     menus.templateView(alice, battle);
     assertEquals(BattleInventoryManager.TEMPLATE_NONE_ID, BattleInventoryManager.getTemplateIdFromItem(top().getItem(0)));
     assertNull(top().getItem(1));
-    assertEquals("§fTemplate: §eNone", name(menus.createTemplateButton(battle)));
+    assertEquals("Template: None", name(menus.createTemplateButton(battle)));
   }
 
   @Test
@@ -564,7 +573,7 @@ class BattleInventoryCoverageTest {
     Battle battle = battle("siege", BattleType.SIEGE);
     battle.setContestDurationSeconds(123);
     menus.battleView(alice, battle);
-    assertEquals("§eContest duration: §f123s", name(top().getItem(3)));
+    assertEquals("Contest duration: 123s", name(top().getItem(3)));
     assertNull(top().getItem(8));
     lore(top().getItem(23), "Not configured");
     menus.contestView(alice, battle);
@@ -572,7 +581,7 @@ class BattleInventoryCoverageTest {
     lore(top().getItem(1), "Not set");
     lore(top().getItem(2), "Click to cycle");
     assertNull(top().getItem(3));
-    assertEquals("§cBACK", name(top().getItem(26)));
+    assertEquals("Back", name(top().getItem(26)));
     ContestArea area = new ContestArea();
     area.setMin(new BattleLocation("world", 1.6, 60, -1.6, 0, 0));
     area.setMax(new BattleLocation("world", 10, 70, 20, 0, 0));
@@ -584,7 +593,7 @@ class BattleInventoryCoverageTest {
     lore(top().getItem(0), "x2, y60, z-2");
     lore(top().getItem(1), "x10, y70, z20");
     lore(top().getItem(2), "Duration locked after start");
-    assertEquals("§eHold remaining: §f47s", name(top().getItem(3)));
+    assertEquals("Hold remaining: 47s", name(top().getItem(3)));
     battle.setContestArea(new ContestArea());
     lore(menus.createContestButton(battle), "Not configured");
   }
@@ -594,9 +603,9 @@ class BattleInventoryCoverageTest {
     Battle battle = battle("raid", BattleType.RAID);
     battle.setDefenderRespawnMode(DefenderRespawnMode.INFINITE);
     menus.battleView(alice, battle);
-    assertEquals("§fDefender respawn: §einfinite", name(top().getItem(3)));
+    assertEquals("Defender respawn: infinite", name(top().getItem(3)));
     assertNull(top().getItem(8));
-    assertEquals("§fRaid Target: §eunset", name(top().getItem(23)));
+    assertEquals("Raid Target: unset", name(top().getItem(23)));
     menus.raidTargetView(alice, battle);
     lore(top().getItem(0), "Not set");
     assertNull(top().getItem(1));
@@ -604,9 +613,9 @@ class BattleInventoryCoverageTest {
     battle.setDefenderLives(19);
     battle.setRaidTarget(new CapturePointDefinition("gate", new BattleLocation("world", 4.2, 50.5, -2.2, 0, 0)));
     menus.battleView(alice, battle);
-    assertEquals("§fDefender respawn: §elives", name(top().getItem(3)));
-    assertEquals("§fDefender lives: §e19", name(top().getItem(8)));
-    assertEquals("§fRaid Target: §egate", name(top().getItem(23)));
+    assertEquals("Defender respawn: lives", name(top().getItem(3)));
+    assertEquals("Defender lives: 19", name(top().getItem(8)));
+    assertEquals("Raid Target: gate", name(top().getItem(23)));
     battle.setStarted(true);
     menus.raidTargetView(alice, battle);
     assertNull(top().getItem(1));
@@ -615,7 +624,7 @@ class BattleInventoryCoverageTest {
     menus.raidTargetView(alice, battle);
     lore(top().getItem(0), "x4, y51, z-2");
     assertEquals("gate", BattleInventoryManager.getPointIdFromItem(top().getItem(1)));
-    assertEquals("§cBACK", name(top().getItem(26)));
+    assertEquals("Back", name(top().getItem(26)));
   }
 
   @Test
@@ -629,21 +638,21 @@ class BattleInventoryCoverageTest {
          MockedStatic<BattleLivesService> lives = mockStatic(BattleLivesService.class)) {
       menus.battleView(alice, battle);
       lore(top().getItem(3), "War not found");
-      assertEquals("§cCampaign battle", name(top().getItem(22)));
+      assertEquals("Campaign battle", name(top().getItem(22)));
       lore(top().getItem(22), "/war admin schedule 12 battledelete");
       wars.when(() -> WarManager.getById(12)).thenReturn(war);
       lives.when(() -> BattleLivesService.previewCampaignSideLives(war, battle, "attacker")).thenReturn(attacker);
       lives.when(() -> BattleLivesService.previewCampaignSideLives(war, battle, "defender")).thenReturn(defender);
       menus.updateView(alice, battle, top());
-      lore(top().getItem(3), "Attacker: §e23 §8(30 - 7)");
-      lore(top().getItem(3), "Defender: §e0");
+      lore(top().getItem(3), "Attacker: 23 (30 - 7)");
+      lore(top().getItem(3), "Defender: 0");
       menus.sideView(alice, battle);
-      lore(top().getItem(0), "Lives: §e23");
-      lore(top().getItem(0), "Slots §e3");
+      lore(top().getItem(0), "Lives: 23");
+      lore(top().getItem(0), "Slots 3");
       lore(top().getItem(1), "no regiments can fight");
       battle.setCampaignRaid(true);
       menus.battleView(alice, battle);
-      assertEquals("§cCampaign raid", name(top().getItem(22)));
+      assertEquals("Campaign raid", name(top().getItem(22)));
       lore(top().getItem(22), "timer expires");
       lore(top().getItem(22), "admin teardown");
     }
@@ -656,18 +665,18 @@ class BattleInventoryCoverageTest {
     Warband band = new Warband("scouts", alice);
     for (int index = 0; index < 6; index++) band.addPlayer(player("Member" + index));
     ItemStack item = menus.createWarbandItem(band);
-    assertEquals("§escouts", name(item));
+    assertEquals("scouts", name(item));
     assertEquals(1, item.getItemMeta().getCustomModelData());
     lore(item, "Leader: Alice");
-    lore(item, "Soldiers: §e7");
-    lore(item, "Online: §e7");
+    lore(item, "Soldiers: 7");
+    lore(item, "Online: 7");
     lore(item, "and 2 more");
-    lore(item, "LOCKED");
+    lore(item, "Locked");
     assertEquals("scouts", item.getItemMeta().getPersistentDataContainer().get(
         new org.bukkit.NamespacedKey(net.tfminecraft.simplefactions.SimpleFactions.plugin, "id"),
         org.bukkit.persistence.PersistentDataType.STRING));
     band.setLocked(false);
-    lore(menus.createWarbandItem(band), "OPEN");
+    lore(menus.createWarbandItem(band), "Open");
   }
 
   @Test
@@ -683,9 +692,9 @@ class BattleInventoryCoverageTest {
          MockedStatic<CampaignWarbandSignupService> signup = mockStatic(CampaignWarbandSignupService.class);
          MockedStatic<BattleLivesService> lives = mockStatic(BattleLivesService.class)) {
       ItemStack pending = menus.createWarbandItem(band);
-      assertEquals("§eThe North Host", name(pending));
+      assertEquals("The North Host", name(pending));
       assertEquals(2, pending.getItemMeta().getCustomModelData());
-      lore(pending, "Soldiers: §e0");
+      lore(pending, "Soldiers: 0");
       assertTrue(pending.getItemMeta().getLore().stream().noneMatch(line -> line.contains("Online:")));
       campaigns.when(() -> CampaignBattleJoinService.findCampaignBattleForWarband(band))
           .thenReturn(new CampaignBattleContext(battle, "attacker", war));
@@ -694,11 +703,11 @@ class BattleInventoryCoverageTest {
       lives.when(() -> BattleLivesService.previewCampaignSideLives(war, battle, "attacker"))
           .thenReturn(new SideLivesPreview(3, 30, 7, 23, 0));
       signup.when(() -> CampaignWarbandSignupService.signupClosedLore(eq(war), any(Instant.class)))
-          .thenReturn("§cSignup opens at 20:00");
+          .thenReturn("Signup opens at 20:00");
       ItemStack preview = menus.createWarbandItem(band);
-      lore(preview, "Side lives: §e23");
-      lore(preview, "Pool §e30");
-      lore(preview, "Soldiers: §e7§7/§e30");
+      lore(preview, "Side lives: 23");
+      lore(preview, "Pool 30");
+      lore(preview, "Soldiers: 7/30");
       lore(preview, "Signup opens at 20:00");
       signup.when(() -> CampaignWarbandSignupService.isSignupOpen(eq(war), any(Instant.class))).thenReturn(true);
       lives.when(() -> BattleLivesService.previewCampaignSideLives(war, battle, "attacker"))
@@ -706,7 +715,7 @@ class BattleInventoryCoverageTest {
       assertTrue(menus.createWarbandItem(band).getItemMeta().getLore().stream().noneMatch(line -> line.contains("Signup opens")));
       battle.setStarted(true);
       battle.getSideById("attacker").setLives(11);
-      lore(menus.createWarbandItem(band), "Lives: §e11");
+      lore(menus.createWarbandItem(band), "Lives: 11");
       battle.clearSides();
       assertTrue(menus.createWarbandItem(band).getItemMeta().getLore().stream().noneMatch(line -> line.contains("Lives:")));
     }
@@ -721,10 +730,10 @@ class BattleInventoryCoverageTest {
     try (MockedStatic<CampaignRaidWarbandService> visibility = mockStatic(CampaignRaidWarbandService.class)) {
       visibility.when(() -> CampaignRaidWarbandService.isRaidWarbandHiddenFromPlayer(hidden, alice)).thenReturn(true);
       menus.warbandList(alice);
-      assertEquals("§evisible", name(top().getItem(0)));
+      assertEquals("visible", name(top().getItem(0)));
       assertNull(top().getItem(1));
-      menus.populateWarbandList(top());
-      assertEquals("§evisible", name(top().getItem(0)));
+      menus.refreshList(top());
+      assertEquals("visible", name(top().getItem(0)));
       assertNull(top().getItem(1));
     }
   }
@@ -734,13 +743,13 @@ class BattleInventoryCoverageTest {
     Battle battle = battle("front", BattleType.FIELD);
     battle.setLives(17);
     ItemStack life = menus.createLifeCount(battle);
-    assertEquals("§eLives: §c17", name(life));
+    assertEquals("Lives: 17", name(life));
     lore(life, "Each side has 17 respawns");
     battle.setStarted(true);
     ItemStack started = menus.createStartButton(battle);
     assertTrue(started.getItemMeta().hasEnchant(Enchantment.UNBREAKING));
     assertTrue(started.getItemMeta().hasItemFlag(ItemFlag.HIDE_ENCHANTS));
-    assertEquals("§ePer-side lives", name(menus.createManualSideLivesHintItem(null)));
+    assertEquals("Per-side lives", name(menus.createManualSideLivesHintItem(null)));
     battle.setBattleType(BattleType.RAID);
     assertEquals(1, menus.createManualSideLivesHintItem(battle).getItemMeta().getLore().size());
   }
@@ -770,7 +779,7 @@ class BattleInventoryCoverageTest {
     else { battleListener.invenClick(event); warbandListener.invenClick(event); }
     assertTrue(event.isCancelled());
     Said.refused(alice, "Already in this warband, use /warband leave to leave it");
-    assertEquals("§7Warband List", alice.getOpenInventory().getTitle());
+    assertEquals(Kind.WARBAND_LIST, menu());
   }
 
   @Test
@@ -787,7 +796,7 @@ class BattleInventoryCoverageTest {
     Said.refused(alice, "Cannot edit a battle while it has started");
     assertFalse(BattleManager.currentSideEdit.containsKey(alice));
     listener.invenClick(ui.click(alice, 26));
-    assertEquals("§7Battle View", alice.getOpenInventory().getTitle());
+    assertEquals(Kind.BATTLE, menu());
   }
 
   @ParameterizedTest
@@ -810,4 +819,64 @@ class BattleInventoryCoverageTest {
     verify(alice, never()).teleport(any(Location.class));
   }
 
+
+  /** Names are saved with their colours. */
+  @Test
+  void namesKeepTheirOwnColoursInBattleMenus() {
+    Battle battle = battle("front", BattleType.FIELD);
+    battle.setDisplayName("§x§1§1§2§2§3§3Northern Front");
+    Side side = mock(Side.class);
+    Faction faction = mock(Faction.class);
+    when(side.getLeader()).thenReturn(faction);
+    when(faction.getName()).thenReturn("§x§4§4§5§5§6§6North");
+    Warband host = Warband.createRaidShell("north", side, "attacker");
+    battle.getSides().getFirst().addBand(host);
+    assertTrue(menus.createBattleItem(battle).getItemMeta().getDisplayName().contains("§x§1§1§2§2§3§3Northern Front"));
+    assertTrue(menus.createBattleInfoItem(battle).getItemMeta().getDisplayName().contains("§x§1§1§2§2§3§3Northern Front"));
+    assertTrue(menus.createWarbandItem(host).getItemMeta().getDisplayName().contains("§x§4§4§5§5§6§6North"));
+    assertTrue(menus.createSideItem(battle.getSides().getFirst()).getItemMeta().getLore().getFirst().contains("§x§4§4§5§5§6§6North"));
+  }
+
+  /** An owner may call every title and button the same: menus are told by holder, buttons by tag or slot. */
+  @ParameterizedTest
+  @ValueSource(strings = {"pages", "warband entry", "refresh", "refresh warbands", "side editing", "respawns"})
+  void clicksDoNotDependOnWhatTheTextsSay(String flow, @org.junit.jupiter.api.io.TempDir java.nio.file.Path folder) {
+    try (var own = net.tfminecraft.simplefactions.messages.OwnTexts.renamedMenus(folder)) {
+      switch (flow) {
+        case "pages" -> {
+          for (int index = 0; index < 35; index++) battle("front-" + index, BattleType.FIELD);
+          menus.battleList(alice);
+          new BattleManager().invenClick(ui.click(alice, 25));
+          assertEquals("front-24", tag("battle_id", 0));
+          new BattleManager().invenClick(ui.click(alice, 24));
+          assertEquals("front-0", tag("battle_id", 0));
+          new BattleManager().invenClick(ui.click(alice, 0));
+          assertEquals(Kind.SIDE_SELECTION, menu());
+          new BattleManager().invenClick(ui.click(alice, 26));
+          assertEquals(Kind.BATTLE_LIST, menu());
+        }
+        case "warband entry" -> ordinaryWarbandEntriesStillRunExactlyOnceInEitherListenerOrder(true);
+        case "refresh" -> {
+          for (int index = 0; index < 35; index++) battle("front-" + index, BattleType.FIELD);
+          menus.battleList(alice);
+          new BattleManager().invenClick(ui.click(alice, 25));
+          menus.refreshList(top());
+          assertEquals("front-24", tag("battle_id", 0));
+        }
+        case "refresh warbands" -> {
+          menus.warbandList(alice);
+          WarbandManager.addWarband(new Warband("late", alice));
+          menus.refreshList(top());
+          assertEquals("late", tag("id", 0));
+        }
+        case "side editing" -> paginatedSideEditingStillChecksTheCurrentBattleStartedStateAndRoutesBack();
+        case "respawns" -> removedMembersCannotUseARespawnMenuOpenedOrPagedAfterTheyLeave(true);
+        default -> fail(flow);
+      }
+    }
+  }
+
+  private String tag(String key, int slot) {
+    return ui.data(top().getItem(slot), key);
+  }
 }

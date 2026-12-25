@@ -1,4 +1,4 @@
-# Every text SimpleFactions shows that has moved here. The menus of wars, campaigns and battles still have theirs in the code.
+# Every text SimpleFactions shows, except what stands in saved reports and books.
 # A key holds text, or any of type, text, channel, sound, prefix and subtitle.
 # Colours come from TLibs' message-style.yml: <text>, <val>, <accent>, <hint>, <success>, <error>, <warning>...
 # Each text can use the {placeholders} it has here. Faction, war and region names keep their own colours.
@@ -100,6 +100,7 @@ war:
 
   # Why a war cannot be declared, or a demand made.
   declare:
+    gone: { type: error, sound: none, text: "This war declaration is no longer available." }
     failed: { type: error, sound: none, text: "Could not declare war." }
     no-route: { type: error, sound: none, text: "Could not declare war: no campaign route could be generated." }
     no-regiment: { type: error, sound: none, text: "You need at least one offensive regiment to declare war." }
@@ -178,6 +179,17 @@ war:
     not-direct-vassal: { type: error, sound: none, text: "Only your direct vassals can be given a new subject type." }
     same-type: { type: error, sound: none, text: "They are already your <val>{type}</val>." }
     not-their-subject: { type: error, sound: none, text: "That faction is not a subject of <val>{faction}</val>." }
+    # While the demands are chosen in their menu.
+    counter-not-leader: { type: error, sound: none, text: "Only the defending nation's leader can set a counter goal before the first battle begins." }
+    counter-set: { type: success, sound: none, text: "Defender counter goal set to <val>{goal}</val>." }
+    counter-cleared: { type: success, sound: none, text: "Defender counter goal cleared. War reparations still apply." }
+    second-set: { type: success, sound: none, text: "Second demand set: <val>{goal}</val> of <val>{target}</val> for <val>{faction}</val>." }
+    ruler-goal-set: { type: success, sound: none, text: "War goal set: <val>{goal}</val> of <val>{target}</val> for <val>{faction}</val>." }
+    second-set-for-you: { type: info, sound: none, text: "<val>{leader}</val> will demand <val>{goal}</val> of <val>{target}</val> for you if your side wins." }
+    second-removed: { type: success, sound: none, text: "Second demand removed." }
+    second-gone-too: { type: info, sound: none, text: "Your second demand was removed with it." }
+    second-clashed: { type: info, sound: none, text: "Your second demand clashed with the new counter goal and was removed." }
+    war-over: { type: error, sound: none, text: "That war has ended." }
 
   # The staff code a leader types to declare.
   code:
@@ -229,8 +241,54 @@ war:
     button: "<click:run_command:'/war vote {id}'><hover:show_text:'<text>Open the availability grid'><success><bold>[Vote in game]</bold></success></hover></click>"
     button-website: "<click:open_url:'{url}'><hover:show_text:'<text>{url}'><working><bold>[Vote on the website]</bold></working></hover></click>"
 
-  # Reminders to choose the installations for a battle.
+    # While the grid is open.
+    not-eligible: { type: error, sound: none, text: "Only members of the warring factions and their hired mercenaries mark when they can fight." }
+    no-schedule: { type: error, sound: none, text: "This war has no battles to plan." }
+    not-shown: { type: error, sound: none, text: "That day is not open for marking." }
+    day-locked: { type: error, sound: none, text: "That day is decided and can no longer change." }
+    bad-hour: { type: error, sound: none, text: "That is not a battle start time." }
+    website: { type: info, sound: none, text: "<click:open_url:'{url}'><working><bold>[Vote on the website]</bold></working> <text>{url}</click>" }
+
+  # What the leaders do on the campaign menu.
+  campaign:
+    no-menu: { type: error, sound: none, text: "This war has no campaign view." }
+    no-route: { type: error, sound: none, text: "This war has no campaign route." }
+    no-faction: { type: error, sound: none, text: "You are not in a faction." }
+    cannot-retreat: { type: error, sound: none, text: "You cannot retreat right now." }
+    cannot-surrender: { type: error, sound: none, text: "You cannot surrender right now." }
+    cannot-accept-peace: { type: error, sound: none, text: "You cannot accept white peace right now." }
+    cannot-push: { type: error, sound: none, text: "You cannot push right now." }
+    cannot-hold: { type: error, sound: none, text: "You cannot hold right now." }
+    cannot-attack: { type: error, sound: none, text: "You cannot attack right now." }
+    cannot-autoresolve: { type: error, sound: none, text: "You cannot propose autoresolve right now." }
+    opponent-offline: { type: error, sound: none, text: "The opposing war leader is not online." }
+    push-failed: { type: error, sound: none, text: "Could not push." }
+    pushed: { type: success, sound: none, text: "Offensive continues." }
+    hold-failed: { type: error, sound: none, text: "Could not hold the front." }
+    held: { type: success, sound: none, text: "Front held. White peace proposed." }
+    attack-impossible: { type: error, sound: none, text: "Your side has no initiative left to attack with, or no battle to fight. You can only accept peace." }
+    attack-failed: { type: error, sound: none, text: "Could not schedule attack." }
+    attack-set: { type: success, sound: none, text: "Attack scheduled at the held front." }
+    peace-failed: { type: error, sound: none, text: "Could not accept white peace." }
+    peace-accepted: { type: success, sound: none, text: "White peace accepted." }
+    surrender-failed: { type: error, sound: none, text: "Could not surrender." }
+    surrendered: { type: success, sound: none, text: "You have surrendered." }
+    conceded: { type: success, sound: none, text: "Active slot retreated." }
+    conceded-war-over: { type: success, sound: none, text: "Slot conceded. War ended." }
+    retreat-closed: { type: error, sound: none, text: "Retreat is closed for this battle day." }
+    retreat-not-leader: { type: error, sound: none, text: "Only the war leader of the pushed side can retreat." }
+    retreat-choice-open: { type: error, sound: none, text: "Resolve the post-battle choice first." }
+    retreat-no-slot: { type: error, sound: none, text: "No active battle slot to concede." }
+
+  # Choosing the installations for a battle: the answers of the menu, and the reminders.
   picks:
+    committed: { type: success, sound: none, text: "Committed <val>{installation}</val> for this battle." }
+    uncommitted: { type: info, sound: none, text: "Uncommitted <val>{installation}</val>." }
+    locked: { type: error, sound: none, text: "Installation choices are locked until the next battle day." }
+    required-port: { type: error, sound: none, text: "The ZOC port is required for this naval battle." }
+    forced: { type: error, sound: none, text: "Staff committed this installation to the battle; it stays in until the battle day ends." }
+    not-leader: { type: error, sound: none, text: "Only your faction leader can select installations for this battle." }
+    unavailable: { type: error, sound: none, text: "That installation is not available." }
     time-set: { type: info, text: "<accent>⚔</accent> <val>{war}</val>: <val>choose the installations you commit to the battle on {date}; your choices lock in {left}</val> ({time})<val>.</val> {chosen} {button}" }
     locking: { type: info, text: "<accent>⚔</accent> <val>{war}</val>: <val>your installation choices for the battle on {date} lock in {left}</val> ({time})<val>.</val> {chosen} {button}" }
     none-chosen: "<error>You have not chosen any yet."
@@ -675,6 +733,9 @@ battle:
   stats:
     no-character: { type: error, sound: none, text: "Choose a character to see your battle stats." }
     unknown: { type: error, sound: none, text: "No battle stats with that ID that you fought in." }
+    unknown-war: { type: error, sound: none, text: "No battle stats for that war that you fought in." }
+    not-yours: { type: error, sound: none, text: "You did not fight in that battle, so its report stays closed." }
+    unreadable: { type: error, sound: none, text: "That battle's stats could not be read." }
     # The whole line can be clicked.
     over: { type: broadcast, text: "<click:run_command:'/battle stats {id}'><hover:show_text:'<text>Open your stats for this battle'><accent>⚔</accent> <val>{battle}</val> is over. <text>Click here or use <accent>/battle stats</accent> to see how you did.</hover></click>" }
 
@@ -2651,7 +2712,6 @@ prompt:
 # Menus. A title is shown in the darker colours for light backgrounds, a -lore text can have more lines, and a line set to
 # "" is left out. The buttons Back, Confirm, Cancel and the words "Click to" are the same in every plugin and come from TLibs.
 # Names of ranks, tiers, relations, attitudes, laws, branches and upgrades come from their own files with their own colours.
-# Not here yet: war, campaign and battle menus.
 menu:
   other-character: { type: error, sound: none, text: "That menu belonged to your previous character." }
   unknown: "<muted>Unknown"
@@ -4466,3 +4526,799 @@ menu:
     dividend-share: "Per member: {amount}"
     today: "Today's amount: {amount}"
     contributors: "Contributors and history: <muted>Unknown"
+
+  # The staff menu of a battle, the lists of battles and sides, and the respawn points.
+  battle:
+    title: "Battle View"
+    list-title: "Battle List"
+    join-title: "Side Selection"
+    respawns-title: "Respawn Points"
+    sides-title: "Side View"
+    side-edit-title: "Side Edit"
+    points-title: "Point View"
+    contest-title: "Contest View"
+    raid-target-title: "Raid Target View"
+    templates-title: "Template Selection"
+    # {action} of "Click to {action}".
+    click:
+      toggle: "toggle"
+      delete: "delete"
+      apply: "apply"
+      set-here: "set at your location"
+      change-lives: "change lives"
+      change-template: "change template"
+      delete-battle: "delete this manual battle"
+      cycle-pool: "cycle pool size"
+      cycle-duration: "cycle duration"
+      toggle-respawn: "toggle infinite / lives"
+      view-contest: "view contest setup"
+      view-raid-target: "view the raid target"
+    name: "<accent>{battle}"
+    info: "<accent>Battle: <val>{battle}"
+    id: "Id: <val>{id}"
+    participants: "Participants: <val>{count}"
+    on-hold: "<error>On hold by staff"
+    sides: "<accent>Sides: <val>{count}"
+    side: "<accent>{side}: <val>{soldiers}"
+    side-warband: "<val>{warband}</val>: <val>{soldiers}"
+    attacker: "Attacker"
+    defender: "Defender"
+    spawn: "Spawn: <val>{place}"
+    jail: "Jail: <val>{place}"
+    place: "{place}"
+    coordinates: "x{x}, y{y}, z{z}"
+    set-spawn: "<accent>Set spawn"
+    set-jail: "<accent>Set jail"
+    uses-location: "Uses your current location"
+    current-place: "Current: <val>{place}"
+    current-unset: "Current: <muted>not set"
+    locked: "<error>Locked"
+    locked-lore: "Warbands cannot join sides"
+    unlocked: "<success>Unlocked"
+    unlocked-lore: "Warbands can join sides"
+    locked-after-start: "<muted>Locked after start"
+    # A setting that is on or off.
+    rule-on: "<accent>{rule}: <success>On"
+    rule-off: "<accent>{rule}: <error>Off"
+    friendly-fire: "Friendly Fire"
+    keep-inventory: "Keep Inventory"
+    teleport: "TP on start"
+    loot: "Battle Loot"
+    mana-refill: "Mana Refill on Respawn"
+    sequential-capture: "Sequential capture"
+    control-victory: "Control victory"
+    control-on: |-
+      Holding more capture points than the
+      enemy builds control that wins the battle
+    control-off: |-
+      Lives only: the battle ends when a side
+      runs out of lives or retreats
+    control-config: "<error>Off for every battle in config.yml"
+    all-vehicles: "All vehicles usable"
+    all-vehicles-lore: |-
+      <error>Emergencies only: every vehicle can be
+      <error>used by either side, ignoring
+      <error>installation commitments.
+    switch-on: "<hint>Right-click to switch on"
+    switch-off: "<hint>Right-click to switch off"
+    template: "<accent>Template: <val>{template}"
+    template-name: "<accent>{template}"
+    template-lore: |-
+      Apply this template
+      Applies battle rules only
+      <error>Wipes current battle layout
+    no-template: "<accent>None (base)"
+    no-template-lore: "Reset battle layout to base defaults"
+    # Lives.
+    life-mode: "<accent>Life Mode: <val>Collective"
+    life-mode-lore: "Each side has a common pool of lives"
+    lives: "<accent>Lives"
+    lives-count: "Lives: <val>{lives}"
+    lives-none: "Lives: <val>0</val> <muted>(no regiments can fight)"
+    lives-pool: "<muted>Slots <val>{slots}</val> | Pool <val>{pool}</val> - <val>{soldiers}</val> soldiers"
+    lives-of: "{side} lives: <val>{lives}/{max}"
+    lives-total: "<accent>Lives: <val>{lives}"
+    lives-total-lore: "Collective: Each side has <val>{lives}</val> respawns in total"
+    side-lives-of: "{side}: <val>{lives}/{max}"
+    side-start-lives: "{side}: <val>{lives}"
+    side-lives: "<accent>Side lives: <val>{lives}"
+    side-lives-current: "Current: <val>{lives}/{max}"
+    per-side-lives: "<accent>Per-side lives"
+    per-side-lives-lore: "Configure each side in <accent>Sides"
+    campaign-lives: "<accent>Campaign lives"
+    campaign-lives-lore: "<muted>Computed from war commitment and roster"
+    campaign-side-lives: "{side}: <val>{lives}</val> <muted>({pool} - {soldiers})"
+    war-gone: "<error>War not found"
+    # Capture points.
+    points: "<accent>Capture Points: <val>{count}"
+    point: "<accent>{point}: <val>{side}</val> <muted>({progress}%)"
+    point-chain: "Chain <val>#{number}</val> ({point})"
+    point-order: "Order synced defender to attacker spawns"
+    add-point: "<accent>Add capture point"
+    add-point-lore: "Auto-names next global chain letter (A, B, C...)"
+    # Respawn points, in the colour of who holds them.
+    point-friendly: "<success>{point}"
+    point-contested: "<warning>{point}"
+    point-enemy: "<error>{point}"
+    friendly-control: "<success>Friendly Control"
+    contested: "<warning>Contested"
+    enemy-control: "<error>Enemy Control"
+    # Sieges.
+    contest: "<accent>Contest Area"
+    contest-min: "<accent>Contest Min"
+    contest-max: "<accent>Contest Max"
+    contest-duration: "<accent>Contest duration: <val>{seconds}s"
+    duration-locked: "<muted>Duration locked after start"
+    contest-hold: "<accent>Hold remaining: <val>{seconds}s"
+    corner-unset: "<error>Not set"
+    configured: "<success>Configured"
+    not-configured: "<error>Not configured"
+    # Raids.
+    defender-respawn: "<accent>Defender respawn: <val>{mode}"
+    respawn-infinite: "infinite"
+    respawn-lives: "lives"
+    defender-lives: "<accent>Defender lives: <val>{lives}"
+    raid-target: "<accent>Raid Target: <val>{target}"
+    raid-target-unset: "unset"
+    target-location: "<accent>Target location"
+    target-unset: "<muted>Not set"
+    # Starting, stopping and deleting. {effect} is what the command of the same name warns about.
+    start: "<success>Start Battle"
+    restart: "<warning>Restart Battle"
+    abort: "<warning>Stop Battle (no result)"
+    right-click: "<hint>Right-click:</hint> {effect}"
+    end: "<error>End Battle"
+    end-lore: "<hint>Right-click</hint> to end the battle now with no winner."
+    end-campaign: |-
+      Casualties so far count and voting reopens.
+      To keep everything, use Stop Battle instead.
+    delete: "<error>Delete battle"
+    campaign-battle: "<accent>Campaign battle"
+    campaign-raid: "<accent>Campaign raid"
+    no-delete: "<error>Cannot delete from here"
+    reset-command: |-
+      Use <accent>/war admin schedule {war} battledelete</accent>
+      to reset battle setup and warbands
+    raid-ends: |-
+      Raids end when the timer expires
+      or via war admin teardown
+
+  # Where staff change the lives of a running battle.
+  lives:
+    title: "Lives Edit"
+    side: "<accent>{side}"
+    now: "Lives now: <val>{lives}/{max}"
+    same: "New lives: <val>{lives}"
+    new: "New lives: <val>{lives}</val> <muted>({change})"
+    clicks: |-
+      <hint>Left-click:</hint> <success>+{step}
+      <hint>Right-click:</hint> <error>-{step}
+    apply: "<accent>Apply lives"
+    staged: "{side}: <val>{lives}</val> to <val>{new}"
+    nothing-staged: "<muted>No changes staged."
+    click-again: "<error>Click again to apply"
+    # The next three are shown in lines of about 40 characters.
+    warning: "<warning>{line}"
+    no-regiments: "Lives only limit respawns. Deaths in this battle cost no regiments. At 0 lives a side loses once all its soldiers are dead or jailed."
+    regiments: "Lives only limit respawns. Deaths wound the forces that fought, never more than the lives they brought, so added lives cost nobody: every {wounds} wounded lives wound 1 paid slot until the war ends ({deaths}). Fix a finished battle's deaths with /war admin losses. At 0 lives a side loses once all its soldiers are dead or jailed."
+    deaths: "{side}: {deaths} so far"
+
+  # The list of warbands.
+  warband:
+    list-title: "Warband List"
+    name: "<accent>{warband}"
+    faction: "<accent>Faction Warband"
+    leader: "Leader: <val>{leader}"
+    soldiers: "Soldiers: <val>{soldiers}"
+    online: "Online: <val>{soldiers}"
+    member: "<muted>- {member}"
+    leader-mark: " (leader)"
+    more-members: "<muted>- and {count} more"
+    pending: "Pending signup"
+    open: "<success>Open"
+    locked: "<error>Locked"
+    side: "Side: <val>{side}"
+    side-lives: "Side lives: <val>{lives}"
+    pool: "<muted>Pool <val>{pool}</val> - <val>{soldiers}</val> soldiers"
+    roster: "Soldiers: <val>{soldiers}/{max}"
+    signup-no-day: "<error>Signup closed: no battle day yet"
+    signup-passed: "<error>Signup closed: the battle day has passed"
+    signup-on-day: "<error>Signup opens {day} at {time}"
+    signup-today: "<error>Signup opens at {time}"
+
+  # /battle stats.
+  stats:
+    title: "Your battle stats"
+    all-title: "Battle stats (all battles)"
+    battle-title: "Battle report"
+    wars-title: "Wars"
+    war-title: "War report"
+    page: "Page <val>{page}</val> of <val>{pages}"
+    click-report: "<hint>Click for the report"
+    click-table: "<hint>Click for every fighter's line in chat"
+    record: "<accent>Your battle record"
+    record-battles: "Battles: <val>{battles}</val> <muted>(<success>{won} won</success>, <error>{lost} lost</error>, {rest} no result)"
+    totals: |-
+      Kills <accent>{kills}</accent> <sep>·</sep> Assists <accent>{assists}</accent> <sep>·</sep> Deaths <accent>{deaths}
+      Damage <val>{damage}</val> <sep>·</sep> Healing <success>{healing}
+      Crowd control <working>{cc}s
+      <muted>Team kills {team-kills}, friendly damage {friendly-damage}
+    no-battles: "<muted>No battles yet"
+    no-battles-lore: "Fight in a battle to see your stats here."
+    battle-name: "<accent>{battle}"
+    other-battle: "<text>{battle}"
+    not-there: "<muted>You did not fight here"
+    date: "{date}"
+    in-war: "War: <val>{war}"
+    won-by: "Won by <val>{side}"
+    no-winner: "No winner"
+    battle-own: |-
+      <accent>You:</accent> <val>{kills}</val> kills, <val>{assists}</val> assists, <val>{deaths}</val> deaths
+      <val>{damage}</val> damage, <val>{healing}</val> healing, <val>{cc}s</val> CC
+    # The report of one battle.
+    kind: "{kind}, {duration}"
+    kind-battle: "Battle"
+    kind-field: "Field"
+    kind-siege: "Siege"
+    kind-raid: "Raid"
+    kind-naval: "Naval {kind}"
+    kind-in-raid: "{kind} raid"
+    winner: "<success>Winner:</success> <val>{side}</val> <muted>({reason})"
+    no-winner-reason: "No winner <muted>({reason})"
+    reason-won: "side won"
+    reason-retreat: "retreat"
+    reason-time: "time ran out"
+    reason-control: "control of the field"
+    reason-war-ended: "the war ended"
+    reason-raid-over: "the raid was called off"
+    reason-other: "ended"
+    side: "<accent>{side}"
+    side-won: "<success>{side}</success> <muted>(won)"
+    fighters: "<val>{fighters}</val> fighters"
+    fighters-of: "<val>{fighters}</val> fighters <muted>({factions})"
+    lives-left: "Lives left: <val>{lives}/{max}"
+    side-totals: |-
+      <val>{kills}</val> kills, <val>{deaths}</val> deaths
+      <val>{damage}</val> damage, <val>{healing}</val> healing, <val>{cc}s</val> CC
+    you: "<accent>You</accent> <muted>({character}, {side}{class})"
+    own: |-
+      Kills <accent>{kills}</accent> <muted>{kills-rank}</muted> <sep>·</sep> Assists <accent>{assists}</accent> <muted>{assists-rank}
+      Deaths <accent>{deaths}
+      Damage <val>{damage}</val> <muted>{damage-rank}</muted> <sep>·</sep> taken {damage-taken}
+      Healing <success>{healing}</success> <muted>{healing-rank}</muted> <sep>·</sep> self {self-healing}
+      Crowd control <working>{cc}s</working> <muted>{cc-rank}</muted> <sep>·</sep> taken {cc-taken}s
+      <muted>Friendly fire: {friendly-damage} damage, {friendly-cc}s CC, {team-kills} team kills
+    rank: "(#{rank} of {fighters})"
+    staff-table: "<accent>Staff: fighters and classes"
+    classes: "<accent>Classes</accent> <muted>(fighters, damage share, healing share, kills):"
+    class: " <val>{class}</val> {fighters} <val>{damage}</val> <success>{healing}</success> {kills}/{all-kills}"
+    # A war's battles.
+    wars: "<accent>Wars"
+    wars-lore: "Your totals in each war"
+    war-name: "<accent>{war}"
+    war-lore: |-
+      <val>{battles}</val> battles
+      <hint>Click for the war's totals
+    battles: "<val>{battles}</val> battles"
+    wins: "Won by <val>{side}</val>: <val>{battles}"
+    no-war-battles: "<muted>No war battles yet"
+    you-in-war: "<accent>You in this war"
+    war-attackers: "the war's attackers"
+    war-defenders: "the war's defenders"
+
+  # The list of wars, one war, who fights in it and the companies hired for it.
+  war:
+    title: "{war}"
+    list-title: "War List"
+    companies-title: "Hired Companies"
+    # {action} of "Click to {action}".
+    click:
+      campaign: "view the campaign route"
+      contract: "view the contract"
+      call: "call them"
+      set-goal: "set a war goal"
+    name: "<accent>{war}"
+    id: "<muted>ID: {id}"
+    status: "Status: <val>{status}"
+    active: "Active"
+    ended: "Ended"
+    attacker: "Attacker: <val>{faction}"
+    defender: "Defender: <val>{faction}"
+    goal: "War Goal: <val>{goal}"
+    title-target: "Title: <val>{title}"
+    government: "Government: <val>{law}"
+    leadership: "Leadership: <val>{law}"
+    primary-title: "Primary title: <val>{title}"
+    counter: "Defender counter: <val>{goal}"
+    reparations: "The loser pays <val>War Reparations"
+    # The button of the campaign.
+    campaign: "<accent>Campaign"
+    initiative-attacker: "Attacker initiative: <val>{points}"
+    initiative-defender: "Defender initiative: <val>{points}"
+    phase: "Phase: <val>{phase}"
+    # A nation on one of the two sides.
+    nation: "<accent>{faction}"
+    main-attacker: "<accent>Main Attacker"
+    main-defender: "<accent>Main Defender"
+    secondary: "<accent>Secondary Participant"
+    civil-war: "{role} <muted>(Civil War)"
+    soldiers: "Soldiers: <val>{count}"
+    contributes: "Contributes: <val>{count}</val> Soldiers"
+    subject: |-
+      This nation is a subject
+      and is therefore automatically called
+    backer: "<accent>Backer"
+    coalition-member: "<accent>Coalition member"
+    called: "<success>Called!"
+    call-sent: |-
+      <working>Call to arms sent
+      Waiting for their leader to answer
+    not-called: "<error>Not Called!"
+    others: "<accent>Secondary Participants:"
+    allies: "- Allies: <val>{count}"
+    coalition: "- Coalition: <val>{count}"
+    backers: "- Backers: <val>{count}"
+    subjects: "- Subjects: <val>{count}"
+    no-others: "<muted>No Secondary Participants"
+    your-goal: "<accent>Your War Goal:"
+    goal-name: "<val>{goal}"
+    goal-unset: "<error>Not Set!"
+    other-goals: "<accent>Other War Goals:"
+    other-goal: "<val>{faction}</val> - <val>{goal}"
+    # A hired company.
+    company: "<accent>{company}"
+    company-unknown: "<accent>Mercenary"
+    company-attacker: "<accent>Mercenary (Attacker)"
+    company-defender: "<accent>Mercenary (Defender)"
+    host: "Host guild: <val>{guild}"
+    home: "Home: <val>{place}"
+    slots: "Promised slots: <val>{slots}"
+    reputation: "Reputation: {reputation}"
+    days-left: "Days remaining: <val>{days}"
+    more-companies: "<accent>More mercenaries"
+    more-companies-hidden: "+{count} not shown"
+    # What a war can be about, in the menus and in chat.
+    goals:
+      annex: "De Jure Annex"
+      subjugate: "Subjugate"
+      transfer: "Transfer Subject"
+      war: "War"
+      tributary: "Tributary"
+      usurp: "Usurp"
+      market: "Open Market"
+      government: "Change Government"
+      pillage: "Pillage"
+      overthrow: "Overthrow"
+      law: "Change Law"
+      tax: "Change Tax"
+      peace: "Force Peace"
+      independence: "Independence"
+      nationhood: "Nationhood"
+
+  # What each side of a war demands. The attackers are red and the defenders blue.
+  demand:
+    title: "War Demands"
+    counter-title: "Defender Counter Goal"
+    for-title: "Second Demand - For"
+    of-title: "Second Demand - Of"
+    click:
+      view-change: "view or change"
+      set-change: "set or change"
+      add: "add a demand, for your nation or an ally"
+      add-ruler: "make a demand of a vassal that backed the rebels"
+      make-for: "make the demand for this nation"
+      make-of: "make the demand of this nation"
+    name: "<accent>War Demands"
+    attackers: "<red>Attackers:"
+    defenders: "<blue>Defenders:"
+    entry: "- <val>{demand}</val> of <val>{faction}"
+    reparations-too: "The loser also pays war reparations."
+    attacker-goal: "<red>Attackers: War Goal"
+    rebel-demands: "<red>Rebels: Movement Demands"
+    attacker-second: "<red>Attackers: Second Demand"
+    defender-second: "<blue>Defenders: Second Demand"
+    ruler-goal: "<blue>Ruler: War Goal"
+    defender-counter: "<blue>Defenders: Counter Goal"
+    selected: "Selected: <val>{goal}"
+    set-at-declaration: "<muted>Set when the war was declared"
+    set-by-movement: "<muted>The movement's causes apply if the rebels win"
+    set-by-attacker: "<muted>Set by the attacking nation before battle"
+    set-by-defender: "<muted>Set by the defending nation before battle"
+    locked: "<error>Locked after the first battle began"
+    needs-counter: "<muted>Needs a counter goal first"
+    no-rebel-vassals: "<muted>No vassal backed the rebellion"
+    remove: "<hint>Right-click to remove"
+    demand: "Demand: <val>{demand}"
+    target: "Of: <val>{faction}"
+    beneficiary: "For: <val>{faction}"
+    not-in-civil-war: "<muted>Not used in a civil war"
+    reparations: "<accent>War Reparations"
+    reparations-lore: |-
+      Always paid by the losing side
+      <val>{percent}%</val> of each payer guild's gross
+      trade income for <val>{days}</val> days
+    # The defenders' counter goal.
+    option: "<accent>{goal}"
+    option-subjugate: "<accent>Subjugate: <val>{type}"
+    tributary: "Make the attacker a tributary"
+    market: "Force the attacker's market law open"
+    usurp: "Take the attacker's highest title"
+    subjugate: "Make the attacker your <val>{type}"
+    reparations-as-well: "<muted>War reparations apply as well"
+    no-counter: "<accent>No Counter Goal"
+    no-counter-lore: "Only war reparations apply if the attacker loses"
+
+  # Declaring a war. The texts ending in "-demand" are for a demand within a war, which can also fall on the attacker.
+  declare:
+    goal-title: "Declare War - Goal"
+    type-title: "Declare War - Type"
+    title-title: "Declare War - Title"
+    subject-title: "Declare War - Subject"
+    settlement-title: "Declare War - Settlement"
+    government-title: "Declare War - Government"
+    law-title: "Declare War - Law"
+    goal-title-demand: "War Demand - Goal"
+    type-title-demand: "War Demand - Type"
+    title-title-demand: "War Demand - Title"
+    subject-title-demand: "War Demand - Subject"
+    settlement-title-demand: "War Demand - Settlement"
+    government-title-demand: "War Demand - Government"
+    law-title-demand: "War Demand - Law"
+    click:
+      select: "select"
+      declare: "declare"
+      declare-demand: "choose"
+    overview: "<accent>War with <val>{faction}"
+    hover: "Hover over a goal to see what it wins."
+    code: |-
+      You only need a staff war code
+      when you confirm the declaration.
+    # The goals.
+    goal: "<accent>{goal}"
+    tributary: "Make the defender your tributary."
+    tributary-demand: "Make them your tributary."
+    subjugate: |-
+      Force the defender to become
+      your subject.
+    subjugate-demand: |-
+      Force them to become
+      your subject.
+    usurp: |-
+      Take the defender's primary title
+      and become their liege.
+    usurp-demand: |-
+      Take their primary title
+      and become their liege.
+    market: |-
+      Force the defender to adopt
+      the configured free-trade law.
+    market-demand: |-
+      Force them to adopt
+      the configured free-trade law.
+    government: |-
+      Force the defender to adopt a
+      government and leadership combo.
+    government-demand: |-
+      Force them to adopt a
+      government and leadership combo.
+    pillage: |-
+      Raid a nearby settlement for
+      trade income and loot.
+    pillage-none: "<error>No settlement in range to pillage."
+    annex: |-
+      Take land in a title you own,
+      or in one the defender holds
+      or nobody holds, if you hold
+      a province in it or border it
+      by land or sea.
+    annex-demand: |-
+      Take land in a title you own,
+      or in one they hold
+      or nobody holds, if you hold
+      a province in it or border it
+      by land or sea.
+    transfer: |-
+      Take one of the defender's
+      subjects as your own.
+    transfer-demand: |-
+      Take one of their
+      subjects as your own.
+    # The choices of a goal.
+    choice: "<accent>{name}"
+    new-subject: |-
+      The defender becomes this
+      kind of subject.
+    new-subject-demand: |-
+      They become this
+      kind of subject.
+    at-limit: "<error>At limit"
+    tier: "Tier: <val>{tier}"
+    annex-count: "Annex <val>{taken}</val> of <val>{count}</val> provinces"
+    annex-count-one: "Annex <val>{taken}</val> of <val>{count}</val> province"
+    annex-kept: "Kept by <val>{faction}</val>: <val>{settlement}</val> <muted>(settlement)"
+    annex-road: "Road to their capital: <val>{count}</val> provinces"
+    annex-road-one: "Road to their capital: <val>{count}</val> province"
+    annex-whole: "Kept so their land stays whole: <val>{count}</val> provinces"
+    annex-whole-one: "Kept so their land stays whole: <val>{count}</val> province"
+    blocked: "<error>{reason}"
+    subject: "Subject faction"
+    selected: "Selected: <val>{law}"
+    selected-now: "<success>Currently selected"
+    # What a goal wins or costs.
+    if-you-win: |-
+      <success>If you win:</success> <val>{faction}</val> and its subjects pay you
+      <val>{percent}%</val> of their trade income for <val>{days}</val> days
+      (about <val>{daily}d</val> a day, <val>{total}d</val> in total)
+    if-you-lose: |-
+      <error>If you lose:</error> you and your subjects pay them
+      the same share (about <val>{daily}d</val> a day)
+    you-get: "<accent>You get:"
+    they-get: "<accent>They get:"
+    effect: "- {effect}"
+    usurp-title: "Title: <val>{title}"
+    usurp-subjects: "Subjects that become yours: <val>{count}"
+    usurp-result: "They become your subject"
+    loot: |-
+      Loot: <val>{amount}d
+      (<val>{days}</val> days of trade income from <val>{guilds}</val> guilds)
+      Their guilds there lose <val>{percent}%
+      of their trade income, recovering over <val>{recovery}</val> days
+    loot-one-guild: |-
+      Loot: <val>{amount}d
+      (<val>{days}</val> days of trade income from <val>{guilds}</val> guild)
+      Their guilds there lose <val>{percent}%
+      of their trade income, recovering over <val>{recovery}</val> days
+    best-loot: "Best loot: <val>{amount}d</val> from <val>{settlement}"
+    # The last look before a war is declared.
+    confirm: "<accent>Declare War?"
+    target: "Target: <val>{faction}"
+    goal-chosen: "Goal: <val>{goal}"
+    title-chosen: "Title: <val>{title}"
+    subject-chosen: "Subject: <val>{faction}"
+    type-chosen: "Subject type: <val>{type}"
+    law-chosen: "Law: <val>{law}"
+    government-chosen: "Government: <val>{law}"
+    leadership-chosen: "Leadership: <val>{law}"
+    settlement-chosen: "Settlement: <val>{settlement}"
+    primary-title: "Primary title: <val>{title}"
+    coalition-against: |-
+      <warning><val>{faction}</val> is in the <val>{coalition}</val> coalition, which targets you.
+      <warning>Its members can be called into this war.
+    coalition-with: "<success>You can call members of the <val>{coalition}</val> coalition into this war."
+    code-next: "<warning>Confirming asks for your staff war code."
+    no-undo: "<error>This cannot be undone easily."
+
+  # The campaign of a war: its route, its status, what the leaders can do and the installations they commit.
+  campaign:
+    title: "{war} Campaign"
+    installations-title: "{war} Installations"
+    click:
+      open: "open"
+      commit-installations: "commit installations"
+      commit: "commit"
+      uncommit: "uncommit"
+    # The status book.
+    info: "<accent>Campaign status"
+    initiative-attacker: "Attacker Initiative: <val>{points}"
+    initiative-defender: "Defender Initiative: <val>{points}"
+    initiative-holder: "Initiative Holder: <val>{side}"
+    phase: "Phase: <val>{phase}"
+    phase-invasion: "Invasion"
+    phase-retake: "Retake"
+    phase-counter-push: "Counter Push"
+    peace-attacker: "<warning>Attacker proposed white peace"
+    peace-defender: "<warning>Defender proposed white peace"
+    buildup-frozen: "<warning>Buildup: frozen until the first battle"
+    battle-day: "Next Battle Day: <val>{date}"
+    battle-day-unset: "Next Battle Day: <val>not set yet"
+    start-time: "Start Time: <val>{time}"
+    start-time-decided: "Start Time: <val>decided {time}"
+    next-decision: "Next Decision: <val>{time}"
+    status: "Status: <accent>{status}"
+    status-between: "Between Battles"
+    status-fighting: "In Battle"
+    status-choice: "Awaiting Decision"
+    status-buildup: "Buildup: Marking Availability"
+    status-marking: "Marking Availability"
+    status-day-set: "Battle Day Set"
+    status-scheduled: "Awaiting Battle"
+    status-autoresolve: "Autoresolve Pending"
+    yours-marked: "Your Availability: <val>marked"
+    yours-none: "Your Availability: <val>none of these days"
+    yours-unmarked: "Your Availability: <val>nothing marked"
+    fight-at: "Fight At: <val>{time}"
+    battle-province: "Battle province: <val>{province}"
+    # What comes next, and when.
+    starts-in: "<muted>Starts in {time}"
+    starting-now: "<muted>Starting now"
+    cannot-start: "<muted>Cannot start: {reason}"
+    battle-day-in: "<muted>Battle day in {time}"
+    picks-lock-in: "<muted>Picks lock in {time}"
+    next-decision-in: "<muted>Next decision in {time}"
+    # A battle on the route.
+    battle: "<accent>{battle}"
+    first-battle: "<accent>First Battle"
+    attacker-capital: "<accent>Attacker Capital"
+    defender-capital: "<accent>Defender Capital"
+    attacker-target: "<accent>Attacker Target Region"
+    defender-target: "<accent>Defender Target Region"
+    kind-field: "<val>Field Battle"
+    kind-siege: "<val>Siege"
+    kind-naval: "<val>Naval Battle"
+    kind-naval-invasion: "<val>Naval Invasion"
+    realm: "Part of <val>{faction}</val> Realm"
+    owner: "<muted>(Owned by {faction})"
+    attackers: "Attackers: <val>{count}"
+    defenders: "Defenders: <val>{count}"
+    retreated: "<muted>Retreated"
+    fought: "<muted>Fought"
+    next-battle: "<success>Next battle"
+    vehicles: "<accent>Vehicles"
+    ships: "Ships"
+    aircraft: "Aircraft"
+    land-vehicles: "Land"
+    vehicle: "  {vehicle}: <val>{count}"
+    # The buttons of the leaders.
+    availability: "<accent>When can you fight?"
+    availability-lore: |-
+      Mark every day and time you could fight.
+      Battles happen when enough of both sides can come.
+    autoresolve-attacker: "<accent>Attacker autoresolve"
+    autoresolve-defender: "<accent>Defender autoresolve"
+    autoresolve-lore: |-
+      Propose skipping the battle vote
+      Opposing war leader must accept
+      (60s request, until the battle is set on its province)
+    retreat: "<warning>Retreat"
+    retreat-lore: |-
+      Concede the active battle slot
+      Enemy advances without a fight
+      No initiative cost
+    surrender: "<error>Surrender"
+    surrender-lore: |-
+      Your side loses the war
+      Opponent wins
+    peace: "<success>Accept white peace"
+    peace-lore: |-
+      End the war with no goal
+      No reparations
+    peace-lore-choice: "End the war with no goal"
+    push: "<success>Push"
+    push-lore: "Continue the offensive"
+    push-blocked: "<muted>Push"
+    push-blocked-lore: "You need an operational port for a naval path. Source ships before the battle."
+    hold: "<warning>Hold"
+    hold-lore: |-
+      Hold the front
+      Auto-propose white peace
+    attack: "<error>Attack"
+    attack-lore: "Schedule battle at the held front"
+    attack-blocked: "<muted>Attack"
+    attack-blocked-lore: |-
+      No initiative left, or no battle to fight
+      You can only accept peace
+    # The installations for the next battle. {time} is "picks-lock".
+    picks-lock: "{time} on the battle day"
+    installations: "<accent>Battle installations"
+    committed: "Committed: <val>{count}"
+    locked: "Locked at {time}"
+    leader-until: "Leader only, until {time}"
+    picks: "<accent>Battle installation picks"
+    picks-hint: "Click installations below to toggle"
+    picked: "<success>Committed for this battle"
+    pick-required: "Required ZOC port"
+    intel: "<accent>Enemy installation intel"
+    intel-hidden: "Enemy installation commits are hidden until {time}."
+    intel-header: "<accent>Enemy committed installations:"
+    intel-entry: "{faction}: <val>{installations}"
+    intel-none: "{faction}: <muted>(none)"
+
+  # Launching a campaign raid.
+  raid:
+    source-title: "{war} Raid - Source"
+    target-title: "{war} Raid - Target"
+    click:
+      targets: "pick targets"
+      launch: "launch raid"
+    start: "<error>Start raid"
+    start-blocked: "<muted>Start raid"
+    devmode: "<success>War devmode: raid launch unrestricted"
+    window-open: "<success>Raid window open (19:00-20:00)"
+    window-closed: "<error>Outside raid call window"
+    quota-yours: "Your raid quota: {quota}"
+    quota-attacker: "Attacker raid quota: {quota}"
+    quota-defender: "Defender raid quota: {quota}"
+    quota-left: "<success>available"
+    quota-spent: "<error>spent"
+    quota-bypassed: "<success>bypassed (devmode)"
+    fighting: "<warning>Campaign raid in progress"
+    muster: "<warning>Raid muster in progress"
+    leader-only: "Leader only - click to launch"
+    pick-source: "<accent>Pick raid source"
+    pick-source-lore: "Choose your port or airport"
+    no-sources: "<warning>No valid sources right now"
+    pick-target: "<accent>Pick raid target"
+    pick-target-lore: "Click an enemy installation below"
+    no-targets: "<warning>No valid targets for this source"
+    source: "Source: <val>{installation}"
+    owner: "Owner: <val>{faction}"
+
+  # The grid where players mark when they can fight. The colours of the panes are fixed; the texts explain them.
+  availability:
+    title: "{war} When can you fight?"
+    start-times: "<val>Start times"
+    start-times-lore: "Each row is a start time, each column a day."
+    start-time: "<val>{time}"
+    # A day, in the top row.
+    day: "<val>{date}"
+    day-decided: "Battle or not is decided {time}"
+    day-battle: "<accent>⚔ {date}: battle day"
+    day-time-decided: "Start time decided {time}"
+    day-best-start: "<success>★ Best start time so far: {time}"
+    day-no-battle: "<muted>{date}: no battle"
+    no-battle-people: "Not enough people could come at the same time."
+    no-battle-planned: "Battles were already planned."
+    no-battle-late: "It was decided too late to plan a battle."
+    day-enough: "<success>✔ So far: enough for a battle"
+    day-best: "<success>★ Best time: {time}"
+    day-nobody: "So far: nobody marked this day"
+    day-few: "<warning>So far: not enough at one time"
+    day-needs: "Needs {need}. Most so far: {time}"
+    day-clear: "<hint>Click: clear this day"
+    day-mark: "<hint>Click: mark every time"
+    day-final: "<muted>Decided. It can't change."
+    time-count: "{time} ({attackers}, {defenders})"
+    attackers: "{count} attackers"
+    attackers-one: "{count} attacker"
+    defenders: "{count} defenders"
+    defenders-one: "{count} defender"
+    need-each: "{count} of each side"
+    need-sides: "{attackers} and {defenders}"
+    # A start time on a day. {mark} is the battle or best mark, or nothing.
+    time: "{mark}{date} {time}"
+    time-marked: "<success>✔ {mark}{date} {time}"
+    mark-battle: "⚔ "
+    mark-best: "★ "
+    time-zones: "<val>{time}"
+    time-counts: "Attackers <val>{attackers}</val> · Defenders <val>{defenders}"
+    time-attackers: "  Attackers: <val>{names}"
+    time-defenders: "  Defenders: <val>{names}"
+    names-more: "{names}, +{count} more"
+    time-battle: "<accent>⚔ The battle starts at this time"
+    time-best: "<success>★ Best time on this day so far"
+    time-enough: "<success>Enough of both sides"
+    time-few: "<warning>Not enough yet: needs {need}"
+    time-clear: "<hint>Click: I can't make it"
+    time-mark: "<hint>Click: I can fight then"
+    # Where the player and their side stand.
+    you-marked: "<success>✔ You marked when you can fight"
+    you-none: "<warning>You said none of these days work"
+    you-unmarked: "<error>✘ You haven't marked anything"
+    no-battle-day: "No battle day yet."
+    next-battle: "<accent>⚔ Next battle: {date}, {time}"
+    next-battle-undecided: "<accent>⚔ Next battle: {date}</accent>, start time decided {time}"
+    next-decision: "Next decision: <val>{time}"
+    your-side: "Your side: <val>{answered} of {count}</val> have answered"
+    your-side-missing: "Not yet: <val>{names}"
+    help: "<accent>How it works"
+    help-lore: |-
+      <val>Mark every day and time you could fight.
+      <val>A day becomes a battle when {need} can come at the same time.
+      <val>It's decided {day} before. The time is decided {time} before.
+    help-forced: "<val>After {days} days without a battle, the last one is a battle anyway."
+    help-colours: |-
+      ✔ and a glow: you can fight then.
+      White: nobody yet. Yellow: not enough yet.
+      Light green: enough of both sides. Green ★: that day's best time.
+      Orange ⚔: the battle's start time.
+      Hover a time to see who can come. Click a day at the top to mark all of it.
+    hours: "{count} hours"
+    days: "{count} days"
+    days-one: "{count} day"
+    none: "<error>None of these days work for me"
+    none-lore: "Clears your marks and stops the reminders."
+    none-taken: "<warning>You said none of these days work"
+    none-taken-lore: "<hint>Click to take it back"
+    website: "<accent>Vote on the website"
+    website-lore: "<hint>Click to get the link in chat"
+    back-lore: "Back to the campaign."

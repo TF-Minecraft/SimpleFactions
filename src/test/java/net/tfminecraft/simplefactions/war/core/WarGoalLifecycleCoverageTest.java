@@ -53,7 +53,7 @@ class WarGoalLifecycleCoverageTest {
       var result = DeJureAnnexEligibility.evaluate(rig.attacker, rig.defender, unidentified);
       assertFalse(
           result.eligible(), "A title without an ID cannot become a selectable war objective");
-      assertEquals("§cThat title does not exist.", result.blockReason());
+      Said.refusal("That title does not exist.", result.refusal());
       assertTrue(rig.attacker.ownsProvince(11));
       assertTrue(rig.defender.ownsProvince(22));
     }
@@ -75,8 +75,8 @@ class WarGoalLifecycleCoverageTest {
           PillageEligibility.options(rig.attacker, rig.defender).stream()
               .noneMatch(
                   option ->
-                      option.blockReason() != null
-                          && option.blockReason().contains("More than one")));
+                      option.refusal() != null
+                          && Said.text(option.refusal()).contains("More than one")));
     }
   }
 
@@ -114,27 +114,23 @@ class WarGoalLifecycleCoverageTest {
       assertNull(PillageEligibility.landOwner(999));
       assertFalse(PillageEligibility.evaluate(rig.attacker, rig.defender, null).eligible());
       assertTrue(
-          PillageEligibility.evaluate(rig.attacker, rig.defender, own)
-              .blockReason()
+          Said.text(PillageEligibility.evaluate(rig.attacker, rig.defender, own).refusal())
               .contains("your own"));
       assertTrue(
-          PillageEligibility.evaluate(rig.attacker, null, enemy)
-              .blockReason()
+          Said.text(PillageEligibility.evaluate(rig.attacker, null, enemy).refusal())
               .contains("not in their realm"));
       var options = PillageEligibility.options(rig.attacker, rig.defender);
       assertEquals(1, options.size());
       assertSame(enemy, options.getFirst().settlement());
-      assertTrue(options.getFirst().blockReason().contains("out of pillage range"));
+      assertTrue(Said.text(options.getFirst().refusal()).contains("out of pillage range"));
       second.addNeighbour(30);
       rig.domain.provinceData.put(30, new Province(30, "sea", 0));
       assertTrue(
-          PillageEligibility.evaluate(rig.attacker, rig.defender, enemy)
-              .blockReason()
+          Said.text(PillageEligibility.evaluate(rig.attacker, rig.defender, enemy).refusal())
               .contains("No sea connection"));
       FactionManager.factions.remove(rig.defender);
       assertTrue(
-          PillageEligibility.evaluate(rig.attacker, rig.defender, enemy)
-              .blockReason()
+          Said.text(PillageEligibility.evaluate(rig.attacker, rig.defender, enemy).refusal())
               .contains("No sea connection"));
       assertSame(enemy, rig.defender.getSettlementHandler().getById(enemy.getId()));
       FactionManager.factions.add(1, rig.defender);
@@ -142,8 +138,7 @@ class WarGoalLifecycleCoverageTest {
       assertTrue(PillageEligibility.evaluate(rig.attacker, rig.defender, enemy).eligible());
       when(rig.domain.ui.plugin.getProvinceManager()).thenReturn(null);
       assertTrue(
-          PillageEligibility.evaluate(rig.attacker, rig.defender, enemy)
-              .blockReason()
+          Said.text(PillageEligibility.evaluate(rig.attacker, rig.defender, enemy).refusal())
               .contains("out of pillage range"));
       FactionManager.factions.remove(null);
     }
@@ -176,11 +171,10 @@ class WarGoalLifecycleCoverageTest {
       assertTrue(DeJureAnnexEligibility.options(null, rig.defender).isEmpty());
       assertFalse(DeJureAnnexEligibility.evaluate(rig.attacker, rig.defender, null).eligible());
       assertTrue(
-          DeJureAnnexEligibility.evaluate(rig.attacker, rig.defender, empty)
-              .blockReason()
+          Said.text(DeJureAnnexEligibility.evaluate(rig.attacker, rig.defender, empty).refusal())
               .contains("no land"));
       var option = DeJureAnnexEligibility.evaluate(rig.attacker, rig.defender, target);
-      assertTrue(option.eligible(), option.blockReason());
+      assertTrue(option.eligible(), () -> Said.text(option.refusal()));
       TitleLoader.getTitles()
           .add(null); // The exposed configuration registry is mutable across plugin integrations.
       assertEquals(
@@ -193,7 +187,7 @@ class WarGoalLifecycleCoverageTest {
       rig.defender.getSettlementHandler().found("Protected", 22, 0, 0);
       FactionManager.factions.add(null);
       var around = DeJureAnnexEligibility.evaluate(rig.attacker, rig.defender, target);
-      assertTrue(around.eligible(), around.blockReason());
+      assertTrue(around.eligible(), () -> Said.text(around.refusal()));
       assertEquals(1, around.preview().taken());
       assertEquals(2, around.preview().incoming());
       assertEquals(1, around.preview().keptSettlements().size());

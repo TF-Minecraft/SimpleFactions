@@ -11,8 +11,8 @@ import net.tfminecraft.simplefactions.war.campaign.runtime.BattleScheduleService
 import net.tfminecraft.simplefactions.war.core.Side;
 import net.tfminecraft.simplefactions.war.core.War;
 import net.tfminecraft.simplefactions.war.core.WarDevMode;
-import net.tfminecraft.tlibs.objects.api.subapi.StringFormatter;
-import net.tfminecraft.simplefactions.war.campaign.ui.CampaignUiCopy;
+import net.tfminecraft.simplefactions.messages.MenuText;
+import net.tfminecraft.simplefactions.messages.Reply;
 
 public final class CampaignRaidLaunchAvailability {
 	private CampaignRaidLaunchAvailability() {}
@@ -22,33 +22,23 @@ public final class CampaignRaidLaunchAvailability {
 	public static LaunchAvailability describe(War war, Faction faction, Instant now) {
 		List<String> lore = new ArrayList<>();
 		if (WarDevMode.isEnabled()) {
-			lore.add(StringFormatter.formatHex(CampaignUiCopy.SELECT + "War devmode: raid launch unrestricted"));
+			MenuText.add(lore, "menu.raid.devmode");
 		} else {
 			boolean windowOpen = war != null && faction != null && now != null
 					&& BattleScheduleService.isRaidWindowOpen(war, now);
 			if (windowOpen) {
-				lore.add(StringFormatter.formatHex(CampaignUiCopy.SELECT + "Raid window open (19:00-20:00)"));
+				MenuText.add(lore, "menu.raid.window-open");
 			} else {
-				lore.add(StringFormatter.formatHex(CampaignUiCopy.REMOVE + "Outside raid call window"));
+				MenuText.add(lore, "menu.raid.window-closed");
 			}
 		}
 
 		CampaignSideRole coalition = coalitionForFaction(war, faction);
 		if (coalition != null) {
-			boolean ownQuota = CampaignRaidService.isSideQuotaUsed(war, coalition, now);
-			String ownQuotaLabel = WarDevMode.isEnabled()
-					? CampaignUiCopy.SELECT + "bypassed (devmode)"
-					: (ownQuota ? CampaignUiCopy.REMOVE + "spent" : CampaignUiCopy.SELECT + "available");
-			lore.add(StringFormatter.formatHex(
-					CampaignUiCopy.LABEL + "Your raid quota: " + ownQuotaLabel));
+			MenuText.add(lore, "menu.raid.quota-yours", "quota", quota(war, coalition, now));
 			CampaignSideRole enemy = coalition.opposing();
-			boolean enemyQuota = CampaignRaidService.isSideQuotaUsed(war, enemy, now);
-			String enemyLabel = enemy == CampaignSideRole.AGGRESSOR ? "Attacker" : "Defender";
-			String enemyQuotaLabel = WarDevMode.isEnabled()
-					? CampaignUiCopy.SELECT + "bypassed (devmode)"
-					: (enemyQuota ? CampaignUiCopy.REMOVE + "spent" : CampaignUiCopy.SELECT + "available");
-			lore.add(StringFormatter.formatHex(
-					CampaignUiCopy.LABEL + enemyLabel + " raid quota: " + enemyQuotaLabel));
+			MenuText.add(lore, enemy == CampaignSideRole.AGGRESSOR ? "menu.raid.quota-attacker" : "menu.raid.quota-defender",
+					"quota", quota(war, enemy, now));
 		}
 
 		if (war != null && CampaignRaidService.getActive(war) != null) {
@@ -56,9 +46,9 @@ public final class CampaignRaidLaunchAvailability {
 			boolean hidden = CampaignRaidService.isMusterHiddenFromFaction(war, faction);
 			if (!hidden) {
 				if (active.getState() == CampaignRaidState.FIGHTING) {
-					lore.add(StringFormatter.formatHex(CampaignUiCopy.WARNING + "Campaign raid in progress"));
+					MenuText.add(lore, "menu.raid.fighting");
 				} else if (active.getState() == CampaignRaidState.MUSTER) {
-					lore.add(StringFormatter.formatHex(CampaignUiCopy.WARNING + "Raid muster in progress"));
+					MenuText.add(lore, "menu.raid.muster");
 				}
 			}
 		}
@@ -66,9 +56,15 @@ public final class CampaignRaidLaunchAvailability {
 		boolean enabled = war != null && faction != null && now != null
 				&& CampaignRaidService.canLaunch(war, faction, now) == LaunchResult.STARTED;
 		if (enabled) {
-			lore.add(StringFormatter.formatHex(CampaignUiCopy.LABEL + "Leader only - click to launch"));
+			MenuText.add(lore, "menu.raid.leader-only");
 		}
 		return new LaunchAvailability(enabled, List.copyOf(lore));
+	}
+
+	private static Reply quota(War war, CampaignSideRole coalition, Instant now) {
+		boolean spent = CampaignRaidService.isSideQuotaUsed(war, coalition, now);
+		return Reply.of(WarDevMode.isEnabled() ? "menu.raid.quota-bypassed"
+				: spent ? "menu.raid.quota-spent" : "menu.raid.quota-left");
 	}
 
 	private static CampaignSideRole coalitionForFaction(War war, Faction faction) {

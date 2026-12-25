@@ -12,6 +12,8 @@ import net.tfminecraft.simplefactions.guild.income.TradeBreakdown;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.settlement.Settlement;
 import net.tfminecraft.simplefactions.testsupport.FactionDomainFixture;
+import net.tfminecraft.simplefactions.messages.Reply;
+import org.bukkit.ChatColor;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -62,10 +64,10 @@ class WarGoalPreviewTest {
 
     assertEquals(100.0, WarGoalPreview.dailyReparations(defender), 1e-9);
     assertEquals(10.0, WarGoalPreview.dailyReparations(attacker), 1e-9);
-    String text = String.join("\n", WarGoalPreview.reparations(attacker, defender));
+    String text = plain(WarGoalPreview.reparations(attacker, defender));
     assertTrue(text.contains("25% of their trade income for 10 days"), text);
-    assertTrue(text.contains("about §e100.00d §7a day, §e1000.00d §7in total"), text);
-    assertTrue(text.contains("the same share (about §e10.00d §7a day)"), text);
+    assertTrue(text.contains("about 100.00d a day, 1000.00d in total"), text);
+    assertTrue(text.contains("the same share (about 10.00d a day)"), text);
     Cache.warReparationsIncomePercent = 12.5;
     assertTrue(String.join("\n", WarGoalPreview.reparations(attacker, defender)).contains("12.5%"));
   }
@@ -76,9 +78,9 @@ class WarGoalPreviewTest {
         fixture.relationType(
             "tributary",
             Map.of("give-modifiers", List.of("levy(25.0)"), "recieve-modifiers", List.of("prestige(5.0)")));
-    String text = String.join("\n", WarGoalPreview.subjectEffects(tributary, attacker, defender));
-    assertTrue(text.startsWith("§7You get:"), text);
-    assertTrue(text.contains("§7They get:"), text);
+    String text = plain(WarGoalPreview.subjectEffects(tributary, attacker, defender));
+    assertTrue(text.startsWith("You get:"), text);
+    assertTrue(text.contains("They get:"), text);
     assertEquals(4, WarGoalPreview.subjectEffects(tributary, attacker, defender).size());
     assertTrue(WarGoalPreview.subjectEffects(fixture.relationType("plain", Map.of("name", "Plain")), attacker, defender).isEmpty());
     assertTrue(WarGoalPreview.subjectEffects(null, attacker, defender).isEmpty());
@@ -90,12 +92,12 @@ class WarGoalPreviewTest {
     FactionData data = fixture.data("king", "Kai");
     data.titles.add("crown");
     Faction king = fixture.saved(data);
-    assertEquals(List.of("§7Title: §fcrown", "§7They become your subject"), WarGoalPreview.usurp(king));
+    assertEquals("Title: crown\nThey become your subject", plain(WarGoalPreview.usurp(king)));
     fixture.subject(king, fixture.saved("one", "One"));
-    assertTrue(WarGoalPreview.usurp(king).contains("§7Subjects that become yours: §f1"));
+    assertTrue(plain(WarGoalPreview.usurp(king)).contains("Subjects that become yours: 1"));
     fixture.subject(king, fixture.saved("two", "Two"));
-    assertTrue(WarGoalPreview.usurp(king).contains("§7Subjects that become yours: §f2"));
-    assertEquals(List.of("§7They become your subject"), WarGoalPreview.usurp(attacker));
+    assertTrue(plain(WarGoalPreview.usurp(king)).contains("Subjects that become yours: 2"));
+    assertEquals("They become your subject", plain(WarGoalPreview.usurp(attacker)));
   }
 
   @Test
@@ -109,18 +111,22 @@ class WarGoalPreviewTest {
     Settlement richTown = settlement("Richtown", 5);
     Settlement poorTown = settlement("Poortown", 6);
 
-    String text = String.join("\n", WarGoalPreview.pillage(richTown));
-    assertTrue(text.contains("Loot: §e300.00d"), text);
+    String text = plain(WarGoalPreview.pillage(richTown));
+    assertTrue(text.contains("Loot: 300.00d"), text);
     assertTrue(text.contains("from 1 guild)"), text);
     assertTrue(text.contains("lose 100%"), text);
-    assertTrue(String.join("\n", WarGoalPreview.pillage(settlement("Empty", 9))).contains("from 0 guilds)"));
+    assertTrue(plain(WarGoalPreview.pillage(settlement("Empty", 9))).contains("from 0 guilds)"));
 
     var options =
         List.of(
-            new PillageEligibility.PillageSettlementOption(poorTown, true, null, null),
-            new PillageEligibility.PillageSettlementOption(richTown, false, "§cToo far", null));
-    assertEquals("§7Best loot: §e70.00d §7from Poortown", WarGoalPreview.bestPillage(options));
+            new PillageEligibility.PillageSettlementOption(poorTown, true, null),
+            new PillageEligibility.PillageSettlementOption(richTown, false, Reply.of("war.declare.settlement-out-of-range")));
+    assertEquals("Best loot: 70.00d from Poortown", plain(WarGoalPreview.bestPillage(options)));
     assertNull(WarGoalPreview.bestPillage(List.of(options.get(1))));
+  }
+
+  private static String plain(List<String> lines) {
+    return ChatColor.stripColor(String.join("\n", lines));
   }
 
   private static Settlement settlement(String name, int province) {

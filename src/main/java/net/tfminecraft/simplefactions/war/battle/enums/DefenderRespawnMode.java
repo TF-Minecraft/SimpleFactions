@@ -10,10 +10,6 @@ public enum DefenderRespawnMode {
 		this.jsonId = jsonId;
 	}
 
-	public String toJson() {
-		return jsonId;
-	}
-
 	public static DefenderRespawnMode fromJson(String value) {
 		if (value == null || value.isBlank()) {
 			return null;

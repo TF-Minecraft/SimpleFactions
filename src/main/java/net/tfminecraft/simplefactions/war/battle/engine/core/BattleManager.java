@@ -43,6 +43,8 @@ import net.tfminecraft.simplefactions.war.campaign.raid.intruder.CampaignRaidInt
 import net.tfminecraft.simplefactions.war.battle.engine.raid.RaidRespawnService;
 import net.tfminecraft.simplefactions.war.battle.engine.raid.RaidWinService;
 import net.tfminecraft.simplefactions.war.battle.ui.BattleInventoryManager;
+import net.tfminecraft.simplefactions.war.battle.ui.BattleMenuHolder;
+import net.tfminecraft.simplefactions.war.battle.ui.BattleMenuHolder.Kind;
 import net.tfminecraft.simplefactions.war.battle.persistence.BattlePersistenceService;
 import net.tfminecraft.simplefactions.war.battle.warband.Warband;
 import net.tfminecraft.simplefactions.war.battle.warband.WarbandManager;
@@ -161,11 +163,7 @@ public class BattleManager implements Listener{
 		String id = m.getPersistentDataContainer().get(
 				new org.bukkit.NamespacedKey(SimpleFactions.plugin, "battle_id"),
 				org.bukkit.persistence.PersistentDataType.STRING);
-		if (id != null) return getByString(id);
-		for(Battle b : battles) {
-			if(m.getDisplayName().equals("§e"+b.getId())) return b;
-		}
-		return null;
+		return id == null ? null : getByString(id);
 	}
 	// Keep the existing legacy text representation, formatting, and exact-string comparisons.
 	@SuppressWarnings("deprecation")
@@ -174,14 +172,7 @@ public class BattleManager implements Listener{
 			return null;
 		}
 		String sideId = BattleInventoryManager.getSideIdFromItem(item);
-		if (sideId != null) {
-			return b.getSideById(sideId);
-		}
-		ItemMeta m = item.getItemMeta();
-		for(BattleSide s : b.getSides()) {
-			if(m.getDisplayName().equals("§e"+s.getId()+": §f"+s.getAllParticipants())) return s;
-		}
-		return null;
+		return sideId == null ? null : b.getSideById(sideId);
 	}
 	public void start() {
 		Bukkit.getLogger().info("[SimpleFactions] Starting Battle Manager");
@@ -400,25 +391,19 @@ public class BattleManager implements Listener{
 	public void invenClick(InventoryClickEvent e) {
 		if (BattleInventoryManager.handlePageClick(e)) return;
 		Player p = (Player) e.getWhoClicked();
-		String title = e.getView().getTitle().toLowerCase(java.util.Locale.ROOT);
-		boolean editor = switch (title) {
-			case "§7battle view", "§7side view", "§7side edit", "§7point view", "§7contest view",
-					"§7raid target view", "§7template selection", "§7lives edit" -> true;
-			default -> false;
-		};
-		if (!editor && !title.equals("§7battle list") && !title.equals("§7respawn points")
-				&& !title.equals("§7side selection")) return;
+		Kind menu = BattleMenuHolder.kindOf(e.getView().getTopInventory());
+		if (menu == null || menu == Kind.WARBAND_LIST) return;
 		e.setCancelled(true);
 		if (e.getRawSlot() < 0 || e.getRawSlot() >= e.getView().getTopInventory().getSize()
 				|| (e.getClick() != org.bukkit.event.inventory.ClickType.LEFT
 						&& e.getClick() != org.bukkit.event.inventory.ClickType.RIGHT)) return;
-		if (editor && !net.tfminecraft.simplefactions.war.battle.ui.BattlePermissions.isAdmin(p)) {
+		if (menu.isEditor() && !net.tfminecraft.simplefactions.war.battle.ui.BattlePermissions.isAdmin(p)) {
 			currentBattle.remove(p);
 			currentSideEdit.remove(p);
 			Texts.send(p, "battle.admin.editor-no-access");
 			return;
 		}
-		if(e.getView().getTitle().equalsIgnoreCase("§7Battle View")) {
+		if(menu == Kind.BATTLE) {
 			if(!currentBattle.containsKey(p)) return;
 			Battle b = currentBattle.get(p);
 			BattleInventoryManager inv = new BattleInventoryManager();
@@ -591,14 +576,14 @@ public class BattleManager implements Listener{
 					inv.raidTargetView(p, b);
 				}
 			}
-		} else if(e.getView().getTitle().equalsIgnoreCase(net.tfminecraft.simplefactions.war.battle.ui.BattleLivesEditor.TITLE)) {
+		} else if(menu == Kind.LIVES) {
 			if(!currentBattle.containsKey(p)) return;
 			Battle b = currentBattle.get(p);
 			if(net.tfminecraft.simplefactions.war.battle.ui.BattleLivesEditor.click(
 					p, b, e.getSlot(), e.getClick(), e.getClickedInventory())) {
 				new BattleInventoryManager().battleView(p, b);
 			}
-		} else if(e.getView().getTitle().equalsIgnoreCase("§7Side View")) {
+		} else if(menu == Kind.SIDES) {
 			if(!currentBattle.containsKey(p)) return;
 			Battle b = currentBattle.get(p);
 			BattleInventoryManager inv = new BattleInventoryManager();
@@ -618,7 +603,7 @@ public class BattleManager implements Listener{
 			if(side == null) return;
 			currentSideEdit.put(p, side.getId());
 			inv.sideEditView(p, b, side);
-		} else if(e.getView().getTitle().equalsIgnoreCase(BattleInventoryManager.SIDE_EDIT_TITLE)) {
+		} else if(menu == Kind.SIDE_EDIT) {
 			if(!currentBattle.containsKey(p)) return;
 			Battle b = currentBattle.get(p);
 			BattleInventoryManager inv = new BattleInventoryManager();
@@ -672,7 +657,7 @@ public class BattleManager implements Listener{
 					p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
 				}
 			}
-		} else if(e.getView().getTitle().equalsIgnoreCase("§7Point View")) {
+		} else if(menu == Kind.POINTS) {
 			if(!currentBattle.containsKey(p)) return;
 			Battle b = currentBattle.get(p);
 			BattleInventoryManager inv = new BattleInventoryManager();
@@ -700,7 +685,7 @@ public class BattleManager implements Listener{
 				p.playSound(p.getLocation(), Sound.ENTITY_ITEM_BREAK, 1f, 1f);
 				inv.pointView(p, b);
 			}
-		} else if(e.getView().getTitle().equalsIgnoreCase("§7Contest View")) {
+		} else if(menu == Kind.CONTEST) {
 			if(!currentBattle.containsKey(p)) return;
 			Battle b = currentBattle.get(p);
 			BattleInventoryManager inv = new BattleInventoryManager();
@@ -732,7 +717,7 @@ public class BattleManager implements Listener{
 				p.playSound(p.getLocation(), Sound.BLOCK_NOTE_BLOCK_BIT, 1f, 1f);
 				inv.contestView(p, b);
 			}
-		} else if(e.getView().getTitle().equalsIgnoreCase("§7Raid Target View")) {
+		} else if(menu == Kind.RAID_TARGET) {
 			if(!currentBattle.containsKey(p)) return;
 			Battle b = currentBattle.get(p);
 			BattleInventoryManager inv = new BattleInventoryManager();
@@ -740,7 +725,7 @@ public class BattleManager implements Listener{
 			if(e.getSlot() == 26) {
 				inv.battleView(p, b);
 			}
-		} else if(e.getView().getTitle().equalsIgnoreCase("§7Template Selection")) {
+		} else if(menu == Kind.TEMPLATES) {
 			if(!currentBattle.containsKey(p)) return;
 			Battle b = currentBattle.get(p);
 			BattleInventoryManager inv = new BattleInventoryManager();
@@ -772,7 +757,7 @@ public class BattleManager implements Listener{
 				Texts.send(p, "battle.admin.failed", "reason", ex.getMessage());
 				p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
 			}
-		} else if(e.getView().getTitle().equalsIgnoreCase("§7Battle List")) {
+		} else if(menu == Kind.BATTLE_LIST) {
 			BattleInventoryManager inv = new BattleInventoryManager();
 			e.setCancelled(true);
 			if(e.getCurrentItem() == null) return;
@@ -781,7 +766,7 @@ public class BattleManager implements Listener{
 			if(b == null) return;
 			currentBattle.put(p, b);
 			inv.sideSelection(p, b);
-		} else if(e.getView().getTitle().equalsIgnoreCase("§7Respawn Points")) {
+		} else if(menu == Kind.RESPAWN_POINTS) {
 			e.setCancelled(true);
 			if(e.getCurrentItem() == null) return;
 			ItemStack pointItem = e.getCurrentItem();
@@ -796,7 +781,7 @@ public class BattleManager implements Listener{
 				p.playSound(p.getLocation(), Sound.ENTITY_VILLAGER_NO, 1f, 1f);
 				return;
 			}
-		} else if(e.getView().getTitle().equalsIgnoreCase("§7Side Selection")) {
+		} else if(menu == Kind.SIDE_SELECTION) {
 			BattleInventoryManager inv = new BattleInventoryManager();
 			e.setCancelled(true);
 			if(e.getSlot() == 26) {

@@ -37,6 +37,8 @@ import net.tfminecraft.simplefactions.war.campaign.raid.RaidTargetService.RaidTa
 import net.tfminecraft.simplefactions.war.core.Side;
 import net.tfminecraft.simplefactions.war.core.War;
 import net.tfminecraft.simplefactions.installation.Installation;
+import net.tfminecraft.simplefactions.messages.MenuText;
+import net.tfminecraft.simplefactions.messages.Texts;
 
 public class CampaignRaidLaunchView {
 	private static final int SUMMARY_SLOT = 10;
@@ -76,7 +78,7 @@ public class CampaignRaidLaunchView {
 				: SimpleFactions.plugin.getServer().createInventory(
 						new CampaignRaidLaunchHolder(war.getId(), null),
 						54,
-						war.getName() + " §7Raid - Source");
+						MenuText.title("menu.raid.source-title", "war", Texts.name(war.getName())));
 		inventory.clear();
 
 		inventory.setItem(SUMMARY_SLOT, creator.createRaidLaunchSummaryItem(
@@ -133,7 +135,7 @@ public class CampaignRaidLaunchView {
 				: SimpleFactions.plugin.getServer().createInventory(
 						new CampaignRaidLaunchHolder(war.getId(), sourceInstallationId),
 						54,
-						war.getName() + " §7Raid - Target");
+						MenuText.title("menu.raid.target-title", "war", Texts.name(war.getName())));
 		inventory.clear();
 
 		inventory.setItem(SUMMARY_SLOT, creator.createRaidLaunchSummaryItem(

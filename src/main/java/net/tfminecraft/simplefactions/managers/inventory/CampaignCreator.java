@@ -1,7 +1,6 @@
 package net.tfminecraft.simplefactions.managers.inventory;
 
 
-import net.tfminecraft.simplefactions.war.battle.engine.core.Battle;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -39,7 +38,6 @@ import net.tfminecraft.simplefactions.war.campaign.availability.AvailabilityMark
 import net.tfminecraft.simplefactions.war.campaign.availability.AvailabilityScheduler;
 import net.tfminecraft.simplefactions.war.campaign.availability.LockedBattleDay;
 import net.tfminecraft.simplefactions.war.campaign.runtime.CampaignClock;
-import net.tfminecraft.simplefactions.war.campaign.runtime.BattleScheduleLookups;
 import net.tfminecraft.simplefactions.war.campaign.runtime.BattleWindowService;
 import net.tfminecraft.simplefactions.war.campaign.schedule.CampaignScheduleService;
 import net.tfminecraft.simplefactions.war.campaign.schedule.ScheduledCampaignBattle;
@@ -52,7 +50,8 @@ import net.tfminecraft.simplefactions.war.campaign.raid.CampaignRaidLaunchAvaila
 import net.tfminecraft.simplefactions.installation.Installation;
 import net.tfminecraft.simplefactions.managers.inventory.IconGetter;
 import net.tfminecraft.tlibs.TLibs;
-import net.tfminecraft.tlibs.objects.api.subapi.StringFormatter;
+import net.tfminecraft.simplefactions.messages.MenuText;
+import net.tfminecraft.simplefactions.messages.Texts;
 
 public class CampaignCreator {
 	private final TitleManagerProvinceOwnerLookup owners = new TitleManagerProvinceOwnerLookup();
@@ -92,8 +91,8 @@ public class CampaignCreator {
 		if (slot.isEmpty()) {
 			ItemStack fallback = new ItemStack(Material.BARRIER, 1);
 			ItemMeta fallbackMeta = fallback.getItemMeta();
-			fallbackMeta.setDisplayName(StringFormatter.formatHex(
-					CampaignUiCopy.VALUE + "Province " + entry.provinceId()));
+			fallbackMeta.setDisplayName(MenuText.name("menu.campaign.battle",
+					"battle", MenuText.word("menu.province", "id", entry.provinceId())));
 			fallback.setItemMeta(fallbackMeta);
 			return fallback;
 		}
@@ -102,7 +101,7 @@ public class CampaignCreator {
 		ItemStack item = new ItemStack(material, 1);
 		ItemMeta meta = item.getItemMeta();
 		String displayName = resolveRouteDisplayName(war, entry, battle);
-		meta.setDisplayName(StringFormatter.formatHex(CampaignUiCopy.VALUE + displayName));
+		meta.setDisplayName(MenuText.name("menu.campaign.battle", "battle", MenuText.coloured(displayName)));
 		meta.setLore(CampaignRouteRenderer.buildRouteLore(war, entry, owners));
 		NamespacedKey provinceKey = new NamespacedKey(SimpleFactions.plugin, "campaign_province");
 		meta.getPersistentDataContainer().set(provinceKey, PersistentDataType.INTEGER, entry.provinceId());
@@ -130,7 +129,7 @@ public class CampaignCreator {
 	public ItemStack createFirstBattleMarkerItem() {
 		ItemStack item = TLibs.getItemAPI().getCreator().getItemsAdderItem("mcicons:icon_up_gray");
 		ItemMeta meta = item.getItemMeta();
-		meta.setDisplayName(StringFormatter.formatHex(CampaignUiCopy.STATUS_HIGHLIGHT + "First Battle"));
+		meta.setDisplayName(MenuText.name("menu.campaign.first-battle"));
 		meta.setLore(null);
 		item.setItemMeta(meta);
 		return item;
@@ -149,23 +148,18 @@ public class CampaignCreator {
 			Function<UUID, Faction> uuidToFaction) {
 		ItemStack item = new ItemStack(Material.BOOK, 1);
 		ItemMeta meta = item.getItemMeta();
-		meta.setDisplayName(StringFormatter.formatHex(CampaignUiCopy.VALUE + "Campaign status"));
+		meta.setDisplayName(MenuText.name("menu.campaign.info"));
 		List<String> lore = new ArrayList<>();
-		lore.add(StringFormatter.formatHex(
-				CampaignUiCopy.LABEL + "Attacker Initiative: " + CampaignUiCopy.VALUE + war.getInitiativeAttacker()));
-		lore.add(StringFormatter.formatHex(
-				CampaignUiCopy.LABEL + "Defender Initiative: " + CampaignUiCopy.VALUE + war.getInitiativeDefender()));
-		lore.add(StringFormatter.formatHex(
-				CampaignUiCopy.LABEL + "Initiative Holder: "
-						+ CampaignUiCopy.VALUE + CampaignUiCopy.formatInitiativeHolder(war.getInitiativeHolder())));
-		lore.add(StringFormatter.formatHex(
-				CampaignUiCopy.LABEL + "Phase: "
-						+ CampaignUiCopy.VALUE + CampaignUiCopy.titleCasePhase(war.getCampaignPhase())));
+		MenuText.add(lore, "menu.campaign.initiative-attacker", "points", war.getInitiativeAttacker());
+		MenuText.add(lore, "menu.campaign.initiative-defender", "points", war.getInitiativeDefender());
+		MenuText.add(lore, "menu.campaign.initiative-holder",
+				"side", CampaignUiCopy.formatInitiativeHolder(war.getInitiativeHolder()));
+		MenuText.add(lore, "menu.campaign.phase", "phase", CampaignUiCopy.titleCasePhase(war.getCampaignPhase()));
 		if (war.isWhitePeaceProposedByAttacker()) {
-			lore.add(StringFormatter.formatHex(CampaignUiCopy.WARNING + "Attacker proposed white peace"));
+			MenuText.add(lore, "menu.campaign.peace-attacker");
 		}
 		if (war.isWhitePeaceProposedByDefender()) {
-			lore.add(StringFormatter.formatHex(CampaignUiCopy.WARNING + "Defender proposed white peace"));
+			MenuText.add(lore, "menu.campaign.peace-defender");
 		}
 		lore.addAll(buildScheduleInfoLines(war, viewerUuid, uuidToFaction));
 		meta.setLore(lore);
@@ -182,51 +176,51 @@ public class CampaignCreator {
 			return lines;
 		}
 		if (war.isBuildupFrozen()) {
-			lines.add(StringFormatter.formatHex(CampaignUiCopy.WARNING + "Buildup: frozen until the first battle"));
+			MenuText.add(lines, "menu.campaign.buildup-frozen");
 		}
 		LocalDate battleDay = war.getBattleDay();
-		lines.add(StringFormatter.formatHex(CampaignUiCopy.LABEL + "Next Battle Day: " + CampaignUiCopy.VALUE
-				+ (battleDay == null ? "not set yet" : AvailabilityCalendar.label(battleDay))));
+		if (battleDay == null) {
+			MenuText.add(lines, "menu.campaign.battle-day-unset");
+		} else {
+			MenuText.add(lines, "menu.campaign.battle-day", "date", AvailabilityCalendar.label(battleDay));
+		}
 		BattleSchedulePhase schedulePhase = war.getBattleSchedulePhase();
 		LockedBattleDay locked = battleDay == null ? null : war.getAvailability().battleDay(battleDay);
 		if (locked != null && schedulePhase != BattleSchedulePhase.SCHEDULED) {
-			lines.add(StringFormatter.formatHex(CampaignUiCopy.LABEL + "Start Time: " + CampaignUiCopy.VALUE
-					+ (locked.hour() != null
-							? CampaignUiTimeFormatter.formatUtcHour(battleDay, locked.hour())
-							: "decided " + CampaignUiTimeFormatter.formatDateTime(AvailabilityCalendar.timeLockAt(battleDay)))));
+			if (locked.hour() != null) {
+				MenuText.add(lines, "menu.campaign.start-time",
+						"time", CampaignUiTimeFormatter.formatUtcHour(battleDay, locked.hour()));
+			} else {
+				MenuText.add(lines, "menu.campaign.start-time-decided",
+						"time", CampaignUiTimeFormatter.formatDateTime(AvailabilityCalendar.timeLockAt(battleDay)));
+			}
 		}
 		Instant now = CampaignClock.now();
 		if (AvailabilityScheduler.isScheduling(war)) {
 			Instant nextLock = AvailabilityCalendar.nextLockAt(war, now);
 			if (nextLock != null) {
-				lines.add(StringFormatter.formatHex(CampaignUiCopy.LABEL + "Next Decision: "
-						+ CampaignUiCopy.VALUE + CampaignUiTimeFormatter.formatDateTime(nextLock)));
+				MenuText.add(lines, "menu.campaign.next-decision",
+						"time", CampaignUiTimeFormatter.formatDateTime(nextLock));
 			}
 		}
-		lines.add(StringFormatter.formatHex(
-				CampaignUiCopy.LABEL + "Status: "
-						+ CampaignUiCopy.STATUS_HIGHLIGHT + CampaignUiCopy.resolveActivityStatus(war)));
+		MenuText.add(lines, "menu.campaign.status", "status", CampaignUiCopy.resolveActivityStatus(war));
 		if (viewerUuid != null && AvailabilityScheduler.isScheduling(war)) {
 			List<LocalDate> visible = AvailabilityCalendar.visibleDates(war, now);
 			boolean marked = visible.stream().anyMatch(date -> war.getAvailability().hasMarksOn(viewerUuid, date));
-			String yours = marked ? "marked"
-					: AvailabilityMarks.saidNone(war, viewerUuid, visible.get(0)) ? "none of these days" : "nothing marked";
-			lines.add(StringFormatter.formatHex(CampaignUiCopy.LABEL + "Your Availability: " + CampaignUiCopy.VALUE + yours));
+			MenuText.add(lines, marked ? "menu.campaign.yours-marked"
+					: AvailabilityMarks.saidNone(war, viewerUuid, visible.get(0))
+							? "menu.campaign.yours-none" : "menu.campaign.yours-unmarked");
 		}
 
 		if (schedulePhase == BattleSchedulePhase.SCHEDULED) {
 			Instant fightAt = war.getScheduledBattleAt();
 			if (fightAt != null) {
-				lines.add(StringFormatter.formatHex(
-						CampaignUiCopy.LABEL + "Fight At: "
-								+ CampaignUiCopy.VALUE + CampaignUiTimeFormatter.formatInstant(fightAt)));
+				MenuText.add(lines, "menu.campaign.fight-at", "time", CampaignUiTimeFormatter.formatInstant(fightAt));
 				CampaignScheduleCountdown.formatNextMilestone(war, now)
-						.ifPresent(text -> lines.add(StringFormatter.formatHex(CampaignUiCopy.MUTED + text)));
+						.ifPresent(lines::add);
 			}
 			if (war.getScheduledBattleProvinceId() != null) {
-				lines.add(StringFormatter.formatHex(
-						CampaignUiCopy.LABEL + "Battle province: "
-								+ CampaignUiCopy.VALUE + war.getScheduledBattleProvinceId()));
+				MenuText.add(lines, "menu.campaign.battle-province", "province", war.getScheduledBattleProvinceId());
 			}
 		}
 
@@ -242,11 +236,10 @@ public class CampaignCreator {
 			return lines;
 		}
 		if (!BattleInstallationPickService.isLocked(war, now)) {
-			lines.add(StringFormatter.formatHex(
-					CampaignUiCopy.LABEL + "Enemy installation commits are hidden until " + picksLock() + "."));
+			MenuText.add(lines, "menu.campaign.intel-hidden", "time", picksLock());
 			return lines;
 		}
-		lines.add(StringFormatter.formatHex(CampaignUiCopy.STATUS_HIGHLIGHT + "Enemy committed installations:"));
+		MenuText.add(lines, "menu.campaign.intel-header");
 		Map<String, Set<String>> enemyPicks = BattleInstallationPickService.getVisibleEnemyPicks(
 				war, viewerFaction.getId(), now);
 		for (Map.Entry<String, Set<String>> entry : enemyPicks.entrySet()) {
@@ -254,8 +247,7 @@ public class CampaignCreator {
 			String factionName = enemy != null ? enemy.getName() : entry.getKey();
 			Set<String> picks = entry.getValue();
 			if (picks == null || picks.isEmpty()) {
-				lines.add(StringFormatter.formatHex(
-						CampaignUiCopy.LABEL + factionName + ": " + CampaignUiCopy.MUTED + "(none)"));
+				MenuText.add(lines, "menu.campaign.intel-none", "faction", Texts.name(factionName));
 				continue;
 			}
 			List<String> names = new ArrayList<>();
@@ -267,8 +259,8 @@ public class CampaignCreator {
 			} else {
 				names.addAll(picks);
 			}
-			lines.add(StringFormatter.formatHex(
-					CampaignUiCopy.LABEL + factionName + ": " + CampaignUiCopy.VALUE + String.join(", ", names)));
+			MenuText.add(lines, "menu.campaign.intel-entry", "faction", Texts.name(factionName),
+					"installations", Texts.name(String.join(", ", names)));
 		}
 		return lines;
 	}
@@ -278,7 +270,7 @@ public class CampaignCreator {
 	public ItemStack createEnemyInstallationIntelItem(War war, Faction viewerFaction) {
 		ItemStack item = new ItemStack(Material.WRITABLE_BOOK, 1);
 		ItemMeta meta = item.getItemMeta();
-		meta.setDisplayName(StringFormatter.formatHex(CampaignUiCopy.VALUE + "Enemy installation intel"));
+		meta.setDisplayName(MenuText.name("menu.campaign.intel"));
 		meta.setLore(buildEnemyInstallationIntelLines(war, viewerFaction, CampaignClock.now()));
 		item.setItemMeta(meta);
 		return item;
@@ -286,7 +278,7 @@ public class CampaignCreator {
 
 	/** When installation picks lock and the enemy's show: {@code 16:00 CET on the battle day}. */
 	static String picksLock() {
-		return BattleWindowService.formatHourLabel(Cache.warVoteCloseHour) + " on the battle day";
+		return MenuText.word("menu.campaign.picks-lock", "time", BattleWindowService.formatHourLabel(Cache.warVoteCloseHour));
 	}
 
 	public static NamespacedKey availabilityWarKey() {
@@ -299,11 +291,10 @@ public class CampaignCreator {
 	public ItemStack createAvailabilityButton(War war) {
 		ItemStack item = new ItemStack(Material.CLOCK, 1);
 		ItemMeta meta = item.getItemMeta();
-		meta.setDisplayName(StringFormatter.formatHex(CampaignUiCopy.STATUS_HIGHLIGHT + "When can you fight?"));
-		meta.setLore(List.of(
-				StringFormatter.formatHex(CampaignUiCopy.LABEL + "Mark every day and time you could fight."),
-				StringFormatter.formatHex(CampaignUiCopy.LABEL + "Battles happen when enough of both sides can come."),
-				StringFormatter.formatHex(CampaignUiCopy.SELECT + "Click to open")));
+		meta.setDisplayName(MenuText.name("menu.campaign.availability"));
+		List<String> lore = MenuText.lines("menu.campaign.availability-lore");
+		MenuText.click(lore, "menu.campaign.click.open");
+		meta.setLore(lore);
 		meta.getPersistentDataContainer().set(availabilityWarKey(), PersistentDataType.INTEGER, war.getId());
 		item.setItemMeta(meta);
 		return item;
@@ -314,12 +305,9 @@ public class CampaignCreator {
 	public ItemStack createAutoresolveProposeButton(War war, BelligerentRole side) {
 		ItemStack item = new ItemStack(Material.GRAY_BANNER, 1);
 		ItemMeta meta = item.getItemMeta();
-		String sideLabel = side == BelligerentRole.ATTACKER ? "Attacker" : "Defender";
-		meta.setDisplayName(StringFormatter.formatHex(CampaignUiCopy.VALUE + sideLabel + " autoresolve"));
-		meta.setLore(List.of(
-				StringFormatter.formatHex(CampaignUiCopy.LABEL + "Propose skipping the battle vote"),
-				StringFormatter.formatHex(CampaignUiCopy.LABEL + "Opposing war leader must accept"),
-				StringFormatter.formatHex(CampaignUiCopy.LABEL + "(60s request, until the battle is set on its province)")));
+		meta.setDisplayName(MenuText.name(side == BelligerentRole.ATTACKER
+				? "menu.campaign.autoresolve-attacker" : "menu.campaign.autoresolve-defender"));
+		meta.setLore(MenuText.lines("menu.campaign.autoresolve-lore"));
 		NamespacedKey warKey = new NamespacedKey(SimpleFactions.plugin, "campaign_autoresolve_war");
 		NamespacedKey sideKey = new NamespacedKey(SimpleFactions.plugin, "campaign_autoresolve_side");
 		meta.getPersistentDataContainer().set(warKey, PersistentDataType.INTEGER, war.getId());
@@ -333,11 +321,8 @@ public class CampaignCreator {
 	public ItemStack createRetreatButton(War war) {
 		ItemStack item = new ItemStack(Material.ORANGE_BANNER, 1);
 		ItemMeta meta = item.getItemMeta();
-		meta.setDisplayName(StringFormatter.formatHex(CampaignUiCopy.WARNING + "Retreat"));
-		meta.setLore(List.of(
-				StringFormatter.formatHex(CampaignUiCopy.LABEL + "Concede the active battle slot"),
-				StringFormatter.formatHex(CampaignUiCopy.LABEL + "Enemy advances without a fight"),
-				StringFormatter.formatHex(CampaignUiCopy.LABEL + "No initiative cost")));
+		meta.setDisplayName(MenuText.name("menu.campaign.retreat"));
+		meta.setLore(MenuText.lines("menu.campaign.retreat-lore"));
 		NamespacedKey key = new NamespacedKey(SimpleFactions.plugin, "campaign_retreat");
 		meta.getPersistentDataContainer().set(key, PersistentDataType.INTEGER, war.getId());
 		item.setItemMeta(meta);
@@ -349,10 +334,8 @@ public class CampaignCreator {
 	public ItemStack createSurrenderButton(War war) {
 		ItemStack item = new ItemStack(Material.RED_BANNER, 1);
 		ItemMeta meta = item.getItemMeta();
-		meta.setDisplayName(StringFormatter.formatHex(CampaignUiCopy.REMOVE + "Surrender"));
-		meta.setLore(List.of(
-				StringFormatter.formatHex(CampaignUiCopy.LABEL + "Your side loses the war"),
-				StringFormatter.formatHex(CampaignUiCopy.LABEL + "Opponent wins")));
+		meta.setDisplayName(MenuText.name("menu.campaign.surrender"));
+		meta.setLore(MenuText.lines("menu.campaign.surrender-lore"));
 		NamespacedKey key = new NamespacedKey(SimpleFactions.plugin, "campaign_surrender");
 		meta.getPersistentDataContainer().set(key, PersistentDataType.INTEGER, war.getId());
 		item.setItemMeta(meta);
@@ -364,10 +347,8 @@ public class CampaignCreator {
 	public ItemStack createAcceptPeaceButton(War war) {
 		ItemStack item = new ItemStack(Material.WHITE_BANNER, 1);
 		ItemMeta meta = item.getItemMeta();
-		meta.setDisplayName(StringFormatter.formatHex(CampaignUiCopy.SELECT + "Accept white peace"));
-		meta.setLore(List.of(
-				StringFormatter.formatHex(CampaignUiCopy.LABEL + "End the war with no goal"),
-				StringFormatter.formatHex(CampaignUiCopy.LABEL + "No reparations")));
+		meta.setDisplayName(MenuText.name("menu.campaign.peace"));
+		meta.setLore(MenuText.lines("menu.campaign.peace-lore"));
 		NamespacedKey key = new NamespacedKey(SimpleFactions.plugin, "campaign_accept_peace");
 		meta.getPersistentDataContainer().set(key, PersistentDataType.INTEGER, war.getId());
 		item.setItemMeta(meta);
@@ -383,15 +364,15 @@ public class CampaignCreator {
 		if (navyBlocked) {
 			ItemStack item = new ItemStack(Material.GRAY_CONCRETE, 1);
 			ItemMeta meta = item.getItemMeta();
-			meta.setDisplayName(StringFormatter.formatHex(CampaignUiCopy.MUTED + "Push"));
-			meta.setLore(List.of(StringFormatter.formatHex(CampaignUiCopy.LABEL + CampaignUiCopy.NAVY_BLOCKADE)));
+			meta.setDisplayName(MenuText.name("menu.campaign.push-blocked"));
+			meta.setLore(MenuText.lines("menu.campaign.push-blocked-lore"));
 			item.setItemMeta(meta);
 			return item;
 		}
 		ItemStack item = new ItemStack(Material.LIME_CONCRETE, 1);
 		ItemMeta meta = item.getItemMeta();
-		meta.setDisplayName(StringFormatter.formatHex(CampaignUiCopy.SELECT + "Push"));
-		meta.setLore(List.of(StringFormatter.formatHex(CampaignUiCopy.LABEL + "Continue the offensive")));
+		meta.setDisplayName(MenuText.name("menu.campaign.push"));
+		meta.setLore(MenuText.lines("menu.campaign.push-lore"));
 		NamespacedKey key = new NamespacedKey(SimpleFactions.plugin, "campaign_push");
 		meta.getPersistentDataContainer().set(key, PersistentDataType.INTEGER, war.getId());
 		item.setItemMeta(meta);
@@ -403,10 +384,8 @@ public class CampaignCreator {
 	public ItemStack createHoldButton(War war) {
 		ItemStack item = new ItemStack(Material.YELLOW_CONCRETE, 1);
 		ItemMeta meta = item.getItemMeta();
-		meta.setDisplayName(StringFormatter.formatHex(CampaignUiCopy.STATUS_HIGHLIGHT + "Hold"));
-		meta.setLore(List.of(
-				StringFormatter.formatHex(CampaignUiCopy.LABEL + "Hold the front"),
-				StringFormatter.formatHex(CampaignUiCopy.LABEL + "Auto-propose white peace")));
+		meta.setDisplayName(MenuText.name("menu.campaign.hold"));
+		meta.setLore(MenuText.lines("menu.campaign.hold-lore"));
 		NamespacedKey key = new NamespacedKey(SimpleFactions.plugin, "campaign_hold");
 		meta.getPersistentDataContainer().set(key, PersistentDataType.INTEGER, war.getId());
 		item.setItemMeta(meta);
@@ -419,17 +398,15 @@ public class CampaignCreator {
 		if (!CampaignCapabilityService.canMountOffensiveAfterLoserAttack(war)) {
 			ItemStack item = new ItemStack(Material.GRAY_CONCRETE, 1);
 			ItemMeta meta = item.getItemMeta();
-			meta.setDisplayName(StringFormatter.formatHex(CampaignUiCopy.MUTED + "Attack"));
-			meta.setLore(List.of(
-					StringFormatter.formatHex(CampaignUiCopy.LABEL + "No initiative left, or no battle to fight"),
-					StringFormatter.formatHex(CampaignUiCopy.LABEL + "You can only accept peace")));
+			meta.setDisplayName(MenuText.name("menu.campaign.attack-blocked"));
+			meta.setLore(MenuText.lines("menu.campaign.attack-blocked-lore"));
 			item.setItemMeta(meta);
 			return item;
 		}
 		ItemStack item = new ItemStack(Material.RED_CONCRETE, 1);
 		ItemMeta meta = item.getItemMeta();
-		meta.setDisplayName(StringFormatter.formatHex(CampaignUiCopy.REMOVE + "Attack"));
-		meta.setLore(List.of(StringFormatter.formatHex(CampaignUiCopy.LABEL + "Schedule battle at the held front")));
+		meta.setDisplayName(MenuText.name("menu.campaign.attack"));
+		meta.setLore(MenuText.lines("menu.campaign.attack-lore"));
 		NamespacedKey key = new NamespacedKey(SimpleFactions.plugin, "campaign_attack");
 		meta.getPersistentDataContainer().set(key, PersistentDataType.INTEGER, war.getId());
 		item.setItemMeta(meta);
@@ -441,8 +418,8 @@ public class CampaignCreator {
 	public ItemStack createLoserAcceptPeaceButton(War war) {
 		ItemStack item = new ItemStack(Material.WHITE_CONCRETE, 1);
 		ItemMeta meta = item.getItemMeta();
-		meta.setDisplayName(StringFormatter.formatHex(CampaignUiCopy.SELECT + "Accept white peace"));
-		meta.setLore(List.of(StringFormatter.formatHex(CampaignUiCopy.LABEL + "End the war with no goal")));
+		meta.setDisplayName(MenuText.name("menu.campaign.peace"));
+		meta.setLore(MenuText.lines("menu.campaign.peace-lore-choice"));
 		NamespacedKey key = new NamespacedKey(SimpleFactions.plugin, "campaign_loser_peace");
 		meta.getPersistentDataContainer().set(key, PersistentDataType.INTEGER, war.getId());
 		item.setItemMeta(meta);
@@ -454,19 +431,18 @@ public class CampaignCreator {
 	public ItemStack createInstallationsEntryButton(War war, Faction viewerFaction) {
 		ItemStack item = IconGetter.getIconOrDefault("march", Material.GREEN_CONCRETE);
 		ItemMeta meta = item.getItemMeta();
-		meta.setDisplayName(StringFormatter.formatHex("#706964Battle installations"));
+		meta.setDisplayName(MenuText.name("menu.campaign.installations"));
 		int committed = viewerFaction != null
 				? BattleInstallationPickService.getPicks(war, viewerFaction.getId()).size()
 				: 0;
 		boolean locked = BattleInstallationPickService.isLocked(war, CampaignClock.now());
 		List<String> lore = new ArrayList<>();
-		lore.add(StringFormatter.formatHex(CampaignUiCopy.LABEL + "Click to commit installations"));
-		lore.add(StringFormatter.formatHex(
-				CampaignUiCopy.LABEL + "Committed: " + CampaignUiCopy.VALUE + committed));
+		MenuText.click(lore, "menu.campaign.click.commit-installations");
+		MenuText.add(lore, "menu.campaign.committed", "count", committed);
 		if (locked) {
-			lore.add(StringFormatter.formatHex(CampaignUiCopy.LABEL + "Locked at " + picksLock()));
+			MenuText.add(lore, "menu.campaign.locked", "time", picksLock());
 		} else {
-			lore.add(StringFormatter.formatHex(CampaignUiCopy.LABEL + "Leader only, until " + picksLock()));
+			MenuText.add(lore, "menu.campaign.leader-until", "time", picksLock());
 		}
 		meta.setLore(lore);
 		meta.getPersistentDataContainer().set(installationsEntryWarKey(), PersistentDataType.INTEGER, war.getId());
@@ -479,17 +455,16 @@ public class CampaignCreator {
 	public ItemStack createInstallationPickSummaryItem(War war, Faction faction, boolean locked) {
 		ItemStack item = new ItemStack(Material.GREEN_CONCRETE, 1);
 		ItemMeta meta = item.getItemMeta();
-		meta.setDisplayName(StringFormatter.formatHex(CampaignUiCopy.VALUE + "Battle installation picks"));
+		meta.setDisplayName(MenuText.name("menu.campaign.picks"));
 		int committed = faction != null
 				? BattleInstallationPickService.getPicks(war, faction.getId()).size()
 				: 0;
 		List<String> lore = new ArrayList<>();
-		lore.add(StringFormatter.formatHex(
-				CampaignUiCopy.LABEL + "Committed: " + CampaignUiCopy.VALUE + committed));
+		MenuText.add(lore, "menu.campaign.committed", "count", committed);
 		if (locked) {
-			lore.add(StringFormatter.formatHex(CampaignUiCopy.LABEL + "Locked at " + picksLock()));
+			MenuText.add(lore, "menu.campaign.locked", "time", picksLock());
 		} else {
-			lore.add(StringFormatter.formatHex(CampaignUiCopy.LABEL + "Click installations below to toggle"));
+			MenuText.add(lore, "menu.campaign.picks-hint");
 		}
 		meta.setLore(lore);
 		item.setItemMeta(meta);
@@ -508,18 +483,18 @@ public class CampaignCreator {
 		ItemMeta meta = item.getItemMeta();
 		List<String> lore = meta.getLore() != null ? new ArrayList<>(meta.getLore()) : new ArrayList<>();
 		if (selected) {
-			lore.add("§aCommitted for this battle");
+			MenuText.add(lore, "menu.campaign.picked");
 			meta.addEnchant(Enchantment.UNBREAKING, 1, true);
 			meta.addItemFlags(ItemFlag.HIDE_ENCHANTS);
 		}
 		if (zocLocked) {
-			lore.add(StringFormatter.formatHex(CampaignUiCopy.LABEL + CampaignUiCopy.REQUIRED_ZOC_PORT));
+			MenuText.add(lore, "menu.campaign.pick-required");
 		} else if (locked) {
-			lore.add("§7Locked at " + picksLock());
+			MenuText.add(lore, "menu.campaign.locked", "time", picksLock());
 		} else if (!selected) {
-			lore.add(StringFormatter.formatHex(CampaignUiCopy.SELECT + "Click to commit"));
+			MenuText.click(lore, "menu.campaign.click.commit");
 		} else {
-			lore.add(StringFormatter.formatHex(CampaignUiCopy.REMOVE + "Click to uncommit"));
+			MenuText.click(lore, "menu.campaign.click.uncommit");
 		}
 		meta.setLore(lore);
 		if (war != null && (!locked || zocLocked)) {
@@ -540,10 +515,7 @@ public class CampaignCreator {
 				? new ItemStack(Material.CROSSBOW, 1)
 				: new ItemStack(Material.GRAY_STAINED_GLASS_PANE, 1);
 		ItemMeta meta = item.getItemMeta();
-		meta.setDisplayName(StringFormatter.formatHex(
-				availability.enabled()
-						? CampaignUiCopy.REMOVE + "Start raid"
-						: CampaignUiCopy.MUTED + "Start raid"));
+		meta.setDisplayName(MenuText.name(availability.enabled() ? "menu.raid.start" : "menu.raid.start-blocked"));
 		meta.setLore(availability.loreLines());
 		if (availability.enabled()) {
 			meta.getPersistentDataContainer().set(raidEntryWarKey(), PersistentDataType.INTEGER, war.getId());
@@ -563,22 +535,21 @@ public class CampaignCreator {
 		ItemStack item = new ItemStack(Material.WRITABLE_BOOK, 1);
 		ItemMeta meta = item.getItemMeta();
 		if (selectedSource == null) {
-			meta.setDisplayName(StringFormatter.formatHex(CampaignUiCopy.VALUE + "Pick raid source"));
+			meta.setDisplayName(MenuText.name("menu.raid.pick-source"));
 			List<String> lore = new ArrayList<>();
-			lore.add(StringFormatter.formatHex(CampaignUiCopy.LABEL + "Choose your port or airport"));
+			MenuText.add(lore, "menu.raid.pick-source-lore");
 			if (emptyList) {
-				lore.add(StringFormatter.formatHex(CampaignUiCopy.WARNING + "No valid sources right now"));
+				MenuText.add(lore, "menu.raid.no-sources");
 			}
 			meta.setLore(lore);
 		} else {
-			meta.setDisplayName(StringFormatter.formatHex(CampaignUiCopy.VALUE + "Pick raid target"));
+			meta.setDisplayName(MenuText.name("menu.raid.pick-target"));
 			List<String> lore = new ArrayList<>();
-			lore.add(StringFormatter.formatHex(
-					CampaignUiCopy.LABEL + "Source: " + CampaignUiCopy.VALUE + selectedSource.getName()));
+			MenuText.add(lore, "menu.raid.source", "installation", Texts.name(selectedSource.getName()));
 			if (emptyList) {
-				lore.add(StringFormatter.formatHex(CampaignUiCopy.WARNING + "No valid targets for this source"));
+				MenuText.add(lore, "menu.raid.no-targets");
 			} else {
-				lore.add(StringFormatter.formatHex(CampaignUiCopy.LABEL + "Click an enemy installation below"));
+				MenuText.add(lore, "menu.raid.pick-target-lore");
 			}
 			meta.setLore(lore);
 		}
@@ -597,13 +568,12 @@ public class CampaignCreator {
 		ItemMeta meta = item.getItemMeta();
 		List<String> lore = meta.getLore() != null ? new ArrayList<>(meta.getLore()) : new ArrayList<>();
 		if (ownerFactionName != null && !ownerFactionName.isBlank()) {
-			lore.add(StringFormatter.formatHex(
-					CampaignUiCopy.LABEL + "Owner: " + CampaignUiCopy.VALUE + ownerFactionName));
+			MenuText.add(lore, "menu.raid.owner", "faction", Texts.name(ownerFactionName));
 		}
 		if (sourcePage) {
-			lore.add(StringFormatter.formatHex(CampaignUiCopy.SELECT + "Click to pick targets"));
+			MenuText.click(lore, "menu.raid.click.targets");
 		} else {
-			lore.add(StringFormatter.formatHex(CampaignUiCopy.REMOVE + "Click to launch raid"));
+			MenuText.click(lore, "menu.raid.click.launch");
 		}
 		meta.setLore(lore);
 		meta.getPersistentDataContainer().set(raidLaunchWarKey(), PersistentDataType.INTEGER, war.getId());

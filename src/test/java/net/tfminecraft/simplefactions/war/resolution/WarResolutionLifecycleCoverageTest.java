@@ -128,7 +128,7 @@ class WarResolutionLifecycleCoverageTest {
       var options = PillageEligibility.options(rig.attacker, rig.defender);
       assertEquals(1, options.size());
       assertFalse(options.getFirst().eligible());
-      assertTrue(options.getFirst().blockReason().contains("More than one"));
+      assertTrue(Said.text(options.getFirst().refusal()).contains("More than one"));
       var request =
           new WarDeclareRequest(
               rig.attacker,

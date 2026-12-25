@@ -857,13 +857,14 @@ class CampaignScheduleLifecycleCoverageTest {
     Instant at = BattleWindowService.atScheduleHour(Fixture.DAY, 21);
     rig.war.setScheduledBattleAt(at);
     assertEquals(
-        "Starting now", CampaignScheduleCountdown.formatNextMilestone(rig.war, at).orElseThrow());
+        "Starting now",
+        CampaignScheduleCountdown.formatNextMilestone(rig.war, at).map(Said::plain).orElseThrow());
     rig.war.setBattleSchedulePhase(BattleSchedulePhase.AUTORESOLVE_PENDING);
     assertTrue(CampaignScheduleCountdown.formatNextMilestone(rig.war, at).isEmpty());
     rig.war.setBattleSchedulePhase(BattleSchedulePhase.VOTING);
     rig.war.setBattleDay(null);
     assertTrue(
-        CampaignScheduleCountdown.formatNextMilestone(rig.war, at).orElseThrow().startsWith("Next decision in "),
+        CampaignScheduleCountdown.formatNextMilestone(rig.war, at).map(Said::plain).orElseThrow().startsWith("Next decision in "),
         "With no battle day yet, the next date's decision is what comes");
     var started = BattleFactory.createBlank(BattleType.FIELD, "countdown_live");
     started.setWarId(rig.war.getId());

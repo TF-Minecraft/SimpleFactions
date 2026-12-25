@@ -86,10 +86,6 @@ public final class CampaignPostBattleChoiceService {
 		return true;
 	}
 
-	/** Shown when the loser of a battle cannot answer it with Attack. */
-	public static final String LOSER_CANNOT_ATTACK =
-			"Your side has no initiative left to attack with, or no battle to fight. You can only accept peace.";
-
 	/**
 	 * The loser takes the initiative and attacks. Refused when it has no fuel or no battle to fight:
 	 * the war would wait forever for a battle that cannot come.

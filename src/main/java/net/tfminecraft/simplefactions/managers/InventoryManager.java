@@ -89,6 +89,8 @@ import net.tfminecraft.simplefactions.mercenary.company.MercenaryCompanyService;
 import net.tfminecraft.simplefactions.mercenary.contract.MercenaryContract;
 import net.tfminecraft.simplefactions.mercenary.contract.SlotReservations;
 import net.tfminecraft.simplefactions.war.battle.campaign.warband.BattleWarbandRetreatService.ConfirmHandler;
+import net.tfminecraft.simplefactions.war.battle.ui.BattleMenuHolder;
+import net.tfminecraft.simplefactions.war.stats.BattleStatsMenu;
 import net.tfminecraft.simplefactions.objects.Bank;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.objects.handler.TaxHandler;
@@ -1108,7 +1110,7 @@ public class InventoryManager implements Listener{
 		factionView.forgetListItems(e.getPlayer().getUniqueId());
 	}
 
-	/** Closes the menus {@link #isPluginMenu} knows (not the battle ones, which have no holder yet): what they show and offer may have changed, or nothing would handle their clicks. */
+	/** Closes the menus {@link #isPluginMenu} knows: what they show and offer may have changed, or nothing would handle their clicks. */
 	public static void closeMenus() {
 		for (Player p : List.copyOf(SimpleFactions.plugin.getServer().getOnlinePlayers())) {
 			if (isMenu(p.getOpenInventory())) p.closeInventory();
@@ -1124,7 +1126,7 @@ public class InventoryManager implements Listener{
 	 * menu opened before its session was captured takes the current one.
 	 */
 	private boolean closeIfStale(Player p, InventoryView view) {
-		if (!isMenu(view)) return false;
+		if (!isMenu(view) || !belongsToCharacter(view.getTopInventory())) return false;
 		Optional<CharacterSession> current = Members.session(p);
 		Optional<CharacterSession> opened = menuSessions.computeIfAbsent(p.getUniqueId(), id -> current);
 		if (opened.isPresent() && Members.isCurrent(opened.get()) && opened.equals(current)) return false;
@@ -1132,6 +1134,12 @@ public class InventoryManager implements Listener{
 		p.closeInventory();
 		Texts.send(p, "menu.other-character");
 		return true;
+	}
+
+	/** The battle menus and the battle stats also open for staff who play no character. */
+	private static boolean belongsToCharacter(Inventory inv) {
+		InventoryHolder holder = inv.getHolder(false);
+		return !(holder instanceof BattleMenuHolder || holder instanceof BattleStatsMenu.Holder);
 	}
 
 	private static boolean isPluginMenu(Inventory inv) {
@@ -1146,7 +1154,9 @@ public class InventoryManager implements Listener{
 				|| holder instanceof SFCombinedInventoryHolder
 				|| holder instanceof DeclareWarHolder
 				|| holder instanceof CoalitionHolder
-				|| holder instanceof ConfirmHolder;
+				|| holder instanceof ConfirmHolder
+				|| holder instanceof BattleMenuHolder
+				|| holder instanceof BattleStatsMenu.Holder;
 	}
 
 	/** Raw slots below the top inventory's size are its own; the rest belong to the player. */

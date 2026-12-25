@@ -39,7 +39,7 @@ class CampaignUiTimeFormatterTest {
 	void formatUtcHour_hour24UsesNextDayMidnightInScheduleZone() {
 		LocalDate battleDay = LocalDate.of(2026, 8, 21);
 		assertEquals(
-				"00:00 CET / 18:00 EST#6b6b6b (21/08/2026)",
+				"00:00 CET / 18:00 EST (21/08/2026)",
 				CampaignUiTimeFormatter.formatUtcHour(battleDay, 24));
 	}
 

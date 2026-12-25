@@ -70,6 +70,8 @@ import org.bukkit.event.inventory.ClickType;
 import net.tfminecraft.simplefactions.war.declare.WarDemandRules;
 import net.tfminecraft.simplefactions.war.core.WarDemand;
 import net.tfminecraft.simplefactions.managers.holder.WarDemandDraft;
+import net.tfminecraft.simplefactions.messages.OwnTexts;
+import org.junit.jupiter.api.io.TempDir;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
@@ -233,7 +235,7 @@ class WarMenusCoverageTest {
     ItemStack item =
         view.creator.createSecondaryItem(player, war.getParticipant(attacker), war, defender, false, false);
     assertTrue(lore(item).contains("Call to arms sent"));
-    assertFalse(lore(item).contains("Click to call!"));
+    assertFalse(lore(item).contains("Click to call them"));
   }
 
   @ParameterizedTest
@@ -322,7 +324,7 @@ class WarMenusCoverageTest {
     inventory = top();
     assertEquals(SFGUI.WAR_VIEW, ((WarInventoryHolder) inventory.getHolder()).getType());
     view.click(fixture.ui.click(player, 53), inventory, player);
-    assertEquals("§7War List", player.getOpenInventory().getTitle());
+    assertEquals("War List", ChatColor.stripColor(player.getOpenInventory().getTitle()));
     wars.when(WarManager::getActive).thenReturn(List.of());
     view.populateWarList(top());
     assertNull(top().getItem(0));
@@ -381,13 +383,13 @@ class WarMenusCoverageTest {
         goalName.equals("default") ? null : WarGoalType.valueOf(goalName),
         war.getDefenderCounterGoal());
     wars.verify(() -> WarManager.persist(war));
-    verify(defending)
-        .sendMessage(
-            goalName.equals("default")
-                ? "§aDefender counter goal cleared. War reparations still apply."
-                : "§aDefender counter goal set to "
-                    + WarGoalType.valueOf(goalName).getDisplayName()
-                    + ".");
+    Said.worked(
+        defending,
+        goalName.equals("default")
+            ? "Defender counter goal cleared. War reparations still apply."
+            : "Defender counter goal set to "
+                + WarGoalType.valueOf(goalName).getDisplayName()
+                + ".");
   }
 
   @Test
@@ -424,7 +426,9 @@ class WarMenusCoverageTest {
     assertTrue(
         lore(defending.getOpenInventory().getTopInventory().getItem(15))
             .contains("Locked after the first battle began"));
-    verify(defending).sendMessage(contains("Counter goals can only be changed"));
+    Said.refused(
+        defending,
+        "Only the defending nation's leader can set a counter goal before the first battle begins.");
   }
 
   @Test
@@ -433,7 +437,7 @@ class WarMenusCoverageTest {
     Participant participant = war.getParticipant(attacker);
     view.participantView(null, player, war, participant, true);
     Inventory inventory = top();
-    assertTrue(lore(inventory.getItem(9)).contains("Click to call!"));
+    assertTrue(lore(inventory.getItem(9)).contains("Click to call them"));
     view.click(fixture.ui.click(player, 9), inventory, player);
     calls.verify(() -> CallToArmsService.send(player, attacker, ally, war));
     participant.getAllies().put(ally, true);
@@ -484,7 +488,7 @@ class WarMenusCoverageTest {
             .contains("Not Set!"));
     assertTrue(
         lore(view.creator.createSecondaryItem(player, enemy, war, defender, false, false, true))
-            .contains("Click to set a war goal!"));
+            .contains("Click to set a war goal"));
     Faction subject = fixture.saved("subject", "Subject");
     fixture.subject(attacker, subject);
     Regiment levy = fixture.regiment("levy", true, 0, 0);
@@ -601,21 +605,21 @@ class WarMenusCoverageTest {
     Map<WarGoalType, Supplier<ItemStack>> options =
         Map.of(
             WarGoalType.TRIBUTARY,
-            () -> declaration.creator.createTributaryGoalItem(attacker, defender),
+            () -> declaration.creator.createTributaryGoalItem(attacker, defender, false),
             WarGoalType.SUBJUGATE,
-            declaration.creator::createSubjugateGoalItem,
+            () -> declaration.creator.createSubjugateGoalItem(false),
             WarGoalType.USURP,
-            () -> declaration.creator.createUsurpGoalItem(defender),
+            () -> declaration.creator.createUsurpGoalItem(defender, false),
             WarGoalType.OPEN_MARKET,
-            () -> declaration.creator.createOpenMarketGoalItem(defender),
+            () -> declaration.creator.createOpenMarketGoalItem(defender, false),
             WarGoalType.CHANGE_GOVERNMENT,
-            declaration.creator::createChangeGovernmentGoalItem,
+            () -> declaration.creator.createChangeGovernmentGoalItem(false),
             WarGoalType.PILLAGE,
             () -> declaration.creator.createPillageGoalItem(null),
             WarGoalType.DE_JURE_ANNEX,
-            declaration.creator::createDeJureGoalItem,
+            () -> declaration.creator.createDeJureGoalItem(false),
             WarGoalType.TRANSFER_SUBJECT,
-            declaration.creator::createTransferSubjectGoalItem);
+            () -> declaration.creator.createTransferSubjectGoalItem(false));
     options.forEach(
         (goal, build) -> {
           ItemStack item = build.get();
@@ -630,30 +634,31 @@ class WarMenusCoverageTest {
     for (boolean eligible : List.of(true, false)) {
       ItemStack t =
           declaration.creator.createTitleItem(
-              new DeJureTitleOption(title, eligible, "Blocked title", null));
+              new DeJureTitleOption(title, eligible, Reply.of("war.declare.title-rank")), false);
       ItemStack city =
           declaration.creator.createSettlementItem(
               new PillageEligibility.PillageSettlementOption(
-                  settlement, eligible, "Blocked settlement", null));
+                  settlement, eligible, Reply.of("war.declare.settlement-own")), false);
       assertEquals(title.getId(), id(t));
       assertEquals("town", id(city));
       assertEquals(eligible ? "true" : null, string(t, "eligible"));
       assertEquals(eligible ? "true" : null, string(city, "eligible"));
-      assertTrue(lore(t).contains(eligible ? "Click to declare" : "Blocked title"));
-      assertTrue(lore(city).contains(eligible ? "Click to declare" : "Blocked settlement"));
+      assertTrue(lore(t).contains(eligible ? "Click to declare" : "You cannot de jure annex a title above your rank."));
+      assertTrue(lore(city).contains(eligible ? "Click to declare" : "You cannot pillage your own settlement."));
     }
     ItemStack previewed =
         declaration.creator.createTitleItem(
             new DeJureTitleOption(
                 title,
                 true,
-                null, null,
+                null,
                 new DeJureAnnexEligibility.DeJureAnnexPreview(
                     7,
                     10,
                     List.of(new DeJureAnnexEligibility.KeptSettlement("Holder", "Oakvale")),
                     2,
-                    1)));
+                    1)),
+            false);
     assertEquals(
         "Tier: county\n"
             + "Annex 7 of 10 provinces\n"
@@ -666,7 +671,8 @@ class WarMenusCoverageTest {
     ItemStack roadless =
         declaration.creator.createTitleItem(
             new DeJureTitleOption(
-                title, true, null, null, new DeJureAnnexEligibility.DeJureAnnexPreview(1, 1, List.of(), 0, 0)));
+                title, true, null, new DeJureAnnexEligibility.DeJureAnnexPreview(1, 1, List.of(), 0, 0)),
+            false);
     assertTrue(lore(roadless).contains("Annex 1 of 1 province"));
     assertFalse(lore(roadless).contains("Road to their capital"));
   }
@@ -806,7 +812,7 @@ class WarMenusCoverageTest {
       options.when(() -> WarDeclareHelper.canDeclareUsurp(attacker, defender)).thenReturn(true);
       options
           .when(() -> WarDeclareHelper.deJureTitleOptions(attacker, defender))
-          .thenReturn(List.of(new DeJureTitleOption(title, true, null, null)));
+          .thenReturn(List.of(new DeJureTitleOption(title, true, null)));
       options.when(() -> WarDeclareHelper.defenderSubjects(defender)).thenReturn(List.of(subject));
       declaration.openGoalPicker(player, attacker, defender);
       Inventory inventory = top();
@@ -849,11 +855,11 @@ class WarMenusCoverageTest {
         MockedConstruction<WarGoalValidator> validators = validating(WarValidationResult.ok())) {
       options
           .when(() -> WarDeclareHelper.deJureTitleOptions(attacker, defender))
-          .thenReturn(List.of(new DeJureTitleOption(title, true, null, null)));
+          .thenReturn(List.of(new DeJureTitleOption(title, true, null)));
       options.when(() -> WarDeclareHelper.defenderSubjects(defender)).thenReturn(List.of(subject));
       pillage
           .when(() -> PillageEligibility.options(attacker, defender))
-          .thenReturn(List.of(new PillageEligibility.PillageSettlementOption(town, true, null, null)));
+          .thenReturn(List.of(new PillageEligibility.PillageSettlementOption(town, true, null)));
       declaration.routeGoal(player, attacker, defender, goal);
       Inventory inventory = top();
       DeclareWarHolder holder = (DeclareWarHolder) inventory.getHolder();
@@ -897,12 +903,12 @@ class WarMenusCoverageTest {
     List<PillageEligibility.PillageSettlementOption> settlements = new ArrayList<>();
     for (int n = 0; n < 28; n++) {
       titleOptions.add(
-          new DeJureTitleOption(fixture.title("Title " + n, "county", 100 + n), true, null, null));
+          new DeJureTitleOption(fixture.title("Title " + n, "county", 100 + n), true, null));
       subjects.add(fixture.saved("subject" + n, "Subject" + n));
       Settlement town = mock(Settlement.class);
       when(town.getId()).thenReturn("town" + n);
       when(town.getName()).thenReturn("Town " + n);
-      settlements.add(new PillageEligibility.PillageSettlementOption(town, true, null, null));
+      settlements.add(new PillageEligibility.PillageSettlementOption(town, true, null));
       fixture.relationType("vassal" + n, Map.of("vassal", true));
     }
     try (MockedStatic<WarDeclareHelper> options = mockStatic(WarDeclareHelper.class);
@@ -1122,7 +1128,7 @@ class WarMenusCoverageTest {
         case USURP -> assertTrue(text.contains("Primary title: Defender Crown"));
         case OPEN_MARKET -> {
           assertTrue(text.contains("Law: republic"));
-          assertTrue(lore(declaration.creator.createOpenMarketGoalItem(defender)).contains("Law: republic"));
+          assertTrue(lore(declaration.creator.createOpenMarketGoalItem(defender, false)).contains("Law: republic"));
         }
         case CHANGE_GOVERNMENT -> {
           assertTrue(text.contains("Government: republic"));
@@ -1151,7 +1157,7 @@ class WarMenusCoverageTest {
     try (MockedStatic<RelationManager> relations =
         mockStatic(RelationManager.class, CALLS_REAL_METHODS)) {
       relations.when(() -> RelationManager.atLimit(attacker, type)).thenReturn(true);
-      ItemStack item = declaration.creator.createRelationTypeItem(type, attacker, defender);
+      ItemStack item = declaration.creator.createRelationTypeItem(type, attacker, defender, false);
       assertEquals("vassal", id(item));
       assertTrue(lore(item).contains("At limit"));
     }
@@ -1178,10 +1184,9 @@ class WarMenusCoverageTest {
     view.click(fixture.ui.click(player, 15), inventory, player);
     assertSame(inventory, top());
     assertNull(war.getDefenderCounterGoal());
-    verify(player)
-        .sendMessage(
-            "§cOnly the defending nation's leader can set a counter goal before the first battle"
-                + " begins.");
+    Said.refused(
+        player,
+        "Only the defending nation's leader can set a counter goal before the first battle begins.");
   }
 
   @Test
@@ -1270,7 +1275,7 @@ class WarMenusCoverageTest {
     assertEquals("attacker", demand.getBeneficiaryId());
     assertEquals("defender", demand.getTargetId());
     wars.verify(() -> WarManager.persist(war));
-    verify(player).sendMessage(contains("Second demand set"));
+    Said.part(player, "Second demand set");
     demands = top();
     assertEquals(SFGUI.WAR_DEMANDS, ((WarInventoryHolder) demands.getHolder()).getType());
     assertTrue(lore(demands.getItem(11)).contains("Demand: Tributary"));
@@ -1278,7 +1283,7 @@ class WarMenusCoverageTest {
 
     view.click(rightClick(player, 11), demands, player);
     assertNull(war.getSecondDemand(true));
-    verify(player).sendMessage("§aSecond demand removed.");
+    Said.worked(player, "Second demand removed.");
   }
 
   @Test
@@ -1432,7 +1437,7 @@ class WarMenusCoverageTest {
     view.click(fixture.ui.click(defending, 1), top(defending), defending);
     declaration.click(fixture.ui.click(defending, 10), top(defending), defending);
     assertEquals("guard", war.getSecondDemand(false).getBeneficiaryId());
-    verify(guardLeader).sendMessage(contains("for you if your side wins"));
+    Said.part(guardLeader, "for you if your side wins");
   }
 
   @Test
@@ -1495,7 +1500,7 @@ class WarMenusCoverageTest {
 
     declaration.openDemandGoalPicker(player, attacker, defender, new WarDemandDraft(99, true));
     declaration.click(fixture.ui.click(player, 10), top(player), player);
-    verify(player).sendMessage("§cThat war has ended.");
+    Said.refused(player, "That war has ended.");
     declaration.openDemandGoalPicker(player, attacker, defender, new WarDemandDraft(99, true));
     clearInvocations(player);
     declaration.click(fixture.ui.click(player, 26), top(player), player);
@@ -1510,7 +1515,7 @@ class WarMenusCoverageTest {
     openCounterGoalPicker(defending);
     view.click(fixture.ui.click(defending, 22), top(defending), defending);
     assertNull(war.getSecondDemand(false));
-    verify(defending).sendMessage("§7Your second demand was removed with it.");
+    Said.told(defending, "Your second demand was removed with it.");
   }
 
   @Test
@@ -1525,7 +1530,7 @@ class WarMenusCoverageTest {
     view.click(fixture.ui.click(defending, 10), top(defending), defending);
     assertEquals(WarGoalType.TRIBUTARY, war.getDefenderCounterGoal());
     assertNull(war.getSecondDemand(false));
-    verify(defending).sendMessage("§7Your second demand clashed with the new counter goal and was removed.");
+    Said.told(defending, "Your second demand clashed with the new counter goal and was removed.");
   }
 
   @Test
@@ -1674,7 +1679,7 @@ class WarMenusCoverageTest {
     declaration.click(fixture.ui.click(defending, integratedSlot), types, defending);
     assertEquals("backer", civil.getSecondDemand(false).getTargetId());
     assertEquals(integrated.getId(), civil.getSecondDemand(false).getRelationTypeId());
-    verify(defending).sendMessage(startsWith("§aWar goal set: "));
+    Said.part(defending, "War goal set: ");
 
     civil.getAttackers().getMainParticipants().removeIf(p -> p.getLeader() == backer);
     assertEquals(WarDemandRules.NO_REBEL_VASSALS, WarDemandRules.editBlock(civil, defender, false));
@@ -1876,6 +1881,74 @@ class WarMenusCoverageTest {
         .set(new NamespacedKey(fixture.ui.plugin, "id"), PersistentDataType.STRING, id);
     item.setItemMeta(meta);
     return item;
+  }
+
+  @Test
+  void namesKeepTheirOwnColoursInWarMenus() {
+    attacker.setName("§x§4§4§5§5§6§6Aldmark");
+    defender.setName("§x§7§7§8§8§9§9Ostrava");
+    Title crown = fixture.title("§x§a§a§b§b§c§cCrown", "duchy", 10);
+    defender.addTitle(crown);
+    fixture.relationType("tributary", Map.of("name", "§x§1§2§3§4§5§6Tributary"));
+    view.warList(player);
+    String list = raw(top().getItem(0));
+    assertTrue(list.startsWith("§x§4§4§5§5§6§6Aldmark"), list);
+    assertTrue(list.contains("§x§4§4§5§5§6§6Aldmark") && list.contains("§x§7§7§8§8§9§9Ostrava"), list);
+    view.warView(null, player, war, true);
+    assertTrue(player.getOpenInventory().getTitle().contains("§x§4§4§5§5§6§6Aldmark"));
+    assertTrue(raw(top().getItem(3)).startsWith("§x§4§4§5§5§6§6Aldmark"));
+    war.setSecondDemand(true, WarDemand.fromRequest(
+        WarDeclareRequest.of(attacker, defender, WarGoalType.OPEN_MARKET)));
+    view.demandsView(player, war);
+    assertTrue(raw(top().getItem(11)).contains("§x§7§7§8§8§9§9Ostrava"));
+    assertTrue(raw(top().getItem(11)).contains("§x§4§4§5§5§6§6Aldmark"));
+
+    war.setGoal(WarGoalType.USURP);
+    assertTrue(raw(view.creator.createWarItem(war, true)).contains("§x§a§a§b§b§c§cCrown"));
+    String usurp = raw(declaration.creator.createUsurpGoalItem(defender, false));
+    assertTrue(usurp.contains("§x§a§a§b§b§c§cCrown"), usurp);
+    String type = raw(declaration.creator.createRelationTypeItem(
+        RelationLoader.getType("tributary"), attacker, defender, false));
+    assertTrue(type.startsWith("§x§1§2§3§4§5§6Tributary"), type);
+    assertTrue(raw(declaration.creator.createSubjectItem(defender, false)).startsWith("§x§7§7§8§8§9§9Ostrava"));
+    String overview = raw(declaration.creator.createOverviewItem(attacker, defender, false));
+    assertTrue(overview.contains("War with §f§x§7§7§8§8§9§9Ostrava"), overview);
+    String summary = raw(declaration.creator.createConfirmSummaryItem(
+        WarDeclareRequest.of(attacker, defender, WarGoalType.USURP), false));
+    assertTrue(summary.contains("§x§7§7§8§8§9§9Ostrava") && summary.contains("§x§a§a§b§b§c§cCrown"), summary);
+  }
+
+  @Test
+  void clicksDoNotDependOnWhatTheTextsSay(@TempDir java.nio.file.Path folder) {
+    fixture.relationType("tributary", Map.of("name", "Tributary"));
+    routeDemandScreens();
+    try (OwnTexts own = OwnTexts.renamedMenus(folder)) {
+      view.warList(player);
+      assertEquals(OwnTexts.RENAMED, ChatColor.stripColor(player.getOpenInventory().getTitle()));
+      view.click(fixture.ui.click(player, 0), top(), player);
+      assertEquals(SFGUI.WAR_VIEW, ((WarInventoryHolder) top().getHolder()).getType());
+      view.click(fixture.ui.click(player, 48), top(), player);
+      assertEquals(SFGUI.WAR_DEMANDS, ((WarInventoryHolder) top().getHolder()).getType());
+      view.click(fixture.ui.click(player, 11), top(), player);
+      DeclareWarHolder goals = (DeclareWarHolder) top().getHolder();
+      assertEquals(SFGUI.WAR_DECLARE_GOAL, goals.getStep());
+      assertEquals("tributary", string(top().getItem(10), "goal"));
+      declaration.click(fixture.ui.click(player, 10), top(), player);
+      assertEquals(WarGoalType.TRIBUTARY, war.getSecondDemand(true).getGoal());
+      openCounterGoalPicker(defending);
+      Inventory counter = defending.getOpenInventory().getTopInventory();
+      view.click(fixture.ui.click(defending, 11), counter, defending);
+      assertEquals(WarGoalType.OPEN_MARKET, war.getDefenderCounterGoal());
+    }
+  }
+
+  private static String raw(ItemStack item) {
+    ItemMeta meta = item.getItemMeta();
+    String name = meta.getDisplayName();
+    // The colour of the text around a name is written before the name's own.
+    return name.replaceFirst("^(§x(§.){6}|§[0-9a-f])(?=§x)", "")
+        + " | "
+        + String.join(" | ", meta.getLore() == null ? List.of() : meta.getLore());
   }
 
   private static String name(ItemStack item) {

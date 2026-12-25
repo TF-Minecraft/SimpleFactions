@@ -58,6 +58,9 @@ import net.tfminecraft.simplefactions.war.core.WarDevMode;
 import net.tfminecraft.simplefactions.war.enums.*;
 import net.tfminecraft.tlibs.TLibs;
 import net.tfminecraft.tlibs.objects.api.ItemAPI;
+import net.tfminecraft.simplefactions.messages.OwnTexts;
+import java.nio.file.Path;
+import org.junit.jupiter.api.io.TempDir;
 import org.bukkit.*;
 import org.bukkit.boss.*;
 import org.bukkit.command.ConsoleCommandSender;
@@ -2036,5 +2039,31 @@ public class CampaignRaidLifecycleCoverageTest {
     }
 
     public record Write(File file, Object value) {}
+  }
+
+  @Test
+  void raidLaunchKeepsNamesColouredAndClicksDoNotDependOnWhatTheTextsSay(@TempDir Path folder) {
+    rig.attacker.setName("§x§4§4§5§5§6§6Aldmark");
+    rig.defender.setName("§x§7§7§8§8§9§9Ostrava");
+    rig.raidView.openSourcePage(rig.alice, rig.war, rig.attacker);
+    assertTrue(rig.alice.getOpenInventory().getTitle().contains("§x§4§4§5§5§6§6Aldmark"));
+    click(12);
+    assertTrue(
+        String.join("\n", rig.top(rig.alice).getItem(12).getItemMeta().getLore())
+            .contains("§x§7§7§8§8§9§9Ostrava"));
+    try (OwnTexts own = OwnTexts.renamedMenus(folder)) {
+      rig.raidView.openSourcePage(rig.alice, rig.war, rig.attacker);
+      assertEquals(
+          OwnTexts.RENAMED,
+          org.bukkit.ChatColor.stripColor(rig.alice.getOpenInventory().getTitle()));
+      click(12);
+      assertFalse(((CampaignRaidLaunchHolder) rig.top(rig.alice).getHolder()).isSourcePage());
+      click(53);
+      assertTrue(((CampaignRaidLaunchHolder) rig.top(rig.alice).getHolder()).isSourcePage());
+      click(12);
+      click(12);
+      assertEquals(
+          rig.target.getId(), CampaignRaidService.getActive(rig.war).getTargetInstallationId());
+    }
   }
 }

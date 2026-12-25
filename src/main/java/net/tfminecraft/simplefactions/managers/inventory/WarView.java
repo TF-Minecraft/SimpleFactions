@@ -50,6 +50,7 @@ import net.tfminecraft.simplefactions.keys.Keys;
 import net.tfminecraft.simplefactions.mercenary.contract.MercenaryEngagements;
 import net.tfminecraft.simplefactions.mercenary.contract.MercenaryEngagements.Engagement;
 import net.tfminecraft.simplefactions.messages.Texts;
+import net.tfminecraft.simplefactions.messages.MenuText;
 
 public class WarView {
 	private static final long ALLY_CALL_CONFIRM_MILLIS = 30_000L;
@@ -97,7 +98,7 @@ public class WarView {
 	public void warList(Player player, Inventory i) {
 		boolean open = i == null;
 		if(open) i = SimpleFactions.plugin.getServer().createInventory(
-				new SFInventoryHolder("", SFGUI.WAR_LIST), 54, "§7War List");
+				new SFInventoryHolder("", SFGUI.WAR_LIST), 54, MenuText.title("menu.war.list-title"));
 		populateWarList(i);
 		if(open) player.openInventory(i);
 	}
@@ -115,7 +116,7 @@ public class WarView {
 	public void warView(Inventory i, Player player, War w, boolean open) {
 		w.update();
 		if(open) {
-			i = SimpleFactions.plugin.getServer().createInventory(new WarInventoryHolder(w.getId(), SFGUI.WAR_VIEW), 54, w.getName());
+			i = SimpleFactions.plugin.getServer().createInventory(new WarInventoryHolder(w.getId(), SFGUI.WAR_VIEW), 54, title(w));
 		}
 		i.clear();
 		List<Integer> gray = Arrays.asList(0, 1, 2, 6, 7, 8, 45, 46, 47, 48, 50, 51, 52);
@@ -149,23 +150,26 @@ public class WarView {
 		if(open) player.openInventory(i);
 	}
 
+	private static String title(War war) {
+		return MenuText.title("menu.war.title", "war", Texts.name(war.getName()));
+	}
+
 	private ItemStack createCounterGoalItem(War war, Player viewer) {
 		syncFirstBattleStarted(war);
 		boolean canEdit = canEditCounterGoal(war, viewer);
 		ItemStack item = new ItemStack(canEdit ? Material.GOLDEN_SWORD : Material.GOLD_INGOT);
 		ItemMeta meta = item.getItemMeta();
 		WarGoalType selected = war.getDefenderCounterGoal();
-		meta.setDisplayName("§9Defenders: Counter Goal");
+		meta.setDisplayName(MenuText.name("menu.demand.defender-counter"));
 		List<String> lore = new ArrayList<>();
-		lore.add(selected == null
-				? "§7Selected: None"
-				: "§7Selected: " + selected.getDisplayName());
+		MenuText.add(lore, "menu.demand.selected", "goal",
+				selected == null ? MenuText.word("menu.none") : selected.getDisplayName());
 		if (war.hasFirstBattleStarted()) {
-			lore.add("§cLocked after the first battle began");
+			MenuText.add(lore, "menu.demand.locked");
 		} else if (canEdit) {
-			lore.add("§aClick to set or change");
+			MenuText.click(lore, "menu.demand.click.set-change");
 		} else {
-			lore.add("§7Set by the defending nation before battle");
+			MenuText.add(lore, "menu.demand.set-by-defender");
 		}
 		meta.setLore(lore);
 		item.setItemMeta(meta);
@@ -182,18 +186,18 @@ public class WarView {
 				|| WarDemandRules.editBlock(war, editor, false) == null;
 		ItemStack item = new ItemStack(canEdit ? Material.GOLDEN_SWORD : Material.GOLD_INGOT);
 		ItemMeta meta = item.getItemMeta();
-		meta.setDisplayName("§eWar Demands");
+		meta.setDisplayName(MenuText.name("menu.demand.name"));
 		List<String> lore = new ArrayList<>();
-		lore.add("§cAttackers:");
+		MenuText.add(lore, "menu.demand.attackers");
 		addDemandSummary(lore, WarDemandRules.firstDemand(war, true));
 		addDemandSummary(lore, war.getSecondDemand(true));
-		lore.add("§9Defenders:");
+		MenuText.add(lore, "menu.demand.defenders");
 		addDemandSummary(lore, WarDemandRules.firstDemand(war, false));
 		addDemandSummary(lore, war.getSecondDemand(false));
 		if (!WarDemandRules.isCivilWar(war)) {
-			lore.add("§7The loser also pays war reparations.");
+			MenuText.add(lore, "menu.demand.reparations-too");
 		}
-		lore.add(canEdit ? "§aClick to view or change" : "§aClick to view");
+		MenuText.click(lore, canEdit ? "menu.demand.click.view-change" : "menu.click.view");
 		meta.setLore(lore);
 		item.setItemMeta(meta);
 		return item;
@@ -204,7 +208,13 @@ public class WarView {
 			return;
 		}
 		Faction target = demand.getTarget();
-		lore.add(" §7- §f" + demand.describeGoal() + " §7of " + (target != null ? target.getName() : demand.getTargetId()));
+		MenuText.add(lore, "menu.demand.entry", "demand", Texts.name(demand.describeGoal()),
+				"faction", factionName(target, demand.getTargetId()));
+	}
+
+	/** The faction's name, or its plain id once it is gone. */
+	private static Object factionName(Faction faction, String id) {
+		return faction != null ? Texts.name(faction.getName()) : id;
 	}
 
 	public void demandsView(Player player, War war) {
@@ -212,7 +222,7 @@ public class WarView {
 		Inventory inventory = SimpleFactions.plugin.getServer().createInventory(
 				new WarInventoryHolder(war.getId(), SFGUI.WAR_DEMANDS),
 				27,
-				"§7War Demands");
+				MenuText.title("menu.demand.title"));
 		Faction editor = FactionManager.getByLeader(Members.key(player));
 		boolean civilWar = WarDemandRules.isCivilWar(war);
 		inventory.setItem(10, createFirstAttackerDemandItem(war));
@@ -230,10 +240,10 @@ public class WarView {
 		ItemStack item = new ItemStack(Material.IRON_SWORD);
 		ItemMeta meta = item.getItemMeta();
 		boolean civilWar = WarDemandRules.isCivilWar(war);
-		meta.setDisplayName(civilWar ? "§cRebels: Movement Demands" : "§cAttackers: War Goal");
+		meta.setDisplayName(MenuText.name(civilWar ? "menu.demand.rebel-demands" : "menu.demand.attacker-goal"));
 		List<String> lore = new ArrayList<>();
 		addDemandLore(lore, WarDemandRules.firstDemand(war, true));
-		lore.add(civilWar ? "§7The movement's causes apply if the rebels win" : "§7Set when the war was declared");
+		MenuText.add(lore, civilWar ? "menu.demand.set-by-movement" : "menu.demand.set-at-declaration");
 		meta.setLore(lore);
 		item.setItemMeta(meta);
 		return item;
@@ -247,33 +257,29 @@ public class WarView {
 		ItemStack item = new ItemStack(demand != null ? Material.WRITABLE_BOOK : Material.BOOK);
 		ItemMeta meta = item.getItemMeta();
 		boolean civilWar = WarDemandRules.isCivilWar(war);
-		meta.setDisplayName(attackerSide ? "§cAttackers: Second Demand"
-				: civilWar ? "§9Ruler: War Goal" : "§9Defenders: Second Demand");
+		meta.setDisplayName(MenuText.name(attackerSide ? "menu.demand.attacker-second"
+				: civilWar ? "menu.demand.ruler-goal" : "menu.demand.defender-second"));
 		List<String> lore = new ArrayList<>();
 		if (demand == null) {
-			lore.add("§7None");
+			MenuText.add(lore, "menu.none");
 		} else {
 			addDemandLore(lore, demand);
 		}
 		if (block == null) {
-			lore.add(demand == null
-					? civilWar
-							? "§aClick to make a demand of a vassal that backed the rebels"
-							: "§aClick to add a demand, for your nation or an ally"
-					: "§aClick to change");
+			MenuText.click(lore, demand == null
+					? civilWar ? "menu.demand.click.add-ruler" : "menu.demand.click.add"
+					: "menu.click.change");
 			if (demand != null) {
-				lore.add("§cRight-click to remove");
+				MenuText.add(lore, "menu.demand.remove");
 			}
 		} else if (war.hasFirstBattleStarted()) {
-			lore.add("§cLocked after the first battle began");
+			MenuText.add(lore, "menu.demand.locked");
 		} else if (WarDemandRules.NO_FIRST_DEMAND.equals(block) && !attackerSide) {
-			lore.add("§7Needs a counter goal first");
+			MenuText.add(lore, "menu.demand.needs-counter");
 		} else if (WarDemandRules.NO_REBEL_VASSALS.equals(block)) {
-			lore.add("§7No vassal backed the rebellion");
+			MenuText.add(lore, "menu.demand.no-rebel-vassals");
 		} else {
-			lore.add(attackerSide
-					? "§7Set by the attacking nation before battle"
-					: "§7Set by the defending nation before battle");
+			MenuText.add(lore, attackerSide ? "menu.demand.set-by-attacker" : "menu.demand.set-by-defender");
 		}
 		meta.setLore(lore);
 		item.setItemMeta(meta);
@@ -285,21 +291,21 @@ public class WarView {
 	private static ItemStack notInCivilWar() {
 		ItemStack item = new ItemStack(Material.GRAY_STAINED_GLASS_PANE);
 		ItemMeta meta = item.getItemMeta();
-		meta.setDisplayName("§7Not used in a civil war");
+		meta.setDisplayName(MenuText.name("menu.demand.not-in-civil-war"));
 		item.setItemMeta(meta);
 		return item;
 	}
 
 	private void addDemandLore(List<String> lore, WarDemand demand) {
 		if (demand == null) {
-			lore.add("§7None");
+			MenuText.add(lore, "menu.none");
 			return;
 		}
 		Faction target = demand.getTarget();
 		Faction beneficiary = demand.getBeneficiary();
-		lore.add("§7Demand: §f" + demand.describeGoal());
-		lore.add("§7Of: §f" + (target != null ? target.getName() : demand.getTargetId()));
-		lore.add("§7For: §f" + (beneficiary != null ? beneficiary.getName() : demand.getBeneficiaryId()));
+		MenuText.add(lore, "menu.demand.demand", "demand", Texts.name(demand.describeGoal()));
+		MenuText.add(lore, "menu.demand.target", "faction", factionName(target, demand.getTargetId()));
+		MenuText.add(lore, "menu.demand.beneficiary", "faction", factionName(beneficiary, demand.getBeneficiaryId()));
 	}
 
 	// Keep the existing legacy text representation, formatting, and exact-string comparisons.
@@ -307,11 +313,9 @@ public class WarView {
 	private ItemStack createReparationsItem() {
 		ItemStack item = new ItemStack(Material.GOLD_NUGGET);
 		ItemMeta meta = item.getItemMeta();
-		meta.setDisplayName("§6War Reparations");
-		meta.setLore(List.of(
-				"§7Always paid by the losing side",
-				"§7" + formatPercent(Cache.warReparationsIncomePercent) + "% of each payer guild's gross",
-				"§7trade income for " + Cache.warReparationsDays + " days"));
+		meta.setDisplayName(MenuText.name("menu.demand.reparations"));
+		meta.setLore(MenuText.lines("menu.demand.reparations-lore", "percent",
+				formatPercent(Cache.warReparationsIncomePercent), "days", Cache.warReparationsDays));
 		item.setItemMeta(meta);
 		return item;
 	}
@@ -328,7 +332,7 @@ public class WarView {
 			return;
 		}
 		openDemandFactionPicker(player, war, attackerSide, SFGUI.WAR_DEMAND_BENEFICIARY, null,
-				beneficiaries, "§7Second Demand - For");
+				beneficiaries, MenuText.title("menu.demand.for-title"));
 	}
 
 	private void chooseDemandTarget(Player player, War war, boolean attackerSide, Faction beneficiary) {
@@ -339,7 +343,7 @@ public class WarView {
 			return;
 		}
 		openDemandFactionPicker(player, war, attackerSide, SFGUI.WAR_DEMAND_TARGET, beneficiary.getId(),
-				targets, "§7Second Demand - Of");
+				targets, MenuText.title("menu.demand.of-title"));
 	}
 
 	// Keep the existing legacy text representation, formatting, and exact-string comparisons.
@@ -359,10 +363,11 @@ public class WarView {
 			if (slot >= 26) break;
 			ItemStack item = new ItemStack(Material.WHITE_BANNER);
 			ItemMeta meta = item.getItemMeta();
-			meta.setDisplayName(faction.getName());
-			meta.setLore(List.of(step == SFGUI.WAR_DEMAND_BENEFICIARY
-					? "§7Click to make the demand for this nation"
-					: "§7Click to make the demand of this nation"));
+			meta.setDisplayName(MenuText.name("menu.war.nation", "faction", Texts.name(faction.getName())));
+			List<String> lore = new ArrayList<>();
+			MenuText.click(lore, step == SFGUI.WAR_DEMAND_BENEFICIARY
+					? "menu.demand.click.make-for" : "menu.demand.click.make-of");
+			meta.setLore(lore);
 			meta.getPersistentDataContainer().set(
 					new NamespacedKey(SimpleFactions.plugin, "demand_faction"),
 					PersistentDataType.STRING,
@@ -398,25 +403,26 @@ public class WarView {
 		Inventory inventory = SimpleFactions.plugin.getServer().createInventory(
 				new WarInventoryHolder(war.getId(), SFGUI.WAR_COUNTER_GOAL),
 				27,
-				"§7Defender Counter Goal");
+				MenuText.title("menu.demand.counter-title"));
 		int slot = 10;
 		addCounterGoalOption(inventory, slot++, WarGoalType.TRIBUTARY, Material.GOLD_INGOT,
-				"§7Make the attacker a tributary");
+				"menu.demand.tributary");
 		addCounterGoalOption(inventory, slot++, WarGoalType.OPEN_MARKET, Material.BOOK,
-				"§7Force the attacker's market law open");
+				"menu.demand.market");
 		Faction attacker = FactionManager.getByString(war.getAttackerLeaderId());
 		Faction defender = FactionManager.getByString(war.getDefenderLeaderId());
 		if (attacker != null && defender != null && attacker.getHighestTitle() != null
 				&& WarGoalValidator.canUsurpByRank(defender.getTier().getTier(), attacker.getTier().getTier())) {
 			addCounterGoalOption(inventory, slot++, WarGoalType.USURP, Material.NETHER_STAR,
-					"§7Take the attacker's highest title");
+					"menu.demand.usurp");
 		}
 		List<RelationType> vassalTypes = RelationLoader.getWarPickableVassalTypes();
 		if (vassalTypes != null && !vassalTypes.isEmpty()) {
 			for (RelationType type : vassalTypes) {
 				if (slot >= 17) break;
-				ItemStack option = goalOption(Material.CHAINMAIL_CHESTPLATE, "§eSubjugate: " + type.getName(),
-						"§7Make the attacker your " + type.getName());
+				ItemStack option = goalOption(Material.CHAINMAIL_CHESTPLATE,
+						MenuText.name("menu.demand.option-subjugate", "type", MenuText.coloured(type.getName())),
+						MenuText.lines("menu.demand.subjugate", "type", MenuText.coloured(type.getName())));
 				ItemMeta meta = option.getItemMeta();
 				meta.getPersistentDataContainer().set(
 						new NamespacedKey(SimpleFactions.plugin, "counter_relation_type"),
@@ -428,8 +434,8 @@ public class WarView {
 		}
 		ItemStack defaultOption = new ItemStack(Material.PAPER);
 		ItemMeta defaultOptionMeta = defaultOption.getItemMeta();
-		defaultOptionMeta.setDisplayName("§fNo Counter Goal");
-		defaultOptionMeta.setLore(List.of("§7Only war reparations apply if the attacker loses"));
+		defaultOptionMeta.setDisplayName(MenuText.name("menu.demand.no-counter"));
+		defaultOptionMeta.setLore(MenuText.lines("menu.demand.no-counter-lore"));
 		defaultOption.setItemMeta(defaultOptionMeta);
 		ItemMeta defaultMeta = defaultOption.getItemMeta();
 		defaultMeta.getPersistentDataContainer().set(
@@ -440,8 +446,9 @@ public class WarView {
 		player.openInventory(inventory);
 	}
 
-	private void addCounterGoalOption(Inventory inventory, int slot, WarGoalType goal, Material material, String description) {
-		ItemStack option = goalOption(material, "§e" + goal.getDisplayName(), description);
+	private void addCounterGoalOption(Inventory inventory, int slot, WarGoalType goal, Material material, String key) {
+		ItemStack option = goalOption(material,
+				MenuText.name("menu.demand.option", "goal", goal.getDisplayName()), MenuText.lines(key));
 		ItemMeta meta = option.getItemMeta();
 		meta.getPersistentDataContainer().set(
 				new NamespacedKey(SimpleFactions.plugin, "counter_goal"),
@@ -451,11 +458,12 @@ public class WarView {
 		inventory.setItem(slot, option);
 	}
 
-	private ItemStack goalOption(Material material, String name, String description) {
+	private ItemStack goalOption(Material material, String name, List<String> lore) {
 		ItemStack item = new ItemStack(material);
 		ItemMeta meta = item.getItemMeta();
 		meta.setDisplayName(name);
-		meta.setLore(List.of(description, "§7War reparations apply as well"));
+		MenuText.add(lore, "menu.demand.reparations-as-well");
+		meta.setLore(lore);
 		item.setItemMeta(meta);
 		return item;
 	}
@@ -499,7 +507,7 @@ public class WarView {
 			inventory = SimpleFactions.plugin.getServer().createInventory(
 					new SFCombinedInventoryHolder(w.getId(), sideId, SFGUI.MERCENARY_ENGAGEMENT_LIST),
 					54,
-					"§7Hired companies");
+					MenuText.title("menu.war.companies-title"));
 		}
 		populateEngagementList(inventory, player, w, sideId);
 		if (open) player.openInventory(inventory);
@@ -537,7 +545,7 @@ public class WarView {
 	public void participantView(Inventory i, Player player, War w, Participant p, boolean open) {
 		w.update();
 		if(open) {
-			i = SimpleFactions.plugin.getServer().createInventory(new SFCombinedInventoryHolder(w.getId(), p.getLeader().getId(), SFGUI.PARTICIPANT_VIEW), 54, w.getName());
+			i = SimpleFactions.plugin.getServer().createInventory(new SFCombinedInventoryHolder(w.getId(), p.getLeader().getId(), SFGUI.PARTICIPANT_VIEW), 54, title(w));
 		}
 		i.clear();
 		List<Integer> gray = Arrays.asList(0, 1, 2, 3, 5, 6, 7, 8, 45, 46, 47, 48, 49, 50, 51, 52);
@@ -583,7 +591,7 @@ public class WarView {
 	// Keep the existing legacy text representation, formatting, and exact-string comparisons.
 	@SuppressWarnings("deprecation")
 	public void click(InventoryClickEvent e, Inventory inventory, Player p) {
-		if(e.getView().getTitle().equalsIgnoreCase("§7War List")) {
+		if(inventory.getHolder(false) instanceof SFInventoryHolder list && list.getType() == SFGUI.WAR_LIST) {
 			e.setCancelled(true);
 			if (e.getCurrentItem() == null || e.getCurrentItem().getItemMeta() == null) return;
 			NamespacedKey key = new NamespacedKey(SimpleFactions.plugin, "id");
@@ -647,7 +655,7 @@ public class WarView {
 					if (war.hasFirstBattleStarted()) {
 						WarDemandRules.LOCKED.send(p);
 					} else {
-						p.sendMessage("§cOnly the defending nation's leader can set a counter goal before the first battle begins.");
+						Texts.send(p, "war.demand.counter-not-leader");
 					}
 					return;
 				}
@@ -670,7 +678,7 @@ public class WarView {
 			if (e.isRightClick() && war.getSecondDemand(attackerSide) != null) {
 				war.setSecondDemand(attackerSide, null);
 				WarManager.persist(war);
-				p.sendMessage("§aSecond demand removed.");
+				Texts.send(p, "war.demand.second-removed");
 				demandsView(p, war);
 				return;
 			}
@@ -685,7 +693,7 @@ public class WarView {
 				return;
 			}
 			if (!canEditCounterGoal(war, p)) {
-				p.sendMessage("§cCounter goals can only be changed by the defending nation's leader before the first battle begins.");
+				Texts.send(p, "war.demand.counter-not-leader");
 				demandsView(p, war);
 				return;
 			}
@@ -708,16 +716,18 @@ public class WarView {
 						: WarGoalType.fromJson(goalId);
 				war.setDefenderCounterGoal(goal, relationTypeId);
 				WarManager.persist(war);
-				p.sendMessage(goal == null
-						? "§aDefender counter goal cleared. War reparations still apply."
-						: "§aDefender counter goal set to " + goal.getDisplayName() + ".");
+				if (goal == null) {
+					Texts.send(p, "war.demand.counter-cleared");
+				} else {
+					Texts.send(p, "war.demand.counter-set", "goal", goal.getDisplayName());
+				}
 				if (goal == null && hadSecondDemand) {
-					p.sendMessage("§7Your second demand was removed with it.");
+					Texts.send(p, "war.demand.second-gone-too");
 				} else if (WarDemandRules.conflicts(
 						WarDemandRules.firstDemand(war, false), war.getSecondDemand(false))) {
 					war.setSecondDemand(false, null);
 					WarManager.persist(war);
-					p.sendMessage("§7Your second demand clashed with the new counter goal and was removed.");
+					Texts.send(p, "war.demand.second-clashed");
 				}
 			}
 			demandsView(p, war);

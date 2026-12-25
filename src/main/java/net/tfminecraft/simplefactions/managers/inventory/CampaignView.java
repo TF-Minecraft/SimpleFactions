@@ -46,6 +46,8 @@ import net.tfminecraft.simplefactions.war.campaign.ui.CampaignViewRefreshService
 import net.tfminecraft.simplefactions.war.campaign.runtime.BattleScheduleLookups;
 import net.tfminecraft.simplefactions.war.campaign.runtime.CampaignClock;
 import net.tfminecraft.simplefactions.enums.SFGUI;
+import net.tfminecraft.simplefactions.messages.MenuText;
+import net.tfminecraft.simplefactions.messages.Texts;
 
 public class CampaignView {
 	private static final int ROUTE_SLOT_COUNT = 9;
@@ -79,14 +81,14 @@ public class CampaignView {
 	public void campaignView(Player player, War war, boolean open) {
 		if (war == null || !war.isActive() || war.getWarType() == WarType.RAID) {
 			if (open) {
-				player.sendMessage("§cThis war has no campaign view.");
+				Texts.send(player, "war.campaign.no-menu");
 			}
 			return;
 		}
 		List<Integer> axis = war.getCampaignProvinces();
 		if (axis == null || axis.isEmpty()) {
 			if (open) {
-				player.sendMessage("§cThis war has no campaign route.");
+				Texts.send(player, "war.campaign.no-route");
 			}
 			return;
 		}
@@ -99,7 +101,7 @@ public class CampaignView {
 		Faction voterFaction = BattleScheduleLookups.voterFaction(war, player);
 		if (viewerFaction == null && voterFaction == null) {
 			if (open) {
-				player.sendMessage("§cYou are not in a faction.");
+				Texts.send(player, "war.campaign.no-faction");
 			}
 			return;
 		}
@@ -111,7 +113,7 @@ public class CampaignView {
 			inventory = SimpleFactions.plugin.getServer().createInventory(
 					new CampaignInventoryHolder(war.getId(), SFGUI.CAMPAIGN_VIEW),
 					54,
-					war.getName() + " §7Campaign");
+					MenuText.title("menu.campaign.title", "war", Texts.name(war.getName())));
 		} else {
 			return;
 		}
@@ -258,7 +260,7 @@ public class CampaignView {
 
 		War war = WarManager.getById(holder.getWarId());
 		if (war == null || !war.isActive()) {
-			player.sendMessage("§cWar not found.");
+			CampaignRaidMessages.WAR_INACTIVE.send(player);
 			return;
 		}
 
@@ -296,7 +298,7 @@ public class CampaignView {
 				viewerFaction = FactionManager.getByMember(Members.key(player));
 			}
 			if (viewerFaction == null || !war.isParticipating(viewerFaction)) {
-				player.sendMessage("§cYou are not a belligerent in this war.");
+				CampaignRaidMessages.NOT_PARTICIPANT.send(player);
 				return;
 			}
 			inv.campaignInstallationPickView.open(player, war, viewerFaction);
@@ -352,7 +354,7 @@ public class CampaignView {
 				PersistentDataType.INTEGER);
 		if (retreatWarId != null && retreatWarId == war.getId()) {
 			if (!canRetreat(player, war)) {
-				player.sendMessage("§cYou cannot retreat right now.");
+				Texts.send(player, "war.campaign.cannot-retreat");
 				return;
 			}
 			Faction leader = FactionManager.getByLeader(Members.key(player));
@@ -368,7 +370,7 @@ public class CampaignView {
 				PersistentDataType.INTEGER);
 		if (surrenderWarId != null && surrenderWarId == war.getId()) {
 			if (!canSurrender(player, war)) {
-				player.sendMessage("§cYou cannot surrender right now.");
+				Texts.send(player, "war.campaign.cannot-surrender");
 				return;
 			}
 			Faction leader = FactionManager.getByLeader(Members.key(player));
@@ -384,7 +386,7 @@ public class CampaignView {
 				PersistentDataType.INTEGER);
 		if (acceptWarId != null && acceptWarId == war.getId()) {
 			if (!canAcceptWhitePeace(player, war)) {
-				player.sendMessage("§cYou cannot accept white peace right now.");
+				Texts.send(player, "war.campaign.cannot-accept-peace");
 				return;
 			}
 			Faction leader = FactionManager.getByLeader(Members.key(player));
@@ -400,7 +402,7 @@ public class CampaignView {
 				PersistentDataType.INTEGER);
 		if (pushWarId != null && pushWarId == war.getId()) {
 			if (!canMakePostBattleChoice(player, war)) {
-				player.sendMessage("§cYou cannot push right now.");
+				Texts.send(player, "war.campaign.cannot-push");
 				return;
 			}
 			Faction leader = FactionManager.getByLeader(Members.key(player));
@@ -416,7 +418,7 @@ public class CampaignView {
 				PersistentDataType.INTEGER);
 		if (holdWarId != null && holdWarId == war.getId()) {
 			if (!canMakePostBattleChoice(player, war)) {
-				player.sendMessage("§cYou cannot hold right now.");
+				Texts.send(player, "war.campaign.cannot-hold");
 				return;
 			}
 			Faction leader = FactionManager.getByLeader(Members.key(player));
@@ -432,7 +434,7 @@ public class CampaignView {
 				PersistentDataType.INTEGER);
 		if (attackWarId != null && attackWarId == war.getId()) {
 			if (!canMakePostBattleChoice(player, war)) {
-				player.sendMessage("§cYou cannot attack right now.");
+				Texts.send(player, "war.campaign.cannot-attack");
 				return;
 			}
 			Faction leader = FactionManager.getByLeader(Members.key(player));
@@ -448,7 +450,7 @@ public class CampaignView {
 				PersistentDataType.INTEGER);
 		if (loserPeaceWarId != null && loserPeaceWarId == war.getId()) {
 			if (!canMakePostBattleChoice(player, war)) {
-				player.sendMessage("§cYou cannot accept peace right now.");
+				Texts.send(player, "war.campaign.cannot-accept-peace");
 				return;
 			}
 			Faction leader = FactionManager.getByLeader(Members.key(player));
@@ -476,7 +478,7 @@ public class CampaignView {
 			case DEFENDER -> isDefenderLeader(player, war);
 		};
 		if (!allowed || !BattleAutoresolveService.canProposeAutoresolveNow(war, CampaignClock.now())) {
-			player.sendMessage("§cYou cannot propose autoresolve right now.");
+			Texts.send(player, "war.campaign.cannot-autoresolve");
 			return;
 		}
 		switch (BattleAutoresolveService.sendProposeRequest(player, war, side)) {
@@ -484,8 +486,8 @@ public class CampaignView {
 				player.playSound(player, Sound.BLOCK_NOTE_BLOCK_BIT, 1f, 1f);
 				campaignView(player, war, !isViewingCampaign(player, war.getId()));
 			}
-			case OPPOSING_LEADER_OFFLINE -> player.sendMessage("§cThe opposing war leader is not online.");
-			case NOT_ALLOWED -> player.sendMessage("§cYou cannot propose autoresolve right now.");
+			case OPPOSING_LEADER_OFFLINE -> Texts.send(player, "war.campaign.opponent-offline");
+			case NOT_ALLOWED -> Texts.send(player, "war.campaign.cannot-autoresolve");
 		}
 	}
 
@@ -497,7 +499,7 @@ public class CampaignView {
 		}
 		War war = WarManager.getById(warId);
 		if (war == null || !war.isActive()) {
-			player.sendMessage("§cWar not found.");
+			CampaignRaidMessages.WAR_INACTIVE.send(player);
 			return;
 		}
 		if (!confirmed) {
@@ -517,7 +519,7 @@ public class CampaignView {
 						|| !CampaignCapabilityService.canMountOffensiveAfterPush(
 								war, war.getPostBattleWinnerCoalition())
 						|| !CampaignChoiceService.applyPush(war)) {
-					player.sendMessage("§cCould not push.");
+					Texts.send(player, "war.campaign.push-failed");
 					return;
 				}
 				if (WarManager.getById(war.getId()) == null) {
@@ -525,11 +527,11 @@ public class CampaignView {
 					player.playSound(player, Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
 					return;
 				}
-				player.sendMessage("§aOffensive continues.");
+				Texts.send(player, "war.campaign.pushed");
 			}
 			case "campaign_hold" -> {
 				if (!canMakePostBattleChoice(player, war) || !CampaignChoiceService.applyHold(war)) {
-					player.sendMessage("§cCould not hold the front.");
+					Texts.send(player, "war.campaign.hold-failed");
 					return;
 				}
 				if (WarManager.getById(war.getId()) == null) {
@@ -537,16 +539,16 @@ public class CampaignView {
 					player.playSound(player, Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
 					return;
 				}
-				player.sendMessage("§aFront held. White peace proposed.");
+				Texts.send(player, "war.campaign.held");
 			}
 			case "campaign_attack" -> {
 				if (canMakePostBattleChoice(player, war)
 						&& !CampaignCapabilityService.canMountOffensiveAfterLoserAttack(war)) {
-					player.sendMessage("§c" + CampaignPostBattleChoiceService.LOSER_CANNOT_ATTACK);
+					Texts.send(player, "war.campaign.attack-impossible");
 					return;
 				}
 				if (!canMakePostBattleChoice(player, war) || !CampaignChoiceService.applyLoserAttack(war)) {
-					player.sendMessage("§cCould not schedule attack.");
+					Texts.send(player, "war.campaign.attack-failed");
 					return;
 				}
 				if (WarManager.getById(war.getId()) == null) {
@@ -554,53 +556,53 @@ public class CampaignView {
 					player.playSound(player, Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
 					return;
 				}
-				player.sendMessage("§aAttack scheduled at the held front.");
+				Texts.send(player, "war.campaign.attack-set");
 			}
 			case "campaign_loser_peace" -> {
 				if (!canMakePostBattleChoice(player, war) || !CampaignChoiceService.applyLoserAcceptPeace(war)) {
-					player.sendMessage("§cCould not accept white peace.");
+					Texts.send(player, "war.campaign.peace-failed");
 					return;
 				}
-				player.sendMessage("§aWhite peace accepted.");
+				Texts.send(player, "war.campaign.peace-accepted");
 				inv.warList(player);
 				player.playSound(player, Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
 				return;
 			}
 			case "campaign_retreat" -> {
 				if (!canRetreat(player, war)) {
-					player.sendMessage("§cYou cannot retreat right now.");
+					Texts.send(player, "war.campaign.cannot-retreat");
 					return;
 				}
 				var retreatResult = CampaignRetreatService.concedeActiveSlot(
 						war, leader, CampaignClock.now());
 				if (retreatResult.result() != RetreatResult.SUCCESS) {
-					player.sendMessage(retreatRejectionMessage(retreatResult.result()));
+					Texts.send(player, retreatRejection(retreatResult.result()));
 					return;
 				}
 				if (retreatResult.autoEndReason().isPresent()) {
-					player.sendMessage("§aSlot conceded. War ended.");
+					Texts.send(player, "war.campaign.conceded-war-over");
 					inv.warList(player);
 					player.playSound(player, Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
 					return;
 				}
-				player.sendMessage("§aActive slot retreated.");
+				Texts.send(player, "war.campaign.conceded");
 			}
 			case "campaign_surrender" -> {
 				if (!canSurrender(player, war) || !WarResolutionService.surrender(war, leader)) {
-					player.sendMessage("§cCould not surrender.");
+					Texts.send(player, "war.campaign.surrender-failed");
 					return;
 				}
-				player.sendMessage("§aYou have surrendered.");
+				Texts.send(player, "war.campaign.surrendered");
 				inv.warList(player);
 				player.playSound(player, Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
 				return;
 			}
 			case "campaign_accept_peace" -> {
 				if (!CampaignChoiceService.acceptWhitePeaceAndEnd(war, leader)) {
-					player.sendMessage("§cCould not accept white peace.");
+					Texts.send(player, "war.campaign.peace-failed");
 					return;
 				}
-				player.sendMessage("§aWhite peace accepted.");
+				Texts.send(player, "war.campaign.peace-accepted");
 				inv.warList(player);
 				player.playSound(player, Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
 				return;
@@ -651,13 +653,13 @@ public class CampaignView {
 		return leader != null && leader.getId().equalsIgnoreCase(war.getAttackerLeaderId());
 	}
 
-	private static String retreatRejectionMessage(RetreatResult result) {
+	private static String retreatRejection(RetreatResult result) {
 		return switch (result) {
-			case REJECTED_VOTE_CLOSED -> "§cRetreat is closed for this battle day.";
-			case REJECTED_NOT_LEADER -> "§cOnly the war leader of the pushed side can retreat.";
-			case REJECTED_POST_BATTLE_CHOICE -> "§cResolve the post-battle choice first.";
-			case REJECTED_NO_ACTIVE_SLOT -> "§cNo active battle slot to concede.";
-			case REJECTED_NOT_ELIGIBLE, SUCCESS -> "§cYou cannot retreat right now.";
+			case REJECTED_VOTE_CLOSED -> "war.campaign.retreat-closed";
+			case REJECTED_NOT_LEADER -> "war.campaign.retreat-not-leader";
+			case REJECTED_POST_BATTLE_CHOICE -> "war.campaign.retreat-choice-open";
+			case REJECTED_NO_ACTIVE_SLOT -> "war.campaign.retreat-no-slot";
+			case REJECTED_NOT_ELIGIBLE, SUCCESS -> "war.campaign.cannot-retreat";
 		};
 	}
 }

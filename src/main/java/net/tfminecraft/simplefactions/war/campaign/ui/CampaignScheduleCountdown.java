@@ -15,10 +15,12 @@ import net.tfminecraft.simplefactions.war.enums.BattleSchedulePhase;
 import net.tfminecraft.simplefactions.war.campaign.runtime.BattleScheduleService;
 import net.tfminecraft.simplefactions.war.campaign.runtime.BattleWindowService;
 import net.tfminecraft.tlibs.utils.TimeFormatter;
+import net.tfminecraft.simplefactions.messages.MenuText;
 
 public final class CampaignScheduleCountdown {
 	private CampaignScheduleCountdown() {}
 
+	/** The line of lore that says what comes next. */
 	public static Optional<String> formatNextMilestone(War war, Instant now) {
 		if (war == null || now == null) {
 			return Optional.empty();
@@ -36,11 +38,11 @@ public final class CampaignScheduleCountdown {
 					if (battle != null) {
 						Reply startError = BattlePlacementValidator.validateForStart(battle);
 						if (startError != null) {
-							return Optional.of("Cannot start: " + startError.plain());
+							return line("menu.campaign.cannot-start", "reason", startError.plain());
 						}
 					}
 				}
-				return formatCountdown("Starts in %s", scheduledAt, now);
+				return formatCountdown("menu.campaign.starts-in", scheduledAt, now);
 			}
 			return Optional.empty();
 		}
@@ -51,19 +53,19 @@ public final class CampaignScheduleCountdown {
 
 		LocalDate battleDay = war.getBattleDay();
 		if (battleDay != null && !BattleScheduleService.isOnBattleDay(war, now)) {
-			return formatCountdown("Battle day in %s", BattleWindowService.campaignDayStart(battleDay), now);
+			return formatCountdown("menu.campaign.battle-day-in", BattleWindowService.campaignDayStart(battleDay), now);
 		}
 		if (battleDay != null && BattleScheduleService.isBeforeVoteClose(war, now)) {
-			return formatCountdown("Picks lock in %s", BattleWindowService.atScheduleHour(battleDay, Cache.warVoteCloseHour), now);
+			return formatCountdown("menu.campaign.picks-lock-in", BattleWindowService.atScheduleHour(battleDay, Cache.warVoteCloseHour), now);
 		}
 		Instant nextLock = AvailabilityCalendar.nextLockAt(war, now);
-		return nextLock == null ? Optional.empty() : formatCountdown("Next decision in %s", nextLock, now);
+		return nextLock == null ? Optional.empty() : formatCountdown("menu.campaign.next-decision-in", nextLock, now);
 	}
 
-	private static Optional<String> formatCountdown(String label, Instant target, Instant now) {
+	private static Optional<String> formatCountdown(String key, Instant target, Instant now) {
 		long seconds = Math.max(0L, target.getEpochSecond() - now.getEpochSecond());
 		if (seconds == 0L) {
-			return Optional.of("Starting now");
+			return line("menu.campaign.starting-now");
 		}
 		long days = seconds / 86_400;
 		int remainder = (int) (seconds % 86_400);
@@ -71,6 +73,10 @@ public final class CampaignScheduleCountdown {
 		if (remainder > 0 || days == 0) {
 			formatted += (days > 0 ? " " : "") + TimeFormatter.formatTime(remainder);
 		}
-		return Optional.of(String.format(label, formatted));
+		return line(key, "time", formatted);
+	}
+
+	private static Optional<String> line(String key, Object... values) {
+		return Optional.of(MenuText.text(key, values)).filter(line -> !line.isEmpty());
 	}
 }
