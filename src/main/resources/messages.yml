@@ -241,8 +241,54 @@ war:
     button: "<click:run_command:'/war vote {id}'><hover:show_text:'<text>Open the availability grid'><success><bold>[Vote in game]</bold></success></hover></click>"
     button-website: "<click:open_url:'{url}'><hover:show_text:'<text>{url}'><working><bold>[Vote on the website]</bold></working></hover></click>"
 
-  # Reminders to choose the installations for a battle.
+    # While the grid is open.
+    not-eligible: { type: error, sound: none, text: "Only members of the warring factions and their hired mercenaries mark when they can fight." }
+    no-schedule: { type: error, sound: none, text: "This war has no battles to plan." }
+    not-shown: { type: error, sound: none, text: "That day is not open for marking." }
+    day-locked: { type: error, sound: none, text: "That day is decided and can no longer change." }
+    bad-hour: { type: error, sound: none, text: "That is not a battle start time." }
+    website: { type: info, sound: none, text: "<click:open_url:'{url}'><working><bold>[Vote on the website]</bold></working> <text>{url}</click>" }
+
+  # What the leaders do on the campaign menu.
+  campaign:
+    no-menu: { type: error, sound: none, text: "This war has no campaign view." }
+    no-route: { type: error, sound: none, text: "This war has no campaign route." }
+    no-faction: { type: error, sound: none, text: "You are not in a faction." }
+    cannot-retreat: { type: error, sound: none, text: "You cannot retreat right now." }
+    cannot-surrender: { type: error, sound: none, text: "You cannot surrender right now." }
+    cannot-accept-peace: { type: error, sound: none, text: "You cannot accept white peace right now." }
+    cannot-push: { type: error, sound: none, text: "You cannot push right now." }
+    cannot-hold: { type: error, sound: none, text: "You cannot hold right now." }
+    cannot-attack: { type: error, sound: none, text: "You cannot attack right now." }
+    cannot-autoresolve: { type: error, sound: none, text: "You cannot propose autoresolve right now." }
+    opponent-offline: { type: error, sound: none, text: "The opposing war leader is not online." }
+    push-failed: { type: error, sound: none, text: "Could not push." }
+    pushed: { type: success, sound: none, text: "Offensive continues." }
+    hold-failed: { type: error, sound: none, text: "Could not hold the front." }
+    held: { type: success, sound: none, text: "Front held. White peace proposed." }
+    attack-impossible: { type: error, sound: none, text: "Your side has no initiative left to attack with, or no battle to fight. You can only accept peace." }
+    attack-failed: { type: error, sound: none, text: "Could not schedule attack." }
+    attack-set: { type: success, sound: none, text: "Attack scheduled at the held front." }
+    peace-failed: { type: error, sound: none, text: "Could not accept white peace." }
+    peace-accepted: { type: success, sound: none, text: "White peace accepted." }
+    surrender-failed: { type: error, sound: none, text: "Could not surrender." }
+    surrendered: { type: success, sound: none, text: "You have surrendered." }
+    conceded: { type: success, sound: none, text: "Active slot retreated." }
+    conceded-war-over: { type: success, sound: none, text: "Slot conceded. War ended." }
+    retreat-closed: { type: error, sound: none, text: "Retreat is closed for this battle day." }
+    retreat-not-leader: { type: error, sound: none, text: "Only the war leader of the pushed side can retreat." }
+    retreat-choice-open: { type: error, sound: none, text: "Resolve the post-battle choice first." }
+    retreat-no-slot: { type: error, sound: none, text: "No active battle slot to concede." }
+
+  # Choosing the installations for a battle: the answers of the menu, and the reminders.
   picks:
+    committed: { type: success, sound: none, text: "Committed <val>{installation}</val> for this battle." }
+    uncommitted: { type: info, sound: none, text: "Uncommitted <val>{installation}</val>." }
+    locked: { type: error, sound: none, text: "Installation choices are locked until the next battle day." }
+    required-port: { type: error, sound: none, text: "The ZOC port is required for this naval battle." }
+    forced: { type: error, sound: none, text: "Staff committed this installation to the battle; it stays in until the battle day ends." }
+    not-leader: { type: error, sound: none, text: "Only your faction leader can select installations for this battle." }
+    unavailable: { type: error, sound: none, text: "That installation is not available." }
     time-set: { type: info, text: "<accent>⚔</accent> <val>{war}</val>: <val>choose the installations you commit to the battle on {date}; your choices lock in {left}</val> ({time})<val>.</val> {chosen} {button}" }
     locking: { type: info, text: "<accent>⚔</accent> <val>{war}</val>: <val>your installation choices for the battle on {date} lock in {left}</val> ({time})<val>.</val> {chosen} {button}" }
     none-chosen: "<error>You have not chosen any yet."
@@ -2645,7 +2691,7 @@ prompt:
 # "" is left out. The buttons Back, Confirm, Cancel and the words "Click to" are the same in every plugin and come from TLibs.
 # Names of ranks, tiers, relations, attitudes, laws, branches and upgrades come from their own files with their own colours.
 # Not here yet: government, elections, movements, laws, loans, companies, contracts, coalitions, espionage, installations,
-# military, vehicle fees, war, campaign and battle menus.
+# military and vehicle fee menus.
 menu:
   other-character: { type: error, sound: none, text: "That menu belonged to your previous character." }
   unknown: "<muted>Unknown"
@@ -3676,9 +3722,6 @@ menu:
     initiative-attacker: "Attacker initiative: <val>{points}"
     initiative-defender: "Defender initiative: <val>{points}"
     phase: "Phase: <val>{phase}"
-    phase-invasion: "invasion"
-    phase-retake: "retake"
-    phase-counter-push: "counter push"
     # A nation on one of the two sides.
     nation: "<accent>{faction}"
     main-attacker: "<accent>Main Attacker"
@@ -3930,3 +3973,238 @@ menu:
     coalition-with: "<success>You can call members of the <val>{coalition}</val> coalition into this war."
     code-next: "<warning>Confirming asks for your staff war code."
     no-undo: "<error>This cannot be undone easily."
+
+  # The campaign of a war: its route, its status, what the leaders can do and the installations they commit.
+  campaign:
+    title: "{war} Campaign"
+    installations-title: "{war} Installations"
+    click:
+      open: "open"
+      commit-installations: "commit installations"
+      commit: "commit"
+      uncommit: "uncommit"
+    # The status book.
+    info: "<accent>Campaign status"
+    initiative-attacker: "Attacker Initiative: <val>{points}"
+    initiative-defender: "Defender Initiative: <val>{points}"
+    initiative-holder: "Initiative Holder: <val>{side}"
+    phase: "Phase: <val>{phase}"
+    phase-invasion: "Invasion"
+    phase-retake: "Retake"
+    phase-counter-push: "Counter Push"
+    peace-attacker: "<warning>Attacker proposed white peace"
+    peace-defender: "<warning>Defender proposed white peace"
+    buildup-frozen: "<warning>Buildup: frozen until the first battle"
+    battle-day: "Next Battle Day: <val>{date}"
+    battle-day-unset: "Next Battle Day: <val>not set yet"
+    start-time: "Start Time: <val>{time}"
+    start-time-decided: "Start Time: <val>decided {time}"
+    next-decision: "Next Decision: <val>{time}"
+    status: "Status: <accent>{status}"
+    status-between: "Between Battles"
+    status-fighting: "In Battle"
+    status-choice: "Awaiting Decision"
+    status-buildup: "Buildup: Marking Availability"
+    status-marking: "Marking Availability"
+    status-day-set: "Battle Day Set"
+    status-scheduled: "Awaiting Battle"
+    status-autoresolve: "Autoresolve Pending"
+    yours-marked: "Your Availability: <val>marked"
+    yours-none: "Your Availability: <val>none of these days"
+    yours-unmarked: "Your Availability: <val>nothing marked"
+    fight-at: "Fight At: <val>{time}"
+    battle-province: "Battle province: <val>{province}"
+    # What comes next, and when.
+    starts-in: "<muted>Starts in {time}"
+    starting-now: "<muted>Starting now"
+    cannot-start: "<muted>Cannot start: {reason}"
+    battle-day-in: "<muted>Battle day in {time}"
+    picks-lock-in: "<muted>Picks lock in {time}"
+    next-decision-in: "<muted>Next decision in {time}"
+    # A battle on the route.
+    battle: "<accent>{battle}"
+    first-battle: "<accent>First Battle"
+    attacker-capital: "<accent>Attacker Capital"
+    defender-capital: "<accent>Defender Capital"
+    attacker-target: "<accent>Attacker Target Region"
+    defender-target: "<accent>Defender Target Region"
+    kind-field: "<val>Field Battle"
+    kind-siege: "<val>Siege"
+    kind-naval: "<val>Naval Battle"
+    kind-naval-invasion: "<val>Naval Invasion"
+    realm: "Part of <val>{faction}</val> Realm"
+    owner: "<muted>(Owned by {faction})"
+    attackers: "Attackers: <val>{count}"
+    defenders: "Defenders: <val>{count}"
+    retreated: "<muted>Retreated"
+    fought: "<muted>Fought"
+    next-battle: "<success>Next battle"
+    vehicles: "<accent>Vehicles"
+    ships: "Ships"
+    aircraft: "Aircraft"
+    land-vehicles: "Land"
+    vehicle: "  {vehicle}: <val>{count}"
+    # The buttons of the leaders.
+    availability: "<accent>When can you fight?"
+    availability-lore: |-
+      Mark every day and time you could fight.
+      Battles happen when enough of both sides can come.
+    autoresolve-attacker: "<accent>Attacker autoresolve"
+    autoresolve-defender: "<accent>Defender autoresolve"
+    autoresolve-lore: |-
+      Propose skipping the battle vote
+      Opposing war leader must accept
+      (60s request, until the battle is set on its province)
+    retreat: "<warning>Retreat"
+    retreat-lore: |-
+      Concede the active battle slot
+      Enemy advances without a fight
+      No initiative cost
+    surrender: "<error>Surrender"
+    surrender-lore: |-
+      Your side loses the war
+      Opponent wins
+    peace: "<success>Accept white peace"
+    peace-lore: |-
+      End the war with no goal
+      No reparations
+    peace-lore-choice: "End the war with no goal"
+    push: "<success>Push"
+    push-lore: "Continue the offensive"
+    push-blocked: "<muted>Push"
+    push-blocked-lore: "You need an operational port for a naval path. Source ships before the battle."
+    hold: "<warning>Hold"
+    hold-lore: |-
+      Hold the front
+      Auto-propose white peace
+    attack: "<error>Attack"
+    attack-lore: "Schedule battle at the held front"
+    attack-blocked: "<muted>Attack"
+    attack-blocked-lore: |-
+      No initiative left, or no battle to fight
+      You can only accept peace
+    # The installations for the next battle. {time} is "picks-lock".
+    picks-lock: "{time} on the battle day"
+    installations: "<accent>Battle installations"
+    committed: "Committed: <val>{count}"
+    locked: "Locked at {time}"
+    leader-until: "Leader only, until {time}"
+    picks: "<accent>Battle installation picks"
+    picks-hint: "Click installations below to toggle"
+    picked: "<success>Committed for this battle"
+    pick-required: "Required ZOC port"
+    intel: "<accent>Enemy installation intel"
+    intel-hidden: "Enemy installation commits are hidden until {time}."
+    intel-header: "<accent>Enemy committed installations:"
+    intel-entry: "{faction}: <val>{installations}"
+    intel-none: "{faction}: <muted>(none)"
+
+  # Launching a campaign raid.
+  raid:
+    source-title: "{war} Raid - Source"
+    target-title: "{war} Raid - Target"
+    click:
+      targets: "pick targets"
+      launch: "launch raid"
+    start: "<error>Start raid"
+    start-blocked: "<muted>Start raid"
+    devmode: "<success>War devmode: raid launch unrestricted"
+    window-open: "<success>Raid window open (19:00-20:00)"
+    window-closed: "<error>Outside raid call window"
+    quota-yours: "Your raid quota: {quota}"
+    quota-attacker: "Attacker raid quota: {quota}"
+    quota-defender: "Defender raid quota: {quota}"
+    quota-left: "<success>available"
+    quota-spent: "<error>spent"
+    quota-bypassed: "<success>bypassed (devmode)"
+    fighting: "<warning>Campaign raid in progress"
+    muster: "<warning>Raid muster in progress"
+    leader-only: "Leader only - click to launch"
+    pick-source: "<accent>Pick raid source"
+    pick-source-lore: "Choose your port or airport"
+    no-sources: "<warning>No valid sources right now"
+    pick-target: "<accent>Pick raid target"
+    pick-target-lore: "Click an enemy installation below"
+    no-targets: "<warning>No valid targets for this source"
+    source: "Source: <val>{installation}"
+    owner: "Owner: <val>{faction}"
+
+  # The grid where players mark when they can fight. The colours of the panes are fixed; the texts explain them.
+  availability:
+    title: "{war} When can you fight?"
+    start-times: "<val>Start times"
+    start-times-lore: "Each row is a start time, each column a day."
+    start-time: "<val>{time}"
+    # A day, in the top row.
+    day: "<val>{date}"
+    day-decided: "Battle or not is decided {time}"
+    day-battle: "<accent>⚔ {date}: battle day"
+    day-time-decided: "Start time decided {time}"
+    day-best-start: "<success>★ Best start time so far: {time}"
+    day-no-battle: "<muted>{date}: no battle"
+    no-battle-people: "Not enough people could come at the same time."
+    no-battle-planned: "Battles were already planned."
+    no-battle-late: "It was decided too late to plan a battle."
+    day-enough: "<success>✔ So far: enough for a battle"
+    day-best: "<success>★ Best time: {time}"
+    day-nobody: "So far: nobody marked this day"
+    day-few: "<warning>So far: not enough at one time"
+    day-needs: "Needs {need}. Most so far: {time}"
+    day-clear: "<hint>Click: clear this day"
+    day-mark: "<hint>Click: mark every time"
+    day-final: "<muted>Decided. It can't change."
+    time-count: "{time} ({attackers}, {defenders})"
+    attackers: "{count} attackers"
+    attackers-one: "{count} attacker"
+    defenders: "{count} defenders"
+    defenders-one: "{count} defender"
+    need-each: "{count} of each side"
+    need-sides: "{attackers} and {defenders}"
+    # A start time on a day. {mark} is the battle or best mark, or nothing.
+    time: "{mark}{date} {time}"
+    time-marked: "<success>✔ {mark}{date} {time}"
+    mark-battle: "⚔ "
+    mark-best: "★ "
+    time-zones: "<val>{time}"
+    time-counts: "Attackers <val>{attackers}</val> · Defenders <val>{defenders}"
+    time-attackers: "  Attackers: <val>{names}"
+    time-defenders: "  Defenders: <val>{names}"
+    names-more: "{names}, +{count} more"
+    time-battle: "<accent>⚔ The battle starts at this time"
+    time-best: "<success>★ Best time on this day so far"
+    time-enough: "<success>Enough of both sides"
+    time-few: "<warning>Not enough yet: needs {need}"
+    time-clear: "<hint>Click: I can't make it"
+    time-mark: "<hint>Click: I can fight then"
+    # Where the player and their side stand.
+    you-marked: "<success>✔ You marked when you can fight"
+    you-none: "<warning>You said none of these days work"
+    you-unmarked: "<error>✘ You haven't marked anything"
+    no-battle-day: "No battle day yet."
+    next-battle: "<accent>⚔ Next battle: {date}, {time}"
+    next-battle-undecided: "<accent>⚔ Next battle: {date}</accent>, start time decided {time}"
+    next-decision: "Next decision: <val>{time}"
+    your-side: "Your side: <val>{answered} of {count}</val> have answered"
+    your-side-missing: "Not yet: <val>{names}"
+    help: "<accent>How it works"
+    help-lore: |-
+      <val>Mark every day and time you could fight.
+      <val>A day becomes a battle when {need} can come at the same time.
+      <val>It's decided {day} before. The time is decided {time} before.
+    help-forced: "<val>After {days} days without a battle, the last one is a battle anyway."
+    help-colours: |-
+      ✔ and a glow: you can fight then.
+      White: nobody yet. Yellow: not enough yet.
+      Light green: enough of both sides. Green ★: that day's best time.
+      Orange ⚔: the battle's start time.
+      Hover a time to see who can come. Click a day at the top to mark all of it.
+    hours: "{count} hours"
+    days: "{count} days"
+    days-one: "{count} day"
+    none: "<error>None of these days work for me"
+    none-lore: "Clears your marks and stops the reminders."
+    none-taken: "<warning>You said none of these days work"
+    none-taken-lore: "<hint>Click to take it back"
+    website: "<accent>Vote on the website"
+    website-lore: "<hint>Click to get the link in chat"
+    back-lore: "Back to the campaign."

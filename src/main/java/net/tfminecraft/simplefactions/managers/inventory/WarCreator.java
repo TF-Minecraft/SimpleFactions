@@ -9,7 +9,6 @@ import java.util.List;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
-import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
@@ -31,7 +30,7 @@ import net.tfminecraft.simplefactions.war.core.WarGoal;
 import net.tfminecraft.simplefactions.messages.MenuText;
 import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.war.enums.WarStatus;
-import net.tfminecraft.simplefactions.war.enums.CampaignPhase;
+import net.tfminecraft.simplefactions.war.campaign.ui.CampaignUiCopy;
 
 public class WarCreator {
 	// Keep the existing legacy text representation, formatting, and exact-string comparisons.
@@ -43,7 +42,7 @@ public class WarCreator {
 		List<String> lore = new ArrayList<>();
 		MenuText.add(lore, "menu.war.initiative-attacker", "points", w.getInitiativeAttacker());
 		MenuText.add(lore, "menu.war.initiative-defender", "points", w.getInitiativeDefender());
-		MenuText.add(lore, "menu.war.phase", "phase", phase(w.getCampaignPhase()));
+		MenuText.add(lore, "menu.war.phase", "phase", CampaignUiCopy.titleCasePhase(w.getCampaignPhase()));
 		lore.add(" ");
 		MenuText.click(lore, "menu.war.click.campaign");
 		m.setLore(lore);
@@ -107,15 +106,6 @@ public class WarCreator {
 		m.getPersistentDataContainer().set(key, PersistentDataType.INTEGER, w.getId());
 		i.setItemMeta(m);
 		return i;
-	}
-
-	private static String phase(CampaignPhase phase) {
-		if (phase == null) return MenuText.word("menu.war.phase-invasion");
-		return MenuText.word(switch (phase) {
-			case INVASION -> "menu.war.phase-invasion";
-			case RETAKE -> "menu.war.phase-retake";
-			case COUNTER_PUSH -> "menu.war.phase-counter-push";
-		});
 	}
 
 	private static Object leaderName(String leaderId) {

@@ -10,26 +10,15 @@ import net.tfminecraft.simplefactions.war.enums.CampaignBattleKind;
 import net.tfminecraft.simplefactions.war.enums.CampaignPhase;
 import net.tfminecraft.simplefactions.war.campaign.progression.BelligerentRole;
 import net.tfminecraft.simplefactions.war.campaign.progression.postbattle.CampaignPostBattleChoiceService;
+import net.tfminecraft.simplefactions.messages.MenuText;
 
 public final class CampaignUiCopy {
-	public static final String LABEL = "#a39ba8";
-	public static final String VALUE = "#d4c9ae";
-	public static final String STATUS_HIGHLIGHT = "#e6c84a";
-	public static final String OBJECTIVE = "#c9a0ff";
-	public static final String MUTED = "#6b6b6b";
-	public static final String NEXT_BATTLE = "#3dff3d";
-	public static final String SELECT = "#7fbd73";
-	public static final String REMOVE = "#e85d5d";
-	public static final String WARNING = "#e6c84a";
-	public static final String BATTLE_KIND = "#9ec8ff";
-	public static final String FOUGHT_LABEL = "Fought";
-	public static final String RETREATED_LABEL = "Retreated";
-	public static final String REQUIRED_ZOC_PORT = "Required ZOC port";
 	public static final String NAVY_BLOCKADE =
 			"You need an operational port for a naval path. Source ships before the battle.";
 
 	private CampaignUiCopy() {}
 
+	/** The kind of a battle on the live map. The menus have their own texts for it. */
 	public static String formatBattleKind(CampaignBattleKind kind) {
 		if (kind == null) {
 			return "Field Battle";
@@ -44,23 +33,17 @@ public final class CampaignUiCopy {
 
 	public static String titleCasePhase(CampaignPhase phase) {
 		if (phase == null) {
-			return "Invasion";
+			return MenuText.word("menu.campaign.phase-invasion");
 		}
-		return switch (phase) {
-			case INVASION -> "Invasion";
-			case RETAKE -> "Retake";
-			case COUNTER_PUSH -> "Counter Push";
-		};
+		return MenuText.word(switch (phase) {
+			case INVASION -> "menu.campaign.phase-invasion";
+			case RETAKE -> "menu.campaign.phase-retake";
+			case COUNTER_PUSH -> "menu.campaign.phase-counter-push";
+		});
 	}
 
 	public static String formatInitiativeHolder(BelligerentRole holder) {
-		if (holder == null) {
-			return "Attacker";
-		}
-		return switch (holder) {
-			case ATTACKER -> "Attacker";
-			case DEFENDER -> "Defender";
-		};
+		return MenuText.word(holder == BelligerentRole.DEFENDER ? "menu.battle.defender" : "menu.battle.attacker");
 	}
 
 	public static String formatBattleDay(LocalDate date) {
@@ -71,30 +54,34 @@ public final class CampaignUiCopy {
 	}
 
 	public static String resolveActivityStatus(War war) {
+		return MenuText.word(activityStatus(war));
+	}
+
+	private static String activityStatus(War war) {
 		if (war == null) {
-			return "Between Battles";
+			return "menu.campaign.status-between";
 		}
 		Battle battle = BattleManager.getByWarId(war.getId());
 		if (battle != null && battle.hasStarted()) {
-			return "In Battle";
+			return "menu.campaign.status-fighting";
 		}
 		if (CampaignPostBattleChoiceService.needsAnyChoice(war)) {
-			return "Awaiting Decision";
+			return "menu.campaign.status-choice";
 		}
 		BattleSchedulePhase schedulePhase = war.getBattleSchedulePhase();
 		if (schedulePhase == BattleSchedulePhase.BUILDUP) {
-			return "Buildup: Marking Availability";
+			return "menu.campaign.status-buildup";
 		}
 		if (schedulePhase == BattleSchedulePhase.VOTING) {
-			return war.getBattleDay() != null ? "Battle Day Set" : "Marking Availability";
+			return war.getBattleDay() != null ? "menu.campaign.status-day-set" : "menu.campaign.status-marking";
 		}
 		if (schedulePhase == BattleSchedulePhase.SCHEDULED) {
-			return "Awaiting Battle";
+			return "menu.campaign.status-scheduled";
 		}
 		if (schedulePhase == BattleSchedulePhase.AUTORESOLVE_PENDING) {
-			return "Autoresolve Pending";
+			return "menu.campaign.status-autoresolve";
 		}
-		return "Between Battles";
+		return "menu.campaign.status-between";
 	}
 
 	public static String navyBlockadeDeclareMessage() {

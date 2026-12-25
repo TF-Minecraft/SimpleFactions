@@ -46,7 +46,7 @@ import net.tfminecraft.simplefactions.war.campaign.ui.CampaignPushTarget;
 import net.tfminecraft.simplefactions.war.campaign.schedule.CampaignScheduleService.ScheduleLeg;
 import net.tfminecraft.simplefactions.war.campaign.ui.CampaignUiCopy;
 import net.tfminecraft.simplefactions.war.campaign.schedule.ScheduledCampaignBattle;
-import net.tfminecraft.tlibs.objects.api.subapi.StringFormatter;
+import net.tfminecraft.simplefactions.testsupport.Said;
 
 class CampaignRouteRendererTest {
 	private Faction attacker;
@@ -105,7 +105,7 @@ class CampaignRouteRendererTest {
 			stubOwnership(titleManager);
 			List<String> lore = CampaignRouteRenderer.buildRouteLore(
 					war, new CampaignRouteEntry(20, 2, 0), owners);
-			assertTrue(lore.contains(StringFormatter.formatHex(CampaignUiCopy.BATTLE_KIND + "Field Battle")));
+			assertTrue(plain(lore).contains("Field Battle"));
 			assertTrue(lore.stream().anyMatch(line -> line.contains("Attackers:")));
 		}
 	}
@@ -119,7 +119,7 @@ class CampaignRouteRendererTest {
 			titleManager.when(() -> TitleManager.getByProvince(18)).thenReturn(defender);
 			List<String> lore = CampaignRouteRenderer.buildRouteLore(
 					war, new CampaignRouteEntry(18, 1, 0), owners);
-			assertTrue(lore.contains(StringFormatter.formatHex(CampaignUiCopy.BATTLE_KIND + "Siege")));
+			assertTrue(plain(lore).contains("Siege"));
 		}
 	}
 
@@ -132,7 +132,7 @@ class CampaignRouteRendererTest {
 			stubOwnership(titleManager);
 			List<String> lore = CampaignRouteRenderer.buildRouteLore(
 					war, new CampaignRouteEntry(20, 2, 0), owners);
-			assertTrue(lore.contains(StringFormatter.formatHex(CampaignUiCopy.BATTLE_KIND + "Naval Battle")));
+			assertTrue(plain(lore).contains("Naval Battle"));
 		}
 	}
 
@@ -145,7 +145,7 @@ class CampaignRouteRendererTest {
 			titleManager.when(() -> TitleManager.getByProvince(21)).thenReturn(defender);
 			List<String> lore = CampaignRouteRenderer.buildRouteLore(
 					war, new CampaignRouteEntry(21, 2, 0), owners);
-			assertTrue(lore.contains(StringFormatter.formatHex(CampaignUiCopy.BATTLE_KIND + "Naval Invasion")));
+			assertTrue(plain(lore).contains("Naval Invasion"));
 		}
 	}
 
@@ -170,7 +170,7 @@ class CampaignRouteRendererTest {
 		try (MockedStatic<TitleManager> titleManager = mockStatic(TitleManager.class)) {
 			stubOwnership(titleManager);
 			List<String> lore = CampaignRouteRenderer.buildRouteLore(war, 30, owners);
-			assertTrue(lore.contains(StringFormatter.formatHex(CampaignUiCopy.OBJECTIVE + "Defender Capital")));
+			assertTrue(plain(lore).contains("Defender Capital"));
 			assertTrue(lore.stream().anyMatch(line -> line.contains("Part of") && line.contains("DefenderRealm")));
 			assertFalse(lore.stream().anyMatch(line -> line.contains("Cursor")));
 			assertFalse(lore.stream().anyMatch(line -> line.contains("First battle")));
@@ -506,8 +506,8 @@ class CampaignRouteRendererTest {
 			stubOwnership(titleManager);
 			List<String> lore = CampaignRouteRenderer.buildRouteLore(
 					war, new CampaignRouteEntry(20, 2, 0), owners);
-			assertTrue(lore.stream().anyMatch(line -> line.contains(CampaignUiCopy.RETREATED_LABEL)));
-			assertFalse(lore.stream().anyMatch(line -> line.contains(CampaignUiCopy.FOUGHT_LABEL)));
+			assertTrue(plain(lore).contains("Retreated"));
+			assertFalse(plain(lore).contains("Fought"));
 		}
 	}
 
@@ -641,5 +641,20 @@ class CampaignRouteRendererTest {
 		when(faction.getRelations()).thenReturn(relations);
 		when(faction.getRelation(overlordId)).thenReturn(relation);
 		return faction;
+	}
+
+	@Test
+	void factionNamesKeepTheirOwnColours() {
+		War war = baseWar();
+		try (MockedStatic<TitleManager> titleManager = mockStatic(TitleManager.class)) {
+			stubOwnership(titleManager);
+			when(defender.getName()).thenReturn("§x§7§7§8§8§9§9Ostrava");
+			List<String> lore = CampaignRouteRenderer.buildRouteLore(war, 30, owners);
+			assertTrue(lore.stream().anyMatch(line -> line.contains("§x§7§7§8§8§9§9Ostrava")), lore.toString());
+		}
+	}
+
+	private static List<String> plain(List<String> lore) {
+		return lore.stream().map(Said::plain).toList();
 	}
 }

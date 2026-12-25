@@ -1825,10 +1825,32 @@ class InventoryManagerCoverageTest {
       value = SFGUI.class,
       names = {"FACTION_LIST", "FACTION_VIEW", "FACTION_GUILDS", "GUILD_LIST", "GUILD_VIEW", "LEDGER_VIEW",
         "UPGRADE_VIEW", "TIER_VIEW", "TITLE_VIEW", "TITLE_TYPE_VIEW", "DIPLOMACY_LIST", "DIPLOMACY_VIEW",
-        "ATTITUDE_VIEW", "RELATION_VIEW", "TRADE_AGREEMENT_VIEW", "TREATY_VIEW"})
+        "ATTITUDE_VIEW", "RELATION_VIEW", "TRADE_AGREEMENT_VIEW", "TREATY_VIEW", "WAR_LIST"})
   void everyWayToMoveAnItemIsBlockedInMenus(SFGUI type) {
     boolean guildMenu = type.name().startsWith("GUILD") || type == SFGUI.LEDGER_VIEW || type == SFGUI.UPGRADE_VIEW;
     assertItemsStay(gui.inventory(new SFInventoryHolder(guildMenu ? "guild" : "realm", type), 54, "Anything"));
+  }
+
+  static java.util.stream.Stream<org.bukkit.inventory.InventoryHolder> warMenus() {
+    return java.util.stream.Stream.of(
+        new WarInventoryHolder(7, SFGUI.WAR_VIEW),
+        new WarInventoryHolder(7, SFGUI.WAR_DEMANDS),
+        new net.tfminecraft.simplefactions.managers.holder.WarDemandHolder(
+            7, SFGUI.WAR_DEMANDS, true, "realm"),
+        new SFCombinedInventoryHolder(7, "realm", SFGUI.WAR_VIEW),
+        new DeclareWarHolder("realm", "other", SFGUI.WAR_DECLARE_GOAL),
+        new CampaignInventoryHolder(7, SFGUI.CAMPAIGN_VIEW),
+        new CampaignInventoryHolder(7, SFGUI.CAMPAIGN_INSTALLATION_PICK_VIEW),
+        new CampaignRaidLaunchHolder(7, null),
+        new CampaignRaidLaunchHolder(7, "port"),
+        new net.tfminecraft.simplefactions.managers.holder.AvailabilityHolder(7, List.of()));
+  }
+
+  /** The combined menus of a war and a faction count too, and so do lists that refresh by themselves. */
+  @ParameterizedTest
+  @MethodSource("warMenus")
+  void everyWayToMoveAnItemIsBlockedInWarMenus(org.bukkit.inventory.InventoryHolder holder) {
+    assertItemsStay(gui.inventory(holder, 54, "Anything"));
   }
 
   @ParameterizedTest

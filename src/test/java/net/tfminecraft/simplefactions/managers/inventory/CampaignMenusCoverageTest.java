@@ -64,6 +64,10 @@ import net.tfminecraft.tlibs.TLibs;
 import net.tfminecraft.tlibs.objects.api.ItemAPI;
 import net.tfminecraft.tlibs.objects.api.subapi.ItemCreator;
 import net.tfminecraft.tlibs.objects.api.subapi.StringFormatter;
+import net.tfminecraft.simplefactions.messages.Texts;
+import net.tfminecraft.simplefactions.messages.OwnTexts;
+import java.nio.file.Path;
+import org.junit.jupiter.api.io.TempDir;
 import org.bukkit.ChatColor;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
@@ -465,12 +469,13 @@ class CampaignMenusCoverageTest {
     verify(player, never()).sendMessage(anyString());
     Said.nothing(player);
     view.campaignView(player, requested, true);
-    verify(player)
-        .sendMessage(
-            contains(
-                reason.equals("route")
-                    ? "no campaign route"
-                    : reason.equals("membership") ? "not in a faction" : "no campaign view"));
+    Said.refused(
+        player,
+        reason.equals("route")
+            ? "This war has no campaign route."
+            : reason.equals("membership")
+                ? "You are not in a faction."
+                : "This war has no campaign view.");
     assertSame(before, top());
     refresh.verifyNoInteractions();
   }
@@ -580,11 +585,11 @@ class CampaignMenusCoverageTest {
     verify(navigation).warView(null, player, war, true);
     wars.when(() -> WarManager.getById(7)).thenReturn(null);
     click(0);
-    verify(player).sendMessage("§cWar not found.");
+    Said.refused(player, "War not found.");
     wars.when(() -> WarManager.getById(7)).thenReturn(war);
     war.end(WarEndReason.ADMIN_END);
     click(0);
-    verify(player, times(2)).sendMessage("§cWar not found.");
+    Said.times(2, player, "War not found.");
   }
 
   @Test
@@ -649,10 +654,11 @@ class CampaignMenusCoverageTest {
       assertEquals("Campaign status", name(top().getItem(4)));
       verify(player).playSound(player, Sound.BLOCK_NOTE_BLOCK_BIT, 1f, 1f);
     } else
-      verify(player)
-          .sendMessage(
-              contains(
-                  result == SendResult.OPPOSING_LEADER_OFFLINE ? "not online" : "cannot propose"));
+      Said.refused(
+          player,
+          result == SendResult.OPPOSING_LEADER_OFFLINE
+              ? "The opposing war leader is not online."
+              : "You cannot propose autoresolve right now.");
   }
 
   @Test
@@ -660,13 +666,13 @@ class CampaignMenusCoverageTest {
     Inventory inventory = open();
     inventory.setItem(0, creator.createAutoresolveProposeButton(war, BelligerentRole.DEFENDER));
     click(0);
-    verify(player).sendMessage(contains("cannot propose"));
+    Said.refused(player, "You cannot propose autoresolve right now.");
     inventory.setItem(0, creator.createAutoresolveProposeButton(war, BelligerentRole.ATTACKER));
     autoresolve
         .when(() -> BattleAutoresolveService.canProposeAutoresolveNow(war, NOW))
         .thenReturn(false);
     click(0);
-    verify(player, times(2)).sendMessage(contains("cannot propose"));
+    Said.times(2, player, "You cannot propose autoresolve right now.");
     autoresolve.verify(
         () -> BattleAutoresolveService.sendProposeRequest(any(), any(), any()), never());
   }
@@ -695,7 +701,7 @@ class CampaignMenusCoverageTest {
     inventory.setItem(0, creator.createInstallationsEntryButton(war, attacker));
     event = fixture.ui.click(member, 0);
     view.click(event, inventory, member);
-    verify(member).sendMessage(contains("belligerent"));
+    Said.parts(2, member, "belligerent");
   }
 
   @ParameterizedTest
@@ -742,7 +748,8 @@ class CampaignMenusCoverageTest {
     assertTrue(navigation.confirming.isEmpty());
     assertTrue(navigation.campaignConfirmWar.isEmpty());
     verify(navigation, never()).confirmView(any(), any(), anyString(), anyString());
-    verify(player).sendMessage(contains("cannot"));
+    Said.part(player, "cannot");
+    Said.refusals(1, player);
   }
 
   @Test
@@ -758,7 +765,7 @@ class CampaignMenusCoverageTest {
     pending();
     wars.when(() -> WarManager.getById(7)).thenReturn(null);
     view.handleConfirm(player, "campaign_push", "7", true);
-    verify(player).sendMessage("§cWar not found.");
+    Said.refused(player, "War not found.");
     assertTrue(navigation.campaignConfirmWar.isEmpty());
     choices.verifyNoInteractions();
     wars.when(() -> WarManager.getById(7)).thenReturn(war);
@@ -776,16 +783,16 @@ class CampaignMenusCoverageTest {
     prepareAction(action);
     pending();
     view.handleConfirm(player, "campaign_" + action, "7", true);
-    verify(player)
-        .sendMessage(
-            switch (action) {
-              case "push" -> "§cCould not push.";
-              case "hold" -> "§cCould not hold the front.";
-              case "attack" -> "§cCould not schedule attack.";
-              case "surrender" -> "§cCould not surrender.";
-              case "loser_peace", "accept_peace" -> "§cCould not accept white peace.";
-              default -> throw new IllegalArgumentException(action);
-            });
+    Said.refused(
+        player,
+        switch (action) {
+          case "push" -> "Could not push.";
+          case "hold" -> "Could not hold the front.";
+          case "attack" -> "Could not schedule attack.";
+          case "surrender" -> "Could not surrender.";
+          case "loser_peace", "accept_peace" -> "Could not accept white peace.";
+          default -> throw new IllegalArgumentException(action);
+        });
     verify(navigation, never()).warList(any());
     assertTrue(navigation.confirming.isEmpty());
     assertTrue(navigation.campaignConfirmWar.isEmpty());
@@ -798,16 +805,16 @@ class CampaignMenusCoverageTest {
     success(action, false);
     pending();
     view.handleConfirm(player, "campaign_" + action, "7", true);
-    verify(player)
-        .sendMessage(
-            switch (action) {
-              case "push" -> "§aOffensive continues.";
-              case "hold" -> "§aFront held. White peace proposed.";
-              case "attack" -> "§aAttack scheduled at the held front.";
-              case "surrender" -> "§aYou have surrendered.";
-              case "loser_peace", "accept_peace" -> "§aWhite peace accepted.";
-              default -> throw new IllegalArgumentException(action);
-            });
+    Said.worked(
+        player,
+        switch (action) {
+          case "push" -> "Offensive continues.";
+          case "hold" -> "Front held. White peace proposed.";
+          case "attack" -> "Attack scheduled at the held front.";
+          case "surrender" -> "You have surrendered.";
+          case "loser_peace", "accept_peace" -> "White peace accepted.";
+          default -> throw new IllegalArgumentException(action);
+        });
     assertTrue(navigation.confirming.isEmpty());
     assertTrue(navigation.campaignConfirmWar.isEmpty());
     if (List.of("push", "hold", "attack").contains(action)) {
@@ -837,16 +844,16 @@ class CampaignMenusCoverageTest {
         .when(() -> CampaignRetreatService.concedeActiveSlot(war, attacker, NOW))
         .thenReturn(ConcedeResult.rejected(result));
     view.handleConfirm(player, "campaign_retreat", "7", true);
-    verify(player)
-        .sendMessage(
-            switch (result) {
-              case REJECTED_VOTE_CLOSED -> "§cRetreat is closed for this battle day.";
-              case REJECTED_NOT_LEADER -> "§cOnly the war leader of the pushed side can retreat.";
-              case REJECTED_POST_BATTLE_CHOICE -> "§cResolve the post-battle choice first.";
-              case REJECTED_NO_ACTIVE_SLOT -> "§cNo active battle slot to concede.";
-              case REJECTED_NOT_ELIGIBLE -> "§cYou cannot retreat right now.";
-              default -> throw new IllegalArgumentException(result.name());
-            });
+    Said.refused(
+        player,
+        switch (result) {
+          case REJECTED_VOTE_CLOSED -> "Retreat is closed for this battle day.";
+          case REJECTED_NOT_LEADER -> "Only the war leader of the pushed side can retreat.";
+          case REJECTED_POST_BATTLE_CHOICE -> "Resolve the post-battle choice first.";
+          case REJECTED_NO_ACTIVE_SLOT -> "No active battle slot to concede.";
+          case REJECTED_NOT_ELIGIBLE -> "You cannot retreat right now.";
+          default -> throw new IllegalArgumentException(result.name());
+        });
     verify(navigation, never()).warList(player);
     assertTrue(navigation.campaignConfirmWar.isEmpty());
   }
@@ -863,7 +870,7 @@ class CampaignMenusCoverageTest {
                 RetreatResult.SUCCESS,
                 ended ? Optional.of(WarEndReason.DEFENDER_VICTORY) : Optional.empty()));
     view.handleConfirm(player, "campaign_retreat", "7", true);
-    verify(player).sendMessage(ended ? "§aSlot conceded. War ended." : "§aActive slot retreated.");
+    Said.worked(player, ended ? "Slot conceded. War ended." : "Active slot retreated.");
     if (ended) verify(navigation).warList(player);
     else assertTrue(CampaignView.isViewingCampaign(player, 7));
   }
@@ -880,11 +887,7 @@ class CampaignMenusCoverageTest {
     prepareAction("attack");
     pending();
     view.handleConfirm(player, "campaign_attack", "7", true);
-    verify(player)
-        .sendMessage(
-            "§c"
-                + net.tfminecraft.simplefactions.war.campaign.progression.postbattle
-                    .CampaignPostBattleChoiceService.LOSER_CANNOT_ATTACK);
+    Said.refused(player, Said.plain(Texts.part("war.campaign.attack-impossible")));
     choices.verify(() -> CampaignChoiceService.applyLoserAttack(any()), never());
     verify(navigation, never()).warList(any());
   }
@@ -893,7 +896,7 @@ class CampaignMenusCoverageTest {
   void confirmationRechecksRetreatAndPushCapabilityAndIgnoresUnknownActions() {
     pending();
     view.handleConfirm(player, "campaign_retreat", "7", true);
-    verify(player).sendMessage(contains("cannot retreat"));
+    Said.refused(player, "You cannot retreat right now.");
     retreat.verify(() -> CampaignRetreatService.concedeActiveSlot(any(), any(), any()), never());
     prepareAction("push");
     capability
@@ -902,7 +905,7 @@ class CampaignMenusCoverageTest {
     pending();
     view.handleConfirm(player, "campaign_push", "7", true);
     choices.verify(() -> CampaignChoiceService.applyPush(any()), never());
-    verify(player).sendMessage("§cCould not push.");
+    Said.refused(player, "Could not push.");
     pending();
     view.handleConfirm(player, "unknown", "7", true);
     assertTrue(navigation.confirming.isEmpty());
@@ -1024,5 +1027,52 @@ class CampaignMenusCoverageTest {
 
   private static void assertLore(ItemStack item, String text) {
     assertTrue(lore(item).contains(text), () -> "Expected " + text + " in " + lore(item));
+  }
+
+  @Test
+  void namesKeepTheirOwnColoursInCampaignMenus() {
+    attacker.setName("§x§4§4§5§5§6§6Aldmark");
+    defender.setName("§x§7§7§8§8§9§9Ostrava");
+    view.campaignView(player, war, true);
+    assertTrue(player.getOpenInventory().getTitle().contains("§x§4§4§5§5§6§6Aldmark"));
+    picks.when(() -> BattleInstallationPickService.isLocked(war, NOW)).thenReturn(true);
+    picks
+        .when(() -> BattleInstallationPickService.getVisibleEnemyPicks(war, "attacker", NOW))
+        .thenReturn(Map.of("defender", Set.of("fort")));
+    String intel =
+        String.join(
+            "\n",
+            creator.createEnemyInstallationIntelItem(war, attacker).getItemMeta().getLore());
+    assertTrue(intel.contains("§x§7§7§8§8§9§9Ostrava"), intel);
+    Installation port =
+        new Installation("port", "§x§1§2§3§4§5§6Harbour", InstallationKind.PORT, 10, 0, 0, 0);
+    for (ItemStack item :
+        List.of(
+            creator.createInstallationPickToggleItem(war, port, false, false, false),
+            creator.createRaidLaunchInstallationItem(war, port, defender.getName(), false)))
+      assertTrue(item.getItemMeta().getDisplayName().contains("§x§1§2§3§4§5§6Harbour"));
+  }
+
+  @Test
+  void clicksDoNotDependOnWhatTheTextsSay(@TempDir Path folder) {
+    navigation.availabilityView = mock(AvailabilityView.class);
+    retreat.when(() -> CampaignRetreatService.canRetreat(war, attacker, NOW)).thenReturn(true);
+    try (OwnTexts own = OwnTexts.renamedMenus(folder)) {
+      view.campaignView(player, war, true);
+      assertEquals(
+          OwnTexts.RENAMED, ChatColor.stripColor(player.getOpenInventory().getTitle()));
+      assertTrue(CampaignView.isViewingCampaign(player, 7));
+      click(27);
+      verify(navigation.availabilityView).open(player, war);
+      click(33);
+      verify(navigation.campaignInstallationPickView).open(player, war, attacker);
+      click(46);
+      verify(navigation).confirmView(player, attacker, "campaign_retreat", "7");
+      navigation.confirming.clear();
+      click(47);
+      verify(navigation).confirmView(player, attacker, "campaign_surrender", "7");
+      click(53);
+      verify(navigation).warView(null, player, war, true);
+    }
   }
 }

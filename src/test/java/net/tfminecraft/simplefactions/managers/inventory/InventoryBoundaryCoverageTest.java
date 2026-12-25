@@ -9,6 +9,8 @@ import net.tfminecraft.simplefactions.managers.holder.*;
 import net.tfminecraft.simplefactions.war.campaign.raid.CampaignRaidLifecycleCoverageTest.Fixture;
 import net.tfminecraft.simplefactions.war.campaign.runtime.pick.BattleInstallationPickService;
 import net.tfminecraft.simplefactions.war.campaign.runtime.pick.BattleInstallationPickService.InstallationPickResults.InstallationPickToggleResult;
+import net.tfminecraft.simplefactions.testsupport.Said;
+import net.tfminecraft.simplefactions.messages.Reply;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.junit.jupiter.api.*;
@@ -117,26 +119,32 @@ class InventoryBoundaryCoverageTest {
     assertTrue(click.isCancelled());
     assertTrue(BattleInstallationPickService.getPicks(rig.war, rig.attacker.getId()).isEmpty());
     assertEquals(writes, rig.warWrites());
-    verify(rig.alice)
-        .sendMessage("§cOnly your faction leader can select installations for this battle.");
+    Said.refused(rig.alice, "Only your faction leader can select installations for this battle.");
   }
 
   @ParameterizedTest
   @CsvSource(
       value = {
-        "ADDED|§aCommitted Harbor for this battle.",
-        "REMOVED|§7Uncommitted Harbor.",
-        "REJECTED_LOCKED|§cInstallation choices are locked until the next battle day.",
-        "REJECTED_ZOC_PORT|§cThe ZOC port is required for this naval battle.",
-        "REJECTED_FORCED|§cStaff committed this installation to the battle; it stays in until the battle day ends.",
-        "REJECTED_NOT_LEADER|§cOnly your faction leader can select installations for this battle.",
-        "REJECTED_NOT_PARTICIPANT|§cYou are not a belligerent in this war.",
-        "REJECTED_INVALID_INSTALLATION|§cThat installation is not available.",
-        "REJECTED_WAR_INACTIVE|§cWar not found."
+        "ADDED|Committed Harbor for this battle.",
+        "REMOVED|Uncommitted Harbor.",
+        "REJECTED_LOCKED|Installation choices are locked until the next battle day.",
+        "REJECTED_ZOC_PORT|The ZOC port is required for this naval battle.",
+        "REJECTED_FORCED|Staff committed this installation to the battle; it stays in until the battle day ends.",
+        "REJECTED_NOT_LEADER|Only your faction leader can select installations for this battle.",
+        "REJECTED_NOT_PARTICIPANT|You are not a belligerent in this war.",
+        "REJECTED_INVALID_INSTALLATION|That installation is not available.",
+        "REJECTED_WAR_INACTIVE|War not found."
       },
       delimiter = '|')
   void installationResultsKeepTheirDistinctPlayerFacingMessages(
       InstallationPickToggleResult result, String expected) {
-    assertEquals(expected, CampaignInstallationPickView.toggleMessage(result, "Harbor"));
+    Reply reply = CampaignInstallationPickView.toggleMessage(result, "Harbor");
+    assertEquals(expected, Said.text(reply));
+    assertEquals(result.name().startsWith("REJECTED"), Said.refuses(reply));
+    assertTrue(
+        result.name().startsWith("REJECTED")
+            || CampaignInstallationPickView.toggleMessage(result, "§x§4§4§5§5§6§6Harbor")
+                .legacy()
+                .contains("§x§4§4§5§5§6§6Harbor"));
   }
 }
