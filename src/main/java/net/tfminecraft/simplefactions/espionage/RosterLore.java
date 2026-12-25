@@ -27,7 +27,7 @@ public final class RosterLore {
         List<String> leaderOffices = exact ? java.util.Arrays.stream(SpecialPosition.values()).filter(office -> {
             var holder = faction.getEspionage().holder(office);
             return holder != null && faction.isLeader(holder.memberKey());
-        }).map(SpecialPosition::label).toList() : report == null ? List.of() : report.details("office-holder", "leader-offices");
+        }).map(SpecialPosition::label).toList() : report == null ? List.of() : report.details("office-holder", "leader-offices").stream().map(SpecialPosition::labelOf).toList();
         for (String office : leaderOffices) MenuText.add(lore, "menu.roster.office",
                 "office", office, "member", Texts.name(Members.display(viewer, faction.getLeader())));
         List<Guild> guilds = new ArrayList<>(only == null ? faction.getGuildHandler().getGuilds() : List.of(only));

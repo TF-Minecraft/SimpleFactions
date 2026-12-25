@@ -16,8 +16,10 @@ import net.tfminecraft.simplefactions.guild.Guild;
 import net.tfminecraft.simplefactions.managers.*;
 import net.tfminecraft.simplefactions.managers.holder.SFInventoryHolder;
 import net.tfminecraft.simplefactions.managers.inventory.EspionageView;
+import net.tfminecraft.simplefactions.messages.OwnTexts;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.testsupport.FactionDomainFixture;
+import net.tfminecraft.simplefactions.testsupport.PaintedName;
 import net.tfminecraft.tlibs.TLibs;
 import net.tfminecraft.tlibs.character.CharacterRef;
 import net.tfminecraft.tlibs.character.CharacterSession;
@@ -194,6 +196,18 @@ class EspionageMenusCoverageTest {
     assertNotNull(EspionageView.directoryItem(leader, target));
     assertEquals(Material.ENDER_EYE, EspionageView.positionButton().getType());
     assertSame(report, EspionageService.report(leader, target));
+  }
+
+  @Test
+  void aForeignGuildShowsItsUpgradesButtonOnlyWhenItHasUpgrades() {
+    Inventory menu = inventory(guild.getId(), SFGUI.GUILD_VIEW, 54);
+    Guild upgraded = spy(guild);
+    doReturn(false).when(upgraded).hasUpgrades();
+    EspionageView.guild(menu, leader, upgraded, manager);
+    assertNull(menu.getItem(16));
+    doReturn(true).when(upgraded).hasUpgrades();
+    EspionageView.guild(menu, leader, upgraded, manager);
+    assertTrue(text(menu.getItem(16)).contains("Click to inspect upgrades"));
   }
 
   @Test
@@ -460,5 +474,25 @@ class EspionageMenusCoverageTest {
                   SFGUI.FOREIGN_POSITIONS_VIEW)
               .contains(type),
           EspionageView.handles(type));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"conduct", "candidates"})
+  void clicksDoNotDependOnWhatTheTextsSay(String flow, @TempDir Path folder) {
+    try (OwnTexts own = OwnTexts.renamedMenus(folder)) {
+      switch (flow) {
+        case "conduct" -> privateConductCyclesEachSettingAndPreservesReportsAndTheOtherSetting();
+        case "candidates" -> candidatePagesClampAndRevalidateLeadershipWhenTheMenuIsClicked();
+        default -> throw new IllegalArgumentException(flow);
+      }
+    }
+  }
+
+  @Test
+  void namesKeepTheirOwnColoursInMenus() {
+    target.setName(PaintedName.NAME);
+    fixture.subject(target, home);
+    EspionageView.settings(spy, home, manager);
+    PaintedName.inLore(top(spy).getItem(21));
   }
 }

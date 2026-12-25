@@ -1,5 +1,7 @@
 package net.tfminecraft.simplefactions.managers.inventory;
 
+import net.tfminecraft.simplefactions.messages.MenuText;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.war.wounds.WarWounds;
 import net.tfminecraft.simplefactions.war.freeze.PreparationFreeze;
 import java.util.ArrayList;
@@ -30,7 +32,6 @@ import net.tfminecraft.simplefactions.enums.FactionModifiers;
 import net.tfminecraft.simplefactions.keys.Keys;
 import net.tfminecraft.tlibs.TLibs;
 import net.tfminecraft.tlibs.objects.api.ItemAPI;
-import net.tfminecraft.tlibs.objects.api.subapi.StringFormatter;
 import net.tfminecraft.tlibs.utils.TimeFormatter;
 
 public class MilitaryCreator {
@@ -40,11 +41,12 @@ public class MilitaryCreator {
 		Military m = f.getMilitary();
 		ItemStack i = new ItemStack(Material.IRON_SWORD, 1);
 		ItemMeta meta = i.getItemMeta();
-		meta.setDisplayName(f.getName()+" §eMilitary");
+		meta.setDisplayName(MenuText.name("menu.military.name", "faction", Texts.name(f.getName())));
 		List<String> lore = new ArrayList<String>();
-		lore.add("§7Total Soldiers: §e"+m.getManpower(true)+"/"+m.getManpower(false)+" §8(Offense/Defense)");
-		if(m.getRawTotalUpkeep() != m.getTotalUpkeep()) lore.add("§7Total Upkeep: §e"+Formatter.formatMoney(m.getTotalUpkeep())+"d "+"§8(From §7"+Formatter.formatMoney(m.getRawTotalUpkeep())+"§8)");
-		else lore.add("§7Total Upkeep: §e"+Formatter.formatMoney(m.getTotalUpkeep())+"d");
+		MenuText.add(lore, "menu.military.soldiers", "offense", m.getManpower(true), "defense", m.getManpower(false));
+		if(m.getRawTotalUpkeep() != m.getTotalUpkeep()) MenuText.add(lore, "menu.military.upkeep-from", "upkeep", Formatter.formatMoney(m.getTotalUpkeep()),
+				"base", Formatter.formatMoney(m.getRawTotalUpkeep()));
+		else MenuText.add(lore, "menu.military.upkeep", "upkeep", Formatter.formatMoney(m.getTotalUpkeep()));
 		meta.setLore(lore);
 		i.setItemMeta(meta);
 		return i;
@@ -54,16 +56,16 @@ public class MilitaryCreator {
 	public ItemStack createQueueItem(MilitaryExpansion e, int x, Faction f) {
 		ItemStack i = e.getRegiment().getIcon().clone();
 		ItemMeta meta = i.getItemMeta();
-		meta.setDisplayName("§eExpanding "+e.getRegiment().getName());
+		meta.setDisplayName(MenuText.name("menu.military.expanding", "regiment", MenuText.coloured(e.getRegiment().getName())));
 		List<String> lore = new ArrayList<String>();
 		if(x == 0) {
-			lore.add("§7Time Left: §e"+TimeFormatter.formatTime(e.getTimeLeft()));
+			MenuText.add(lore, "menu.upgrade.time-left", "time", TimeFormatter.formatTime(e.getTimeLeft()));
 			String frozen = PreparationFreeze.frozenLore(PreparationFreeze.freeze(f, net.tfminecraft.simplefactions.war.campaign.runtime.CampaignClock.now()));
 			if(frozen != null) lore.add(frozen);
 		} else {
-			lore.add(StringFormatter.formatHex("#857e59Queued..."));
+			MenuText.add(lore, "menu.upgrade.queued");
 		}
-		lore.add("§cClick to cancel");
+		MenuText.click(lore, "menu.click.cancel");
 		meta.setLore(lore);
 		meta.getPersistentDataContainer().set(
 				Keys.QUEUE_CANCEL,
@@ -82,36 +84,37 @@ public class MilitaryCreator {
 		
 		if(!r.isLevy()) {
 			if(r.getFreeSlots() > 0) {
-				lore.add("§7Current Slots: §e"+r.getCurrentSlots()+" §7("+r.getFreeSlots()+" free)");
+				MenuText.add(lore, "menu.military.slots-free", "slots", r.getCurrentSlots(), "free", r.getFreeSlots());
 			} else {
-				lore.add("§7Current Slots: §e"+r.getCurrentSlots());
+				MenuText.add(lore, "menu.military.slots", "slots", r.getCurrentSlots());
 			}
 			int wounded = WarWounds.woundedSlots(f, r);
 			if(wounded > 0) {
-				lore.add("§cWounded: "+wounded+" §7(cannot fight, lost when the war ends)");
+				MenuText.add(lore, "menu.military.wounded", "wounded", wounded);
 			}
 			if(r.sentToOverlord() > 0) {
-				lore.add(StringFormatter.formatHex("#877e7c("+r.sentToOverlord()+" sent as levies)"));
+				MenuText.add(lore, "menu.military.sent-as-levies", "levies", r.sentToOverlord());
 			}
 			double mod = 1.0 + f.getModifier(FactionModifiers.MILITARY_UPKEEP).getAmount()/100.0;
-			lore.add("§7Current Upkeep: §e"+Formatter.formatMoney(r.getTotalUpkeep(wounded)*mod)+"d §7("+Formatter.formatMoney(r.getUpkeep()*mod)+"d per slot)");
+			MenuText.add(lore, "menu.military.current-upkeep", "upkeep", Formatter.formatMoney(r.getTotalUpkeep(wounded)*mod),
+					"each", Formatter.formatMoney(r.getUpkeep()*mod));
 		} else {
 			int total = 0;
 			for(LevyEntry e : r.getEntries()) {
 				total += e.getAmount();
 			}
-			lore.add(StringFormatter.formatHex("#d4c9aeTotal Levies: §e"+total));
+			MenuText.add(lore, "menu.report.levies", "slots", total);
 			if(total > 0) {
 				lore.add(" ");
-				lore.add(StringFormatter.formatHex("#dbb9b2Contributors:"));
+				MenuText.add(lore, "menu.military.contributors-header");
 				int c = 0;
 				for(LevyEntry e : r.getEntries()) {
 					if(c == 10) break;
-					lore.add(StringFormatter.formatHex("§7- "+e.getFrom().getName()+"§7: #b5acaa"+e.getAmount()));
+					MenuText.add(lore, "menu.military.contributor", "faction", Texts.name(e.getFrom().getName()), "levies", e.getAmount());
 					c++;
 				}
 				if(r.getEntries().size()-10 > 0) {
-					lore.add(StringFormatter.formatHex("#877e7c§oAnd "+(r.getEntries().size()-10)+" more..."));
+					MenuText.add(lore, "menu.military.more-contributors", "factions", r.getEntries().size()-10);
 				}
 			}
 		}
@@ -124,8 +127,7 @@ public class MilitaryCreator {
 		ExpandResult expand = f.getMilitary().canExpand(r);
 		if (!expand.allowed()) {
 			lore.add(" ");
-			lore.add(StringFormatter.formatHex("#c74d32Blocked"));
-			lore.add(StringFormatter.formatHex("#877e7c" + expand.reason().plain()));
+			MenuText.add(lore, "menu.military.blocked", "reason", expand.reason().plain());
 		}
 		meta.setLore(lore);
 		i.setItemMeta(meta);
@@ -137,13 +139,12 @@ public class MilitaryCreator {
 		Regiment r = company.getRegiment();
 		ItemStack i = r.getIcon().clone();
 		ItemMeta meta = i.getItemMeta();
-		meta.setDisplayName(company.getName());
+		meta.setDisplayName(MenuText.name("menu.company.name", "company", Texts.name(company.getName())));
 		List<String> lore = new ArrayList<String>();
-		lore.add("§7Soldiers: §e"+company.getFilledSlots()+" §7("+company.getSlots()+" slots)");
-		lore.add(StringFormatter.formatHex("#877e7cOnly filled slots count toward offense"));
+		MenuText.add(lore, "menu.military.company-soldiers", "soldiers", company.getFilledSlots(), "slots", company.getSlots());
+		MenuText.add(lore, "menu.military.company-note");
 		lore.add(" ");
-		lore.add(StringFormatter.formatHex("#a89977The main guild's mercenary company."));
-		lore.add(StringFormatter.formatHex("#a89977Slots and upkeep are managed by the company."));
+		MenuText.add(lore, "menu.military.company-lore");
 		meta.setLore(lore);
 		i.setItemMeta(meta);
 		return i;
@@ -155,13 +156,13 @@ public class MilitaryCreator {
 		ExpandResult expand = f.getMilitary().canExpand(r);
 		ItemStack i = api.getCreator().getItemsAdderItem("mcicons:icon_up_blue");
 		ItemMeta meta = i.getItemMeta();
-		meta.setDisplayName(StringFormatter.formatHex(
-				expand.allowed() ? "#baa875Increase "+r.getName() : "#7a706aIncrease "+r.getName()));
+		meta.setDisplayName(MenuText.name(expand.allowed() ? "menu.military.increase" : "menu.military.increase-blocked",
+				"regiment", MenuText.coloured(r.getName())));
 		List<String> lore = new ArrayList<String>();
-		lore.add("§7Time: §e"+TimeFormatter.formatTime(r.getExpansionTime()));
+		MenuText.add(lore, "menu.upgrade.time", "time", TimeFormatter.formatTime(r.getExpansionTime()));
 		if (!expand.allowed()) {
 			lore.add(" ");
-			lore.add(StringFormatter.formatHex("#c74d32" + expand.reason().plain()));
+			MenuText.add(lore, expand.reason());
 		}
 		meta.setLore(lore);
 		NamespacedKey key = new NamespacedKey(SimpleFactions.plugin, "id");
@@ -179,9 +180,9 @@ public class MilitaryCreator {
 		ItemAPI api = TLibs.getItemAPI();
 		ItemStack i = api.getCreator().getItemsAdderItem("mcicons:icon_down_blue");
 		ItemMeta meta = i.getItemMeta();
-		meta.setDisplayName(StringFormatter.formatHex("#b83232Decrease "+r.getName()));
+		meta.setDisplayName(MenuText.name("menu.military.decrease", "regiment", MenuText.coloured(r.getName())));
 		List<String> lore = new ArrayList<String>();
-		lore.add("§7Decreasing is instantaneous");
+		MenuText.add(lore, "menu.military.decrease-lore");
 		meta.setLore(lore);
 		NamespacedKey key = new NamespacedKey(SimpleFactions.plugin, "id");
 		meta.getPersistentDataContainer().set(key, PersistentDataType.STRING, f.getId());
@@ -197,7 +198,7 @@ public class MilitaryCreator {
 	public ItemStack createVehiclePoolIcon(Faction f) {
 		ItemStack item = IconGetter.getIconOrDefault("vehicle_pool", Material.MINECART);
 		ItemMeta meta = item.getItemMeta();
-		meta.setDisplayName("§eVehicle Pool");
+		meta.setDisplayName(MenuText.name("menu.vehicle-pool.name"));
 		PlayerVehicleRegistry registry = SimpleFactions.plugin == null
 				? null
 				: SimpleFactions.getVehicleRegistry();

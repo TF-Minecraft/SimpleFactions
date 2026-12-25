@@ -5,6 +5,7 @@ import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 import java.lang.reflect.Field;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -30,9 +31,12 @@ import net.tfminecraft.simplefactions.mercenary.contract.ContractStatus;
 import net.tfminecraft.simplefactions.mercenary.contract.ContractTerms;
 import net.tfminecraft.simplefactions.mercenary.contract.MercenaryContract;
 import net.tfminecraft.simplefactions.mercenary.contract.MercenaryMarket;
+import net.tfminecraft.simplefactions.messages.MenuText;
+import net.tfminecraft.simplefactions.messages.OwnTexts;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.rest.RestServer;
 import net.tfminecraft.simplefactions.testsupport.FactionDomainFixture;
+import net.tfminecraft.simplefactions.testsupport.PaintedName;
 import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.war.core.War;
 import net.tfminecraft.tlibs.TLibs;
@@ -50,6 +54,7 @@ import org.bukkit.persistence.PersistentDataType;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -333,7 +338,7 @@ class MercenaryMenusCoverageTest {
               captain,
               host,
               QueueCancelPayload.companySlot(guild.getId(), 0),
-              "§eCancel queued slot expansion?");
+              MenuText.text("menu.company.cancel-slot"));
     else verify(navigation, never()).openQueueCancelConfirm(any(), any(), anyString(), anyString());
     assertEquals(1, company.getSlotQueue().size());
     companies.click(fixture.ui.click(captain, 10), menu, captain);
@@ -438,7 +443,7 @@ class MercenaryMenusCoverageTest {
               captain,
               host,
               QueueCancelPayload.companyUpgrade(guild.getId(), 0),
-              "§eCancel queued company upgrade?");
+              MenuText.text("menu.company.cancel-upgrade"));
       assertEquals(1, company.getUpgradeQueue().size());
     } else if (action.equals("order")) {
       assertEquals(1, company.getUpgradeQueue().size());
@@ -560,6 +565,16 @@ class MercenaryMenusCoverageTest {
     assertFalse(MercenaryMarket.canSign(forming, customer).ok());
     assertFalse(MercenaryMarket.canSign(null, customer).ok());
     assertTrue(company.getContractHandler().getAll().isEmpty());
+  }
+
+  @Test
+  void aContractOfARemovedFactionStillHasItsCard() {
+    MercenaryContract contract = offer();
+    FactionManager.factions.remove(hirer);
+    ItemStack card = new ContractCreator().createContractItem(contract);
+    assertEquals("Unknown faction", Said.plain(card.getItemMeta().getDisplayName()));
+    List<String> detail = new ContractCreator().buildDetailLore(contract);
+    assertTrue(detail.stream().map(Said::plain).toList().contains("Hirer: Unknown"), detail.toString());
   }
 
   @ParameterizedTest
@@ -804,5 +819,33 @@ class MercenaryMenusCoverageTest {
     field.setAccessible(true);
     globals.put(field, field.get(null));
     field.set(null, value);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"cancel a slot", "company buttons", "accept an offer", "contract details"})
+  void clicksDoNotDependOnWhatTheTextsSay(String flow, @TempDir Path folder) {
+    try (OwnTexts own = OwnTexts.renamedMenus(folder)) {
+      switch (flow) {
+        case "cancel a slot" -> onlyTheCurrentLeaderMayExpandRemoveSlotsOrCancelQueuedSlots(true);
+        case "company buttons" -> companyButtonsOpenTheirCorrespondingPublicMenus(11);
+        case "accept an offer" -> aHiringGovernmentMemberCannotAcceptAfterLeavingTheCompanyHall();
+        case "contract details" -> clickingContractInformationDoesNotAcceptAnOfferOrItsPendingAmendment(true);
+        default -> throw new IllegalArgumentException(flow);
+      }
+    }
+  }
+
+  @Test
+  void namesKeepTheirOwnColoursInMenus() {
+    MercenaryContract contract = offer();
+    company.setName(PaintedName.NAME);
+    hirer.setName(PaintedName.NAME);
+    PaintedName.inName(new ContractCreator().createContractItem(contract));
+    PaintedName.inName(market.createListItem(customer, company));
+    companies.companyView(captain, guild);
+    assertTrue(
+        java.util.Arrays.stream(top(captain).getContents())
+            .filter(item -> item != null && item.getItemMeta() != null)
+            .anyMatch(item -> item.getItemMeta().getDisplayName().contains(PaintedName.NAME)));
   }
 }

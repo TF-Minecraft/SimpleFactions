@@ -1838,8 +1838,8 @@ class VehicleInteractionsCoverageTest {
         VehicleFindMessages.resolveInstallation(faction.getInstallationHandler(), "Missing"));
     assertNull(VehicleFindMessages.resolveInstallation(null, "Harbor"));
     assertEquals(
-        "§7location unknown (stored)",
-        VehicleFindMessages.formatLocation(Optional.of(new Location(null, 1, 2, 3))));
+        "location unknown (stored)",
+        VehicleFindMessages.location(Optional.of(new Location(null, 1, 2, 3))).plain());
     assertNull(FactionVehiclePoolService.payingFaction(originalRecord));
   }
 

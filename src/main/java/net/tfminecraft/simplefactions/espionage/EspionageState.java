@@ -143,7 +143,7 @@ public class EspionageState {
     public java.util.List<net.tfminecraft.simplefactions.government.StabilityModifier> unrestModifiers(long now) {
         return unrest.stream().filter(entry -> entry.valueAt(now) < 0)
                 .map(entry -> new net.tfminecraft.simplefactions.government.StabilityModifier(
-                        "Replaced " + entry.office.label(), entry.valueAt(now), 0)).toList();
+                        "Replaced " + entry.office.saved(), entry.valueAt(now), 0)).toList();
     }
 
     public record OfficeUnrest(SpecialPosition office, double points, long startedAt, long endsAt) {

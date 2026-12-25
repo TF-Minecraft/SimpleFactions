@@ -19,6 +19,8 @@ import net.tfminecraft.simplefactions.managers.FactionManager;
 import net.tfminecraft.simplefactions.managers.InventoryManager;
 import net.tfminecraft.simplefactions.managers.holder.SFInventoryHolder;
 import net.tfminecraft.simplefactions.mercenary.company.MercenaryCompany;
+import net.tfminecraft.simplefactions.messages.MenuText;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.enums.SFGUI;
 import net.tfminecraft.simplefactions.keys.Keys;
@@ -36,13 +38,13 @@ public class MilitaryView {
 	@SuppressWarnings("deprecation")
 	public void militaryView(Inventory i, Player player, Faction f, boolean open) {
 		if (!EspionageService.canViewCovert(player, f)) {
-            if (open || i == null) i = ReportedMenus.open(player, f.getId(), SFGUI.MILITARY_VIEW, 54, "Military View");
+            if (open || i == null) i = ReportedMenus.open(player, f.getId(), SFGUI.MILITARY_VIEW, 54, MenuText.title("menu.military.title"));
             ReportedMenus.military(i, player, f, inv);
             if (open) player.openInventory(i);
             return;
         }
 		if(open) {
-			i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(f.getId(), SFGUI.MILITARY_VIEW), 54, "§7Military View");
+			i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(f.getId(), SFGUI.MILITARY_VIEW), 54, MenuText.title("menu.military.title"));
 		}
 		for (int slot = 3; slot <= 8; slot++) {
 			i.setItem(slot, new ItemStack(Material.AIR, 1));
@@ -103,7 +105,7 @@ public class MilitaryView {
 			if (!(inventory.getHolder(false) instanceof SFInventoryHolder holder)) return;
 			Faction f = FactionManager.getByString(holder.getId());
 			if (f == null || !Members.is(p, f.getLeader())) return;
-			inv.openQueueCancelConfirm(p, f, queuePayload, "§eCancel queued regiment expansion?");
+			inv.openQueueCancelConfirm(p, f, queuePayload, MenuText.name("menu.military.cancel-queued"));
 			p.playSound(p, Sound.BLOCK_NOTE_BLOCK_BIT, 1f, 1f);
 			return;
 		}
@@ -126,7 +128,7 @@ public class MilitaryView {
 		if(!Members.is(p, f.getLeader())) return;
 		if(type.contentEquals("increase")) {
 			if(f.getMilitary().getQueue().size() == 3) {
-				p.sendMessage("§cQueue is full");
+				Texts.send(p, "menu.military.queue-full");
 				return;
 			}
 			ExpandResult result = f.getMilitary().canExpand(r);
@@ -134,7 +136,7 @@ public class MilitaryView {
 				result.reason().send(p);
 				p.playSound(p, Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 1f);
 			} else {
-				p.sendMessage("§eQueued "+r.getName());
+				Texts.send(p, "menu.military.queued", "regiment", MenuText.coloured(r.getName()));
 				f.getMilitary().enqueue(r);
 				p.playSound(p, Sound.BLOCK_NOTE_BLOCK_BIT, 1f, 1f);
 			}

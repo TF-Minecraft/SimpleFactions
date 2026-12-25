@@ -2,10 +2,14 @@ package net.tfminecraft.simplefactions.espionage;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import net.tfminecraft.simplefactions.messages.MenuText;
+import net.tfminecraft.tlibs.objects.api.subapi.StringFormatter;
 
 /** A snapshot, shared by every member of the observing faction. */
 public class IntelligenceReport {
     public static final String UNKNOWN = "Unknown";
+    /** How reports save an office without a holder. */
+    public static final String VACANT = "Vacant";
     /** Raised when reports gain fields; older reports from today are rebuilt. 2: army and vehicles. */
     public static final int VERSION = 2;
     public int version;
@@ -76,15 +80,15 @@ public class IntelligenceReport {
 
     public static String stabilityState(IntelligenceReport report) {
         var range = report == null ? null : report.estimate("Stability");
-        if (range == null) return "\u00a77Unknown State";
+        if (range == null) return MenuText.text("menu.report.stability-unknown");
         var state = net.tfminecraft.simplefactions.government.stability.StabilityStatus.fromStability(range.midpoint());
-        return state.getListColor() + state.getLabel();
+        return StringFormatter.formatHex(state.getListColor() + state.getLabel());
     }
 
     public static String stabilityRange(IntelligenceReport report) {
         var range = report == null ? null : report.estimate("Stability");
-        if (range == null) return "\u00a77" + UNKNOWN;
+        if (range == null) return MenuText.text("menu.unknown");
         var state = net.tfminecraft.simplefactions.government.stability.StabilityStatus.fromStability(range.midpoint());
-        return state.getListColor() + range.display() + "%";
+        return StringFormatter.formatHex(state.getListColor() + range.display() + "%");
     }
 }

@@ -26,6 +26,7 @@ import net.tfminecraft.simplefactions.government.proposal.TaxTarget;
 import net.tfminecraft.simplefactions.loaders.PoliticalActionLoader;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.testsupport.FactionDomainFixture;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.tlibs.TLibs;
 import net.tfminecraft.tlibs.objects.api.ItemAPI;
 import net.tfminecraft.tlibs.objects.api.subapi.ItemCreator;
@@ -165,18 +166,18 @@ class LawRequirementsCoverageTest {
     var government = home.getLawHandler().getGroup("government");
     var economy = home.getLawHandler().getGroup("economy");
     Law original = economy.getCurrent();
-    assertEquals("§cRequires law: MONARCHY.", CanHaveLaw.blockReason(home, candidate));
+    Said.refusal("Requires law: MONARCHY.", CanHaveLaw.blockReason(home, candidate));
     government.setCurrent(monarchy);
     assertTrue(candidate.isAvailable(home));
     assertSame(original, economy.getCurrent());
     var forbidden =
         fixture.law("economy", "forbidden", Map.of("requirements", List.of("not_law MONARCHY")));
-    assertEquals("§cCannot have law: MONARCHY.", CanHaveLaw.blockReason(home, forbidden));
+    Said.refusal("Cannot have law: MONARCHY.", CanHaveLaw.blockReason(home, forbidden));
     government.setCurrent(community);
-    assertEquals("§cRequires law: MONARCHY.", CanHaveLaw.blockReason(home, candidate));
-    assertEquals("§cRequires law: MONARCHY.", CanHaveLaw.blockReason(null, candidate));
+    Said.refusal("Requires law: MONARCHY.", CanHaveLaw.blockReason(home, candidate));
+    Said.refusal("Requires law: MONARCHY.", CanHaveLaw.blockReason(null, candidate));
     assertFalse(CanHaveLaw.canHave(home, null));
-    assertEquals("§cThat law does not exist.", CanHaveLaw.blockReason(home, null));
+    Said.refusal("That law does not exist.", CanHaveLaw.blockReason(home, null));
   }
 
   @ParameterizedTest
@@ -186,7 +187,7 @@ class LawRequirementsCoverageTest {
     var candidate =
         fixture.law("economy", "regulated", Map.of("requirements", List.of(requirement)));
     var home = fixture.saved("home", "Leader");
-    assertEquals("§cInvalid law requirement.", CanHaveLaw.blockReason(home, candidate));
+    Said.refusal("Invalid law requirement.", CanHaveLaw.blockReason(home, candidate));
     assertEquals("current", home.getLawHandler().getGroup("economy").getCurrent().getId());
   }
 
@@ -202,10 +203,10 @@ class LawRequirementsCoverageTest {
     var government = home.getLawHandler().getGroup("government");
     var subject = home.getLawHandler().getGroup(category);
     government.setCurrent(community);
-    assertTrue(CanHaveLaw.blockReason(home, centralized).contains("Already off Decentralized"));
+    assertTrue(CanHaveLaw.blockReason(home, centralized).plain().contains("Already off Decentralized"));
     assertNull(CanHaveLaw.blockReason(home, decentralized));
     subject.setCurrent(decentralized);
-    assertTrue(CanHaveLaw.blockReason(home, centralized).contains("stay Decentralized"));
+    assertTrue(CanHaveLaw.blockReason(home, centralized).plain().contains("stay Decentralized"));
     assertNull(CanHaveLaw.blockReason(home, decentralized));
     government.setCurrent(government.getLaw("current"));
     assertNull(CanHaveLaw.blockReason(home, centralized));
@@ -219,8 +220,8 @@ class LawRequirementsCoverageTest {
     var denied = fixture.law("economy", "denied", Map.of("compatibility", List.of("current 0")));
     var permitted =
         fixture.law("economy", "permitted", Map.of("compatibility", List.of("current 2")));
-    assertEquals(
-        "§cIncompatible with the current law in this group.", CanHaveLaw.blockReason(home, denied));
+    Said.refusal(
+        "Incompatible with the current law in this group.", CanHaveLaw.blockReason(home, denied));
     assertNull(CanHaveLaw.blockReason(home, permitted));
     assertNull(CanHaveLaw.blockReason(home, fixture.law("unknown", "unregistered", Map.of())));
   }
@@ -240,8 +241,8 @@ class LawRequirementsCoverageTest {
       current.getRequirements().add("has_law nonexistent");
       assertNull(CanHaveLaw.blockReason(home, current));
       assertNull(CanHaveLaw.lockReason(home, current, now));
-      assertTrue(CanHaveLaw.blockReason(home, replacement).contains("changed recently"));
-      assertTrue(CanHaveLaw.lockReason(home, replacement, now).contains("1d 23h"));
+      assertTrue(CanHaveLaw.blockReason(home, replacement).plain().contains("changed recently"));
+      assertTrue(CanHaveLaw.lockReason(home, replacement, now).plain().contains("1d 23h"));
       assertNull(CanHaveLaw.lockReason(home, replacement, now + 2 * 86_400_000L));
       assertNull(CanHaveLaw.lockReason(null, replacement, now));
       assertNull(CanHaveLaw.lockReason(home, null, now));

@@ -11,7 +11,6 @@ import org.bukkit.inventory.meta.BookMeta;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.government.proposal.Proposal;
 import net.tfminecraft.simplefactions.government.proposal.FeeChange;
-import net.tfminecraft.simplefactions.government.proposal.FeeProposalText;
 import net.tfminecraft.simplefactions.government.proposal.TaxLawChange;
 import net.tfminecraft.simplefactions.government.proposal.TaxTarget;
 import net.tfminecraft.simplefactions.managers.FactionManager;
@@ -110,7 +109,7 @@ public class SessionReport {
             } else if (pr.proposal.isTaxProposal()) {
                 TaxLawChange taxChange = pr.proposal.getTaxChange();
                 TaxTarget target = taxChange.getTarget();
-                String name = target != null ? target.getDisplayName() : "Unknown";
+                String name = target != null ? target.getReportName() : "Unknown";
                 String type = "";
 
                 if (target == TaxTarget.GUILD_ID) {
@@ -130,10 +129,10 @@ public class SessionReport {
                 FeeChange fee = pr.proposal.getFeeChange();
                 double oldRate = faction.getVehicleFeeHandler().getRate(fee.getKind(), fee.getVehicleTypeId());
                 currentPage.append("Type: Fee\n");
-                currentPage.append("Fee: ").append(fee.getKind().getDisplayName()).append("\n");
-                currentPage.append("Vehicle: ").append(FeeProposalText.target(fee)).append("§r\n\n");
-                currentPage.append(fee.getKind().formatRate(oldRate)).append(" §0→ ")
-                        .append(fee.getKind().formatRate(fee.getNewRate()));
+                currentPage.append("Fee: ").append(fee.getKind().getReportName()).append("\n");
+                currentPage.append("Vehicle: ").append(fee.isGeneral() ? "All vehicles" : fee.getVehicleTypeId()).append("§r\n\n");
+                currentPage.append(fee.getKind().reportRate(oldRate)).append(" §0→ ")
+                        .append(fee.getKind().reportRate(fee.getNewRate()));
             }
 
             currentPage.append("\n\n§6Votes\n");

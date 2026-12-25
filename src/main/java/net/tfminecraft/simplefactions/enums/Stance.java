@@ -1,17 +1,19 @@
 package net.tfminecraft.simplefactions.enums;
 
+import net.tfminecraft.simplefactions.messages.MenuText;
+
 public enum Stance {
-    OPPOSE("#d13530Opposed"),
-    NEUTRAL("#decc68Neutral"),
-    SUPPORT("#4bc957Support");
+    OPPOSE("menu.stance.oppose"),
+    NEUTRAL("menu.stance.neutral"),
+    SUPPORT("menu.stance.support");
 
-    private String display;
+    private final String key;
 
-    private Stance(String display) {
-        this.display = display;
+    private Stance(String key) {
+        this.key = key;
     }
 
     public String getDisplay() {
-        return display;
+        return MenuText.text(key);
     }
 }

@@ -1,5 +1,6 @@
 package net.tfminecraft.simplefactions.government.movement;
 
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.objects.handler.LawHandler;
 import net.tfminecraft.simplefactions.laws.Law;
@@ -54,16 +55,16 @@ public final class MovementCrackdownQueries {
 		return phaseAllowed(assemblyLawId(host), movement.getPhase());
 	}
 
-	public static String denyReason(Faction host, Movement movement) {
+	public static Reply denyReason(Faction host, Movement movement) {
 		if (canCrush(host, movement)) {
 			return null;
 		}
 		if (movement != null && movement.isFrozen()) {
-			return "The movement cannot be disbanded while frozen.";
+			return Reply.of("movement.crackdown.frozen");
 		}
 		if (LAW_RIGHT_TO_ASSEMBLY.equalsIgnoreCase(assemblyLawId(host))) {
-			return "Your assembly law only allows this when the movement is rebellious.";
+			return Reply.of("movement.crackdown.not-rebellious");
 		}
-		return "The movement is not agitated enough.";
+		return Reply.of("movement.crackdown.not-agitated");
 	}
 }

@@ -1,5 +1,6 @@
 package net.tfminecraft.simplefactions.managers.inventory;
 
+import net.kyori.adventure.text.Component;
 import net.tfminecraft.simplefactions.identity.Members;
 
 import java.util.ArrayList;
@@ -13,6 +14,8 @@ import org.bukkit.inventory.ItemStack;
 import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 
+import net.tfminecraft.simplefactions.messages.MenuText;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.managers.FactionManager;
 import net.tfminecraft.simplefactions.utils.Formatter;
@@ -25,7 +28,6 @@ import net.tfminecraft.simplefactions.government.movement.cause.Cause;
 import net.tfminecraft.simplefactions.government.proposal.Proposal;
 import net.tfminecraft.simplefactions.keys.Keys;
 import net.tfminecraft.tlibs.TLibs;
-import net.tfminecraft.tlibs.objects.api.subapi.StringFormatter;
 import net.Indyuce.mmoitems.stat.data.MaterialData;
 
 public class MovementCreator {
@@ -43,18 +45,18 @@ public class MovementCreator {
         if (item.getType() == Material.PLAYER_HEAD) {
             m.addItemFlags(ItemFlag.HIDE_ADDITIONAL_TOOLTIP);
         }
-        m.setDisplayName(StringFormatter.formatHex("#c5e0e3Movement Leader"));
+        m.setDisplayName(MenuText.name("menu.movement.leader-name"));
         List<String> lore = new ArrayList<>();
-        lore.add(StringFormatter.formatHex("#9c9775Leader: #c2bea7" + (movement.hasLeader() ? Members.display(movement.getLeader()) : "None")));
+        if (movement.hasLeader()) MenuText.add(lore, "menu.guild.leader", "leader", Texts.name(Members.display(movement.getLeader())));
+        else MenuText.add(lore, "menu.movement.leader-none");
         lore.add(" ");
-        lore.add(StringFormatter.formatHex("#7a7a7aThe leader coordinates the movement"));
-        lore.add(StringFormatter.formatHex("#7a7a7aand represents its interests."));
+        MenuText.add(lore, "menu.movement.leader-lore");
         if(!movement.hasLeader()) {
             lore.add(" ");
             if(movement.canBeLeader(Members.key(p))) {
-                lore.add(StringFormatter.formatHex("#45afc4Click to become the leader"));
+                MenuText.click(lore, "menu.click.become-leader");
             } else {
-                lore.add(StringFormatter.formatHex("#c74d32You need to lead a cause to be the movement leader"));
+                MenuText.add(lore, "menu.movement.leader-needs-cause");
             }
         }
         m.getPersistentDataContainer().set(Keys.STRING_KEY, PersistentDataType.STRING, movement.getId());
@@ -68,14 +70,13 @@ public class MovementCreator {
     public ItemStack createOrganizationItem(Movement movement) {
         ItemStack item = new ItemStack(Material.BOOK);
         ItemMeta m = item.getItemMeta();
-        m.setDisplayName(StringFormatter.formatHex("#85c265Organization"));
+        m.setDisplayName(MenuText.name("menu.movement.organization-name"));
         List<String> lore = new ArrayList<>();
         double organization = Formatter.formatDouble(movement.getOrganization());
-        lore.add(StringFormatter.formatHex("#9c9775Level: #c2bea7" + organization + "/"+movement.getMaxOrganization()));
-        lore.add(StringFormatter.formatHex("#9c9775Gain: #c2bea7" + (movement.getOrganizationGain() > 0 ? "+" : "#d65c5c") + movement.getOrganizationGain() + " §7per day"));
+        MenuText.add(lore, "menu.movement.organization-level", "organization", organization, "max", movement.getMaxOrganization());
+        MenuText.add(lore, "menu.movement.organization-gain", "gain", gain(movement));
         lore.add(" ");
-        lore.add(StringFormatter.formatHex("#7a7a7aOrganization determines how effective"));
-        lore.add(StringFormatter.formatHex("#7a7a7athe movement is at achieving its goals."));
+        MenuText.add(lore, "menu.movement.organization-lore");
         m.setLore(lore);
         m.getPersistentDataContainer().set(Keys.STRING_KEY, PersistentDataType.STRING, movement.getId());
         item.setItemMeta(m);
@@ -88,20 +89,18 @@ public class MovementCreator {
         boolean isSupporter = movement.getSupporters().getAllMembers().contains(Members.key(player));
         ItemStack item = new ItemStack(isSupporter ? Material.RED_BANNER : Material.GREEN_BANNER);
         ItemMeta m = item.getItemMeta();
-        m.setDisplayName(StringFormatter.formatHex(isSupporter ? "#c74d32Leave as Supporter" : "#45afc4Join as Supporter"));
+        m.setDisplayName(MenuText.name(isSupporter ? "menu.movement.leave-supporter" : "menu.movement.join-supporter"));
         List<String> lore = new ArrayList<>();
         if (isSupporter) {
-            lore.add(StringFormatter.formatHex("#7a7a7aLeave general support for"));
-            lore.add(StringFormatter.formatHex("#7a7a7athis movement."));
+            MenuText.add(lore, "menu.movement.leave-supporter-lore");
         } else {
-            lore.add(StringFormatter.formatHex("#7a7a7aSupport the movement without"));
-            lore.add(StringFormatter.formatHex("#7a7a7acommitting to specific causes."));
+            MenuText.add(lore, "menu.movement.join-supporter-lore");
         }
         lore.add(" ");
         int supporterCount = movement.getSupporters().getAllMembers().size();
-        lore.add(StringFormatter.formatHex("#9c9775Current Supporters: #c2bea7" + supporterCount));
+        MenuText.add(lore, "menu.movement.current-supporters", "supporters", supporterCount);
         for(String supporter : movement.getSupporters().getFormattedList()) {
-            lore.add(StringFormatter.formatHex("#7a7a7a- " + supporter));
+            MenuText.add(lore, "menu.movement.entry", "name", MenuText.coloured(supporter));
         }
         m.setLore(lore);
         m.getPersistentDataContainer().set(Keys.STRING_KEY, PersistentDataType.STRING, movement.getId());
@@ -116,20 +115,18 @@ public class MovementCreator {
         boolean isBacker = playerFaction != null && movement.getForeignBackers().contains(playerFaction);
         ItemStack item = new ItemStack(isBacker ? Material.RED_BANNER : Material.YELLOW_BANNER);
         ItemMeta m = item.getItemMeta();
-        m.setDisplayName(StringFormatter.formatHex(isBacker ? "#c74d32Leave as Foreign Backer" : "#d1b83b Join as Foreign Backer"));
+        m.setDisplayName(MenuText.name(isBacker ? "menu.movement.leave-backer" : "menu.movement.join-backer"));
         List<String> lore = new ArrayList<>();
         if (isBacker) {
-            lore.add(StringFormatter.formatHex("#7a7a7aWithdraw foreign support"));
-            lore.add(StringFormatter.formatHex("#7a7a7afrom this movement."));
+            MenuText.add(lore, "menu.movement.leave-backer-lore");
         } else {
-            lore.add(StringFormatter.formatHex("#7a7a7aProvide foreign support to"));
-            lore.add(StringFormatter.formatHex("#7a7a7athe movement from outside."));
+            MenuText.add(lore, "menu.movement.join-backer-lore");
         }
         lore.add(" ");
         int backerCount = movement.getForeignBackers().size();
-        lore.add(StringFormatter.formatHex("#9c9775Current Backers: #c2bea7" + backerCount));
+        MenuText.add(lore, "menu.movement.current-backers", "backers", backerCount);
         for(Faction backer : movement.getForeignBackers()) {
-            lore.add(StringFormatter.formatHex("#7a7a7a- " + backer.getName()));
+            MenuText.add(lore, "menu.movement.entry", "name", Texts.name(backer.getName()));
         }
         m.setLore(lore);
         m.getPersistentDataContainer().set(Keys.STRING_KEY, PersistentDataType.STRING, movement.getId());
@@ -142,12 +139,11 @@ public class MovementCreator {
     public ItemStack createCausesButton(Movement movement) {
         ItemStack item = new ItemStack(Material.RED_BANNER);
         ItemMeta m = item.getItemMeta();
-        m.setDisplayName(StringFormatter.formatHex("#c74d32View Causes"));
+        m.setDisplayName(MenuText.name("menu.movement.causes-name"));
         List<String> lore = new ArrayList<>();
-        lore.add(StringFormatter.formatHex("#7a7a7aView all causes supported by"));
-        lore.add(StringFormatter.formatHex("#7a7a7athis movement."));
+        MenuText.add(lore, "menu.movement.causes-lore");
         lore.add(" ");
-        lore.add(StringFormatter.formatHex("#9c9775Total Causes: #c2bea7" + movement.getCauses().size()));
+        MenuText.add(lore, "menu.movement.total-causes", "causes", movement.getCauses().size());
         m.setLore(lore);
         m.getPersistentDataContainer().set(Keys.STRING_KEY, PersistentDataType.STRING, movement.getId());
         item.setItemMeta(m);
@@ -159,24 +155,25 @@ public class MovementCreator {
     public ItemStack createCauseItem(Cause cause, Player p, Faction f) {
         ItemStack item = new ItemStack(Material.WRITABLE_BOOK);
         ItemMeta m = item.getItemMeta();
-        m.setDisplayName(StringFormatter.formatHex("#c5e0e3"+(cause.hasLeader() ? Members.display(cause.getLeader())+"'s Cause" : "Disorganized Cause")));
+        m.setDisplayName(cause.hasLeader() ? MenuText.name("menu.movement.cause-of", "leader", Texts.name(Members.display(cause.getLeader())))
+                : MenuText.name("menu.movement.cause-disorganized"));
         List<String> lore = new ArrayList<>();
-        lore.add(StringFormatter.formatHex("#9c9775Action: #c2bea7" + cause.getAction().getDisplay()));
+        MenuText.add(lore, "menu.proposal.action", "action", cause.getAction().getDisplay());
         if (cause.hasLeader()) {
-            lore.add(StringFormatter.formatHex("#9c9775Leader: #c2bea7" + Members.display(cause.getLeader())));
+            MenuText.add(lore, "menu.guild.leader", "leader", Texts.name(Members.display(cause.getLeader())));
         } else {
-            lore.add(StringFormatter.formatHex("#c74d32No Leader"));
+            MenuText.add(lore, "menu.movement.no-leader");
         }
         lore.add(" ");
         LoreWriter.applyProposalLore(cause.getProposal(), lore, p, f, m);
         lore.add(" ");
         int memberCount = cause.getFullMemberList().size();
-        lore.add(StringFormatter.formatHex("#9c9775Members: #c2bea7" + memberCount));
+        MenuText.add(lore, "menu.members", "members", memberCount);
         for(String member : cause.getPool().getFormattedList()) {
-            lore.add(StringFormatter.formatHex("#7a7a7a- " + member));
+            MenuText.add(lore, "menu.movement.entry", "name", MenuText.coloured(member));
         }
         lore.add(" ");
-        lore.add(StringFormatter.formatHex("#50e846Click to view details"));
+        MenuText.click(lore, "menu.click.view-details");
         m.setLore(lore);
         m.getPersistentDataContainer().set(Keys.INT, PersistentDataType.INTEGER, cause.getIndex());
         m.getPersistentDataContainer().set(Keys.STRING_KEY, PersistentDataType.STRING, cause.getMovement().getId());
@@ -197,19 +194,19 @@ public class MovementCreator {
         if (item.getType() == Material.PLAYER_HEAD) {
             m.addItemFlags(ItemFlag.HIDE_ADDITIONAL_TOOLTIP);
         }
-        m.setDisplayName(StringFormatter.formatHex("#c5e0e3Cause Leader"));
+        m.setDisplayName(MenuText.name("menu.movement.cause-leader-name"));
         List<String> lore = new ArrayList<>();
         if (cause.hasLeader()) {
-            lore.add(StringFormatter.formatHex("#9c9775Leader: #c2bea7" + Members.display(cause.getLeader())));
+            MenuText.add(lore, "menu.guild.leader", "leader", Texts.name(Members.display(cause.getLeader())));
         } else {
-            lore.add(StringFormatter.formatHex("#c74d32No Leader Assigned"));
+            MenuText.add(lore, "menu.movement.no-leader-assigned");
         }
         if(!cause.hasLeader()) {
             lore.add(" ");
             if(cause.canBeLeader(Members.key(p))) {
-                lore.add(StringFormatter.formatHex("#45afc4Click to become the leader"));
+                MenuText.click(lore, "menu.click.become-leader");
             } else {
-                lore.add(StringFormatter.formatHex("#c74d32You are not able to become leader"));
+                MenuText.add(lore, "menu.movement.cannot-lead");
             }
         }
         m.setLore(lore);
@@ -229,14 +226,13 @@ public class MovementCreator {
             item = new ItemStack(Material.PAPER);
             m = item.getItemMeta();
         }
-        m.setDisplayName(StringFormatter.formatHex("#85c265Proposal"));
+        m.setDisplayName(MenuText.name("menu.movement.proposal-name"));
         List<String> lore = new ArrayList<>();
-        lore.add(StringFormatter.formatHex("#9c9775Action: #c2bea7" + cause.getAction().getDisplay()));
+        MenuText.add(lore, "menu.proposal.action", "action", cause.getAction().getDisplay());
         lore.add(" ");
         LoreWriter.applyProposalLore(cause.getProposal(), lore, p, f, m);
         lore.add(" ");
-        lore.add(StringFormatter.formatHex("#7a7a7aThe political action this"));
-        lore.add(StringFormatter.formatHex("#7a7a7acause is working towards."));
+        MenuText.add(lore, "menu.movement.proposal-lore");
         m.setLore(lore);
         m.getPersistentDataContainer().set(Keys.INT, PersistentDataType.INTEGER, cause.getIndex());
         m.getPersistentDataContainer().set(Keys.STRING_KEY, PersistentDataType.STRING, cause.getMovement().getId());
@@ -250,18 +246,16 @@ public class MovementCreator {
         boolean isMember = cause.getFullMemberList().contains(Members.key(player));
         ItemStack item = new ItemStack(isMember ? Material.RED_WOOL : Material.GREEN_WOOL);
         ItemMeta m = item.getItemMeta();
-        m.setDisplayName(StringFormatter.formatHex(isMember ? "#c74d32Leave Cause" : "#45afc4Join Cause"));
+        m.setDisplayName(MenuText.name(isMember ? "menu.movement.leave-cause" : "menu.movement.join-cause"));
         List<String> lore = new ArrayList<>();
         if (isMember) {
-            lore.add(StringFormatter.formatHex("#7a7a7aLeave this cause and"));
-            lore.add(StringFormatter.formatHex("#7a7a7awithdraw your support."));
+            MenuText.add(lore, "menu.movement.leave-cause-lore");
         } else {
-            lore.add(StringFormatter.formatHex("#7a7a7aCommit to supporting this"));
-            lore.add(StringFormatter.formatHex("#7a7a7aspecific cause."));
+            MenuText.add(lore, "menu.movement.join-cause-lore");
         }
         lore.add(" ");
         int memberCount = cause.getFullMemberList().size();
-        lore.add(StringFormatter.formatHex("#9c9775Current Members: #c2bea7" + memberCount));
+        MenuText.add(lore, "menu.movement.current-members", "members", memberCount);
         m.setLore(lore);
         m.getPersistentDataContainer().set(Keys.INT, PersistentDataType.INTEGER, cause.getIndex());
         m.getPersistentDataContainer().set(Keys.STRING_KEY, PersistentDataType.STRING, cause.getMovement().getId());
@@ -274,11 +268,11 @@ public class MovementCreator {
     public ItemStack createEndMovmentItem(Movement movement) {
         ItemStack item = TLibs.getItemAPI().getCreator().getItemsAdderItem("mcicons:icon_cancel");
         ItemMeta m = item.getItemMeta();
-        m.setDisplayName(StringFormatter.formatHex("#c74d32End Movement"));
+        m.setDisplayName(MenuText.name("menu.movement.end"));
         List<String> lore = new ArrayList<>();
-        lore.add(StringFormatter.formatHex("#7a7a7aEnd this movement and disband"));
+        MenuText.add(lore, "menu.movement.end-lore");
         lore.add("");
-        lore.add(StringFormatter.formatHex("#d87638Click to confirm"));
+        MenuText.click(lore, "menu.click.confirm");
         m.setLore(lore);
         m.getPersistentDataContainer().set(Keys.STRING_KEY, PersistentDataType.STRING, movement.getId());
         item.setItemMeta(m);
@@ -290,10 +284,9 @@ public class MovementCreator {
     public ItemStack createEndMovementConfirmItem(Movement movement) {
         ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta m = item.getItemMeta();
-        m.setDisplayName(StringFormatter.formatHex("#c74d32End this movement?"));
+        m.setDisplayName(MenuText.name("menu.movement.end-confirm"));
         List<String> lore = new ArrayList<>();
-        lore.add(StringFormatter.formatHex("#7a7a7aThis will disband the movement"));
-        lore.add(StringFormatter.formatHex("#7a7a7aand remove all supporters and causes."));
+        MenuText.add(lore, "menu.movement.end-confirm-lore");
         lore.add(" ");
         appendMovementSummaryLore(lore, movement);
         m.setLore(lore);
@@ -306,11 +299,11 @@ public class MovementCreator {
     public ItemStack createMovementListItem(Movement movement) {
         ItemStack item = new ItemStack(Material.BLAZE_POWDER);
         ItemMeta m = item.getItemMeta();
-        m.setDisplayName(StringFormatter.formatHex("#d1743b" + Members.display(movement.getLeader()) + "'s Movement "));
+        m.setDisplayName(MenuText.name("menu.movement.name", "leader", Texts.name(Members.display(movement.getLeader()))));
         List<String> lore = new ArrayList<>();
         appendMovementSummaryLore(lore, movement);
         lore.add(" ");
-        lore.add(StringFormatter.formatHex("#50e846Click to view details"));
+        MenuText.click(lore, "menu.click.view-details");
         m.getPersistentDataContainer().set(Keys.STRING_KEY, PersistentDataType.STRING, movement.getId());
         m.setLore(lore);
         item.setItemMeta(m);
@@ -318,15 +311,21 @@ public class MovementCreator {
     }
 
     private void appendMovementSummaryLore(List<String> lore, Movement movement) {
-        lore.add(StringFormatter.formatHex("#9c9775Leader: #c2bea7" + Members.display(movement.getLeader())));
-        lore.add(StringFormatter.formatHex("#9c9775Organization: #c2bea7" + Formatter.formatDouble(movement.getOrganization()) +
-                                            "/"+movement.getMaxOrganization()+" §7(" + (movement.getOrganizationGain() > 0 ? "+" : "#d65c5c") + movement.getOrganizationGain()) + " §7per day)");
-        lore.add(StringFormatter.formatHex("#c45749Power: #d87638"+movement.getPower()+"% #7a7a7aof " + movement.getFaction().getName()));
+        MenuText.add(lore, "menu.guild.leader", "leader", Texts.name(Members.display(movement.getLeader())));
+        MenuText.add(lore, "menu.movement.organization", "organization", Formatter.formatDouble(movement.getOrganization()),
+                "max", movement.getMaxOrganization(), "gain", gain(movement));
+        MenuText.add(lore, "menu.movement.power-of", "power", movement.getPower(), "faction", Texts.name(movement.getFaction().getName()));
         lore.add(" ");
-        lore.add(StringFormatter.formatHex("#9c9775Causes: #c2bea7" + movement.getCauses().size()));
-        lore.add(StringFormatter.formatHex("#9c9775Members: #c2bea7" + movement.getAllMembers().size()));
-        lore.add(StringFormatter.formatHex("#9c9775Supporters: #c2bea7" + movement.getSupporters().getAllMembers().size()));
-        lore.add(StringFormatter.formatHex("#9c9775Foreign Backers: #c2bea7" + movement.getForeignBackers().size()));
+        MenuText.add(lore, "menu.movement.causes", "causes", movement.getCauses().size());
+        MenuText.add(lore, "menu.members", "members", movement.getAllMembers().size());
+        MenuText.add(lore, "menu.movement.supporters", "supporters", movement.getSupporters().getAllMembers().size());
+        MenuText.add(lore, "menu.movement.backers", "backers", movement.getForeignBackers().size());
+    }
+
+    /** What the movement's organization changes by in a day; red when it does not grow. */
+    private static Component gain(Movement movement) {
+        double gain = movement.getOrganizationGain();
+        return MenuText.coloured(MenuText.text(gain > 0 ? "menu.value.neutral" : "menu.value.bad", "value", (gain > 0 ? "+" : "") + gain));
     }
 
     // Keep the existing legacy text representation, formatting, and exact-string comparisons.
@@ -341,27 +340,26 @@ public class MovementCreator {
             item = new ItemStack(Material.YELLOW_CONCRETE);
         }
         ItemMeta m = item.getItemMeta();
-        m.setDisplayName(StringFormatter.formatHex(phase.getDisplayName()));
+        m.setDisplayName(MenuText.name("menu.movement.phase-name", "phase", MenuText.coloured(phase.getDisplayName())));
         List<String> lore = new ArrayList<>();
-        lore.add(StringFormatter.formatHex("#9c9775Current Phase: #c2bea7" + phase.getDisplayName()));
-        lore.add(StringFormatter.formatHex("#9c9775Max Organization: #c2bea7" + phase.getMaxOrganization()));
+        MenuText.add(lore, "menu.movement.phase", "phase", MenuText.coloured(phase.getDisplayName()));
+        MenuText.add(lore, "menu.movement.phase-max", "max", phase.getMaxOrganization());
         lore.add(" ");
-        lore.add(StringFormatter.formatHex("#7a7a7aThe current phase of the movement"));
-        lore.add(StringFormatter.formatHex("#7a7a7awhich determines its max organization level"));
+        MenuText.add(lore, "menu.movement.phase-lore");
         lore.add("");
         if(movement.isLeader(Members.key(p))) {
             if(item.getType().equals(Material.RED_CONCRETE)) {
-                lore.add(StringFormatter.formatHex("#c74d32Unavailable"));
+                MenuText.add(lore, "menu.unavailable");
                 if(phase.getIndex() > 0 && movement.getPhase().getIndex() == phase.getIndex()-1) {
-                    lore.add(StringFormatter.formatHex("§7(Organization " + movement.getOrganization() + "/" + movement.getPhase().getMaxOrganization() + "§7)"));
+                    MenuText.add(lore, "menu.movement.phase-needs", "organization", movement.getOrganization(), "max", movement.getPhase().getMaxOrganization());
                 }
             } else if(item.getType().equals(Material.YELLOW_CONCRETE)) {
-                lore.add(StringFormatter.formatHex("#d1b83bClick to change"));
+                MenuText.click(lore, "menu.click.change");
             } else if(item.getType().equals(Material.GREEN_CONCRETE)) {
-                lore.add(StringFormatter.formatHex("#65c97cCurrent Phase"));
+                MenuText.add(lore, "menu.movement.phase-current");
             }
         } else {
-            lore.add(StringFormatter.formatHex("#7a7a7aOnly the movement leader can change the phase."));
+            MenuText.add(lore, "menu.movement.phase-leader-only");
         }
         m.setLore(lore);
         m.getPersistentDataContainer().set(Keys.STRING_KEY, PersistentDataType.STRING, movement.getId());
@@ -375,19 +373,17 @@ public class MovementCreator {
     public ItemStack createSendDemandsItem(Movement movement) {
         ItemStack item = TLibs.getItemAPI().getCreator().getItemsAdderItem("iasurvival:letter");
         ItemMeta m = item.getItemMeta();
-        m.setDisplayName(StringFormatter.formatHex("#86cfa2Send Demands"));
+        m.setDisplayName(MenuText.name("menu.movement.send-demands"));
         List<String> lore = new ArrayList<>();
-        lore.add(StringFormatter.formatHex("#7a7a7aSend the movement's demands to the faction"));
-        lore.add(StringFormatter.formatHex("#7a7a7aThe faction leader will have to accept or reject the demands."));
-        lore.add(StringFormatter.formatHex("#7a7a7aIf the demands are rejected a #d87638Civil War #7a7a7abegins"));
+        MenuText.add(lore, "menu.movement.send-demands-lore");
         lore.add(" ");
         appendMovementSummaryLore(lore, movement);
         lore.add(" ");
         if(movement.getOrganization() < 100) {
-            lore.add(StringFormatter.formatHex("#c2bea7Organization must be at #73b870100 #c2bea7to send demands"));
-            lore.add(StringFormatter.formatHex("#c74d32Unavailable"));
+            MenuText.add(lore, "menu.movement.send-demands-needs");
+            MenuText.add(lore, "menu.unavailable");
         } else {
-            lore.add(StringFormatter.formatHex("#50e846Click to Send Demands"));
+            MenuText.click(lore, "menu.click.send-demands");
         }
         m.setLore(lore);
         m.getPersistentDataContainer().set(Keys.STRING_KEY, PersistentDataType.STRING, movement.getId());
@@ -400,16 +396,15 @@ public class MovementCreator {
     public ItemStack createDemandDisbandItem(Faction f, Movement movement) {
         ItemStack item = new ItemStack(Material.IRON_AXE, 1);
         ItemMeta m = item.getItemMeta();
-        m.setDisplayName(StringFormatter.formatHex("#d1775eDemand Disband"));
+        m.setDisplayName(MenuText.name("menu.movement.demand-disband"));
         List<String> lore = new ArrayList<>();
-        lore.add(StringFormatter.formatHex("#7a7a7aDemand that this movement disband."));
-        lore.add(StringFormatter.formatHex("#7a7a7aIf they refuse, a civil war begins."));
+        MenuText.add(lore, "menu.movement.demand-disband-lore");
         lore.add(" ");
         if (MovementCrackdownQueries.canCrush(f, movement)) {
-            lore.add(StringFormatter.formatHex("#50e846Click to demand a disband"));
+            MenuText.click(lore, "menu.click.demand-disband");
         } else {
-            lore.add(StringFormatter.formatHex("#d4bb98" + MovementCrackdownQueries.denyReason(f, movement)));
-            lore.add(StringFormatter.formatHex("#c74d32Unavailable"));
+            MenuText.add(lore, MovementCrackdownQueries.denyReason(f, movement));
+            MenuText.add(lore, "menu.unavailable");
         }
         m.setLore(lore);
         m.getPersistentDataContainer().set(Keys.STRING_KEY, PersistentDataType.STRING, movement.getId());
@@ -422,13 +417,11 @@ public class MovementCreator {
     public ItemStack createRefuseDisbandWarningItem() {
         ItemStack item = new ItemStack(Material.BARRIER);
         ItemMeta m = item.getItemMeta();
-        m.setDisplayName(StringFormatter.formatHex("#d65c5cWarning"));
+        m.setDisplayName(MenuText.name("menu.movement.warning"));
         List<String> lore = new ArrayList<>();
-        lore.add(StringFormatter.formatHex("#c74d32Refusing to disband will"));
-        lore.add(StringFormatter.formatHex("#c74d32trigger a Civil War!"));
+        MenuText.add(lore, "menu.movement.refuse-warning");
         lore.add(" ");
-        lore.add(StringFormatter.formatHex("#7a7a7aThe movement will rise up against"));
-        lore.add(StringFormatter.formatHex("#7a7a7athe faction leadership."));
+        MenuText.add(lore, "menu.movement.rises-up");
         m.setLore(lore);
         item.setItemMeta(m);
         return item;
@@ -439,12 +432,11 @@ public class MovementCreator {
     public ItemStack createAcceptDisbandButton(Movement movement) {
         ItemStack item = new ItemStack(Material.GREEN_CONCRETE);
         ItemMeta m = item.getItemMeta();
-        m.setDisplayName(StringFormatter.formatHex("#50e846Disband Movement"));
+        m.setDisplayName(MenuText.name("menu.movement.disband"));
         List<String> lore = new ArrayList<>();
-        lore.add(StringFormatter.formatHex("#7a7a7aAccept the demand and disband"));
-        lore.add(StringFormatter.formatHex("#7a7a7athis movement. Causes are not applied."));
+        MenuText.add(lore, "menu.movement.disband-lore");
         lore.add(" ");
-        lore.add(StringFormatter.formatHex("#45afc4Click to Disband"));
+        MenuText.click(lore, "menu.click.disband");
         m.setLore(lore);
         m.getPersistentDataContainer().set(Keys.STRING_KEY, PersistentDataType.STRING, movement.getId());
         item.setItemMeta(m);
@@ -456,12 +448,11 @@ public class MovementCreator {
     public ItemStack createRefuseDisbandButton(Movement movement) {
         ItemStack item = new ItemStack(Material.RED_CONCRETE);
         ItemMeta m = item.getItemMeta();
-        m.setDisplayName(StringFormatter.formatHex("#c74d32Refuse to Disband"));
+        m.setDisplayName(MenuText.name("menu.movement.refuse"));
         List<String> lore = new ArrayList<>();
-        lore.add(StringFormatter.formatHex("#7a7a7aRefuse the demand and"));
-        lore.add(StringFormatter.formatHex("#7a7a7aface a civil war."));
+        MenuText.add(lore, "menu.movement.refuse-lore");
         lore.add(" ");
-        lore.add(StringFormatter.formatHex("#d65c5cClick to Refuse"));
+        MenuText.click(lore, "menu.click.refuse");
         m.setLore(lore);
         m.getPersistentDataContainer().set(Keys.STRING_KEY, PersistentDataType.STRING, movement.getId());
         item.setItemMeta(m);
@@ -473,9 +464,9 @@ public class MovementCreator {
     public ItemStack createEmptyCauseSlot(int index) {
         ItemStack item = new ItemStack(Material.GRAY_CONCRETE);
         ItemMeta m = item.getItemMeta();
-        m.setDisplayName(StringFormatter.formatHex("#7a7a7aEmpty Cause Slot"));
+        m.setDisplayName(MenuText.name("menu.movement.empty-slot"));
         List<String> lore = new ArrayList<>();
-        lore.add(StringFormatter.formatHex("#7a7a7aThis slot is locked."));
+        MenuText.add(lore, "menu.movement.empty-slot-lore");
         m.setLore(lore);
         m.getPersistentDataContainer().set(Keys.INT, PersistentDataType.INTEGER, index);
         item.setItemMeta(m);
@@ -487,16 +478,13 @@ public class MovementCreator {
     public ItemStack createAvailableCauseSlot(Movement movement, int index) {
         ItemStack item = new ItemStack(Material.YELLOW_CONCRETE);
         ItemMeta m = item.getItemMeta();
-        m.setDisplayName(StringFormatter.formatHex("#d1b83bCreate New Cause"));
+        m.setDisplayName(MenuText.name("menu.movement.new-cause"));
         List<String> lore = new ArrayList<>();
-        lore.add(StringFormatter.formatHex("#7a7a7aAs a supporter, you can create"));
-        lore.add(StringFormatter.formatHex("#7a7a7aa new cause within this movement."));
+        MenuText.add(lore, "menu.movement.new-cause-lore");
         lore.add(" ");
-        lore.add(StringFormatter.formatHex("#7a7a7aYou will be removed from general"));
-        lore.add(StringFormatter.formatHex("#7a7a7asupporters and become the leader"));
-        lore.add(StringFormatter.formatHex("#7a7a7aof this new cause."));
+        MenuText.add(lore, "menu.movement.new-cause-note");
         lore.add(" ");
-        lore.add(StringFormatter.formatHex("#50e846Click to Create Cause"));
+        MenuText.click(lore, "menu.click.create-cause");
         m.setLore(lore);
         m.getPersistentDataContainer().set(Keys.INT, PersistentDataType.INTEGER, index);
         m.getPersistentDataContainer().set(Keys.STRING_KEY, PersistentDataType.STRING, "CREATE_CAUSE");
@@ -509,18 +497,18 @@ public class MovementCreator {
     public ItemStack createDemandItem(Cause cause, Movement movement) {
         ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta m = item.getItemMeta();
-        m.setDisplayName(StringFormatter.formatHex("#c5e0e3Demand: " + (cause.hasLeader() ? Members.display(cause.getLeader()) : "Leaderless")));
+        m.setDisplayName(cause.hasLeader() ? MenuText.name("menu.movement.demand-of", "leader", Texts.name(Members.display(cause.getLeader())))
+                : MenuText.name("menu.movement.demand-leaderless"));
         List<String> lore = new ArrayList<>();
-        lore.add(StringFormatter.formatHex("#9c9775Action: #c2bea7" + cause.getAction().getDisplay()));
+        MenuText.add(lore, "menu.proposal.action", "action", cause.getAction().getDisplay());
         lore.add(" ");
-        lore.add(StringFormatter.formatHex("#7a7a7aThis cause demands the following"));
-        lore.add(StringFormatter.formatHex("#7a7a7apolitical change:"));
+        MenuText.add(lore, "menu.movement.demand-lore");
         for (String desc : cause.getProposal().getPoliticalAction().getDescription()) {
-            lore.add(StringFormatter.formatHex("#7a7a7a" + desc));
+            MenuText.add(lore, "menu.movement.demand-line", "line", MenuText.coloured(desc));
         }
         lore.add(" ");
         int memberCount = cause.getFullMemberList().size();
-        lore.add(StringFormatter.formatHex("#9c9775Supporters: #c2bea7" + memberCount));
+        MenuText.add(lore, "menu.movement.supporters", "supporters", memberCount);
         m.setLore(lore);
         m.getPersistentDataContainer().set(Keys.INT, PersistentDataType.INTEGER, cause.getIndex());
         m.getPersistentDataContainer().set(Keys.STRING_KEY, PersistentDataType.STRING, movement.getId());
@@ -533,13 +521,11 @@ public class MovementCreator {
     public ItemStack createMovementPowerItem(Movement movement) {
         ItemStack item = new ItemStack(Material.NETHER_STAR);
         ItemMeta m = item.getItemMeta();
-        m.setDisplayName(StringFormatter.formatHex("#d1b83bMovement Power"));
+        m.setDisplayName(MenuText.name("menu.movement.power-name"));
         List<String> lore = new ArrayList<>();
-        lore.add(StringFormatter.formatHex("#9c9775Power: #c2bea7" + movement.getPower() + "%"));
+        MenuText.add(lore, "menu.movement.power", "power", movement.getPower());
         lore.add(" ");
-        lore.add(StringFormatter.formatHex("#7a7a7aThe movement's power represents"));
-        lore.add(StringFormatter.formatHex("#7a7a7ahow much of the faction supports"));
-        lore.add(StringFormatter.formatHex("#7a7a7athis movement's demands."));
+        MenuText.add(lore, "menu.movement.power-lore");
         m.setLore(lore);
         m.getPersistentDataContainer().set(Keys.STRING_KEY, PersistentDataType.STRING, movement.getId());
         item.setItemMeta(m);
@@ -551,13 +537,11 @@ public class MovementCreator {
     public ItemStack createDecliningWarningItem() {
         ItemStack item = new ItemStack(Material.BARRIER);
         ItemMeta m = item.getItemMeta();
-        m.setDisplayName(StringFormatter.formatHex("#d65c5cWarning"));
+        m.setDisplayName(MenuText.name("menu.movement.warning"));
         List<String> lore = new ArrayList<>();
-        lore.add(StringFormatter.formatHex("#c74d32Declining these demands will"));
-        lore.add(StringFormatter.formatHex("#c74d32trigger a Civil War!"));
+        MenuText.add(lore, "menu.movement.decline-warning");
         lore.add(" ");
-        lore.add(StringFormatter.formatHex("#7a7a7aThe movement will rise up against"));
-        lore.add(StringFormatter.formatHex("#7a7a7athe faction leadership."));
+        MenuText.add(lore, "menu.movement.rises-up");
         m.setLore(lore);
         item.setItemMeta(m);
         return item;
@@ -568,14 +552,13 @@ public class MovementCreator {
     public ItemStack createAcceptDemandsButton(Movement movement) {
         ItemStack item = new ItemStack(Material.GREEN_CONCRETE);
         ItemMeta m = item.getItemMeta();
-        m.setDisplayName(StringFormatter.formatHex("#50e846Accept Demands"));
+        m.setDisplayName(MenuText.name("menu.movement.accept"));
         List<String> lore = new ArrayList<>();
-        lore.add(StringFormatter.formatHex("#7a7a7aAccept the movement's demands"));
-        lore.add(StringFormatter.formatHex("#7a7a7aand implement their changes."));
+        MenuText.add(lore, "menu.movement.accept-lore");
         lore.add(" ");
-        lore.add(StringFormatter.formatHex("#e15757Will reduce stability by §4"+Formatter.formatDouble(movement.getStabilityEffect())+"%! §7(disappears over time)"));
+        MenuText.add(lore, "menu.evict.stability", "percent", Formatter.formatDouble(movement.getStabilityEffect()));
         lore.add(" ");
-        lore.add(StringFormatter.formatHex("#45afc4Click to Accept"));
+        MenuText.click(lore, "menu.click.accept");
         m.setLore(lore);
         m.getPersistentDataContainer().set(Keys.STRING_KEY, PersistentDataType.STRING, movement.getId());
         item.setItemMeta(m);
@@ -587,12 +570,11 @@ public class MovementCreator {
     public ItemStack createDeclineDemandsButton(Movement movement) {
         ItemStack item = new ItemStack(Material.RED_CONCRETE);
         ItemMeta m = item.getItemMeta();
-        m.setDisplayName(StringFormatter.formatHex("#c74d32Decline Demands"));
+        m.setDisplayName(MenuText.name("menu.movement.decline"));
         List<String> lore = new ArrayList<>();
-        lore.add(StringFormatter.formatHex("#7a7a7aDecline the movement's demands"));
-        lore.add(StringFormatter.formatHex("#7a7a7aand face a civil war."));
+        MenuText.add(lore, "menu.movement.decline-lore");
         lore.add(" ");
-        lore.add(StringFormatter.formatHex("#d65c5cClick to Decline"));
+        MenuText.click(lore, "menu.click.decline");
         m.setLore(lore);
         m.getPersistentDataContainer().set(Keys.STRING_KEY, PersistentDataType.STRING, movement.getId());
         item.setItemMeta(m);
@@ -615,33 +597,29 @@ public class MovementCreator {
         if (item.getType() == Material.PLAYER_HEAD) {
             m.addItemFlags(ItemFlag.HIDE_ADDITIONAL_TOOLTIP);
         }
-        m.setDisplayName(StringFormatter.formatHex(
-                CouncilPeaceQueries.isWarEndAction(proposal.getPoliticalAction().getAction())
-                        ? "#c5e0e3Choose War"
-                        : "#c5e0e3Change Leader Target"));
+        m.setDisplayName(MenuText.name(CouncilPeaceQueries.isWarEndAction(proposal.getPoliticalAction().getAction())
+                ? "menu.movement.choose-war" : "menu.movement.choose-leader"));
         List<String> lore = new ArrayList<>();
         
         if (proposal.hasTarget()) {
-            lore.add(StringFormatter.formatHex("#9c9775Target: #c2bea7" + Members.display(proposal.getTarget())));
+            MenuText.add(lore, "menu.proposal.leader", "leader", Texts.name(Members.display(proposal.getTarget())));
         } else {
-            lore.add(StringFormatter.formatHex("#c74d32No Target Selected"));
-            lore.add(StringFormatter.formatHex("#d65c5c-5 Organization Gain Penalty"));
+            MenuText.add(lore, "menu.movement.no-target");
         }
         
         lore.add(" ");
         if (CouncilPeaceQueries.isWarEndAction(proposal.getPoliticalAction().getAction())) {
-            lore.add(StringFormatter.formatHex("#7a7a7aThe war this action applies to."));
+            MenuText.add(lore, "menu.movement.target-war-lore");
         } else {
-            lore.add(StringFormatter.formatHex("#7a7a7aThe player who will become"));
-            lore.add(StringFormatter.formatHex("#7a7a7athe new faction leader."));
+            MenuText.add(lore, "menu.movement.target-leader-lore");
         }
         
         if (cause.hasLeader() && Members.is(p, cause.getLeader())) {
             lore.add(" ");
-            lore.add(StringFormatter.formatHex("#50e846Click to select target"));
+            MenuText.click(lore, "menu.click.select-target");
         } else {
             lore.add(" ");
-            lore.add(StringFormatter.formatHex("#c74d32Only the cause leader can select a target"));
+            MenuText.add(lore, "menu.movement.target-leader-only");
         }
         
         m.setLore(lore);
@@ -657,12 +635,11 @@ public class MovementCreator {
         ItemStack item = new ItemStack(Material.PLAYER_HEAD);
         ItemMeta m = item.getItemMeta();
         m.addItemFlags(ItemFlag.HIDE_ADDITIONAL_TOOLTIP);
-        m.setDisplayName(StringFormatter.formatHex("#c5e0e3" + Members.display(member)));
+        m.setDisplayName(MenuText.name("menu.member", "member", Texts.name(Members.display(member))));
         List<String> lore = new ArrayList<>();
-        lore.add(StringFormatter.formatHex("#7a7a7aSelect this player as the"));
-        lore.add(StringFormatter.formatHex("#7a7a7atarget for leadership change."));
+        MenuText.add(lore, "menu.movement.select-target-lore");
         lore.add(" ");
-        lore.add(StringFormatter.formatHex("#50e846Click to select"));
+        MenuText.click(lore, "menu.click.select");
         m.setLore(lore);
         m.getPersistentDataContainer().set(Keys.STRING_KEY, PersistentDataType.STRING, member);
         m.getPersistentDataContainer().set(Keys.INT, PersistentDataType.INTEGER, causeIndex);

@@ -1,23 +1,31 @@
 package net.tfminecraft.simplefactions.government.proposal;
 
+import net.tfminecraft.simplefactions.messages.MenuText;
+import net.tfminecraft.simplefactions.messages.Texts;
+
 public enum TaxTarget {
-    CITIZENS("Citizens"),
-    GUILDS("Guilds"),
-    VASSALS("Vassals"),
-    DIVIDENDS("Dividends"),
-    TARIFFS("Tariffs"),
-    TARIFF_ID("Faction Specific Tariffs"),
-    GUILD_ID("Guild Specific"),
-    VASSAL_ID("Vassal Specific");
+    CITIZENS("menu.tax.target.citizens"),
+    GUILDS("menu.tax.target.guilds"),
+    VASSALS("menu.tax.target.vassals"),
+    DIVIDENDS("menu.tax.target.dividends"),
+    TARIFFS("menu.tax.target.tariffs"),
+    TARIFF_ID("menu.tax.target.tariff-specific"),
+    GUILD_ID("menu.tax.target.guild-specific"),
+    VASSAL_ID("menu.tax.target.vassal-specific");
     //If you expand this you need to change the GUI size
 
-    private String displayName;
+    private final String key;
 
-    TaxTarget(String displayName) {
-        this.displayName = displayName;
+    TaxTarget(String key) {
+        this.key = key;
     }
 
     public String getDisplayName() {
-        return displayName;
+        return MenuText.word(key);
+    }
+
+    /** The name in session reports, which are kept and never change. */
+    public String getReportName() {
+        return Texts.shipped(key);
     }
 }

@@ -5,14 +5,11 @@ import net.tfminecraft.simplefactions.identity.Members;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-
 import org.bukkit.Bukkit;
-import org.bukkit.Material;
 
-import net.kyori.adventure.text.Component;
-import net.kyori.adventure.text.format.TextDecoration;
-import net.kyori.adventure.text.serializer.legacy.LegacyComponentSerializer;
+import org.bukkit.Material;
 import org.bukkit.enchantments.Enchantment;
+
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
@@ -24,6 +21,8 @@ import net.tfminecraft.simplefactions.SimpleFactions;
 import net.tfminecraft.simplefactions.guild.Guild;
 import net.tfminecraft.simplefactions.loaders.PoliticalActionLoader;
 import net.tfminecraft.simplefactions.managers.FactionManager;
+import net.tfminecraft.simplefactions.messages.MenuText;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.objects.handler.TaxHandler;
 import net.tfminecraft.simplefactions.utils.EconomicImpact;
@@ -53,10 +52,8 @@ import net.tfminecraft.simplefactions.government.proposal.TaxLawChange;
 import net.tfminecraft.simplefactions.government.proposal.TaxTarget;
 import net.tfminecraft.simplefactions.managers.RelationManager;
 import net.tfminecraft.simplefactions.keys.Keys;
-import net.tfminecraft.simplefactions.laws.Law;
 import net.tfminecraft.simplefactions.laws.LawGroup;
 import net.tfminecraft.tlibs.TLibs;
-import net.tfminecraft.tlibs.objects.api.subapi.StringFormatter;
 
 public class GovernmentCreator {
     // Keep the existing legacy text representation, formatting, and exact-string comparisons.
@@ -66,18 +63,18 @@ public class GovernmentCreator {
     public ItemStack createGovernmentItem(Player p, Faction f) {
         ItemStack item = new ItemStack(Material.WRITABLE_BOOK);
         ItemMeta m = item.getItemMeta();
-        m.setDisplayName(StringFormatter.formatHex("#93c9a7Government:"));
+        m.setDisplayName(MenuText.name("menu.faction.government"));
         List<String> lore = new ArrayList<String>();
         Government gov = f.getGovernment();
-        lore.add(StringFormatter.formatHex("#9c9775§l"+f.getRulerTitle()+": #c2bea7"+Members.display(p, f.getLeader())));
+        MenuText.add(lore, "menu.faction.ruler", "title", f.getRulerTitle(), "leader", Texts.name(Members.display(p, f.getLeader())));
         double power = Formatter.formatDouble(gov.getPower());
         double maxPower = Formatter.formatDouble(gov.getMaxPower());
-        String powerString = ((power < 0) ? "§c" : "") + power+"/"+((maxPower < 0) ? "§c" : "") + maxPower;
-        lore.add(StringFormatter.formatHex("#85c265Administrative Power§7: §e"+powerString+" §7("+(gov.getPowerGain() >= 0 ? "§e+" : "§c") 
-                +Formatter.formatDouble(gov.getPowerGain())+"§7/hour)"));
+        double gain = Formatter.formatDouble(gov.getPowerGain());
+        MenuText.add(lore, "menu.faction.admin-power", "power", FactionCreator.number(power), "max", FactionCreator.number(maxPower),
+                "gain", gov.getPowerGain() >= 0 ? "+" + gain : FactionCreator.number(gain));
         lore.add(" ");
-        lore.add(StringFormatter.formatHex("#b8ae61Ruling System: #d4c9ae"+f.getGovernmentString()));
-        lore.add(StringFormatter.formatHex("#b8ae61Leader Elections: "+(gov.hasLeaderElections() ? "#45afc4✔" : "#c74d32✖")));
+        MenuText.add(lore, "menu.faction.ruling-system", "system", f.getGovernmentString());
+        MenuText.add(lore, "menu.faction.leader-elections", "answer", FactionCreator.tick(gov.hasLeaderElections()));
         m.setLore(lore);
         item.setItemMeta(m);
         return item;
@@ -88,17 +85,18 @@ public class GovernmentCreator {
     public ItemStack createCouncilItem(Faction f) {
         ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta m = item.getItemMeta();
-        m.setDisplayName(StringFormatter.formatHex("#93c9a7Council:"));
+        m.setDisplayName(MenuText.name("menu.council.name"));
         List<String> lore = new ArrayList<String>();
         Government gov = f.getGovernment();
-        lore.add(StringFormatter.formatHex("#85c265Council Type§7: #45c46f"+gov.getCouncil().getType().getDisplay()));
-        lore.add(StringFormatter.formatHex("#85c265Council Size§7: §e"+gov.getCouncil().getCurrentSize()+"/"+gov.getCouncil().getMaxSize()));
+        MenuText.add(lore, "menu.council.selection", "selection", gov.getCouncil().getType().getDisplay());
+        MenuText.add(lore, "menu.faction.council-size", "members", gov.getCouncil().getCurrentSize(), "max", gov.getCouncil().getMaxSize());
         lore.add(" ");
-        lore.add(StringFormatter.formatHex("#b8ae61Council Elections: "+(gov.hasCouncilElections() ? "#45afc4✔" : "#c74d32✖")));
+        MenuText.add(lore, "menu.faction.council-elections", "answer", FactionCreator.tick(gov.hasCouncilElections()));
         if(gov.getCouncil().getCurrentSize() > 0) {
-            lore.add(StringFormatter.formatHex("#93c9a7Members:"));
+            MenuText.add(lore, "menu.faction.council-members");
             for(String member : gov.getCouncilMembers()) {
-                lore.add(StringFormatter.formatHex("#d4bb98- "+Members.display(member) + " §7("+Represents.represents(f, member)+")"));
+                MenuText.add(lore, "menu.faction.council-member", "member", Texts.name(Members.display(member)),
+                        "represents", MenuText.coloured(Represents.represents(f, member)));
             }
         }
         m.setLore(lore);
@@ -113,22 +111,22 @@ public class GovernmentCreator {
         ItemMeta m = item.getItemMeta();
         Government gov = f.getGovernment();
 
-        m.setDisplayName(StringFormatter.formatHex("#51d6e8Election"));
+        m.setDisplayName(MenuText.name("menu.election.name"));
         List<String> lore = new ArrayList<>();
 
         if (gov.hasElection()) {
-            lore.add(StringFormatter.formatHex("#85c265Election in progress"));
-            lore.add(StringFormatter.formatHex("#ad9072Ends in: #e3d5a1" + gov.getTimeUntilElectionEnds()));
+            MenuText.add(lore, "menu.election.in-progress");
+            MenuText.add(lore, "menu.election.ends", "time", gov.getTimeUntilElectionEnds());
         } else {
-            lore.add(StringFormatter.formatHex("#ad9072Next Election: #e3d5a1" + gov.getTimeUntilNextElection()));
-            lore.add(StringFormatter.formatHex("#ad9072Last Election: #e3d5a1" + gov.getLastElectionString()));
+            MenuText.add(lore, "menu.election.next", "time", gov.getTimeUntilNextElection());
+            MenuText.add(lore, "menu.election.last", "date", gov.getLastElectionString());
 
             Map<Candidate, Map<String, Integer>> prev = gov.getElection().getPreviousVotes();
 
             // Leader results
             if (gov.hasLeaderElections() && !prev.get(Candidate.LEADER).isEmpty()) {
                 lore.add("");
-                lore.add(StringFormatter.formatHex("#93c9a7Leader Results"));
+                MenuText.add(lore, "menu.election.leader-results");
 
                 int totalVotes = prev.get(Candidate.LEADER).values().stream().mapToInt(i -> i).sum();
                 List<String> winners = gov.getElection().getWinners(Candidate.LEADER);
@@ -139,11 +137,11 @@ public class GovernmentCreator {
 
                     String color;
                     if (f.isLeader(name)) {
-                        color = "#45c46f"; // green – current leader
+                        color = "menu.election.result-holds"; // current leader
                     } else if (f.canBecomeLeader(name)) {
-                        color = "#9bb6c9"; // eligible
+                        color = "menu.election.result-eligible";
                     } else {
-                        color = "#c74d32"; // ineligible
+                        color = "menu.election.result-ineligible";
                     }
 
                     lore.add(formatElectionLine(i++, Members.display(name), votes, totalVotes, color));
@@ -157,7 +155,7 @@ public class GovernmentCreator {
                     && !prev.get(Candidate.COUNCIL).isEmpty()) {
 
                 lore.add("");
-                lore.add(StringFormatter.formatHex("#93c9a7Council Results"));
+                MenuText.add(lore, "menu.election.council-results");
 
                 int totalVotes = prev.get(Candidate.COUNCIL).values().stream().mapToInt(i -> i).sum();
                 List<String> winners = gov.getElection().getWinners(Candidate.COUNCIL);
@@ -168,11 +166,11 @@ public class GovernmentCreator {
 
                     String color;
                     if (gov.getCouncil().isMember(name)) {
-                        color = "#45c46f"; // green – current council member
+                        color = "menu.election.result-holds"; // current council member
                     } else if (gov.getCouncil().canBeMember(name, true, false)) {
-                        color = "#9bb6c9"; // eligible
+                        color = "menu.election.result-eligible";
                     } else {
-                        color = "#c74d32"; // ineligible
+                        color = "menu.election.result-ineligible";
                     }
 
                     lore.add(formatElectionLine(i++, Members.display(name), votes, totalVotes, color));
@@ -188,11 +186,7 @@ public class GovernmentCreator {
     private String formatElectionLine(int index, String name, int votes, int totalVotes, String nameColor) {
         int percent = totalVotes > 0 ? (votes * 100) / totalVotes : 0;
 
-        return StringFormatter.formatHex(
-            "#ffffff[" + index + "] " +
-            nameColor + name +
-            " #c0c0c0(" + percent + "%)"
-        );
+        return MenuText.text(nameColor, "place", index, "name", Texts.name(name), "percent", percent);
     }
 
 
@@ -203,7 +197,8 @@ public class GovernmentCreator {
         ItemMeta m = item.getItemMeta();
         StabilityReport report = f.getGovernment().stateReport();
         String color = report.status.getListColor();
-        paint(m, color + report.status.getLabel() + "§7: " + color + num(report.stability) + "%", stabilityLore(f, report));
+        paint(m, MenuText.name("menu.state.name", "status", MenuText.coloured(color + report.status.getLabel()),
+                "stability", MenuText.coloured(color + num(report.stability) + "%")), stabilityLore(f, report));
         item.setItemMeta(m);
         return item;
     }
@@ -213,7 +208,7 @@ public class GovernmentCreator {
         ItemMeta m = item.getItemMeta();
         StabilityReport report = f.getGovernment().stateReport();
         String color = scoreColor(report.legitimacy);
-        paint(m, "#d4c9aeLegitimacy§7: " + color + num(report.legitimacy) + "%", legitimacyLore(f, report));
+        paint(m, MenuText.name("menu.state.legitimacy-name", "legitimacy", MenuText.coloured(color + num(report.legitimacy) + "%")), legitimacyLore(f, report));
         item.setItemMeta(m);
         return item;
     }
@@ -222,13 +217,13 @@ public class GovernmentCreator {
         StabilityFacts facts = StateStability.facts(faction);
         List<String> lore = new ArrayList<>();
         double legitimacyCost = StabilityMath.curve(report.legitimacy);
-        lore.add("#b8ae61Legitimacy: " + (legitimacyCost > 0.05 ? "#d13530-" : "#45c46f-") + num(legitimacyCost));
-        lore.add("#b8ae61Weak State: " + (report.weakStateMalus > 0 ? "#d13530-" : "#45c46f-") + num(report.weakStateMalus));
+        MenuText.add(lore, legitimacyCost > 0.05 ? "menu.state.legitimacy-cost" : "menu.state.legitimacy-no-cost", "amount", num(legitimacyCost));
+        MenuText.add(lore, report.weakStateMalus > 0 ? "menu.state.weak-cost" : "menu.state.weak-no-cost", "amount", num(report.weakStateMalus));
         if (report.weakStateMalus > 0) {
-            lore.add("#8f8a7aState needs to be size " + num(report.requiredLevels));
+            MenuText.add(lore, "menu.state.weak-size", "size", num(report.requiredLevels));
         }
         if (report.overextension > 0) {
-            lore.add("#b8ae61Provinces: #d13530-" + num(report.overextension));
+            MenuText.add(lore, "menu.state.provinces", "amount", num(report.overextension));
         }
         Government government = faction.getGovernment();
         if (government != null && government.getStabilityModifiers() != null) {
@@ -236,17 +231,17 @@ public class GovernmentCreator {
                 if (modifier == null) {
                     continue;
                 }
-                lore.add("#b8ae61" + modifier.getName() + ": " + (modifier.getModifier() >= 0 ? "#45c46f+" : "#d13530")
-                        + num(modifier.getModifier()) + "%");
+                MenuText.add(lore, modifier.getModifier() >= 0 ? "menu.state.modifier-good" : "menu.state.modifier-bad",
+                        "modifier", modifier.getName(), "amount", num(modifier.getModifier()));
             }
         }
         if (facts.bankrupt) {
-            lore.add("#b8ae61State is bankrupt: #d13530-100%");
+            MenuText.add(lore, "menu.state.bankrupt");
         }
         List<String> effects = effectLines(report, StabilityTuning.get());
         if (!effects.isEmpty()) {
             lore.add(" ");
-            lore.add("#93c9a7Effects:");
+            MenuText.add(lore, "menu.effects-header");
             lore.addAll(effects);
         }
         return lore;
@@ -260,13 +255,13 @@ public class GovernmentCreator {
         List<String> stances = stanceLines(facts, tuning);
         if (!stances.isEmpty()) {
             lore.add(" ");
-            lore.add("#93c9a7Stances:");
+            MenuText.add(lore, "menu.state.stances-header");
             lore.addAll(stances);
         }
         lore.add(" ");
-        lore.add("#93c9a7Effects:");
+        MenuText.add(lore, "menu.effects-header");
         double legitimacyCost = StabilityMath.curve(report.legitimacy);
-        lore.add("#b8ae61Stability: " + (legitimacyCost > 0.05 ? "#d13530-" : "#45c46f-") + num(legitimacyCost));
+        MenuText.add(lore, legitimacyCost > 0.05 ? "menu.state.stability-cost" : "menu.state.stability-no-cost", "amount", num(legitimacyCost));
         return lore;
     }
 
@@ -301,17 +296,15 @@ public class GovernmentCreator {
     }
 
     private static String stanceLine(String name, String stance, int members, boolean vassal, double room, int population, StabilityTuning tuning) {
-        String word = switch (stance == null ? "" : stance.toUpperCase()) {
-            case "OPPOSE" -> "#d13530Oppose";
-            case "NEUTRAL" -> "#decc68Neutral";
-            default -> "#4bc957Support";
-        };
+        String word = MenuText.text(switch (stance == null ? "" : stance.toUpperCase()) {
+            case "OPPOSE" -> "menu.state.oppose";
+            case "NEUTRAL" -> "menu.state.neutral";
+            default -> "menu.state.support";
+        });
         double effect = population <= 0 ? 0 : room * Math.max(0, members) * StabilityMath.weight(stance, tuning) / population;
-        String who = strip(name);
-        if (vassal) {
-            who += " §7(Vassal)";
-        }
-        return " #d4bb98- #d4c9ae" + who + ": " + word + " §7(+" + num(effect) + "%)";
+        return MenuText.text(vassal ? "menu.state.stance-vassal" : "menu.state.stance",
+                "name", name == null || name.isBlank() ? MenuText.word("menu.state.unnamed-guild") : name,
+                "stance", MenuText.coloured(word), "amount", num(effect));
     }
 
     private static List<String> effectLines(StabilityReport report, StabilityTuning tuning) {
@@ -323,71 +316,48 @@ public class GovernmentCreator {
         double deJure = StabilityDebuffs.deJureBonus(report.stability, tuning);
         double prestige = StabilityDebuffs.prestigeMalus(report.stability, tuning);
         double outputPenalty = Math.max(0, 100 - report.stability);
-        penalty(lines, "Tax Efficiency", taxPenalty);
-        penalty(lines, "Foreign Trade Power", foreign);
-        penalty(lines, "Admin Power Gain", adminPenalty);
-        penalty(lines, "Max Admin Power", adminPenalty);
-        penalty(lines, "Max Diplomatic Capacity", adminPenalty);
-        penalty(lines, "Law Upkeep", upkeepIncrease);
-        penalty(lines, "De Jure Requirement", deJure);
-        penalty(lines, "Prestige", prestige);
-        penalty(lines, "State Output", outputPenalty);
+        penalty(lines, "menu.state.tax-efficiency", taxPenalty);
+        penalty(lines, "menu.state.foreign-trade-power", foreign);
+        penalty(lines, "menu.state.admin-power-gain", adminPenalty);
+        penalty(lines, "menu.state.max-admin-power", adminPenalty);
+        penalty(lines, "menu.state.max-diplomatic-capacity", adminPenalty);
+        penalty(lines, "menu.state.law-upkeep", upkeepIncrease);
+        penalty(lines, "menu.state.de-jure", deJure);
+        penalty(lines, "menu.state.prestige", prestige);
+        penalty(lines, "menu.state.output", outputPenalty);
         if (!report.status.canWageWar()) {
-            lines.add("#b8ae61Offensive War: #d13530Locked");
+            MenuText.add(lines, "menu.state.no-offensive-war");
         }
         if (!report.status.canFormTitles()) {
-            lines.add("#b8ae61Title Formation: #d13530Locked");
+            MenuText.add(lines, "menu.state.no-title-formation");
         }
         if (report.illegitimate) {
-            lines.add("#b8ae61Movement Organization: #d13530" + num(tuning.movementGainMultiplier) + "x");
+            MenuText.add(lines, "menu.state.movement-organization", "factor", num(tuning.movementGainMultiplier));
         }
         return lines;
     }
 
-    private static void penalty(List<String> lines, String label, double amount) {
+    private static void penalty(List<String> lines, String key, double amount) {
         if (amount <= 0.05) {
             return;
         }
-        String sign = label.equals("Law Upkeep") || label.equals("Foreign Trade Power") || label.equals("De Jure Requirement") ? "+" : "-";
-        lines.add("#b8ae61" + label + ": #d13530" + sign + num(amount) + (label.equals("De Jure Requirement") ? "" : "%"));
-    }
-
-    private static String strip(String name) {
-        if (name == null || name.isBlank()) {
-            return "A guild";
-        }
-        return name.replaceAll("§x(?:§[0-9a-fA-F]){6}", "").replaceAll("§.", "");
+        MenuText.add(lines, key, "amount", num(amount));
     }
 
     static String legitimacyStanding(double legitimacy) {
         if (legitimacy < 50) {
-            return "#d13530Illegitimate Government";
+            return MenuText.text("menu.state.illegitimate");
         }
         if (legitimacy < 65) {
-            return "#d1b43fContested Government";
+            return MenuText.text("menu.state.contested");
         }
-        return "#45c46fLegitimate Government";
+        return MenuText.text("menu.state.legitimate");
     }
 
     static void paint(ItemMeta meta, String name, List<String> lore) {
-        meta.displayName(plain(name));
-        List<Component> lines = new ArrayList<>();
-        for (String line : lore) {
-            lines.add(plain(line));
-        }
-        meta.lore(lines);
+        meta.setDisplayName(name);
+        meta.setLore(lore);
     }
-
-    private static Component plain(String legacy) {
-        String text = legacy == null ? "" : legacy;
-        if (!text.startsWith("#") && !text.startsWith("§")) {
-            text = "#d4c9ae" + text;
-        }
-        return LegacyComponentSerializer.legacySection()
-                .deserialize(StringFormatter.formatHex(text))
-                .decoration(TextDecoration.ITALIC, false);
-    }
-
     static String scoreColor(double score) {
         if (score >= 75) return "#45c46f";
         if (score >= 50) return "#d1b43f";
@@ -415,8 +385,8 @@ public class GovernmentCreator {
         else if(stance == Stance.SUPPORT) item = new ItemStack(Material.GREEN_CONCRETE);
         ItemMeta m = item.getItemMeta();
         List<String> lore = new ArrayList<String>();
-        lore.add(canChange ? "#28ed70Click to change"
-                : "#c74d32Only the guild leader can change this stance.");
+        if (canChange) MenuText.click(lore, "menu.click.change");
+        else MenuText.add(lore, "menu.government.stance-leader-only");
         paint(m, stance.getDisplay(), lore);
         m.getPersistentDataContainer().set(Keys.STRING_KEY, PersistentDataType.STRING, guild.getId());
         item.setItemMeta(m);
@@ -429,15 +399,15 @@ public class GovernmentCreator {
         boolean refuse = f.getGovernment().getCouncil().refuses(Members.key(p));
         ItemStack item = TLibs.getItemAPI().getCreator().getItemsAdderItem(refuse ? "mcicons:icon_cancel" : "mcicons:icon_confirm");
         ItemMeta m = item.getItemMeta();
-        m.setDisplayName(StringFormatter.formatHex("#a27cbfToggle Council Stance"));
+        m.setDisplayName(MenuText.name("menu.council.toggle"));
         List<String> lore = new ArrayList<String>();
         if(refuse) {
-            lore.add(StringFormatter.formatHex("#c74d32You are currently refusing to join the council."));
+            MenuText.add(lore, "menu.council.refusing");
         } else {
-            lore.add(StringFormatter.formatHex("#45c46fYou are currently open to joining the council."));
+            MenuText.add(lore, "menu.council.open");
         }
         lore.add("");
-        lore.add(StringFormatter.formatHex("#28ed70Click to toggle"));
+        MenuText.click(lore, "menu.click.toggle");
         m.setLore(lore);
         m.getPersistentDataContainer().set(Keys.STRING_KEY, PersistentDataType.STRING, f.getId());
         item.setItemMeta(m);
@@ -449,23 +419,19 @@ public class GovernmentCreator {
     public ItemStack createTaxTypeItem(Player p, Faction f, TaxTarget target, boolean proposalView) {
         ItemStack item = new ItemStack(Material.GOLD_INGOT);
         ItemMeta m = item.getItemMeta();
-        m.setDisplayName(StringFormatter.formatHex("#93c9a7"+target.getDisplayName()));
+        m.setDisplayName(MenuText.name("menu.report.tax", "tax", target.getDisplayName()));
         List<String> lore = new ArrayList<String>();
         if(target == TaxTarget.GUILD_ID || target == TaxTarget.VASSAL_ID || target == TaxTarget.TARIFF_ID) {
-            if(proposalView) lore.add(StringFormatter.formatHex("#28ed70Click to view options"));
-            else lore.add(StringFormatter.formatHex("#28ed70Click to specific rates"));
+            MenuText.click(lore, proposalView ? "menu.click.view-options" : "menu.click.view-specific-rates");
         } else {
             Government gov = f.getGovernment();
             Proposal proposal = new Proposal(Members.key(p), gov);
             proposal.setTaxProposal(new TaxLawChange(target, "all", 50));
             if(gov.canProposeOrStartMovement(p) && gov.canBeProposed(proposal)) {
-                lore.add(StringFormatter.formatHex("#525d5dCurrent Rate: #e3d5a1"+f.getTaxRate(target, null, false)+"%"+ " §8(§7"+f.getTaxRate(target, null, true)+"% effective§8)"));
-                if(proposalView) {
-                    lore.add(StringFormatter.formatHex("#b8ae61Create a proposal to change"));
-                    lore.add(StringFormatter.formatHex("#b8ae61the rate for #62ca43"+target.getDisplayName()+"."));
-                }
+                MenuText.add(lore, "menu.tax.rate", "rate", f.getTaxRate(target, null, false), "effective", f.getTaxRate(target, null, true));
+                if(proposalView) MenuText.add(lore, "menu.tax.propose", "tax", target.getDisplayName());
             }
-            else if(proposalView) lore.add(StringFormatter.formatHex("#89504eAnother proposal is active for this target."));
+            else if(proposalView) MenuText.add(lore, "menu.government.target-taken");
         }
         m.setLore(lore);
         m.getPersistentDataContainer().set(Keys.STRING_KEY, PersistentDataType.STRING, target.name());
@@ -495,7 +461,7 @@ public class GovernmentCreator {
             item = faction.getBanner().clone();
         }
         ItemMeta m = item.getItemMeta();
-        m.setDisplayName(StringFormatter.formatHex(name));
+        m.setDisplayName(MenuText.name("menu.faction.name", "faction", Texts.name(name)));
         List<String> lore = new ArrayList<String>();
         TaxHandler taxHandler = f.getTaxHandler();
         double taxRate = taxHandler.getTaxRate(target, id, false);
@@ -507,17 +473,16 @@ public class GovernmentCreator {
         };
         double baseRate = taxHandler.getTaxRate(baseTarget, null, false);
         if(taxHandler.hasSpecificTax(baseTarget, id)) {
-            lore.add(StringFormatter.formatHex("#525d5dCurrent Rate: #e3d5a1"+taxRate+"%"+ " §8(§7"+f.getTaxRate(target, id, true)+"% effective§8)"));
-            lore.add(StringFormatter.formatHex("#3f4040(#767a77Base Rate: #928d7a"+baseRate+"%#3f4040)"));
+            MenuText.add(lore, "menu.tax.rate", "rate", taxRate, "effective", f.getTaxRate(target, id, true));
         } else {
-            lore.add(StringFormatter.formatHex("#812222No specific "+(target == TaxTarget.TARIFF_ID ? "tariff" : "tax")+" set."));
-            lore.add(StringFormatter.formatHex("#3f4040(#767a77Base Rate: #928d7a"+baseRate+"%#3f4040)"));
+            MenuText.add(lore, target == TaxTarget.TARIFF_ID ? "menu.tax.no-specific-tariff" : "menu.tax.no-specific-tax");
         }
+        MenuText.add(lore, "menu.proposal.base-rate", "rate", baseRate);
         Government gov = f.getGovernment();
         Proposal proposal = new Proposal(Members.key(p), gov);
         proposal.setTaxProposal(new TaxLawChange(target, id, 50));
-        if(gov.canProposeOrStartMovement(p) && gov.canBeProposed(proposal)) lore.add(StringFormatter.formatHex("#28ed70Click to propose a change"));
-        else lore.add(StringFormatter.formatHex("#89504eAnother proposal is active for this target."));
+        if(gov.canProposeOrStartMovement(p) && gov.canBeProposed(proposal)) MenuText.click(lore, "menu.click.propose-change");
+        else MenuText.add(lore, "menu.government.target-taken");
         m.setLore(lore);
         m.getPersistentDataContainer().set(Keys.STRING_KEY, PersistentDataType.STRING, id);
         m.getPersistentDataContainer().set(Keys.SECONDARY_STRING_KEY, PersistentDataType.STRING, target.name());
@@ -531,21 +496,16 @@ public class GovernmentCreator {
         ItemStack item = new ItemStack(Material.WRITABLE_BOOK);
         ItemMeta m = item.getItemMeta();
         Government gov = f.getGovernment();
-        m.setDisplayName(StringFormatter.formatHex(gov.isCouncilMember(p) ? "#28ed70New Proposal" : "#89504eNew Movement"));
+        m.setDisplayName(MenuText.name(gov.isCouncilMember(p) ? "menu.government.new-proposal" : "menu.government.new-movement"));
         List<String> lore = new ArrayList<String>();
         if(gov.isCouncilMember(p)) {
-            lore.add(StringFormatter.formatHex("#b8ae61Create a new proposal to change"));
-            lore.add(StringFormatter.formatHex("#b8ae61your faction's laws or taxes."));
-            lore.add(StringFormatter.formatHex("#525d5dCurrently Active Proposals: #e3d5a1"+gov.getCouncil().getCurrentProposals(Members.key(p))+"/2"));
+            MenuText.add(lore, "menu.government.new-proposal-lore");
+            MenuText.add(lore, "menu.government.your-proposals", "proposals", gov.getCouncil().getCurrentProposals(Members.key(p)));
         } else {
-            lore.add(StringFormatter.formatHex("#b8ae61Create a new movement to demand"));
-            lore.add(StringFormatter.formatHex("#b8ae61changes to your faction's laws or taxes."));
-            lore.add(StringFormatter.formatHex("#b8ae61With enough support you can send an"));
-            lore.add(StringFormatter.formatHex("#b8ae61ultimatum to the council."));
-            lore.add(StringFormatter.formatHex("§7(#812222Potential Civil War§7)"));
+            MenuText.add(lore, "menu.government.new-movement-lore");
         }
-        if(gov.canProposeOrStartMovement(p) && gov.getMovementByMember(Members.key(p)) == null) lore.add(StringFormatter.formatHex("#28ed70Click to start"));
-        else lore.add(StringFormatter.formatHex("#89504eYou cannot start a new proposal/movement at this time."));
+        if(gov.canProposeOrStartMovement(p) && gov.getMovementByMember(Members.key(p)) == null) MenuText.click(lore, "menu.click.start");
+        else MenuText.add(lore, "menu.government.cannot-start");
         m.setLore(lore);
         item.setItemMeta(m);
         return item;
@@ -556,13 +516,13 @@ public class GovernmentCreator {
     public ItemStack createProposalListItem(Player p, Faction f) {
         ItemStack item = new ItemStack(Material.BOOKSHELF);
         ItemMeta m = item.getItemMeta();
-        m.setDisplayName(StringFormatter.formatHex("#93c9a7Current Proposals"));
+        m.setDisplayName(MenuText.name("menu.report.current-proposals"));
         List<String> lore = new ArrayList<String>();
         Government gov = f.getGovernment();
         int count = gov.getCouncil().getProposalHandler().getProposals().size();
-        lore.add(StringFormatter.formatHex("#85c265Active Proposals§7: §e"+count));
+        MenuText.add(lore, "menu.government.active-proposals", "proposals", count);
         lore.add("");
-        lore.add(StringFormatter.formatHex("#28ed70Click to view"));
+        MenuText.click(lore, "menu.click.view");
         m.setLore(lore);
         item.setItemMeta(m);
         return item;
@@ -573,16 +533,15 @@ public class GovernmentCreator {
     public ItemStack createMovementListItem(Player p, Faction f) {
         ItemStack item = new ItemStack(Material.BLAZE_POWDER);
         ItemMeta m = item.getItemMeta();
-        m.setDisplayName(StringFormatter.formatHex("#d1743bActive Movements"));
+        m.setDisplayName(MenuText.name("menu.movement.list-name"));
         List<String> lore = new ArrayList<String>();
         Government gov = f.getGovernment();
         int count = gov.getMovements().size();
-        lore.add(StringFormatter.formatHex("#85c265Active Movements§7: §e"+count));
+        MenuText.add(lore, "menu.movement.count", "movements", count);
         lore.add("");
-        lore.add(StringFormatter.formatHex("#7a7a7aMovements represent organized"));
-        lore.add(StringFormatter.formatHex("#7a7a7aefforts to enact political change."));
+        MenuText.add(lore, "menu.movement.list-lore");
         lore.add("");
-        lore.add(StringFormatter.formatHex("#28ed70Click to view"));
+        MenuText.click(lore, "menu.click.view");
         m.setLore(lore);
         item.setItemMeta(m);
         return item;
@@ -627,44 +586,42 @@ public class GovernmentCreator {
         m.addItemFlags(ItemFlag.HIDE_ADDITIONAL_TOOLTIP);
         
         if(isEmpty) {
-            m.setDisplayName(StringFormatter.formatHex("#89504eEmpty Seat"));
+            m.setDisplayName(MenuText.name("menu.council.empty-seat"));
             List<String> lore = new ArrayList<>();
             if(canAppoint) {
-                lore.add(StringFormatter.formatHex("#28ed70Click to appoint a member"));
+                MenuText.click(lore, "menu.click.appoint-member");
             } else {
-                lore.add(StringFormatter.formatHex("#c74d32Must fill seats in order"));
+                MenuText.add(lore, "menu.council.fill-in-order");
             }
             m.setLore(lore);
         } else {
-            m.setDisplayName(StringFormatter.formatHex("#93c9a7" + Members.display(memberName)));
+            m.setDisplayName(MenuText.name("menu.member", "member", Texts.name(Members.display(memberName))));
             List<String> lore = new ArrayList<>();
             
             // Display wealth and ranking
             double wealth = Wealth.wealth(memberName);
             List<String> topByWealth = Wealth.topWealth(f, true);
             int ranking = topByWealth.indexOf(memberName) + 1;
-            lore.add(StringFormatter.formatHex("#499eccRepresents§7: "+Represents.represents(f, memberName)));
-            lore.add(StringFormatter.formatHex("#85c265Wealth§7: #ccbb76" + Formatter.formatDouble(wealth)+"d"));
-            lore.add(StringFormatter.formatHex("#85c265Ranking§7: #7a706a" + ranking + "/" + f.getMembers().size()));
+            addStanding(lore, f, memberName, wealth, ranking);
             lore.add("");
             
             // Display why they have their seat
             Rules councilType = council.getType();
             if(councilType.equals(Rules.APPOINTED_COUNCIL)) {
-                lore.add(StringFormatter.formatHex("#b8ae61Appointed Member"));
+                MenuText.add(lore, "menu.council.appointed");
             } else if(councilType.equals(Rules.WEALTH_BASED_COUNCIL)) {
-                lore.add(StringFormatter.formatHex("#b8ae61Wealth-Based Selection"));
+                MenuText.add(lore, "menu.council.wealth-based");
             } else if(councilType.equals(Rules.ELECTED_COUNCIL)) {
-                lore.add(StringFormatter.formatHex("#b8ae61Elected Member"));
+                MenuText.add(lore, "menu.council.elected");
             }
             
             lore.add("");
             
             // Add modify option if leader
             if(canModify) {
-                lore.add(StringFormatter.formatHex("#28ed70Click to replace"));
+                MenuText.click(lore, "menu.click.replace");
                 if(councilType.equals(Rules.APPOINTED_COUNCIL)) {
-                    lore.add(StringFormatter.formatHex("#c74d32Right-click to vacate seat"));
+                    MenuText.add(lore, "menu.council.vacate");
                 }
             }
             
@@ -693,19 +650,17 @@ public class GovernmentCreator {
         ItemMeta m = item.getItemMeta();
         m.addItemFlags(ItemFlag.HIDE_ADDITIONAL_TOOLTIP);
 
-        m.setDisplayName(StringFormatter.formatHex("#93c9a7" + Members.display(member)));
+        m.setDisplayName(MenuText.name("menu.member", "member", Texts.name(Members.display(member))));
         List<String> lore = new ArrayList<>();
         
         // Display wealth and ranking
         double wealth = Wealth.wealth(member);
         List<String> topByWealth = Wealth.topWealth(f, true);
         int ranking = topByWealth.indexOf(member) + 1;
-        lore.add(StringFormatter.formatHex("#499eccRepresents§7: "+Represents.represents(f, member)));
-        lore.add(StringFormatter.formatHex("#85c265Wealth§7: #ccbb76" + Formatter.formatDouble(wealth)+"d"));
-        lore.add(StringFormatter.formatHex("#85c265Ranking§7: #7a706a" + ranking + "/" + f.getMembers().size()));
+        addStanding(lore, f, member, wealth, ranking);
         lore.add("");
 
-        lore.add(StringFormatter.formatHex("#28ed70Click to replace"));
+        MenuText.click(lore, "menu.click.replace");
         
         m.setLore(lore);
         
@@ -717,14 +672,21 @@ public class GovernmentCreator {
         return item;
     }
 
+    /** Whose interests a member of the council speaks for, and how rich they are. */
+    private static void addStanding(List<String> lore, Faction f, String member, double wealth, int ranking) {
+        MenuText.add(lore, "menu.council.represents", "represents", MenuText.coloured(Represents.represents(f, member)));
+        MenuText.add(lore, "menu.wealth.total", "wealth", Formatter.formatDouble(wealth) + "d");
+        MenuText.add(lore, "menu.council.ranking", "place", ranking, "members", f.getMembers().size());
+    }
+
     // Keep the existing legacy text representation, formatting, and exact-string comparisons.
     @SuppressWarnings("deprecation")
     public ItemStack createStartCouncilButton(Player p, Faction f) {
         ItemStack item = new ItemStack(Material.EMERALD);
         ItemMeta m = item.getItemMeta();
-        m.setDisplayName(StringFormatter.formatHex("#85c265Start Council Meeting"));
+        m.setDisplayName(MenuText.name("menu.council.start-meeting"));
         List<String> lore = new ArrayList<String>();
-        lore.add(StringFormatter.formatHex("#49c96bClick to start"));
+        MenuText.click(lore, "menu.click.start");
         m.setLore(lore);
         item.setItemMeta(m);
         return item;
@@ -735,10 +697,10 @@ public class GovernmentCreator {
     public ItemStack createCurrentProposalItem(Player p, Faction f, Proposal proposal) {
         ItemStack item = new ItemStack(Material.BOOK);
         ItemMeta m = item.getItemMeta();
-        m.setDisplayName(StringFormatter.formatHex(proposal.isLawProposal() ? "#93c9a7Law Proposal"
-                : proposal.isFeeProposal() ? "#93c9a7Fee Proposal" : "#93c9a7Tax Proposal"));
+        m.setDisplayName(MenuText.name(proposal.isLawProposal() ? "menu.proposal.law-name"
+                : proposal.isFeeProposal() ? "menu.proposal.fee-name" : "menu.proposal.tax-name"));
         List<String> lore = new ArrayList<String>();
-        lore.add(StringFormatter.formatHex("#85c265Proposed by: #c2bea7"+Members.display(proposal.getProposer())));
+        MenuText.add(lore, "menu.proposal.by", "member", Texts.name(Members.display(proposal.getProposer())));
         LoreWriter.applyProposalLore(proposal, lore, p, f, m);
         m.setLore(lore);
         item.setItemMeta(m);
@@ -751,29 +713,24 @@ public class GovernmentCreator {
         ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta m = item.getItemMeta();
         if(type.equalsIgnoreCase("law")) {
-            m.setDisplayName(StringFormatter.formatHex("#93c9a7Law Proposal"));
+            m.setDisplayName(MenuText.name("menu.proposal.law-name"));
             List<String> lore = new ArrayList<String>();
-            lore.add(StringFormatter.formatHex("#b8ae61Create a proposal to change"));
-            lore.add(StringFormatter.formatHex("#b8ae61a law in your faction."));
+            MenuText.add(lore, "menu.proposal.law-lore");
             m.setLore(lore);
         } else if(type.equalsIgnoreCase("tax")) {
-            m.setDisplayName(StringFormatter.formatHex("#93c9a7Tax Proposal"));
+            m.setDisplayName(MenuText.name("menu.proposal.tax-name"));
             List<String> lore = new ArrayList<String>();
-            lore.add(StringFormatter.formatHex("#b8ae61Create a proposal to change"));
-            lore.add(StringFormatter.formatHex("#b8ae61the tax rate in your faction."));
+            MenuText.add(lore, "menu.proposal.tax-lore");
             m.setLore(lore);
         } else if(type.equalsIgnoreCase("fee")) {
-            m.setDisplayName(StringFormatter.formatHex("#93c9a7Vehicle Fee Proposal"));
+            m.setDisplayName(MenuText.name("menu.proposal.vehicle-fee-name"));
             List<String> lore = new ArrayList<String>();
-            lore.add(StringFormatter.formatHex("#b8ae61Create a proposal to change the"));
-            lore.add(StringFormatter.formatHex("#b8ae61vehicle tax or fees, for every"));
-            lore.add(StringFormatter.formatHex("#b8ae61vehicle or just one."));
+            MenuText.add(lore, "menu.proposal.fee-lore");
             m.setLore(lore);
         } else if(type.equalsIgnoreCase("political")) {
-            m.setDisplayName(StringFormatter.formatHex("#93c9a7Political Proposal"));
+            m.setDisplayName(MenuText.name("menu.proposal.political-name"));
             List<String> lore = new ArrayList<String>();
-            lore.add(StringFormatter.formatHex("#b8ae61Create a proposal to change"));
-            lore.add(StringFormatter.formatHex("#b8ae61the political landscape in your faction."));
+            MenuText.add(lore, "menu.proposal.political-lore");
             m.setLore(lore);
         }
         item.setItemMeta(m);
@@ -785,10 +742,9 @@ public class GovernmentCreator {
     public ItemStack createPoliticalProposalTypeItem(Player p, Faction f, Action action) {
         ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta m = item.getItemMeta();
-        String actionDisplay = action.getDisplay();
-        m.setDisplayName(StringFormatter.formatHex("#93c9a7"+actionDisplay));
+        m.setDisplayName(MenuText.name("menu.action-name", "action", action.getDisplay()));
         List<String> lore = new ArrayList<String>();
-        lore.add(StringFormatter.formatHex("#b8ae61Create a proposal to "+actionDisplay));
+        MenuText.add(lore, "menu.proposal.to-do", "action", action.getDisplay());
         PoliticalAction politicalAction = PoliticalActionLoader.getByAction(action);
         lore.addAll(politicalAction.getDescription());
         m.setLore(lore);
@@ -804,8 +760,8 @@ public class GovernmentCreator {
         ItemMeta m = item.getItemMeta();
         m.setDisplayName(war.getName());
         List<String> lore = new ArrayList<>();
-        lore.add(StringFormatter.formatHex("#b8ae61" + action.getDisplay()));
-        lore.add(StringFormatter.formatHex("#50e846Click to select this war"));
+        MenuText.add(lore, "menu.action-line", "action", action.getDisplay());
+        MenuText.click(lore, "menu.click.select-war");
         m.setLore(lore);
         m.getPersistentDataContainer().set(Keys.STRING_KEY, PersistentDataType.STRING, String.valueOf(war.getId()));
         item.setItemMeta(m);
@@ -818,12 +774,11 @@ public class GovernmentCreator {
         ItemStack item = new ItemStack(Material.PLAYER_HEAD);
         ItemMeta m = item.getItemMeta();
         m.addItemFlags(ItemFlag.HIDE_ADDITIONAL_TOOLTIP);
-        m.setDisplayName(StringFormatter.formatHex("#93c9a7Favour & Repress"));
+        m.setDisplayName(MenuText.name("menu.favour.main-name"));
         List<String> lore = new ArrayList<String>();
-        lore.add(StringFormatter.formatHex("#b8ae61Manage which guilds and vassals"));
-        lore.add(StringFormatter.formatHex("#b8ae61you favour or repress."));
+        MenuText.add(lore, "menu.favour.main-lore");
         lore.add("");
-        lore.add(StringFormatter.formatHex("#28ed70Click to open"));
+        MenuText.click(lore, "menu.click.open");
         m.setLore(lore);
         item.setItemMeta(m);
         return item;
@@ -834,11 +789,11 @@ public class GovernmentCreator {
     public ItemStack createFavourButton() {
         ItemStack item = TLibs.getItemAPI().getCreator().getItemsAdderItem("mcicons:icon_confirm");
         ItemMeta m = item.getItemMeta();
-        m.setDisplayName(StringFormatter.formatHex("#45c46fFavour"));
+        m.setDisplayName(MenuText.name("menu.favour.favour-name"));
         List<String> lore = new ArrayList<String>();
-        lore.add(StringFormatter.formatHex("#b8ae61Favour guilds or vassals"));
+        MenuText.add(lore, "menu.favour.favour-lore");
         lore.add("");
-        lore.add(StringFormatter.formatHex("#28ed70Click to manage"));
+        MenuText.click(lore, "menu.click.manage");
         m.setLore(lore);
         item.setItemMeta(m);
         return item;
@@ -849,11 +804,11 @@ public class GovernmentCreator {
     public ItemStack createRepressButton() {
         ItemStack item = TLibs.getItemAPI().getCreator().getItemsAdderItem("mcicons:icon_cancel");
         ItemMeta m = item.getItemMeta();
-        m.setDisplayName(StringFormatter.formatHex("#c74d32Repress"));
+        m.setDisplayName(MenuText.name("menu.favour.repress-name"));
         List<String> lore = new ArrayList<String>();
-        lore.add(StringFormatter.formatHex("#b8ae61Repress guilds or vassals"));
+        MenuText.add(lore, "menu.favour.repress-lore");
         lore.add("");
-        lore.add(StringFormatter.formatHex("#28ed70Click to manage"));
+        MenuText.click(lore, "menu.click.manage");
         m.setLore(lore);
         item.setItemMeta(m);
         return item;
@@ -864,14 +819,14 @@ public class GovernmentCreator {
     public ItemStack createGuildsTypeButton(boolean favour) {
         ItemStack item = new ItemStack(Material.WRITABLE_BOOK);
         ItemMeta m = item.getItemMeta();
-        m.setDisplayName(StringFormatter.formatHex("#93c9a7Guilds"));
+        m.setDisplayName(MenuText.name("menu.faction.guilds"));
         List<String> lore = new ArrayList<String>();
         Scope scope = favour ? Scope.FAVOURED_GUILDS : Scope.REPRESSED_GUILDS;
         if(Cache.baseEffects.containsKey(scope)) {
             LoreWriter.writeEffect(scope, Cache.baseEffects.get(scope), lore);
             lore.add("");
         }
-        lore.add(StringFormatter.formatHex("#28ed70Click to view guilds"));
+        MenuText.click(lore, "menu.click.view-guilds");
         m.setLore(lore);
         item.setItemMeta(m);
         return item;
@@ -882,14 +837,14 @@ public class GovernmentCreator {
     public ItemStack createVassalsTypeButton(boolean favour) {
         ItemStack item = new ItemStack(Material.PAPER);
         ItemMeta m = item.getItemMeta();
-        m.setDisplayName(StringFormatter.formatHex("#93c9a7Vassals"));
+        m.setDisplayName(MenuText.name("menu.favour.vassals"));
         List<String> lore = new ArrayList<String>();
         Scope scope = favour ? Scope.FAVOURED_VASSALS : Scope.REPRESSED_VASSALS;
         if(Cache.baseEffects.containsKey(scope)) {
             LoreWriter.writeEffect(scope, Cache.baseEffects.get(scope), lore);
             lore.add("");
         }
-        lore.add(StringFormatter.formatHex("#28ed70Click to view vassals"));
+        MenuText.click(lore, "menu.click.view-vassals");
         m.setLore(lore);
         item.setItemMeta(m);
         return item;
@@ -900,59 +855,59 @@ public class GovernmentCreator {
     public ItemStack createFavourRepressGuildItem(Player p, Faction f, Guild guild, boolean isFavourMode) {
         ItemStack item = guild.getBanner().clone();
         ItemMeta m = item.getItemMeta();
-        m.setDisplayName(StringFormatter.formatHex("#93c9a7"+guild.getName()));
+        m.setDisplayName(MenuText.name("menu.guild.name", "guild", Texts.name(guild.getName())));
         List<String> lore = new ArrayList<String>();
         
         Government gov = f.getGovernment();
         
         if(isFavourMode) {
             if(guild.isFavoured()) {
-                lore.add(StringFormatter.formatHex("#45c46f✔ Currently Favoured"));
+                MenuText.add(lore, "menu.favour.favoured");
             } else {
-                lore.add(StringFormatter.formatHex("#c74d32✖ Not Favoured"));
+                MenuText.add(lore, "menu.favour.not-favoured");
             }
             
             if(gov.canFavour(guild)) {
-                lore.add(StringFormatter.formatHex("#eddda8If Toggled:"));
+                MenuText.add(lore, "menu.favour.if-toggled");
                 EconomicImpact.applyFavourRepressChange(lore, p, f, guild, isFavourMode, false, m, false);
                 if(f.isLeader(Members.key(p))) {
                     if(!guild.isFavoured()) {
-                        lore.add(StringFormatter.formatHex("#eddda8Upkeep: §e" + guild.getRepressFavourCost()+" Administrative Power"));
+                        MenuText.add(lore, "menu.favour.upkeep", "upkeep", guild.getRepressFavourCost());
                     }
                     lore.add("");
-                    lore.add(StringFormatter.formatHex("#28ed70Click to toggle"));
+                    MenuText.click(lore, "menu.click.toggle");
                 }
             } else if(f.isLeader(Members.key(p))) {
                 lore.add("");
                 if(guild.isRepressed()) {
-                    lore.add(StringFormatter.formatHex("#89504eCannot favour: Guild is repressed"));
+                    MenuText.add(lore, "menu.favour.guild-is-repressed");
                 } else {
-                    lore.add(StringFormatter.formatHex("#89504eCannot favour this guild"));
+                    MenuText.add(lore, "menu.favour.no-guild-favour");
                 }
             }
         } else {
             if(guild.isRepressed()) {
-                lore.add(StringFormatter.formatHex("#c74d32✔ Currently Repressed"));
+                MenuText.add(lore, "menu.favour.repressed");
             } else {
-                lore.add(StringFormatter.formatHex("#45c46f✖ Not Repressed"));
+                MenuText.add(lore, "menu.favour.not-repressed");
             }
             
             if(gov.canRepress(guild)) {
-                lore.add(StringFormatter.formatHex("#eddda8If Toggled:"));
+                MenuText.add(lore, "menu.favour.if-toggled");
                 EconomicImpact.applyFavourRepressChange(lore, p, f, guild, isFavourMode, false, m, false);
                 if(f.isLeader(Members.key(p))) {
                     if(!guild.isRepressed()) {
-                        lore.add(StringFormatter.formatHex("#eddda8Upkeep: §e" + guild.getRepressFavourCost()+" Administrative Power"));
+                        MenuText.add(lore, "menu.favour.upkeep", "upkeep", guild.getRepressFavourCost());
                     }
                     lore.add("");
-                    lore.add(StringFormatter.formatHex("#28ed70Click to toggle"));
+                    MenuText.click(lore, "menu.click.toggle");
                 }
             } else if(f.isLeader(Members.key(p))) {
                 lore.add("");
                 if(guild.isFavoured()) {
-                    lore.add(StringFormatter.formatHex("#89504eCannot repress: Guild is favoured"));
+                    MenuText.add(lore, "menu.favour.guild-is-favoured");
                 } else {
-                    lore.add(StringFormatter.formatHex("#89504eCannot repress this guild"));
+                    MenuText.add(lore, "menu.favour.no-guild-repress");
                 }
             }
         }
@@ -969,59 +924,59 @@ public class GovernmentCreator {
         Guild mainGuild = vassal.getOrCreateMainGuild();
         ItemStack item = vassal.getBanner().clone();
         ItemMeta m = item.getItemMeta();
-        m.setDisplayName(StringFormatter.formatHex("#93c9a7"+vassal.getName()));
+        m.setDisplayName(MenuText.name("menu.faction.name", "faction", Texts.name(vassal.getName())));
         List<String> lore = new ArrayList<String>();
         
         Government gov = f.getGovernment();
         
         if(isFavourMode) {
             if(mainGuild.isFavoured()) {
-                lore.add(StringFormatter.formatHex("#45c46f✔ Currently Favoured"));
+                MenuText.add(lore, "menu.favour.favoured");
             } else {
-                lore.add(StringFormatter.formatHex("#c74d32✖ Not Favoured"));
+                MenuText.add(lore, "menu.favour.not-favoured");
             }
             
             if(gov.canFavour(mainGuild)) {
-                lore.add(StringFormatter.formatHex("#eddda8If Toggled:"));
+                MenuText.add(lore, "menu.favour.if-toggled");
                 EconomicImpact.applyFavourRepressChange(lore, p, f, mainGuild, isFavourMode, false, m, false);
                 if(f.isLeader(Members.key(p))) {
                     if(!mainGuild.isFavoured()) {
-                        lore.add(StringFormatter.formatHex("#eddda8Upkeep: §e" + mainGuild.getRepressFavourCost()+" Administrative Power"));
+                        MenuText.add(lore, "menu.favour.upkeep", "upkeep", mainGuild.getRepressFavourCost());
                     }
                     lore.add("");
-                    lore.add(StringFormatter.formatHex("#28ed70Click to toggle"));
+                    MenuText.click(lore, "menu.click.toggle");
                 }
             } else if(f.isLeader(Members.key(p))) {
                 lore.add("");
                 if(mainGuild.isRepressed()) {
-                    lore.add(StringFormatter.formatHex("#89504eCannot favour: Vassal is repressed"));
+                    MenuText.add(lore, "menu.favour.vassal-is-repressed");
                 } else {
-                    lore.add(StringFormatter.formatHex("#89504eCannot favour this vassal"));
+                    MenuText.add(lore, "menu.favour.no-vassal-favour");
                 }
             }
         } else {
             if(mainGuild.isRepressed()) {
-                lore.add(StringFormatter.formatHex("#c74d32✔ Currently Repressed"));
+                MenuText.add(lore, "menu.favour.repressed");
             } else {
-                lore.add(StringFormatter.formatHex("#45c46f✖ Not Repressed"));
+                MenuText.add(lore, "menu.favour.not-repressed");
             }
             
             if(gov.canRepress(mainGuild)) {
-                lore.add(StringFormatter.formatHex("#eddda8If Toggled:"));
+                MenuText.add(lore, "menu.favour.if-toggled");
                 EconomicImpact.applyFavourRepressChange(lore, p, f, mainGuild, isFavourMode, false, m, false);
                 if(f.isLeader(Members.key(p))) {
                     lore.add("");
                     if(!mainGuild.isRepressed()) {
-                        lore.add(StringFormatter.formatHex("#eddda8Upkeep: §e" + mainGuild.getRepressFavourCost()+" Administrative Power"));
+                        MenuText.add(lore, "menu.favour.upkeep", "upkeep", mainGuild.getRepressFavourCost());
                     }
-                    lore.add(StringFormatter.formatHex("#28ed70Click to toggle"));
+                    MenuText.click(lore, "menu.click.toggle");
                 }
             } else if(f.isLeader(Members.key(p))) {
                 lore.add("");
                 if(mainGuild.isFavoured()) {
-                    lore.add(StringFormatter.formatHex("#89504eCannot repress: Vassal is favoured"));
+                    MenuText.add(lore, "menu.favour.vassal-is-favoured");
                 } else {
-                    lore.add(StringFormatter.formatHex("#89504eCannot repress this vassal"));
+                    MenuText.add(lore, "menu.favour.no-vassal-repress");
                 }
             }
         }

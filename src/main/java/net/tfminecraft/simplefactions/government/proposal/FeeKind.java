@@ -2,6 +2,8 @@ package net.tfminecraft.simplefactions.government.proposal;
 
 import net.tfminecraft.simplefactions.enums.Brackets;
 import net.tfminecraft.simplefactions.enums.Rules;
+import net.tfminecraft.simplefactions.messages.MenuText;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.utils.Formatter;
 
 /**
@@ -9,24 +11,29 @@ import net.tfminecraft.simplefactions.utils.Formatter;
  * daily upkeep: the tax as a percentage paid each day, the fees as a multiple paid once.
  */
 public enum FeeKind {
-    VEHICLE_TAX("Vehicle Tax", Brackets.VEHICLE_TAX, Rules.VEHICLE_TAX, true),
-    REGISTRATION_FEE("Registration Fee", Brackets.REGISTRATION_FEE, Rules.REGISTRATION_FEE, false),
-    TRANSFER_FEE("Transfer Fee", Brackets.TRANSFER_FEE, Rules.TRANSFER_FEE, false);
+    VEHICLE_TAX("menu.fee-kind.vehicle-tax", Brackets.VEHICLE_TAX, Rules.VEHICLE_TAX, true),
+    REGISTRATION_FEE("menu.fee-kind.registration-fee", Brackets.REGISTRATION_FEE, Rules.REGISTRATION_FEE, false),
+    TRANSFER_FEE("menu.fee-kind.transfer-fee", Brackets.TRANSFER_FEE, Rules.TRANSFER_FEE, false);
 
-    private final String displayName;
+    private final String key;
     private final Brackets bracket;
     private final Rules rule;
     private final boolean percent;
 
-    FeeKind(String displayName, Brackets bracket, Rules rule, boolean percent) {
-        this.displayName = displayName;
+    FeeKind(String key, Brackets bracket, Rules rule, boolean percent) {
+        this.key = key;
         this.bracket = bracket;
         this.rule = rule;
         this.percent = percent;
     }
 
     public String getDisplayName() {
-        return displayName;
+        return MenuText.word(key);
+    }
+
+    /** The name in session reports, which are kept and never change. */
+    public String getReportName() {
+        return Texts.shipped(key);
     }
 
     public Brackets getBracket() {
@@ -52,6 +59,11 @@ public enum FeeKind {
 
     /** "12.5%" for the tax, "1.5x upkeep" for the fees. */
     public String formatRate(double rate) {
+        return MenuText.word(percent ? "menu.fee-kind.rate-percent" : "menu.fee-kind.rate-multiple", "rate", rate);
+    }
+
+    /** {@link #formatRate} in session reports, which are kept and never change. */
+    public String reportRate(double rate) {
         return percent ? rate + "%" : rate + "x upkeep";
     }
 

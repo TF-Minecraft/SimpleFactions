@@ -37,7 +37,7 @@ public final class VehicleFindMessages {
         return Reply.of("vehicle.find.line", "vehicle", Texts.name(displayName), "location", location(location));
     }
 
-    /** Where a vehicle is, as a part of a chat line. */
+    /** Where a vehicle is, as a part of a chat line or of an item's lore. */
     public static Reply location(Optional<Location> location) {
         if (location == null || location.isEmpty() || location.get().getWorld() == null) {
             return Reply.of("vehicle.find.stored");
@@ -47,23 +47,6 @@ public final class VehicleFindMessages {
                 "x", String.format("%.0f", loc.getX()),
                 "y", String.format("%.0f", loc.getY()),
                 "z", String.format("%.0f", loc.getZ()));
-    }
-
-    /** The same for the lore of the berthed vehicles menu. */
-    public static String formatLocation(Optional<Location> location) {
-        if (location == null || location.isEmpty()) {
-            return "§7location unknown (stored)";
-        }
-        Location loc = location.get();
-        if (loc.getWorld() == null) {
-            return "§7location unknown (stored)";
-        }
-        return String.format(
-                "§f%s %.0f, %.0f, %.0f",
-                loc.getWorld().getName(),
-                loc.getX(),
-                loc.getY(),
-                loc.getZ());
     }
 
     public static Installation resolveInstallation(InstallationHandler handler, String query) {
@@ -94,7 +77,7 @@ public final class VehicleFindMessages {
             if (name != null && !name.isBlank()) {
                 return name;
             }
-            return stored.get().getTypeId();
+            return typeName(stored.get().getTypeId());
         }
         return vehicleUuid;
     }

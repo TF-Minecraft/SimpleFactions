@@ -4,6 +4,7 @@ import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -26,7 +27,10 @@ import net.tfminecraft.simplefactions.loaders.VehiclesConfigLoader;
 import net.tfminecraft.simplefactions.managers.FactionManager;
 import net.tfminecraft.simplefactions.managers.InventoryManager;
 import net.tfminecraft.simplefactions.managers.holder.SFInventoryHolder;
+import net.tfminecraft.simplefactions.messages.MenuText;
+import net.tfminecraft.simplefactions.messages.OwnTexts;
 import net.tfminecraft.simplefactions.objects.Faction;
+import net.tfminecraft.simplefactions.testsupport.PaintedName;
 import net.tfminecraft.simplefactions.util.LegacyModelData;
 import net.tfminecraft.simplefactions.testsupport.FactionDomainFixture;
 import net.tfminecraft.simplefactions.testsupport.Said;
@@ -49,6 +53,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -178,7 +183,7 @@ class InstallationMenusCoverageTest {
     String summary = lore(menu.getItem(10));
     assertTrue(summary.contains("Total: 4"));
     assertTrue(summary.contains("Forts: 1 Ports: 1 Airports: 1 Train Stations: 1"));
-    assertTrue(summary.contains("Total Upkeep: 20.0d/day"));
+    assertTrue(summary.contains("Total upkeep: 20.0d/day"));
     assertEquals("AIRPORT", data(menu.getItem(12), Keys.STRING_KEY));
     assertEquals("FORT", data(menu.getItem(13), Keys.STRING_KEY));
     assertEquals("PORT", data(menu.getItem(14), Keys.STRING_KEY));
@@ -276,7 +281,7 @@ class InstallationMenusCoverageTest {
     view.click(click, menu, leader);
     assertTrue(click.isCancelled());
     if (stillLeader)
-      verify(navigation).openQueueCancelConfirm(leader, faction, payload, "§eCancel construction?");
+      verify(navigation).openQueueCancelConfirm(leader, faction, payload, MenuText.text("menu.installation.cancel-queued"));
     else verify(navigation, never()).openQueueCancelConfirm(any(), any(), anyString(), anyString());
     assertSame(queued, faction.getInstallationHandler().getPendingConstruction());
   }
@@ -358,8 +363,9 @@ class InstallationMenusCoverageTest {
   void missingDetailsReturnToListAndOnlyNewRequestsSendAnError() {
     view.installationDetailView(leader, faction, "deleted");
     assertEquals(SFGUI.INSTALLATIONS_VIEW, ((SFInventoryHolder) top().getHolder()).getType());
-    verify(leader).sendMessage("§cNo installation with id §fdeleted");
+    Said.refused(leader, "No installation with id deleted");
     clearInvocations(leader);
+    Said.clear();
     view.installationDetailView(leader, faction, "deleted", top());
     verify(leader, never()).sendMessage(anyString());
     Said.nothing(leader);
@@ -641,5 +647,28 @@ class InstallationMenusCoverageTest {
     MockedStatic<T> scope = mockStatic(type);
     scopes.add(scope);
     return scope;
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"deconstruct", "take a vehicle", "list"})
+  void clicksDoNotDependOnWhatTheTextsSay(String flow, @TempDir Path folder) {
+    try (OwnTexts own = OwnTexts.renamedMenus(folder)) {
+      switch (flow) {
+        case "deconstruct" -> deconstructButtonOpensTheConfirmationInsteadOfTreatingItsIdAsAVehicle();
+        case "take a vehicle" -> takingABerthedVehicleReflectsTheTransferResultAndConservesTheRegistry(InstallationVehicleUnberthService.UnberthResult.OK);
+        case "list" -> listCapacityAndRefreshKeepControlsAndRemoveVanishedInstallations();
+        default -> throw new IllegalArgumentException(flow);
+      }
+    }
+  }
+
+  @Test
+  void namesKeepTheirOwnColoursInMenus() {
+    faction
+        .getInstallationHandler()
+        .acceptTransferred(
+            new Installation("fort", PaintedName.NAME, InstallationKind.FORT, 10, 12, 34, 1L));
+    view.installationsView(null, leader, faction, true);
+    PaintedName.inName(top().getItem(12));
   }
 }

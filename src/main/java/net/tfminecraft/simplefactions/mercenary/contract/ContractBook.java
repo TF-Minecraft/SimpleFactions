@@ -6,6 +6,7 @@ import org.bukkit.inventory.meta.BookMeta;
 import org.bukkit.persistence.PersistentDataType;
 
 import net.tfminecraft.simplefactions.Cache;
+import net.tfminecraft.simplefactions.messages.MenuText;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.utils.Formatter;
 import net.tfminecraft.simplefactions.keys.Keys;
@@ -294,9 +295,8 @@ public final class ContractBook {
 
     /** The same floors as {@link #minimumsPage()}, short enough for a lore line. */
     public static String minimumsSummary() {
-        return "Minimum " + Formatter.formatMoney(Cache.mercenaryMinPricePerBattle)
-                + "d per battle, " + Formatter.formatMoney(Cache.mercenaryMinPricePerDay)
-                + "d per day, max " + Cache.mercenaryMaxContractDays + " days";
+        return MenuText.word("menu.contract.minimums", "battle", Formatter.formatMoney(Cache.mercenaryMinPricePerBattle),
+                "day", Formatter.formatMoney(Cache.mercenaryMinPricePerDay), "days", Cache.mercenaryMaxContractDays);
     }
 
     public static String minimumsPage() {

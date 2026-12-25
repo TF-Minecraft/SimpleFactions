@@ -13,6 +13,9 @@ import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.nio.file.Path;
+import net.tfminecraft.simplefactions.messages.OwnTexts;
+import net.tfminecraft.simplefactions.testsupport.PaintedName;
 import net.tfminecraft.simplefactions.testsupport.Said;
 import java.lang.reflect.Field;
 import java.time.Duration;
@@ -30,6 +33,9 @@ import org.bukkit.persistence.PersistentDataType;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.MockedStatic;
 
 import net.tfminecraft.simplefactions.enums.SFGUI;
@@ -220,7 +226,7 @@ class CoalitionViewTest extends CoalitionTestBase {
 		// A disband refused for a running war keeps the menu open.
 		view.menu(tom, league);
 		click(tom, 49);
-		org.mockito.Mockito.verify(tom).sendMessage("§7Click again to confirm.");
+		Said.told(tom, "Click again to confirm.");
 		War war = WarManager.addWar(new War(96, holy, bog));
 		click(tom, 49);
 		Said.refused(tom, "You cannot disband the coalition while one of its wars is running.");
@@ -389,5 +395,31 @@ class CoalitionViewTest extends CoalitionTestBase {
 		assertTrue(outside.isCancelled());
 		assertEquals(SFGUI.FACTION_VIEW, SFGUI.valueOf("FACTION_VIEW"));
 		assertNotNull(new SFCombinedInventoryHolder(1, "a", SFGUI.PARTICIPANT_VIEW));
+	}
+
+	@ParameterizedTest
+	@ValueSource(strings = {"leader buttons", "call to war"})
+	void clicksDoNotDependOnWhatTheTextsSay(String flow, @TempDir Path folder) {
+		try (OwnTexts own = OwnTexts.renamedMenus(folder)) {
+			switch (flow) {
+				case "leader buttons" -> theLeaderActsFromTheMenuAndRiskyActionsNeedASecondClick();
+				case "call to war" -> theWarMenuListsCoalitionMembersAndCallsThemOneByOne();
+				default -> throw new IllegalArgumentException(flow);
+			}
+		}
+	}
+
+	@Test
+	void namesKeepTheirOwnColoursInMenus() {
+		Coalition league = league();
+		holy.setName(PaintedName.NAME);
+		thalendor.setName(PaintedName.NAME);
+		view.list(hana, 0);
+		PaintedName.inLore(top(hana).getItem(0));
+		view.menu(tom, league);
+		assertTrue(
+				java.util.Arrays.stream(top(tom).getContents())
+						.filter(item -> item != null && item.getItemMeta() != null)
+						.anyMatch(item -> item.getItemMeta().getDisplayName().contains(PaintedName.NAME)));
 	}
 }

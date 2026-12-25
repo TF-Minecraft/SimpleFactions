@@ -14,6 +14,7 @@ import net.tfminecraft.simplefactions.managers.FactionManager;
 import net.tfminecraft.simplefactions.managers.InventoryManager;
 import net.tfminecraft.simplefactions.managers.holder.SFInventoryHolder;
 import net.tfminecraft.simplefactions.managers.RelationManager;
+import net.tfminecraft.simplefactions.messages.MenuText;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.enums.SFGUI;
 import net.tfminecraft.simplefactions.government.proposal.TaxTarget;
@@ -36,13 +37,13 @@ public class TaxView {
         if(f == null) return;
         if (!net.tfminecraft.simplefactions.espionage.EspionageService.canViewExact(player, f)) {
             boolean show = i == null;
-            if (show) i = ReportedMenus.open(player, f.getId(), SFGUI.TAX_VIEW, 18, "Tax View");
+            if (show) i = ReportedMenus.open(player, f.getId(), SFGUI.TAX_VIEW, 18, MenuText.title("menu.tax.title"));
             ReportedMenus.taxes(i, player, f, inv);
             if (show) player.openInventory(i);
             return;
         }
 		boolean open = i == null;
-		if(open) i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(f.getId(), SFGUI.TAX_VIEW), 18, "§7Tax View");
+		if(open) i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(f.getId(), SFGUI.TAX_VIEW), 18, MenuText.title("menu.tax.title"));
 		i.clear();
 		int slot = 0;
 		for(TaxTarget target : TaxTarget.values()) {
@@ -62,7 +63,7 @@ public class TaxView {
 	@SuppressWarnings("deprecation")
 	public void specificTaxView(Player player, Faction f, TaxTarget target, Inventory i) {
 		boolean open = i == null;
-		if(open) i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(f.getId(), SFGUI.TAX_VIEW_SPECIFIC, target.name()), 54, "§7"+target.getDisplayName());
+		if(open) i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(f.getId(), SFGUI.TAX_VIEW_SPECIFIC, target.name()), 54, MenuText.title("menu.report.tax-title", "tax", target.getDisplayName()));
 		i.clear();
 		java.util.List<String> targets = new java.util.ArrayList<>();
 		if(target == TaxTarget.GUILD_ID) {

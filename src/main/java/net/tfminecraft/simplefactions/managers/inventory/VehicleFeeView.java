@@ -25,12 +25,14 @@ import net.tfminecraft.simplefactions.loaders.VehiclesConfigLoader;
 import net.tfminecraft.simplefactions.managers.FactionManager;
 import net.tfminecraft.simplefactions.managers.InventoryManager;
 import net.tfminecraft.simplefactions.managers.holder.SFInventoryHolder;
+import net.tfminecraft.simplefactions.messages.MenuText;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.objects.Bracket;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.objects.handler.VehicleFeeHandler;
 import net.tfminecraft.simplefactions.utils.Formatter;
+import net.tfminecraft.simplefactions.vehicles.berth.VehicleFindMessages;
 import net.tfminecraft.simplefactions.vehicles.fees.VfBuildersCatalog;
-import net.tfminecraft.tlibs.objects.api.subapi.StringFormatter;
 
 /**
  * Fee proposal menus: pick the tax or fee, then all vehicles or a VFBuilders category,
@@ -59,7 +61,7 @@ public class VehicleFeeView {
         boolean open = i == null;
         if (open) {
             i = SimpleFactions.plugin.getServer().createInventory(
-                    new SFInventoryHolder(f.getId(), SFGUI.FEE_PROPOSAL_VIEW), 9, "§7Select Vehicle Fee");
+                    new SFInventoryHolder(f.getId(), SFGUI.FEE_PROPOSAL_VIEW), 9, MenuText.title("menu.vehicle-fee.title"));
         }
         i.clear();
         int x = 0;
@@ -80,7 +82,7 @@ public class VehicleFeeView {
         boolean open = i == null;
         if (open) {
             i = SimpleFactions.plugin.getServer().createInventory(
-                    new SFInventoryHolder(f.getId(), SFGUI.FEE_CATEGORY_VIEW, kind.name()), 54, "§7Select Vehicles");
+                    new SFInventoryHolder(f.getId(), SFGUI.FEE_CATEGORY_VIEW, kind.name()), 54, MenuText.title("menu.vehicle-fee.category-title"));
         }
         i.clear();
         i.setItem(0, generalItem(player, f, kind));
@@ -108,7 +110,7 @@ public class VehicleFeeView {
         if (open) {
             i = SimpleFactions.plugin.getServer().createInventory(
                     new SFInventoryHolder(f.getId(), SFGUI.FEE_VEHICLE_VIEW, kind.name() + ":" + category.id()),
-                    54, "§7Select Vehicle");
+                    54, MenuText.title("menu.vehicle-fee.vehicle-title"));
         }
         i.clear();
         int x = 0;
@@ -199,15 +201,15 @@ public class VehicleFeeView {
     private void startInput(Player p, Faction f, FeeKind kind, String vehicleTypeId) {
         if (!canPropose(p, f, kind, vehicleTypeId)) {
             p.playSound(p, Sound.ENTITY_VILLAGER_NO, 1f, 1f);
-            p.sendMessage("§cAnother proposal is active for this fee, or you cannot propose right now.");
+            Texts.send(p, "menu.vehicle-fee.cannot-propose");
             return;
         }
         inv.setChangingFee(f, p, kind, vehicleTypeId);
-        String target = vehicleTypeId == null ? "all vehicles" : vehicleTypeId;
-        String unit = kind.isPercent() ? "a percentage of upkeep" : "a multiple of upkeep";
-        p.sendTitle("§a" + kind.getDisplayName(), "§eType a new rate for " + target + " §ein chat.", 20, 40, 20);
-        p.sendMessage(StringFormatter.formatHex("§eType the new " + kind.getDisplayName() + " for " + target
-                + " as " + unit + " §7(" + rangeText(f.getVehicleFeeHandler(), kind) + "§7)§e, or §ccancel§e."));
+        String target = vehicleTypeId == null ? MenuText.word("menu.vehicle-fee.every-vehicle") : VehicleFindMessages.typeName(vehicleTypeId);
+        Texts.title(p, Texts.part("menu.vehicle-fee.ask-title", "fee", kind.getDisplayName()),
+                Texts.part("menu.vehicle-fee.ask-subtitle", "vehicles", target), 20, 40, 20);
+        Texts.send(p, kind.isPercent() ? "menu.vehicle-fee.ask-percentage" : "menu.vehicle-fee.ask-multiple", "fee", kind.getDisplayName(),
+                "vehicles", target, "range", rangeText(f.getVehicleFeeHandler(), kind));
         p.playSound(p, Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
         p.closeInventory();
     }
@@ -232,44 +234,27 @@ public class VehicleFeeView {
         };
         ItemStack item = new ItemStack(material);
         ItemMeta m = item.getItemMeta();
-        m.setDisplayName(StringFormatter.formatHex("#93c9a7" + kind.getDisplayName()));
-        List<String> lore = new ArrayList<>();
-        lore.addAll(describe(kind));
+        m.setDisplayName(MenuText.name("menu.vehicle-fee.name", "fee", kind.getDisplayName()));
+        List<String> lore = new ArrayList<>(MenuText.lines(switch (kind) {
+            case VEHICLE_TAX -> "menu.vehicle-fee.vehicle-tax-lore";
+            case REGISTRATION_FEE -> "menu.vehicle-fee.registration-fee-lore";
+            case TRANSFER_FEE -> "menu.vehicle-fee.transfer-fee-lore";
+        }));
+        MenuText.add(lore, "menu.vehicle-fee.who-pays");
         lore.add("");
-        lore.add(StringFormatter.formatHex("#525d5dGeneral Rate: #e3d5a1" + kind.formatRate(handler.getRate(kind))));
-        lore.add(StringFormatter.formatHex("#525d5dAllowed: " + rangeText(handler, kind)));
+        MenuText.add(lore, "menu.vehicle-fee.general-rate", "rate", kind.formatRate(handler.getRate(kind)));
+        MenuText.add(lore, "menu.vehicle-fee.allowed", "range", rangeText(handler, kind));
         int own = handler.getTypeRates(kind).size();
         if (own > 0) {
-            lore.add(StringFormatter.formatHex("#525d5dVehicles with their own rate: #e3d5a1" + own));
+            MenuText.add(lore, "menu.vehicle-fee.own-rates", "vehicles", own);
         }
-        lore.add(StringFormatter.formatHex("#28ed70Click to choose vehicles"));
+        MenuText.click(lore, "menu.click.choose-vehicles");
         m.setLore(lore);
         m.getPersistentDataContainer().set(Keys.STRING_KEY, PersistentDataType.STRING, kind.name());
         item.setItemMeta(m);
         return item;
     }
 
-    private static List<String> describe(FeeKind kind) {
-        List<String> lore = new ArrayList<>();
-        switch (kind) {
-            case VEHICLE_TAX -> {
-                lore.add(StringFormatter.formatHex("#b8ae61Charged daily with vehicle upkeep,"));
-                lore.add(StringFormatter.formatHex("#b8ae61as a percentage of it."));
-            }
-            case REGISTRATION_FEE -> {
-                lore.add(StringFormatter.formatHex("#b8ae61Charged once when a member starts"));
-                lore.add(StringFormatter.formatHex("#b8ae61building a vehicle, as a multiple"));
-                lore.add(StringFormatter.formatHex("#b8ae61of its daily upkeep."));
-            }
-            case TRANSFER_FEE -> {
-                lore.add(StringFormatter.formatHex("#b8ae61Charged once to a member who hands"));
-                lore.add(StringFormatter.formatHex("#b8ae61a vehicle to another player, as a"));
-                lore.add(StringFormatter.formatHex("#b8ae61multiple of its daily upkeep."));
-            }
-        }
-        lore.add(StringFormatter.formatHex("#767a77Paid from members' banks. The leader is exempt."));
-        return lore;
-    }
 
     // Keep the existing legacy text representation, formatting, and exact-string comparisons.
     @SuppressWarnings("deprecation")
@@ -277,12 +262,12 @@ public class VehicleFeeView {
         VehicleFeeHandler handler = f.getVehicleFeeHandler();
         ItemStack item = new ItemStack(Material.GOLD_BLOCK);
         ItemMeta m = item.getItemMeta();
-        m.setDisplayName(StringFormatter.formatHex("#93c9a7All Vehicles"));
+        m.setDisplayName(MenuText.name("menu.vehicle-fee.all-vehicles"));
         List<String> lore = new ArrayList<>();
-        lore.add(StringFormatter.formatHex("#525d5dGeneral Rate: #e3d5a1" + kind.formatRate(handler.getRate(kind))));
-        lore.add(StringFormatter.formatHex("#525d5dAllowed: " + rangeText(handler, kind)));
-        lore.add(StringFormatter.formatHex("#767a77Applies to every vehicle without its own rate."));
-        lore.add(proposeLine(p, f, kind, null));
+        MenuText.add(lore, "menu.vehicle-fee.general-rate", "rate", kind.formatRate(handler.getRate(kind)));
+        MenuText.add(lore, "menu.vehicle-fee.allowed", "range", rangeText(handler, kind));
+        MenuText.add(lore, "menu.vehicle-fee.all-vehicles-lore");
+        addProposeLine(lore, p, f, kind, null);
         m.setLore(lore);
         m.getPersistentDataContainer().set(Keys.STRING_KEY, PersistentDataType.STRING, GENERAL);
         item.setItemMeta(m);
@@ -295,10 +280,10 @@ public class VehicleFeeView {
         ItemStack item = category.icon() != null ? category.icon() : new ItemStack(Material.CHEST);
         ItemMeta m = item.getItemMeta();
         if (!m.hasDisplayName()) {
-            m.setDisplayName(StringFormatter.formatHex("#93c9a7" + Formatter.formatName(category.id())));
+            m.setDisplayName(MenuText.name("menu.vehicle.name", "vehicle", Formatter.formatName(category.id())));
         }
         List<String> lore = new ArrayList<>();
-        lore.add(StringFormatter.formatHex("#525d5dVehicles: #e3d5a1" + category.vehicles().size()));
+        MenuText.add(lore, "menu.vehicle-fee.vehicles", "vehicles", category.vehicles().size());
         int own = 0;
         for (VfBuildersCatalog.Entry entry : category.vehicles()) {
             if (f.getVehicleFeeHandler().hasTypeRate(kind, entry.vehicleTypeId())) {
@@ -306,9 +291,9 @@ public class VehicleFeeView {
             }
         }
         if (own > 0) {
-            lore.add(StringFormatter.formatHex("#525d5dWith their own rate: #e3d5a1" + own));
+            MenuText.add(lore, "menu.vehicle-fee.category-own-rates", "vehicles", own);
         }
-        lore.add(StringFormatter.formatHex("#28ed70Click to view vehicles"));
+        MenuText.click(lore, "menu.click.view-vehicles");
         m.setLore(lore);
         m.getPersistentDataContainer().set(Keys.STRING_KEY, PersistentDataType.STRING, category.id());
         item.setItemMeta(m);
@@ -323,41 +308,38 @@ public class VehicleFeeView {
         ItemStack item = entry.icon() != null ? entry.icon() : new ItemStack(Material.MINECART);
         ItemMeta m = item.getItemMeta();
         if (!m.hasDisplayName()) {
-            m.setDisplayName(StringFormatter.formatHex("#93c9a7" + Formatter.formatName(typeId)));
+            m.setDisplayName(MenuText.name("menu.vehicle.name", "vehicle", Formatter.formatName(typeId)));
         }
         double upkeep = VehiclesConfigLoader.getUpkeep(typeId);
         double rate = handler.getRate(kind, typeId);
         List<String> lore = new ArrayList<>();
-        lore.add(StringFormatter.formatHex("#525d5dUpkeep: #e3d5a1" + Formatter.formatMoney(upkeep) + "d"));
+        MenuText.add(lore, "menu.vehicle-fee.upkeep", "upkeep", Formatter.formatMoney(upkeep));
         if (handler.hasTypeRate(kind, typeId)) {
-            lore.add(StringFormatter.formatHex("#525d5dOwn Rate: #e3d5a1" + kind.formatRate(rate)));
-            lore.add(StringFormatter.formatHex("#3f4040(#767a77General Rate: #928d7a"
-                    + kind.formatRate(handler.getRate(kind)) + "#3f4040)"));
+            MenuText.add(lore, "menu.vehicle-fee.own-rate", "rate", kind.formatRate(rate));
+            MenuText.add(lore, "menu.proposal.general-rate", "rate", kind.formatRate(handler.getRate(kind)));
         } else {
-            lore.add(StringFormatter.formatHex("#525d5dRate: #e3d5a1" + kind.formatRate(rate) + " §8(general)"));
+            MenuText.add(lore, "menu.vehicle-fee.rate-general", "rate", kind.formatRate(rate));
         }
-        lore.add(StringFormatter.formatHex("#525d5dCharge: #e3d5a1"
-                + Formatter.formatMoney(kind.amount(handler.getChargedRate(kind, typeId), upkeep)) + "d"
-                + (kind.isPercent() ? " per day" : "")));
-        lore.add(proposeLine(p, f, kind, typeId));
+        MenuText.add(lore, kind.isPercent() ? "menu.vehicle-fee.charge-daily" : "menu.vehicle-fee.charge", "amount",
+                Formatter.formatMoney(kind.amount(handler.getChargedRate(kind, typeId), upkeep)));
+        addProposeLine(lore, p, f, kind, typeId);
         m.setLore(lore);
         m.getPersistentDataContainer().set(Keys.STRING_KEY, PersistentDataType.STRING, typeId);
         item.setItemMeta(m);
         return item;
     }
 
-    private static String proposeLine(Player p, Faction f, FeeKind kind, String vehicleTypeId) {
-        return canPropose(p, f, kind, vehicleTypeId)
-                ? StringFormatter.formatHex("#28ed70Click to propose a change")
-                : StringFormatter.formatHex("#89504eAnother proposal is active for this target.");
+    private static void addProposeLine(List<String> lore, Player p, Faction f, FeeKind kind, String vehicleTypeId) {
+        if (canPropose(p, f, kind, vehicleTypeId)) MenuText.click(lore, "menu.click.propose-change");
+        else MenuText.add(lore, "menu.government.target-taken");
     }
 
     private static String rangeText(VehicleFeeHandler handler, FeeKind kind) {
         Bracket bracket = handler.getBracket(kind);
         if (bracket == null) {
-            return "#e3d5a1none";
+            return MenuText.word("menu.vehicle-fee.no-range");
         }
-        return "#e3d5a1" + kind.formatRate(handler.getMin(kind)) + " §7- #e3d5a1" + kind.formatRate(handler.getMax(kind));
+        return MenuText.word("menu.vehicle-fee.range", "from", kind.formatRate(handler.getMin(kind)), "to", kind.formatRate(handler.getMax(kind)));
     }
 
     private static FeeKind parseKind(String name) {

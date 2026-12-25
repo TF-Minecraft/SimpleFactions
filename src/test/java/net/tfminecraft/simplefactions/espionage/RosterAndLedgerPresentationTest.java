@@ -5,6 +5,7 @@ import static org.mockito.Mockito.*;
 import java.util.List;
 import java.util.Random;
 import java.util.Map;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import org.bukkit.entity.Player;
 import org.junit.jupiter.api.Test;
 import net.tfminecraft.simplefactions.guild.Guild;
@@ -52,7 +53,7 @@ class RosterAndLedgerPresentationTest {
         report.estimates.put("Guild:g:Cashflow:MILITARY_UPKEEP", new EspionageMath.Estimate(-20, -10));
         report.estimates.put("Guild:g:Cashflow:GUILDS", new EspionageMath.Estimate(0, 2));
         report.estimates.put("Guild:g:Cashflow:VEHICLE_UPKEEP", new EspionageMath.Estimate(-2, 0));
-        String text = String.join("\n", IntelligenceLedger.summary(report, guild));
+        String text = Said.plain(String.join("\n", IntelligenceLedger.summary(report, guild)));
         assertTrue(text.indexOf("Income\n") < text.indexOf("Trade:"));
         assertTrue(text.indexOf("Trade:") < text.indexOf("Expenses\n"));
         assertTrue(text.indexOf("Expenses\n") < text.indexOf("Military Upkeep:"));

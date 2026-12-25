@@ -9,6 +9,7 @@ import net.tfminecraft.simplefactions.government.election.Candidate;
 import net.tfminecraft.simplefactions.mercenary.company.MercenaryCompany;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.testsupport.GuiTestFixture;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.utils.Represents;
 import org.bukkit.Bukkit;
 import org.bukkit.OfflinePlayer;
@@ -61,8 +62,8 @@ class MemberNamesInMenusTest {
 
     ItemStack roster = creator.createRosterItem(company, aldric, true);
 
-    assertEquals("§eAldric Vane", roster.getItemMeta().getDisplayName());
-    assertTrue(creator.buildSlotLore(aldric).contains("§7Mercenary: §eAldric Vane"));
+    assertEquals("§x§c§9§a§2§4§fAldric Vane", roster.getItemMeta().getDisplayName());
+    assertTrue(creator.buildSlotLore(aldric).stream().map(Said::plain).toList().contains("Mercenary: Aldric Vane"));
   }
 
   @Test

@@ -1,17 +1,19 @@
 package net.tfminecraft.simplefactions.installation;
 
+import net.tfminecraft.simplefactions.messages.MenuText;
+
 public enum InstallationKind {
-    FORT("fort", "fort"),
-    PORT("port", "port"),
-    AIRPORT("airport", "airport"),
-    TRAIN_STATION("train_station", "train station");
+    FORT("fort", "installation.kind.fort"),
+    PORT("port", "installation.kind.port"),
+    AIRPORT("airport", "installation.kind.airport"),
+    TRAIN_STATION("train_station", "installation.kind.train-station");
 
     private final String commandName;
-    private final String displayName;
+    private final String nameKey;
 
-    InstallationKind(String commandName, String displayName) {
+    InstallationKind(String commandName, String nameKey) {
         this.commandName = commandName;
-        this.displayName = displayName;
+        this.nameKey = nameKey;
     }
 
     public String getCommandName() {
@@ -19,7 +21,7 @@ public enum InstallationKind {
     }
 
     public String getDisplayName() {
-        return displayName;
+        return MenuText.word(nameKey);
     }
 
     public static InstallationKind fromCommand(String raw) {

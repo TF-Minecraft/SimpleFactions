@@ -3,6 +3,7 @@ package net.tfminecraft.simplefactions.managers.inventory;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import java.nio.file.Path;
 import java.util.*;
 import net.tfminecraft.simplefactions.enums.*;
 import net.tfminecraft.simplefactions.government.proposal.*;
@@ -12,15 +13,20 @@ import net.tfminecraft.simplefactions.laws.*;
 import net.tfminecraft.simplefactions.loaders.LawLoader;
 import net.tfminecraft.simplefactions.managers.*;
 import net.tfminecraft.simplefactions.managers.holder.SFInventoryHolder;
+import net.tfminecraft.simplefactions.messages.OwnTexts;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.testsupport.FactionDomainFixture;
+import net.tfminecraft.simplefactions.testsupport.PaintedName;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import org.bukkit.*;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.*;
 import org.bukkit.persistence.PersistentDataType;
 import org.junit.jupiter.api.*;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class PolicyMenusCoverageTest {
   @org.junit.jupiter.api.BeforeEach void guardEverything() { net.tfminecraft.simplefactions.testsupport.EspionageModes.guardEverything(); }
@@ -249,7 +255,7 @@ class PolicyMenusCoverageTest {
         String.join(
             " ",
             creator.createLawItem(alice, home, group, alternative, true).getItemMeta().getLore());
-    assertTrue(lore.contains("Requires law: prerequisite"));
+    assertTrue(Said.plain(lore).contains("Requires law: prerequisite"));
     assertTrue(lore.contains("None"));
     assertTrue(lore.contains("already a proposal"));
     assertEquals("current", group.getCurrent().getId());
@@ -327,5 +333,27 @@ class PolicyMenusCoverageTest {
     inventory.taxView.taxView(alice, null);
     assertSame(taxes, top());
     assertFalse(target.getGovernment().getCouncil().hasProposals());
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"laws", "taxes"})
+  void clicksDoNotDependOnWhatTheTextsSay(String flow, @TempDir Path folder) {
+    try (OwnTexts own = OwnTexts.renamedMenus(folder)) {
+      switch (flow) {
+        case "laws" -> groupsOpenPolicyChoicesAndPreviousNavigationClampsAfterPoliciesAreRemoved();
+        case "taxes" -> topTaxMenuRoutesEachSpecificTypeAndIgnoresStaleItemKeys();
+        default -> throw new IllegalArgumentException(flow);
+      }
+    }
+  }
+
+  @Test
+  void namesKeepTheirOwnColoursInMenus() {
+    fixture.lawGroup("charter", Map.of());
+    Law painted = fixture.law("charter", "painted", Map.of("name", "#a1b2c3Iron<red>Hold"));
+    Faction home = fixture.saved("home", "Alice");
+    LawGroup group = home.getLawHandler().getGroup("charter");
+    group.setCurrent(painted);
+    PaintedName.inLore(new LawCreator().createLawGroupItem(alice, home, group));
   }
 }

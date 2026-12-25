@@ -41,7 +41,7 @@ public final class EspionageMath {
                 + luck / (double) EspionageConfig.luckDraws()) - clamp(reduction, 0, 100);
     }
 
-    public static String quality(int margin) { return EspionageConfig.tier(margin).label(); }
+    public static String quality(int margin) { return EspionageConfig.tier(margin).saved(); }
 
     /** Rounded, asymmetric ranges; their midpoint cannot reveal the exact value. */
     public static Estimate estimate(double value, int margin, boolean signed, RandomGenerator random) {

@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
+import net.tfminecraft.simplefactions.messages.MenuText;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.inventory.ItemStack;
 
@@ -14,8 +15,10 @@ import net.tfminecraft.tlibs.objects.api.subapi.StringFormatter;
 
 public class PoliticalAction {
     private Action action;
+    /** Null for the shared wording of the action. */
     private String name;
     private String icon;
+    /** Null for the shared wording of the action. */
     private List<String> description = new ArrayList<>();
     private List<String> pools = new ArrayList<>();
 
@@ -38,11 +41,7 @@ public class PoliticalAction {
     public PoliticalAction(Action action) {
         this.action = action;
         this.icon = "v.paper";
-        this.name = action.getDisplay();
-        this.description = action == Action.USURP
-                ? new ArrayList<>(List.of(StringFormatter.formatHex("#c4c0a1The cause leader's faction takes the highest title"),
-                        StringFormatter.formatHex("#c4c0a1and becomes the overlord of this faction.")))
-                : new ArrayList<>();
+        this.description = null;
         // Only a vassal can take its overlord's title; everything else is open to all pools.
         this.pools = action == Action.USURP
                 ? List.of("vassals")
@@ -54,7 +53,7 @@ public class PoliticalAction {
     }
 
     public String getName() {
-        return name;
+        return name == null ? action.getDisplay() : name;
     }
 
     public String getIconString() {
@@ -66,7 +65,8 @@ public class PoliticalAction {
     }
 
     public List<String> getDescription() {
-        return description;
+        if (description != null) return description;
+        return action == Action.USURP ? MenuText.lines("menu.action.usurp-lore") : new ArrayList<>();
     }
 
     public List<String> getPools() {

@@ -273,6 +273,8 @@ class VehicleTransactionBoundaryCoverageTest {
     }
   }
 
+  private static final String ERROR = "§x§e§8§7§0§6§a";
+
   @Test
   void poolLoreCapsTheVisibleRosterButReportsHiddenAndUnpaidVehicles() throws Exception {
     try (Rig rig = new Rig()) {
@@ -280,28 +282,28 @@ class VehicleTransactionBoundaryCoverageTest {
       for (int i = 0; i < 12; i++) roster.add(rig.pool("vehicle-" + i, "field_artillery"));
       List<String> lore =
           FactionVehiclePoolLore.lines(roster, 12, Set.of("vehicle-0", "vehicle-11"));
-      assertEquals("§7Artillery: §e12/12", lore.getFirst());
-      assertTrue(lore.contains("§cUnpaid: 2 of 12"));
-      assertEquals(10, lore.stream().filter(line -> line.startsWith("§7- §f")).count());
+      assertEquals("Artillery: 12/12", Said.plain(lore.getFirst()));
+      assertTrue(lore.contains(ERROR + "Unpaid: 2 of 12"));
+      assertEquals(10, lore.stream().filter(line -> Said.plain(line).startsWith("- field artillery #")).count());
       assertTrue(
-          lore.stream().anyMatch(line -> line.contains("#vehicl") && line.endsWith("§cunpaid")));
-      assertEquals("§7And 2 more...", lore.getLast());
+          lore.stream().anyMatch(line -> line.contains("#vehicl") && line.endsWith(ERROR + "unpaid")));
+      assertEquals("And 2 more...", Said.plain(lore.getLast()));
       PlayerVehicleRecord unidentified =
           new PlayerVehicleRecord(
               rig.owner.getUniqueId(), null, "field_artillery", OwnershipMode.POOL, null, "home");
       List<String> unidentifiedLore = FactionVehiclePoolLore.lines(List.of(unidentified), 2, null);
-      assertEquals("§7Artillery: §e1/2", unidentifiedLore.getFirst());
+      assertEquals("Artillery: 1/2", Said.plain(unidentifiedLore.getFirst()));
       assertTrue(
-          unidentifiedLore.getLast().contains("field_artillery §8#? §8"),
+          Said.plain(unidentifiedLore.getLast()).contains("field artillery #? "),
           "The public formatter can explain externally supplied records with no identifier");
       assertNull(unidentified.getVehicleUuid(), "Rendering must not invent an ownership identity");
 
       assertEquals(
           List.of(
-              "§7Artillery: §e0/0",
-              "§7Leader: §e/faction vehicle take §7or §egive <player>",
-              "§7No vehicles in the pool."),
-          FactionVehiclePoolLore.lines(null, -1, null));
+              "Artillery: 0/0",
+              "Leader: /faction vehicle take or give <player>",
+              "No vehicles in the pool."),
+          FactionVehiclePoolLore.lines(null, -1, null).stream().map(Said::plain).toList());
     }
   }
 

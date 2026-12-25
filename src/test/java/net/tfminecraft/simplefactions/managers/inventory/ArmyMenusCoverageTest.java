@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import net.tfminecraft.simplefactions.SimpleFactions;
+import net.tfminecraft.simplefactions.messages.MenuText;
 import net.tfminecraft.simplefactions.messages.OwnTexts;
 import net.tfminecraft.simplefactions.rest.RestServer;
 import net.tfminecraft.simplefactions.map.provinces.Province;
@@ -42,6 +43,7 @@ import net.tfminecraft.simplefactions.mercenary.company.MercenaryCompany;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.objects.FactionModifier;
 import net.tfminecraft.simplefactions.testsupport.FactionDomainFixture;
+import net.tfminecraft.simplefactions.testsupport.PaintedName;
 import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.tiers.Tier;
 import net.tfminecraft.simplefactions.tiers.Title;
@@ -493,14 +495,14 @@ class ArmyMenusCoverageTest {
     assertEquals(1, faction.getMilitary().getQueue().size());
     assertSame(infantry, faction.getMilitary().getQueue().get(0).getRegiment());
     assertEquals("Expanding infantry", name(inventory.getItem(39)));
-    verify(player).sendMessage("§eQueued infantry");
+    Said.worked(player, "Queued infantry");
     military.click(fixture.ui.click(player, 39), inventory, player);
     verify(navigation)
         .openQueueCancelConfirm(
             player,
             faction,
             QueueCancelPayload.military("realm", 0),
-            "§eCancel queued regiment expansion?");
+            MenuText.text("menu.military.cancel-queued"));
     assertEquals(1, faction.getMilitary().getQueue().size());
     military.click(fixture.ui.click(player, 21), inventory, player);
     verify(navigation).confirmView(player, faction, "regiment", "infantry");
@@ -529,7 +531,7 @@ class ArmyMenusCoverageTest {
     military.militaryView(inventory, player, faction, false);
     military.click(fixture.ui.click(player, 4), inventory, player);
     assertEquals(3, faction.getMilitary().getQueue().size());
-    verify(player).sendMessage("§cQueue is full");
+    Said.refused(player, "Queue is full");
     assertTrue(lore(inventory.getItem(40)).contains("Queued..."));
     assertNotNull(inventory.getItem(41));
   }
@@ -705,14 +707,16 @@ class ArmyMenusCoverageTest {
         MockedStatic<ReportedMenus> menus = mockStatic(ReportedMenus.class)) {
       menus
           .when(
-              () -> ReportedMenus.open(visitor, "realm", SFGUI.MILITARY_VIEW, 54, "Military View"))
+              () -> ReportedMenus.open(
+                      visitor, "realm", SFGUI.MILITARY_VIEW, 54, MenuText.title("menu.military.title")))
           .thenReturn(reported);
       military.militaryView(null, visitor, faction, true);
       assertSame(reported, visitor.getOpenInventory().getTopInventory());
       military.militaryView(reported, visitor, faction, false);
       menus.verify(() -> ReportedMenus.military(reported, visitor, faction, navigation), times(2));
       menus.verify(
-          () -> ReportedMenus.open(visitor, "realm", SFGUI.MILITARY_VIEW, 54, "Military View"),
+          () -> ReportedMenus.open(
+                  visitor, "realm", SFGUI.MILITARY_VIEW, 54, MenuText.title("menu.military.title")),
           times(1));
       assertNull(reported.getItem(3));
     }
@@ -951,5 +955,28 @@ class ArmyMenusCoverageTest {
         default -> fail(flow);
       }
     }
+  }
+
+  @Test
+  void militaryClicksDoNotDependOnWhatTheTextsSay(@TempDir Path folder) {
+    try (OwnTexts own = OwnTexts.renamedMenus(folder)) {
+      regiment("infantry", false, false, 2, 1);
+      military.militaryView(null, player, faction, true);
+      Inventory inventory = top();
+      military.click(fixture.ui.click(player, 3), inventory, player);
+      assertEquals(1, faction.getMilitary().getQueue().size());
+      military.click(fixture.ui.click(player, 39), inventory, player);
+      verify(navigation)
+          .openQueueCancelConfirm(
+              player, faction, QueueCancelPayload.military("realm", 0), MenuText.text("menu.military.cancel-queued"));
+      military.click(fixture.ui.click(player, 21), inventory, player);
+      verify(navigation).confirmView(player, faction, "regiment", "infantry");
+    }
+  }
+
+  @Test
+  void theMilitaryMenuKeepsTheColoursOfNames() {
+    faction.setName(PaintedName.NAME);
+    PaintedName.inName(new MilitaryCreator().createMilitarySummary(faction));
   }
 }

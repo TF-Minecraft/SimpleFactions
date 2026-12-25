@@ -251,10 +251,10 @@ class FactionVehiclePoolServiceTest {
 
         var lines = FactionVehiclePoolLore.lines(registry.getPoolVehicles("red"), 2, Set.of("gun-1"));
         assertTrue(lines.get(0).contains("Artillery") && lines.get(0).contains("1/2"));
-        assertTrue(lines.stream().anyMatch(line -> line.contains("field_artillery") && line.contains("unpaid")));
-        assertTrue(lines.stream().anyMatch(line -> line.contains("coal_car") && line.contains("1.00d/day")));
+        assertTrue(lines.stream().anyMatch(line -> line.contains("field artillery") && line.contains("unpaid")));
+        assertTrue(lines.stream().anyMatch(line -> line.contains("coal car") && line.contains("1.00d/day")));
         assertTrue(lines.stream().anyMatch(line -> line.contains("Unpaid: 1 of 2")));
-        assertTrue(lines.stream().anyMatch(line -> line.contains("coal_car") && line.contains("#train-")));
+        assertTrue(lines.stream().anyMatch(line -> line.contains("coal car") && line.contains("#train-")));
         assertTrue(lines.stream().anyMatch(line -> line.contains("/faction vehicle take")));
     }
 

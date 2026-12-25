@@ -1,24 +1,26 @@
 package net.tfminecraft.simplefactions.enums;
 
+import net.tfminecraft.simplefactions.messages.MenuText;
+
 public enum Brackets {
 
-    CITIZEN_TAX("Citizen Tax"),
-    GUILD_TAX("Guild Tax"),
-    VASSAL_TAX("Vassal Tax"),
-    DIVIDEND_TAX("Dividend Tax"),
-    TARIFFS("Tariffs"),
-    VEHICLE_TAX("Vehicle Tax (% of upkeep)"),
-    REGISTRATION_FEE("Registration Fee (x upkeep)"),
-    TRANSFER_FEE("Transfer Fee (x upkeep)");
+    CITIZEN_TAX("menu.bracket.citizen-tax"),
+    GUILD_TAX("menu.bracket.guild-tax"),
+    VASSAL_TAX("menu.bracket.vassal-tax"),
+    DIVIDEND_TAX("menu.bracket.dividend-tax"),
+    TARIFFS("menu.bracket.tariffs"),
+    VEHICLE_TAX("menu.bracket.vehicle-tax"),
+    REGISTRATION_FEE("menu.bracket.registration-fee"),
+    TRANSFER_FEE("menu.bracket.transfer-fee");
 
-    private final String display;
+    private final String key;
 
-    Brackets(String display) {
-        this.display = display;
+    Brackets(String key) {
+        this.key = key;
     }
 
     public String getDisplay() {
-        return display;
+        return MenuText.word(key);
     }
 }
 

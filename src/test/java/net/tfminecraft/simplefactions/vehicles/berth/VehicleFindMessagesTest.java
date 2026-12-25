@@ -36,17 +36,17 @@ class VehicleFindMessagesTest {
     }
 
     @Test
-    void formatLocation_unknownWhenMissing() {
-        assertTrue(VehicleFindMessages.formatLocation(Optional.empty()).contains("unknown"));
+    void location_unknownWhenMissing() {
+        assertTrue(VehicleFindMessages.location(Optional.empty()).plain().contains("unknown"));
     }
 
     @Test
-    void formatLocation_includesWorldAndCoords() {
+    void location_includesWorldAndCoords() {
         World world = Mockito.mock(World.class);
         Mockito.when(world.getName()).thenReturn("world");
         Location location = new Location(world, 100.4, 64.2, -20.8);
 
-        String formatted = VehicleFindMessages.formatLocation(Optional.of(location));
+        String formatted = VehicleFindMessages.location(Optional.of(location)).plain();
 
         assertTrue(formatted.contains("world"));
         assertTrue(formatted.contains("100"));

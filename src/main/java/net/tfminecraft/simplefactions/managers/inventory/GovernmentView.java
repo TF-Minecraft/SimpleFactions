@@ -14,6 +14,9 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 import org.checkerframework.checker.units.qual.g;
 
+import net.tfminecraft.simplefactions.messages.MenuText;
+import net.tfminecraft.simplefactions.messages.Reply;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.war.civilwar.CivilWarCopy;
 import net.tfminecraft.simplefactions.war.civilwar.CivilWarHostMovementRules;
 import net.tfminecraft.simplefactions.war.core.War;
@@ -60,13 +63,13 @@ public class GovernmentView {
     public void governmentView(Player player, Faction f, Inventory i) {
 		if (!EspionageService.canViewExact(player, f)) {
             boolean show = i == null;
-            if (show) i = ReportedMenus.open(player, f.getId(), SFGUI.GOVERNMENT_VIEW, 54, "Government View");
+            if (show) i = ReportedMenus.open(player, f.getId(), SFGUI.GOVERNMENT_VIEW, 54, MenuText.title("menu.government.title"));
             ReportedMenus.government(i, player, f, inv);
             if (show) player.openInventory(i);
             return;
         }
         boolean open = i == null;
-		if(i == null) i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(f.getId(), SFGUI.GOVERNMENT_VIEW), 54, "§7Government View");
+		if(i == null) i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(f.getId(), SFGUI.GOVERNMENT_VIEW), 54, MenuText.title("menu.government.title"));
 		i.clear();
 		i.setItem(10, creator.createGovernmentItem(player, f));
 		i.setItem(11, creator.createStabilityItem(f));
@@ -95,7 +98,7 @@ public class GovernmentView {
 	@SuppressWarnings("deprecation")
 	public void councilView(Player player, Faction f, Inventory i) {
         boolean open = i == null;
-		if(i == null) i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(f.getId(), SFGUI.COUNCIL_VIEW), 54, "§7Council");
+		if(i == null) i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(f.getId(), SFGUI.COUNCIL_VIEW), 54, MenuText.title("menu.council.title"));
 		i.clear();
 		int x = 0;
 		for(int slot : SLOTS) {
@@ -122,7 +125,7 @@ public class GovernmentView {
 		page = Math.max(0, Math.min(page, Math.max(0, (members.size() - 1) / 45)));
 		boolean open = i == null;
 		if(open) i = SimpleFactions.plugin.getServer().createInventory(
-				new SFInventoryHolder(f.getId(), SFGUI.COUNCIL_SELECT, page, false, Integer.toString(slot)), 54, "§7Select Member");
+				new SFInventoryHolder(f.getId(), SFGUI.COUNCIL_SELECT, page, false, Integer.toString(slot)), 54, MenuText.title("menu.council.select-title"));
 		((SFInventoryHolder)i.getHolder(false)).setPage(page);
 		i.clear();
 		int start = page * 45;
@@ -139,7 +142,7 @@ public class GovernmentView {
 	@SuppressWarnings("deprecation")
 	public void proposalList(Player player, Faction f, Inventory i) {
 		boolean open = i == null;
-		if(i == null) i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(f.getId(), SFGUI.PROPOSALS), 27, "§7Proposals");
+		if(i == null) i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(f.getId(), SFGUI.PROPOSALS), 27, MenuText.title("menu.government.proposals-title"));
 		i.clear();
 		for(Proposal proposal : f.getGovernment().getCouncil().getProposalHandler().getProposals()) {
 			i.addItem(creator.createCurrentProposalItem(player, f, proposal));
@@ -152,7 +155,7 @@ public class GovernmentView {
 	@SuppressWarnings("deprecation")
 	public void proposalView(Player player, Faction f, Inventory i) {
 		boolean open = i == null;
-		if(i == null) i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(f.getId(), SFGUI.PROPOSAL_VIEW), 9, "§7Select Proposal Type");
+		if(i == null) i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(f.getId(), SFGUI.PROPOSAL_VIEW), 9, MenuText.title("menu.government.type-title"));
 		i.clear();
 		i.setItem(0, creator.createProposalTypeItem("law"));
 		i.setItem(1, creator.createProposalTypeItem("tax"));
@@ -169,7 +172,7 @@ public class GovernmentView {
 	@SuppressWarnings("deprecation")
 	public void politicalProposalView(Player player, Faction f, Inventory i) {
 		boolean open = i == null;
-		if(i == null) i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(f.getId(), SFGUI.POLITICAL_PROPOSAL_VIEW), 27, "§7Select Political Change");
+		if(i == null) i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(f.getId(), SFGUI.POLITICAL_PROPOSAL_VIEW), 27, MenuText.title("menu.government.political-title"));
 		i.clear();
 		int x = 0;
 		for(Action action : Action.values()) {
@@ -190,7 +193,7 @@ public class GovernmentView {
 			i = SimpleFactions.plugin.getServer().createInventory(
 					new WarPeaceHolder(player, f, action, fromCause, causeIndex),
 					54,
-					"§7Select War");
+					MenuText.title("menu.government.war-title"));
 		}
 		i.clear();
 		int x = 0;
@@ -211,7 +214,7 @@ public class GovernmentView {
 	@SuppressWarnings("deprecation")
 	public void taxProposalView(Player player, Faction f, Inventory i) {
 		boolean open = i == null;
-		if(i == null) i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(f.getId(), SFGUI.TAX_PROPOSAL_VIEW), 18, "§7Select Tax Type");
+		if(i == null) i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(f.getId(), SFGUI.TAX_PROPOSAL_VIEW), 18, MenuText.title("menu.government.tax-title"));
 		i.clear();
 		int x = 0;
 		for(TaxTarget target : TaxTarget.values()) {
@@ -227,7 +230,7 @@ public class GovernmentView {
 	@SuppressWarnings("deprecation")
 	public void specificTaxProposalView(Player player, Faction f, Inventory i, TaxTarget target) {
 		boolean open = i == null;
-		if(open) i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(f.getId(), SFGUI.SPECIFIC_TAX_PROPOSAL_VIEW, target.name()), 54, "§7Select Target");
+		if(open) i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(f.getId(), SFGUI.SPECIFIC_TAX_PROPOSAL_VIEW, target.name()), 54, MenuText.title("menu.government.target-title"));
 		i.clear();
 		int x = 0;
 		if(target == TaxTarget.GUILD_ID) {
@@ -260,7 +263,7 @@ public class GovernmentView {
 	@SuppressWarnings("deprecation")
 	public void lawProposalView(Player player, Faction f, Inventory i) {
 		boolean open = i == null;
-		if(open) i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(f.getId(), SFGUI.LAW_PROPOSAL_VIEW), 54, "§7Select Law Group");
+		if(open) i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(f.getId(), SFGUI.LAW_PROPOSAL_VIEW), 54, MenuText.title("menu.government.law-group-title"));
 		i.clear();
 		for(int x = 0; x<f.getLawHandler().getGroupList().size(); x++) {
 			LawGroup group = f.getLawHandler().getGroupList().get(x);
@@ -274,7 +277,7 @@ public class GovernmentView {
 	@SuppressWarnings("deprecation")
 	public void lawProposalSelect(Player player, Faction f, LawGroup group, Inventory i) {
 		boolean open = i == null;
-		if(open) i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(f.getId(), SFGUI.LAW_PROPOSAL_SELECT, group.getId()), 27, "§7Select Law");
+		if(open) i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(f.getId(), SFGUI.LAW_PROPOSAL_SELECT, group.getId()), 27, MenuText.title("menu.government.law-title"));
 		i.clear();
 		int slot = 0;
 		for(Law law : group.getLaws().values()) {
@@ -289,7 +292,7 @@ public class GovernmentView {
 	@SuppressWarnings("deprecation")
 	public void favourRepressMainView(Player player, Faction f, Inventory i) {
 		boolean open = i == null;
-		if(i == null) i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(f.getId(), SFGUI.FAVOUR_REPRESS_MAIN), 9, "§7Favour & Repress");
+		if(i == null) i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(f.getId(), SFGUI.FAVOUR_REPRESS_MAIN), 9, MenuText.title("menu.favour.main-title"));
 		i.clear();
 		if(f.hasFactionRule(Rules.CAN_FAVOUR)) i.setItem(3, creator.createFavourButton());
 		if(f.hasFactionRule(Rules.CAN_REPRESS)) i.setItem(5, creator.createRepressButton());
@@ -301,7 +304,7 @@ public class GovernmentView {
 	@SuppressWarnings("deprecation")
 	public void favourRepressTypeView(Player player, Faction f, boolean isFavourMode, Inventory i) {
 		boolean open = i == null;
-		String title = isFavourMode ? "§7Favour - Select Type" : "§7Repress - Select Type";
+		String title = MenuText.title(isFavourMode ? "menu.favour.favour-type-title" : "menu.favour.repress-type-title");
 		if(i == null) i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(f.getId(), SFGUI.FAVOUR_REPRESS_TYPE, 0, isFavourMode), 9, title);
 		i.clear();
 		i.setItem(3, creator.createGuildsTypeButton(isFavourMode));
@@ -314,8 +317,8 @@ public class GovernmentView {
 	@SuppressWarnings("deprecation")
 	public void favourRepressSelectView(Player player, Faction f, boolean isFavourMode, boolean isGuilds, Inventory i) {
 		boolean open = i == null;
-		String title = isFavourMode ? "§7Favour - " : "§7Repress - ";
-		title += isGuilds ? "Guilds" : "Vassals";
+		String title = MenuText.title(isFavourMode ? isGuilds ? "menu.favour.favour-guilds-title" : "menu.favour.favour-vassals-title"
+		: isGuilds ? "menu.favour.repress-guilds-title" : "menu.favour.repress-vassals-title");
 		if(i == null) i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(f.getId(), SFGUI.FAVOUR_REPRESS_SELECT, isGuilds ? 1 : 0, isFavourMode), 54, title);
 		i.clear();
 		
@@ -339,7 +342,9 @@ public class GovernmentView {
 		if(open) player.openInventory(i);
 	}
 
-	static final String SEAT_SESSION_BLOCK = "§cCouncil seats cannot change while a council session is running.";
+	private static void askForTax(Player p, Object target) {
+		Texts.title(p, Texts.part("menu.tax.ask-title"), Texts.part("menu.tax.ask", "target", target), 20, 40, 20);
+	}
 
 	/**
 	 * The leader's right-click on an occupied seat of an appointed council. The seat stays empty
@@ -349,13 +354,13 @@ public class GovernmentView {
 	private void vacateSeat(Player p, Faction f, Council council, String member, Inventory inventory) {
 		if(council.hasSession()) {
 			p.playSound(p, Sound.ENTITY_VILLAGER_NO, 1f, 1f);
-			p.sendMessage(SEAT_SESSION_BLOCK);
+			Texts.send(p, "menu.council.in-session");
 			return;
 		}
 		if(!council.removeMember(member)) return;
-		p.sendMessage("§eYou vacated " + Members.display(member) + "§e's council seat.");
-		Members.online(member).ifPresent(removed -> removed.sendMessage(
-				"§e" + Members.name(p) + " §eremoved you from the council of " + f.getName() + "§e."));
+		Texts.send(p, "menu.council.vacated", "member", Texts.name(Members.display(member)));
+		Members.online(member).ifPresent(removed -> Texts.send(removed, "menu.council.removed",
+				"player", Texts.name(Members.name(p)), "faction", Texts.name(f.getName())));
 		councilView(p, f, inventory);
 		p.playSound(p, Sound.BLOCK_NOTE_BLOCK_BIT, 1f, 1f);
 	}
@@ -410,7 +415,7 @@ public class GovernmentView {
 				}
 				if(!f.getGovernment().getCouncil().hasEnoughValidVoters()) {
 					p.playSound(p, Sound.ENTITY_VILLAGER_NO, 1f, 1f);
-					p.sendMessage("§cNot enough council members online! At least 75% must be present.");
+					Texts.send(p, "session.too-few");
 					return;
 				}
 				SimpleFactions.plugin.getSessionManager().newSession(p, f);
@@ -469,7 +474,7 @@ public class GovernmentView {
 					return;
 				}
 				inv.setChanging(f, p, target, "all");
-				p.sendTitle("§aTax Change", "§eType a new tax for "+target.getDisplayName()+" §ein chat.", 20, 40, 20);
+				askForTax(p, target.getDisplayName());
 				p.playSound(p, Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
 				p.closeInventory();
 			} catch (Exception ex) {
@@ -500,7 +505,7 @@ public class GovernmentView {
 				name = targetFaction.getName();
 			}
 			inv.setChanging(f, p, target, id);
-			p.sendTitle("§aTax Change", "§eType a new tax for "+name+" §ein chat.", 20, 40, 20);
+			askForTax(p, Texts.name(name));
 			p.playSound(p, Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
 			p.closeInventory();
 		} else if (h.getType() == SFGUI.LAW_PROPOSAL_VIEW) {
@@ -531,10 +536,10 @@ public class GovernmentView {
 			if(group == null) return;
 			Law law = f.getLawHandler().getLaw(group, id);
 			if(law == null) return;
-			String unavailable = CanHaveLaw.blockReason(f, law);
+			Reply unavailable = CanHaveLaw.blockReason(f, law);
 			if (unavailable != null) {
 				p.playSound(p, Sound.ENTITY_VILLAGER_NO, 1f, 1f);
-				p.sendMessage(unavailable);
+				unavailable.send(p);
 				return;
 			}
 			Government gov = f.getGovernment();
@@ -544,10 +549,10 @@ public class GovernmentView {
 			if(!gov.hasCouncil() && f.isLeader(Members.key(p))) {
 				if(gov.getPower() < cost) {
 					p.playSound(p, Sound.ENTITY_VILLAGER_NO, 1f, 1f);
-					p.sendMessage("§cThe government does not have enough power to propose this! §7(Need §e"+cost+"§7, has §e"+gov.getPower()+"§7)");
+					Texts.send(p, "menu.government.too-little-power", "cost", cost, "power", gov.getPower());
 					return;
 				}
-				p.sendMessage("§aChange applied!");
+				Texts.send(p, "prompt.rate.applied");
 				gov.spendPower(cost);
 				proposal.apply(null);
 				governmentView(p, f, null);
@@ -561,7 +566,7 @@ public class GovernmentView {
 				}
 				if(gov.getPower() < cost) {
 					p.playSound(p, Sound.ENTITY_VILLAGER_NO, 1f, 1f);
-					p.sendMessage("§cThe government does not have enough power to propose this! §7(Need §e"+cost+"§7, has §e"+gov.getPower()+"§7)");
+					Texts.send(p, "menu.government.too-little-power", "cost", cost, "power", gov.getPower());
 					return;
 				}
 				gov.propose(proposal);
@@ -576,7 +581,7 @@ public class GovernmentView {
 						return;
 					}
 					movement.createCause(Members.key(p), proposal);
-					p.sendMessage("§aProposal added to your movement! Rally support for your proposal by sharing it with your faction and allies!");
+					Texts.send(p, "prompt.rate.added-to-movement");
 					p.playSound(p, Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
 					governmentView(p, f, null);
 					return;
@@ -587,7 +592,7 @@ public class GovernmentView {
 					return;
 				}
 				gov.startMovement(Members.key(p), proposal);
-				p.sendMessage("§aMovement started! Rally support for your proposal by sharing it with your faction and allies!");
+				Texts.send(p, "prompt.rate.movement-started");
 				p.playSound(p, Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
 				governmentView(p, f, null);
 			}
@@ -628,7 +633,7 @@ public class GovernmentView {
 							return;
 						}
 						movement.createCause(Members.key(p), proposal);
-						p.sendMessage("§aProposal added to your movement! Rally support for your proposal by sharing it with your faction and allies!");
+						Texts.send(p, "prompt.rate.added-to-movement");
 						p.playSound(p, Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
 						governmentView(p, f, null);
 						return;
@@ -639,15 +644,15 @@ public class GovernmentView {
 						return;
 					}
 					gov.startMovement(Members.key(p), proposal);
-					p.sendMessage("§aMovement started! Rally support for your proposal by sharing it with your faction and allies!");
+					Texts.send(p, "prompt.rate.movement-started");
 					p.playSound(p, Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
 					governmentView(p, f, null);
 				} else {
-					p.sendMessage("§cYou cannot start a movement for this action.");
+					Texts.send(p, "menu.government.no-movement-for-action");
 					p.playSound(p, Sound.ENTITY_VILLAGER_NO, 1f, 1f);
 				}
 			} catch (IllegalArgumentException ex) {
-				p.sendMessage("§cInvalid action.");
+				Texts.send(p, "menu.government.invalid-action");
 				p.playSound(p, Sound.ENTITY_VILLAGER_NO, 1f, 1f);
 			}
 		} else if (h.getType() == SFGUI.WAR_PEACE_SELECT) {
@@ -699,7 +704,7 @@ public class GovernmentView {
 			
 			if(!isOccupied && !isNextEmpty) {
 				p.playSound(p, Sound.ENTITY_VILLAGER_NO, 1f, 1f);
-				p.sendMessage("§cYou must fill council seats in order!");
+				Texts.send(p, "menu.council.seats-in-order");
 				return;
 			}
 			
@@ -708,7 +713,7 @@ public class GovernmentView {
 				String shown = meta.getPersistentDataContainer().get(Keys.STRING_KEY, PersistentDataType.STRING);
 				// A menu opened before the council changed must not vacate someone else's seat.
 				if(!members.get(s).equals(shown)) {
-					p.sendMessage("§cThe council changed since this menu was opened; try again.");
+					Texts.send(p, "menu.council.changed");
 					councilView(p, f, inventory);
 					return;
 				}
@@ -718,7 +723,7 @@ public class GovernmentView {
 			// No seat changes hands during a session, empty ones included: the next proposal's voters come from the seats.
 			if(council.hasSession()) {
 				p.playSound(p, Sound.ENTITY_VILLAGER_NO, 1f, 1f);
-				p.sendMessage(SEAT_SESSION_BLOCK);
+				Texts.send(p, "menu.council.in-session");
 				return;
 			}
 			councilSelect(p, f, null, s);
@@ -753,13 +758,13 @@ public class GovernmentView {
 			
 			if(!isOccupied && !isNextEmpty) {
 				p.playSound(p, Sound.ENTITY_VILLAGER_NO, 1f, 1f);
-				p.sendMessage("§cYou must fill council seats in order!");
+				Texts.send(p, "menu.council.seats-in-order");
 				return;
 			}
 			
 			if(council.hasSession()) {
 				p.playSound(p, Sound.ENTITY_VILLAGER_NO, 1f, 1f);
-				p.sendMessage(SEAT_SESSION_BLOCK);
+				Texts.send(p, "menu.council.in-session");
 				return;
 			}
 			if(isOccupied) {
@@ -889,7 +894,7 @@ public class GovernmentView {
 		}
 		if (!CouncilPeaceQueries.isValidTarget(f, warId)) {
 			p.playSound(p, Sound.ENTITY_VILLAGER_NO, 1f, 1f);
-			p.sendMessage("§cThat war is no longer valid.");
+			Texts.send(p, "menu.government.war-gone");
 			return;
 		}
 		if (fromCause) {
@@ -914,7 +919,7 @@ public class GovernmentView {
 		proposal.setTarget(warId);
 		if (!gov.hasCouncil() && f.isLeader(Members.key(p))) {
 			proposal.apply(null);
-			p.sendMessage("§aChange applied!");
+			Texts.send(p, "prompt.rate.applied");
 			governmentView(p, f, null);
 			p.playSound(p, Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
 			return;
@@ -937,7 +942,7 @@ public class GovernmentView {
 					return;
 				}
 				movement.createCause(Members.key(p), proposal);
-				p.sendMessage("§aProposal added to your movement! Rally support for your proposal by sharing it with your faction and allies!");
+				Texts.send(p, "prompt.rate.added-to-movement");
 				p.playSound(p, Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
 				governmentView(p, f, null);
 				return;
@@ -948,12 +953,12 @@ public class GovernmentView {
 				return;
 			}
 			gov.startMovement(Members.key(p), proposal);
-			p.sendMessage("§aMovement started! Rally support for your proposal by sharing it with your faction and allies!");
+			Texts.send(p, "prompt.rate.movement-started");
 			p.playSound(p, Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
 			governmentView(p, f, null);
 			return;
 		}
-		p.sendMessage("§cYou cannot start a movement for this action.");
+		Texts.send(p, "menu.government.no-movement-for-action");
 		p.playSound(p, Sound.ENTITY_VILLAGER_NO, 1f, 1f);
 	}
 }

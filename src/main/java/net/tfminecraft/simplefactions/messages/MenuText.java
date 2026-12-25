@@ -64,6 +64,11 @@ public final class MenuText {
 		lore.addAll(lines(key, values));
 	}
 
+	/** {@link #add} for a text that was worked out elsewhere, such as why something is refused. */
+	public static void add(List<String> lore, Reply reply) {
+		add(lore, reply.key(), reply.values().toArray());
+	}
+
 	/** {@link #add} for the page of a book, which has a light background. */
 	public static void addToPage(List<String> page, String key, Object... values) {
 		page.addAll(read("title " + key, values, args -> Texts.get(key, args).onLightBackground()));

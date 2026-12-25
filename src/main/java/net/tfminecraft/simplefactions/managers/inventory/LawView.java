@@ -14,6 +14,7 @@ import org.bukkit.persistence.PersistentDataType;
 import net.tfminecraft.simplefactions.managers.FactionManager;
 import net.tfminecraft.simplefactions.managers.holder.SFInventoryHolder;
 import net.tfminecraft.simplefactions.managers.InventoryManager;
+import net.tfminecraft.simplefactions.messages.MenuText;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.SimpleFactions;
 import net.tfminecraft.simplefactions.enums.SFGUI;
@@ -39,13 +40,13 @@ public class LawView {
     public void lawView(Player player, Faction f, Inventory i) {
 		if (!EspionageService.canViewExact(player, f)) {
             boolean show = i == null;
-            if (show) i = ReportedMenus.open(player, f.getId(), SFGUI.LAW_VIEW, 54, "Laws");
+            if (show) i = ReportedMenus.open(player, f.getId(), SFGUI.LAW_VIEW, 54, MenuText.title("menu.law.title"));
             ReportedMenus.laws(i, player, f, inv);
             if (show) player.openInventory(i);
             return;
         }
 		boolean open = i == null;
-		if(open) i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(f.getId(), SFGUI.LAW_VIEW), 54, "§7Laws");
+		if(open) i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(f.getId(), SFGUI.LAW_VIEW), 54, MenuText.title("menu.law.title"));
 		i.clear();
         SFInventoryHolder holder = (SFInventoryHolder) i.getHolder(false);
         List<LawGroup> groups = f.getLawHandler().getGroupList();
@@ -67,7 +68,7 @@ public class LawView {
 	public void lawSelect(Player player, Faction f, LawGroup group, Inventory i) {
 		if (!EspionageService.canViewExact(player, f)) { inv.factionView(player, f); return; }
 		boolean open = i == null;
-		if(open) i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(f.getId(), SFGUI.LAW_SELECT, group.getId()), 27, "§7Law View");
+		if(open) i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(f.getId(), SFGUI.LAW_SELECT, group.getId()), 27, MenuText.title("menu.report.law-title"));
 		i.clear();
         SFInventoryHolder holder = (SFInventoryHolder) i.getHolder(false);
         List<Law> laws = new java.util.ArrayList<>(group.getLaws().values());

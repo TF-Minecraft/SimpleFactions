@@ -3,6 +3,7 @@ package net.tfminecraft.simplefactions.managers.inventory;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.Mockito.*;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -45,11 +46,16 @@ import net.tfminecraft.simplefactions.managers.InventoryManager;
 import net.tfminecraft.simplefactions.managers.RelationManager;
 import net.tfminecraft.simplefactions.managers.SessionManager;
 import net.tfminecraft.simplefactions.managers.holder.SFInventoryHolder;
+import net.tfminecraft.simplefactions.messages.MenuText;
+import net.tfminecraft.simplefactions.messages.OwnTexts;
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.objects.handler.GuildHandler;
 import net.tfminecraft.simplefactions.objects.handler.LawHandler;
 import net.tfminecraft.simplefactions.objects.handler.TaxHandler;
 import net.tfminecraft.simplefactions.testsupport.GuiTestFixture;
+import net.tfminecraft.simplefactions.testsupport.PaintedName;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.utils.EconomicImpact;
 import net.tfminecraft.simplefactions.utils.LoreWriter;
 import net.tfminecraft.simplefactions.utils.Represents;
@@ -71,6 +77,7 @@ import org.bukkit.persistence.PersistentDataType;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -627,7 +634,8 @@ class GovernmentMenusCoverageTest {
     MockedStatic<ReportedMenus> reports = scoped(ReportedMenus.class);
     reports
         .when(
-            () -> ReportedMenus.open(player, "home", SFGUI.GOVERNMENT_VIEW, 54, "Government View"))
+            () -> ReportedMenus.open(
+                    player, "home", SFGUI.GOVERNMENT_VIEW, 54, MenuText.title("menu.government.title")))
         .thenReturn(reported);
     view.governmentView(player, faction, null);
     view.governmentView(player, faction, reported);
@@ -668,7 +676,7 @@ class GovernmentMenusCoverageTest {
     Inventory seats = top();
     click(11);
     assertSame(seats, top());
-    verify(player).sendMessage("§cYou must fill council seats in order!");
+    Said.refused(player, "You must fill council seats in order!");
     click(10);
     click(1);
     verify(council).addMember("Bob");
@@ -695,13 +703,13 @@ class GovernmentMenusCoverageTest {
     Inventory seats = top();
     rightClick(10);
     verify(council).removeMember("Bob");
-    verify(player).sendMessage(contains("You vacated Bob"));
-    verify(bob).sendMessage(contains("removed you from the council of"));
+    Said.part(player, "You vacated Bob");
+    Said.part(bob, "removed you from the council of");
     assertSame(seats, top());
     assertMenu(SFGUI.COUNCIL_VIEW);
     when(council.removeMember("Bob")).thenReturn(false);
     rightClick(10);
-    verify(player, times(1)).sendMessage(contains("You vacated"));
+    Said.part(player, "You vacated");
   }
 
   @Test
@@ -711,7 +719,7 @@ class GovernmentMenusCoverageTest {
     when(council.getMembers()).thenReturn(List.of("Cara"));
     rightClick(10);
     verify(council, never()).removeMember(anyString());
-    verify(player).sendMessage(contains("council changed since this menu was opened"));
+    Said.part(player, "council changed since this menu was opened");
     assertEquals("Cara", data(top().getItem(10), Keys.STRING_KEY), "the menu shows the council as it is now");
   }
 
@@ -740,17 +748,17 @@ class GovernmentMenusCoverageTest {
     click(10);
     assertSame(seats, top());
     verify(council, never()).removeMember(anyString());
-    verify(player, times(3)).sendMessage(contains("cannot change while a council session is running"));
+    Said.parts(3, player, "cannot change while a council session is running");
     when(council.getMembers()).thenReturn(List.of());
     click(10);
     assertSame(seats, top());
-    verify(player, times(4)).sendMessage(contains("cannot change while a council session is running"));
+    Said.parts(4, player, "cannot change while a council session is running");
     when(council.hasSession()).thenReturn(false);
     view.councilSelect(player, faction, null, 0);
     when(council.hasSession()).thenReturn(true);
     click(0);
     verify(council, never()).addMember(anyString());
-    verify(player, times(5)).sendMessage(contains("cannot change while a council session is running"));
+    Said.parts(5, player, "cannot change while a council session is running");
     when(council.hasSession()).thenReturn(false);
     view.councilView(player, faction, null);
     click(10);
@@ -813,7 +821,7 @@ class GovernmentMenusCoverageTest {
     when(council.canHostSession()).thenReturn(true);
     click(23);
     verifyNoInteractions(sessions);
-    verify(player).sendMessage(contains("At least 75%"));
+    Said.part(player, "At least 75%");
     when(council.hasEnoughValidVoters()).thenReturn(true);
     click(23);
     verify(sessions).newSession(player, faction);
@@ -887,8 +895,13 @@ class GovernmentMenusCoverageTest {
       verify(manager, never()).setChanging(any(), any(), any(), any());
     } else {
       verify(manager).setChanging(faction, player, target, "all");
-      verify(player)
-          .sendTitle(eq("§aTax Change"), contains(target.getDisplayName()), eq(20), eq(40), eq(20));
+      Said.title(
+          player,
+          "Tax Change",
+          "Type a new tax for " + target.getDisplayName() + " in chat.",
+          20,
+          40,
+          20);
       verify(player).closeInventory();
     }
   }
@@ -1057,7 +1070,7 @@ class GovernmentMenusCoverageTest {
       when(government.getMovementByMember("Alice")).thenReturn(movement);
     if (scenario.startsWith("poor")) when(government.getPower()).thenReturn(39.0);
     if (scenario.equals("blocked-law"))
-      canHaveLaw.when(() -> CanHaveLaw.blockReason(faction, law)).thenReturn("§cLaw is locked");
+      canHaveLaw.when(() -> CanHaveLaw.blockReason(faction, law)).thenReturn(Reply.finished("§cLaw is locked"));
     if (scenario.equals("blocked-host"))
       hostRules
           .when(() -> CivilWarHostMovementRules.blocksHostGuildStart(faction, "Alice"))
@@ -1561,5 +1574,32 @@ class GovernmentMenusCoverageTest {
 
   private String data(ItemStack item, org.bukkit.NamespacedKey key) {
     return item.getItemMeta().getPersistentDataContainer().get(key, PersistentDataType.STRING);
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"entries", "appoint", "vacate", "change a law", "propose a law", "tax a guild", "wars"})
+  void clicksDoNotDependOnWhatTheTextsSay(String flow, @TempDir Path folder) {
+    try (OwnTexts own = OwnTexts.renamedMenus(folder)) {
+      switch (flow) {
+        case "entries" -> governmentEntryButtonsRespectCurrentProposalAndCouncilState();
+        case "appoint" -> nextCouncilSeatAppointsWhileGapsAndLostLeadershipDoNot();
+        case "vacate" -> theLeaderVacatesAnAppointedSeatWithARightClickAndTheMemberIsTold();
+        case "change a law" -> lawSelectionRevalidatesTheRulesAndChargesOnlySuccessfulGovernmentChanges("solo");
+        case "propose a law" -> lawSelectionRevalidatesTheRulesAndChargesOnlySuccessfulGovernmentChanges("council");
+        case "tax a guild" -> specificTaxMenusFilterTheRosterAndSelectTheTargetIdentity(TaxTarget.GUILD_ID);
+        case "wars" -> politicalWarActionOpensAListOfActualWarsAndCapsItAtTheBackButton();
+        default -> throw new IllegalArgumentException(flow);
+      }
+    }
+  }
+
+  @Test
+  void namesKeepTheirOwnColoursInMenus() {
+    Guild guild = guild("artisans", PaintedName.NAME);
+    Faction vassal = faction("vassal", PaintedName.NAME);
+    when(vassal.getOrCreateMainGuild()).thenReturn(guild);
+    PaintedName.inName(creator.createFavourRepressGuildItem(player, faction, guild, true));
+    PaintedName.inName(creator.createFavourRepressVassalItem(player, faction, vassal, true));
+    PaintedName.inName(creator.createSpecificTaxItem(player, faction, "artisans", TaxTarget.GUILD_ID));
   }
 }

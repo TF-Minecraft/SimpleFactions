@@ -7,6 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import net.tfminecraft.simplefactions.testsupport.Said;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -79,14 +80,14 @@ class MovementCrackdownQueriesTest {
 	void denyReason_frozenAssemblyAndAgitation() {
 		Faction assembly = factionWithLaw("right_to_assembly");
 		Movement frozen = movement(Phase.REBELLIOUS, true);
-		assertEquals("The movement cannot be disbanded while frozen.", MovementCrackdownQueries.denyReason(assembly, frozen));
+		Said.refusal("The movement cannot be disbanded while frozen.", MovementCrackdownQueries.denyReason(assembly, frozen));
 
-		assertEquals(
+		Said.refusal(
 				"Your assembly law only allows this when the movement is rebellious.",
 				MovementCrackdownQueries.denyReason(assembly, movement(Phase.AGITATED, false)));
 
 		Faction none = factionWithLaw("none");
-		assertEquals(
+		Said.refusal(
 				"The movement is not agitated enough.",
 				MovementCrackdownQueries.denyReason(none, movement(Phase.GATHERING, false)));
 		assertNull(MovementCrackdownQueries.denyReason(none, movement(Phase.AGITATED, false)));
