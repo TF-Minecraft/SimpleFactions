@@ -3,7 +3,11 @@ package net.tfminecraft.simplefactions.managers;
 import static org.junit.jupiter.api.Assertions.*;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
+import static org.mockito.Mockito.doReturn;
+import static org.mockito.Mockito.never;
 
+import java.nio.file.Path;
+import net.tfminecraft.simplefactions.messages.OwnTexts;
 import net.tfminecraft.simplefactions.testsupport.Said;
 import java.util.List;
 import java.util.Set;
@@ -28,12 +32,14 @@ import net.tfminecraft.simplefactions.guild.loans.LoanHandler;
 import net.tfminecraft.simplefactions.installation.handler.ConstructResult;
 import net.tfminecraft.simplefactions.installation.handler.InstallationHandler;
 import net.tfminecraft.simplefactions.managers.holder.*;
+import net.tfminecraft.simplefactions.managers.holder.ConfirmHolder;
 import net.tfminecraft.simplefactions.managers.inventory.*;
 import net.tfminecraft.simplefactions.mercenary.MercenaryResult;
 import net.tfminecraft.simplefactions.mercenary.company.MercenaryCompany;
 import net.tfminecraft.simplefactions.mercenary.company.MercenaryCompanyService;
 import net.tfminecraft.simplefactions.mercenary.contract.ContractHandler;
 import net.tfminecraft.simplefactions.mercenary.contract.MercenaryContract;
+import net.tfminecraft.simplefactions.messages.MenuText;
 import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.objects.Bank;
 import net.tfminecraft.simplefactions.objects.Bracket;
@@ -49,10 +55,13 @@ import net.tfminecraft.simplefactions.war.civilwar.CivilWarCopy;
 import net.tfminecraft.simplefactions.war.core.Participant;
 import net.tfminecraft.simplefactions.war.core.War;
 import net.tfminecraft.simplefactions.war.declare.WarDeclareRequest;
+import net.tfminecraft.tlibs.objects.api.subapi.StringFormatter;
 import org.bukkit.Chunk;
 import org.bukkit.Material;
 import org.bukkit.Sound;
 import org.bukkit.entity.Player;
+import org.bukkit.event.inventory.ClickType;
+import org.bukkit.event.inventory.InventoryAction;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.player.AsyncPlayerChatEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
@@ -64,6 +73,7 @@ import org.bukkit.persistence.PersistentDataType;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -150,7 +160,7 @@ class InventoryManagerCoverageTest {
   void builtButtonsCarryTheirActionAndCopiesKeepIndependentMetadataAndAmounts() {
     ItemStack button = manager.createButton("confirm", "action", "original");
     assertEquals(Material.GREEN_CONCRETE, button.getType());
-    assertEquals("§cConfirm", button.getItemMeta().getDisplayName());
+    assertEquals(StringFormatter.formatHex("#87d65cConfirm"), button.getItemMeta().getDisplayName());
     assertEquals("original", gui.data(button, "action"));
     ItemStack copy = button.clone();
     copy.setAmount(4);
@@ -171,10 +181,10 @@ class InventoryManagerCoverageTest {
     assertTrue(button.isSimilar(new ItemStack(button)));
     ItemStack cancel = manager.createButton("CaNcEl", "action", "original");
     assertEquals(Material.RED_CONCRETE, cancel.getType());
-    assertEquals("§cCancel", cancel.getItemMeta().getDisplayName());
+    assertEquals(StringFormatter.formatHex("#e8706aCancel"), cancel.getItemMeta().getDisplayName());
     ItemStack back = manager.createBackButton(SFGUI.GUILD_VIEW);
     assertEquals(Material.BARRIER, back.getType());
-    assertEquals("§cBack", back.getItemMeta().getDisplayName());
+    assertEquals(StringFormatter.formatHex("#c9a24fBack"), back.getItemMeta().getDisplayName());
     assertEquals("GUILD_VIEW", gui.data(back, "gui"));
     ItemStack filler = manager.getFiller(Material.GRAY_STAINED_GLASS_PANE);
     assertEquals(Material.GRAY_STAINED_GLASS_PANE, filler.getType());
@@ -230,7 +240,7 @@ class InventoryManagerCoverageTest {
             "Loan payment timed out.",
             "Dividend change timed out.",
             "Donation change timed out.",
-            "Slot change cancelled.")) verify(player).sendMessage("§c" + message);
+            "Slot change cancelled.")) Said.told(player, message);
     assertEquals(10, taxes.getCitizenTax());
     verify(guild, never()).setDividendPercent(anyDouble());
     verify(guild, never()).setDonationAmount(anyDouble());
@@ -260,8 +270,8 @@ class InventoryManagerCoverageTest {
       else manager.feeChat(player, chat(invalid));
       assertTrue(manager.chatTrigger(player));
     }
-    verify(player).sendMessage(startsWith("§cThe maximum"));
-    verify(player).sendMessage(startsWith("§cThe minimum"));
+    Said.part(player, "The maximum");
+    Said.part(player, "The minimum");
     verifyNoInteractions(manager.governmentView);
     if (tax) manager.taxChat(player, chat("20"));
     else manager.feeChat(player, chat("20"));
@@ -285,7 +295,7 @@ class InventoryManagerCoverageTest {
     manager.setChangingFee(faction, player, kind, "cart");
     manager.feeChat(player, chat("invalid"));
     assertTrue(manager.chatTrigger(player));
-    verify(player).sendMessage(contains(kind.isPercent() ? "15.5% of upkeep" : "1.5 times upkeep"));
+    Said.part(player, kind.isPercent() ? "15.5% of upkeep" : "1.5 times upkeep");
   }
 
   @ParameterizedTest
@@ -316,7 +326,7 @@ class InventoryManagerCoverageTest {
     assertEquals(10, taxes.getCitizenTax());
     assertEquals(0, fees.getRate(FeeKind.REGISTRATION_FEE));
     assertFalse(manager.chatTrigger(player));
-    verify(player).sendTitle("", "§aProposal Added", 20, 80, 20);
+    Said.title(player, "", "Proposal Added", 20, 80, 20);
     verify(manager.governmentView).governmentView(player, faction, null);
   }
 
@@ -331,11 +341,11 @@ class InventoryManagerCoverageTest {
     assertEquals(10, taxes.getCitizenTax());
     verify(government, never()).propose(any());
     verify(government, never()).startMovement(anyString(), any());
-    verify(player)
-        .sendMessage(
-            duplicate
-                ? "§cThere is already a proposal active for this target."
-                : "§cYou can no longer propose this change.");
+    Said.refused(
+        player,
+        duplicate
+            ? "There is already a proposal active for this target."
+            : "You can no longer propose this change.");
     verifyNoInteractions(manager.governmentView);
   }
 
@@ -405,7 +415,7 @@ class InventoryManagerCoverageTest {
     assertSame(prompt, manager.loanPayments.get(player));
     assertEquals(200, guild.getBank().getWealth());
     assertEquals(100, loan.getTotalOwed());
-    verify(player).sendMessage("§4Type 'cancel' to cancel.");
+    Said.told(player, "Type cancel to cancel.");
     verifyNoInteractions(loan.getIssuer().getLedger());
   }
 
@@ -449,9 +459,7 @@ class InventoryManagerCoverageTest {
     gui.runTasks();
     assertEquals(Double.parseDouble(text) == 0 ? 0 : 25.13, donation.get());
     assertFalse(manager.chatTrigger(player));
-    verify(player)
-        .sendMessage(
-            contains(text.equals("0") ? "Daily donation cleared." : "Daily donation set to"));
+    Said.part(player, text.equals("0") ? "Daily donation cleared." : "Daily donation set to");
     verify(manager.guildView).guildView(player, guild);
   }
 
@@ -464,7 +472,7 @@ class InventoryManagerCoverageTest {
     manager.donationChat(player, chat(text));
     assertEquals(50, donation.get());
     assertSame(prompt, manager.donationChange.get(player));
-    verify(player).sendMessage("§4Type 'cancel' to cancel.");
+    Said.told(player, "Type cancel to cancel.");
     verifyNoInteractions(manager.guildView);
   }
 
@@ -508,7 +516,7 @@ class InventoryManagerCoverageTest {
     manager.donationChat(player, chat("20"));
     assertFalse(manager.chatTrigger(player));
     verify(guild, never()).setDonationAmount(anyDouble());
-    verify(player).sendMessage("§cOnly the guild leader can set donations.");
+    Said.refused(player, "Only the guild leader can set donations.");
   }
 
   @ParameterizedTest
@@ -519,7 +527,7 @@ class InventoryManagerCoverageTest {
     manager.dividendChat(player, chat(text));
     assertSame(prompt, manager.dividendChange.get(player));
     verify(guild, never()).setDividendPercent(anyDouble());
-    verify(player).sendMessage("§cDividend percentage must be between §e0 §cand §e100§c.");
+    Said.refused(player, "Dividend percentage must be between 0 and 100.");
   }
 
   @Test
@@ -529,7 +537,7 @@ class InventoryManagerCoverageTest {
     manager.dividendChat(player, chat("20"));
     assertFalse(manager.chatTrigger(player));
     verify(guild, never()).setDividendPercent(anyDouble());
-    verify(player).sendMessage("§cOnly the guild leader can set dividends.");
+    Said.refused(player, "Only the guild leader can set dividends.");
   }
 
   @ParameterizedTest
@@ -542,7 +550,7 @@ class InventoryManagerCoverageTest {
     manager.beginSlotChange(player, guild, contract);
     assertEquals("guild", manager.slotChanges.get(player).getGuildId());
     assertEquals("contract", manager.slotChanges.get(player).getContractId());
-    verify(player).sendMessage(contains("slots."));
+    Said.part(player, "slots.");
     manager.setRate(chat(" 4 "));
     verify(handler, never()).proposeSlots(anyString(), anyString(), anyInt(), anyLong());
     gui.runTasks();
@@ -559,7 +567,7 @@ class InventoryManagerCoverageTest {
     Object prompt = manager.slotChanges.get(player);
     manager.slotChat(player, chat("1.5"));
     assertSame(prompt, manager.slotChanges.get(player));
-    verify(player).sendMessage("§cEnter a whole number of slots, such as §e4§c.");
+    Said.refused(player, "Enter a whole number of slots, such as 4.");
     manager.slotChat(player, chat("cancel"));
     assertFalse(manager.chatTrigger(player));
     verify(guild.getCompany().getContractHandler(), never())
@@ -584,11 +592,11 @@ class InventoryManagerCoverageTest {
     manager.slotChat(player, chat("4"));
     assertFalse(manager.chatTrigger(player));
     verify(handler, never()).proposeSlots(anyString(), anyString(), anyInt(), anyLong());
-    verify(player)
-        .sendMessage(
-            removed.equals("leader")
-                ? "§cOnly the guild leader can change a contract's slots."
-                : "§cThat contract no longer exists.");
+    Said.refused(
+        player,
+        removed.equals("leader")
+            ? "Only the guild leader can change a contract's slots."
+            : "That contract no longer exists.");
   }
 
   @Test
@@ -779,7 +787,7 @@ class InventoryManagerCoverageTest {
     verify(manager.campaignInstallationPickView).open(player, war, defender);
     manager.openCampaignView(player, null);
     manager.openCampaignView(player, war);
-    verify(player, times(2)).sendMessage("§cWar not found.");
+    Said.times(2, player, "War not found.");
     verifyNoInteractions(manager.campaignView);
     when(war.isActive()).thenReturn(true);
     try (MockedStatic<WhitePeaceService> peace = mockStatic(WhitePeaceService.class);
@@ -1129,17 +1137,19 @@ class InventoryManagerCoverageTest {
     net.tfminecraft.simplefactions.testsupport.TestTreasuries.set(capitalBank, 100);
     manager.confirmCapitalMoveView(player, faction, rename, cost, losses);
     Inventory inventory = player.getOpenInventory().getTopInventory();
-    assertEquals("§7Confirm Action", player.getOpenInventory().getTitle());
+    assertEquals(MenuText.title("menu.confirm.title"), player.getOpenInventory().getTitle());
+    assertNull(assertInstanceOf(ConfirmHolder.class, inventory.getHolder()).getInventory());
     assertEquals(27, inventory.getSize());
     ItemMeta info = inventory.getItem(13).getItemMeta();
     assertEquals(
-        rename ? "§eRename faction capital?" : "§eMove faction capital?", info.getDisplayName());
+        StringFormatter.formatHex(rename ? "#c9a24fRename faction capital?" : "#c9a24fMove faction capital?"),
+        info.getDisplayName());
     assertTrue(info.getLore().stream().anyMatch(line -> line.contains(cost > 0 ? "25" : "Free")));
     if (cost > 0)
       assertTrue(
           info.getLore().stream()
               .anyMatch(line -> line.contains("Faction bank:") && line.contains("100")));
-    if (losses > 0) assertTrue(info.getLore().contains("§cYou will lose 2 provinces"));
+    if (losses > 0) assertTrue(info.getLore().contains(StringFormatter.formatHex("#e8706aYou will lose 2 provinces")));
     assertEquals("1", gui.data(inventory.getItem(11), "setcapital"));
     assertEquals(Material.RED_CONCRETE, inventory.getItem(15).getType());
   }
@@ -1149,7 +1159,7 @@ class InventoryManagerCoverageTest {
     manager.confirmCapitalMoveView(player, faction, false, 50, 0);
     List<String> lore =
         player.getOpenInventory().getTopInventory().getItem(13).getItemMeta().getLore();
-    assertEquals(List.of("§7Cost: §e50.00d §7from the faction bank"), lore);
+    assertEquals(List.of("§7Cost: §f50.00d§7 from the faction bank"), lore);
   }
 
   @ParameterizedTest
@@ -1165,7 +1175,7 @@ class InventoryManagerCoverageTest {
     assertSame(faction, manager.confirming.get(player));
     manager.clickButton(gui.click(player, 11));
     queue.verifyCancellation();
-    verify(player).sendMessage("§aQueue item cancelled.");
+    Said.worked(player, "Queue item cancelled.");
     assertFalse(manager.confirming.containsKey(player));
     verifyQueueParent(type);
   }
@@ -1179,7 +1189,7 @@ class InventoryManagerCoverageTest {
     queue.verifyUnchanged();
     assertFalse(manager.confirming.containsKey(player));
     verifyQueueParent(type);
-    verify(player, never()).sendMessage("§aQueue item cancelled.");
+    Said.times(0, player, "Queue item cancelled.");
   }
 
   @ParameterizedTest
@@ -1189,7 +1199,7 @@ class InventoryManagerCoverageTest {
     manager.openQueueCancelConfirm(player, faction, queue.payload(), "Cancel queue entry");
     manager.clickButton(gui.click(player, 11));
     queue.verifyCancellation();
-    verify(player).sendMessage("§cCould not cancel queue item.");
+    Said.refused(player, "Could not cancel queue item.");
     assertFalse(manager.confirming.containsKey(player));
     verifyQueueParent(type);
   }
@@ -1204,7 +1214,7 @@ class InventoryManagerCoverageTest {
     factions.when(() -> FactionManager.getGuildByString("guild")).thenReturn(null);
     manager.clickButton(gui.click(player, 11));
     queue.verifyUnchanged();
-    verify(player).sendMessage("§cCould not cancel queue item.");
+    Said.refused(player, "Could not cancel queue item.");
     assertFalse(manager.confirming.containsKey(player));
     verifyNoInteractions(views());
   }
@@ -1242,7 +1252,7 @@ class InventoryManagerCoverageTest {
     when(guild.getCompany()).thenReturn(null);
     manager.clickButton(gui.click(player, 11));
     queue.verifyUnchanged();
-    verify(player).sendMessage("§cCould not cancel queue item.");
+    Said.refused(player, "Could not cancel queue item.");
     assertFalse(manager.confirming.containsKey(player));
   }
 
@@ -1303,7 +1313,7 @@ class InventoryManagerCoverageTest {
     manager.confirming.put(player, faction);
     manager.confirmBattleRetreatView(player, "battle-7");
     Inventory retreat = player.getOpenInventory().getTopInventory();
-    assertEquals("§eRetreat from battle?", retreat.getItem(13).getItemMeta().getDisplayName());
+    assertEquals(StringFormatter.formatHex("#c9a24fRetreat from battle?"), retreat.getItem(13).getItemMeta().getDisplayName());
     assertEquals(
         List.of("§7Your side will lose the battle.", "§7Casualties already taken will apply."),
         retreat.getItem(13).getItemMeta().getLore());
@@ -1364,7 +1374,7 @@ class InventoryManagerCoverageTest {
     manager.confirmView(player, faction, "regiment", "archers");
     manager.clickButton(gui.click(player, confirmed ? 11 : 15));
     verify(regiment, times(confirmed ? 1 : 0)).sizeDecrease();
-    if (confirmed) verify(player).sendMessage("§cDecreased size of Archers");
+    if (confirmed) Said.worked(player, "Decreased size of Archers");
     verify(manager.militaryView).militaryView(null, player, faction, true);
   }
 
@@ -1388,7 +1398,7 @@ class InventoryManagerCoverageTest {
       manager.confirmView(player, faction, "regiment", "archers");
       manager.clickButton(gui.click(player, 11));
       verify(regiment, never()).sizeDecrease();
-      verify(player).sendMessage("§cWounded slots cannot be disbanded. They are lost when the war ends.");
+      Said.refused(player, "Wounded slots cannot be disbanded. They are lost when the war ends.");
     } finally {
       net.tfminecraft.simplefactions.managers.WarManager.get().remove(war);
     }
@@ -1471,11 +1481,8 @@ class InventoryManagerCoverageTest {
       }
       case "installation_cancel_upgrade" -> {
         verify(handler).cancelPendingUpgrade("fort");
-        verify(player)
-            .sendMessage(
-                success
-                    ? "§aCancelled upgrade for installation §ffort"
-                    : "§cNo pending upgrade for §ffort");
+        if (success) Said.worked(player, "Cancelled upgrade for installation fort");
+        else Said.refused(player, "No pending upgrade for fort");
       }
       default -> fail(action);
     }
@@ -1565,7 +1572,7 @@ class InventoryManagerCoverageTest {
     }
     assertFalse(manager.pendingCompanyFounds.containsKey(player));
     assertFalse(manager.confirming.containsKey(player));
-    verify(player).sendMessage("§7Company founding cancelled. Nothing was charged.");
+    Said.told(player, "Company founding cancelled. Nothing was charged.");
     verify(player).closeInventory();
   }
 
@@ -1806,5 +1813,92 @@ class InventoryManagerCoverageTest {
         .when(guild)
         .setDonationAmount(anyDouble());
     return current;
+  }
+
+  /** No click or drag may move an item into or out of a menu, whatever its title says. */
+  @ParameterizedTest
+  @org.junit.jupiter.params.provider.EnumSource(
+      value = SFGUI.class,
+      names = {"FACTION_LIST", "FACTION_VIEW", "FACTION_GUILDS", "GUILD_LIST", "GUILD_VIEW", "LEDGER_VIEW",
+        "UPGRADE_VIEW", "TIER_VIEW", "TITLE_VIEW", "TITLE_TYPE_VIEW", "DIPLOMACY_LIST", "DIPLOMACY_VIEW",
+        "ATTITUDE_VIEW", "RELATION_VIEW", "TRADE_AGREEMENT_VIEW", "TREATY_VIEW"})
+  void everyWayToMoveAnItemIsBlockedInMenus(SFGUI type) {
+    boolean guildMenu = type.name().startsWith("GUILD") || type == SFGUI.LEDGER_VIEW || type == SFGUI.UPGRADE_VIEW;
+    assertItemsStay(gui.inventory(new SFInventoryHolder(guildMenu ? "guild" : "realm", type), 54, "Anything"));
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void everyWayToMoveAnItemIsBlockedInConfirmMenus(boolean confirming) {
+    manager.confirmView(player, faction, "campaign_push", "7");
+    if (confirming) manager.confirming.put(player, faction);
+    Inventory menu = player.getOpenInventory().getTopInventory();
+    menu.setItem(11, null);
+    menu.setItem(15, null);
+    assertItemsStay(menu);
+  }
+
+  private void assertItemsStay(Inventory menu) {
+    player.openInventory(menu);
+    menu.setItem(1, new ItemStack(Material.DIAMOND));
+    player.getInventory().setItem(0, new ItemStack(Material.DIRT));
+    for (int slot : new int[] {0, 1, menu.getSize() - 1, menu.getSize(), menu.getSize() + 5}) {
+      for (var action :
+          List.of(
+              InventoryAction.PICKUP_ALL,
+              InventoryAction.PLACE_ALL,
+              InventoryAction.SWAP_WITH_CURSOR,
+              InventoryAction.MOVE_TO_OTHER_INVENTORY,
+              InventoryAction.COLLECT_TO_CURSOR,
+              InventoryAction.HOTBAR_SWAP,
+              InventoryAction.DROP_ONE_SLOT)) {
+        var click =
+            new InventoryClickEvent(
+                player.getOpenInventory(),
+                org.bukkit.event.inventory.InventoryType.SlotType.CONTAINER,
+                slot,
+                action == InventoryAction.MOVE_TO_OTHER_INVENTORY ? ClickType.SHIFT_LEFT : ClickType.LEFT,
+                action);
+        manager.clickButton(click);
+        assertTrue(click.isCancelled(), action + " in slot " + slot);
+      }
+    }
+    for (int slot : new int[] {0, menu.getSize() - 1}) {
+      var drag = mock(org.bukkit.event.inventory.InventoryDragEvent.class);
+      when(drag.getWhoClicked()).thenReturn(player);
+      var view = player.getOpenInventory();
+      var slots = java.util.Set.of(slot, menu.getSize() + 1);
+      when(drag.getView()).thenReturn(view);
+      when(drag.getRawSlots()).thenReturn(slots);
+      manager.dragInWarGui(drag);
+      verify(drag).setCancelled(true);
+    }
+  }
+
+  @Test
+  void aReloadClosesOpenMenusAndNothingElse() {
+    Player reader = gui.player("Reader");
+    Player miner = gui.player("Miner");
+    Player idle = gui.player("Idle");
+    reader.openInventory(gui.inventory(new SFInventoryHolder("realm", SFGUI.FACTION_VIEW), 54, "Anything"));
+    manager.confirmView(player, faction, "campaign_push", "7");
+    miner.openInventory(gui.inventory(null, 27, "Chest"));
+    doReturn(List.of(reader, player, miner, idle)).when(gui.server).getOnlinePlayers();
+
+    InventoryManager.closeMenus();
+
+    verify(reader).closeInventory();
+    verify(player).closeInventory();
+    verify(miner, never()).closeInventory();
+    verify(idle, never()).closeInventory();
+  }
+
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void confirmButtonsWorkWhateverTheyAreCalled(boolean confirmed, @TempDir Path folder) {
+    try (OwnTexts own = OwnTexts.renamedMenus(folder)) {
+      campaignConfirmationsForwardTheExactActionTargetAndDecision("campaign_push", confirmed);
+      assertTrue(player.getOpenInventory().getTitle().endsWith(OwnTexts.RENAMED));
+    }
   }
 }

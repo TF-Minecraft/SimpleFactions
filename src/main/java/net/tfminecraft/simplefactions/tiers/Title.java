@@ -8,12 +8,12 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
+import net.tfminecraft.simplefactions.messages.MenuText;
 import net.tfminecraft.simplefactions.loaders.TitleLoader;
 import net.tfminecraft.simplefactions.managers.TitleManager;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.identity.Members;
 import net.tfminecraft.simplefactions.messages.Texts;
-import net.tfminecraft.tlibs.objects.api.subapi.StringFormatter;
 
 public class Title {
 	private Tier tier;
@@ -168,26 +168,25 @@ public class Title {
 	    int ownedProvincesCount = nestedProvinceCheck(ownedProvinces, nestedProvinces);
 
 	    if (!composite) {
-	        lore.add(StringFormatter.formatHex("#cab58eYou need at least: #f5f5f5" + deJureNeeded + "/" + needed + " #cab58eProvinces #535955[" + deJure + "%]"));
+	        MenuText.add(lore, "menu.title.provinces-needed", "needed", deJureNeeded, "total", needed, "percent", deJure);
 	        if (current > 0) {
 	            int percent = (int) Math.round((current * 1.0) / (needed * 1.0) * 100);
-	            lore.add(StringFormatter.formatHex("#767a77(Currently: #a1aba3" + current + "/" + needed + " #767a77Provinces #535955[" + percent + "%]#767a77)"));
+	            MenuText.add(lore, "menu.title.provinces-held", "held", current, "total", needed, "percent", percent);
 	        }
 	    } else {
-	        lore.add(StringFormatter.formatHex("#cab58e§lRequired Titles:"));
-	        if(titleComplete) lore.add(StringFormatter.formatHex("#767a77Requires all #a1aba3" + needed + " #535955[100%]"));
-	        else lore.add(StringFormatter.formatHex("#767a77At least #a1aba3" + deJureNeeded + " #535955[" + deJure + "%]"));
+	        MenuText.add(lore, "menu.title.required-header");
+	        if(titleComplete) MenuText.add(lore, "menu.title.all-titles", "needed", needed);
+	        else MenuText.add(lore, "menu.title.some-titles", "needed", deJureNeeded, "percent", deJure);
 	        for (String requiredId : titles) {
 	            Title req = TitleLoader.getById(requiredId);
 	            boolean has = ownedTitles.stream().anyMatch(owned -> owned.getId().equalsIgnoreCase(requiredId));
-	            String color = has ? "#73e089" : "#e07373";
-	            lore.add(StringFormatter.formatHex(color + "- " + req.getName() + " §7(" + req.getTier().getName() + "§7)"));
+	            MenuText.add(lore, has ? "menu.title.held" : "menu.title.missing", "title", req.getName(), "tier", MenuText.coloured(req.getTier().getName()));
 	        }
 	        lore.add(""); // spacer
 	        int percent = (int) Math.round((ownedProvincesCount * 1.0) / (nestedProvinces.size() * 1.0) * 100);
-	        lore.add(StringFormatter.formatHex("#cab58e§lAdditional Requirements:"));
-	        lore.add(StringFormatter.formatHex("#767a77Must control at least #a1aba3" + compositeNeeded + "/" + nestedProvinces.size() + " #767a77provinces total #535955[" + deJure + "%]"));
-	        lore.add(StringFormatter.formatHex("#767a77Currently: #a1aba3" + ownedProvincesCount+ " #535955[" + percent + "%]"));
+	        MenuText.add(lore, "menu.title.more-header");
+	        MenuText.add(lore, "menu.title.control-needed", "needed", compositeNeeded, "total", nestedProvinces.size(), "percent", deJure);
+	        MenuText.add(lore, "menu.title.control-held", "held", ownedProvincesCount, "percent", percent);
 	    }
 	}
 

@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
@@ -29,12 +30,15 @@ import net.tfminecraft.simplefactions.SimpleFactions;
 import net.tfminecraft.simplefactions.diplomacy.DiplomacyHandler;
 import net.tfminecraft.simplefactions.diplomacy.Relation;
 import net.tfminecraft.simplefactions.guild.Guild;
+import net.tfminecraft.simplefactions.guild.HeldRealms;
 import net.tfminecraft.simplefactions.loaders.RankLoader;
 import net.tfminecraft.simplefactions.loaders.InstallationConfigLoader;
 import net.tfminecraft.simplefactions.managers.FactionManager;
 import net.tfminecraft.simplefactions.managers.RelationManager;
 import net.tfminecraft.simplefactions.managers.WarManager;
 import net.tfminecraft.simplefactions.managers.TitleManager;
+import net.tfminecraft.simplefactions.messages.MenuText;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.objects.handler.ProvinceHandler;
 import net.tfminecraft.simplefactions.objects.FactionModifier;
@@ -60,7 +64,6 @@ import net.tfminecraft.tlibs.objects.api.ItemAPI;
 import net.tfminecraft.tlibs.objects.api.subapi.StringFormatter;
 
 public class FactionCreator {
-	Formatter format = new Formatter();
 	FactionRanker r = new FactionRanker();
 	
 	// Keep the existing legacy text representation, formatting, and exact-string comparisons.
@@ -68,7 +71,7 @@ public class FactionCreator {
 	public ItemStack createListItem(Player p, Faction f) {
 		ItemStack i = new ItemStack(f.getBanner());
 		ItemMeta meta = i.getItemMeta();
-		meta.setDisplayName("§f"+f.getName());
+		meta.setDisplayName(MenuText.name("menu.faction.name", "faction", f.getName()));
 		List<String> lore = listLore(p, f);
 		meta.setLore(lore);
 		NamespacedKey id = new NamespacedKey(SimpleFactions.plugin, "id");
@@ -77,86 +80,81 @@ public class FactionCreator {
 		return i;
 	}
 
-    private static String intelligence(net.tfminecraft.simplefactions.espionage.IntelligenceReport report, String metric, String units) {
-        String value = report == null ? "Unknown" : report.display(metric);
-        return value.equals("Unknown") ? "\u00a77" + value : value + units;
-    }
-
     public List<String> listLore(Player p, Faction f) {
         boolean exact = EspionageService.canViewExact(p, f);
         var report = exact ? null : EspionageService.report(p, f);
 		List<String> lore = new ArrayList<String>();
-		lore.add(f.getRank().getName());
+		lore.add(StringFormatter.formatHex(f.getRank().getName()));
         if (exact && f.getGovernment() != null) {
             var status = f.getGovernment().stateReport().status;
             lore.add(StringFormatter.formatHex(status.getListColor() + status.getLabel()));
         } else if (!exact) {
             lore.add(StringFormatter.formatHex(net.tfminecraft.simplefactions.espionage.IntelligenceReport.stabilityState(report)));
         }
-		if(f.getTitles().size() > 0) lore.add(StringFormatter.formatHex("#b84c44§lPrimary Title: #7a706a"+f.getHighestTitle().getName()));
-		lore.add(StringFormatter.formatHex("#c45749§lTier: "+f.getTier().getFormattedName()));
-		lore.add(StringFormatter.formatHex("#b8ae61Based in: #d4c9ae" + HomeSettlementNames.of(f)));
+		if(f.getTitles().size() > 0) MenuText.add(lore, "menu.faction.primary-title", "title", f.getHighestTitle().getName());
+		MenuText.add(lore, "menu.faction.tier", "tier", MenuText.coloured(f.getTier().getFormattedName()));
+		MenuText.add(lore, "menu.based-in", "place", HomeSettlementNames.of(f));
 		int realmSize = TitleManager.getRealmSize(f);
-		if(realmSize > 0 && realmSize-f.getProvinces().size() > 0) lore.add(StringFormatter.formatHex("#d4c9aeRealm Size: #7a706a"+realmSize+" #a39ba8("+(realmSize-f.getProvinces().size())+" from subjects)"));
-		else if(realmSize > 0) lore.add(StringFormatter.formatHex("#d4c9aeRealm Size: #7a706a"+realmSize));
+		int subjectSize = realmSize - f.getProvinces().size();
+		if(realmSize > 0 && subjectSize > 0) MenuText.add(lore, "menu.faction.realm-size-subjects", "provinces", realmSize, "subjects", subjectSize);
+		else if(realmSize > 0) MenuText.add(lore, "menu.faction.realm-size", "provinces", realmSize);
 		lore.add(" ");
-		lore.add(StringFormatter.formatHex("#9c9775"+f.getRulerTitle()+": #c2bea7"+net.tfminecraft.simplefactions.guild.HeldRealms.leaderName(p, f)));
-		lore.add(StringFormatter.formatHex("#b8ae61Ruling System: #d4c9ae"+f.getGovernmentString()));
-		lore.add(StringFormatter.formatHex("#b8ae61Culture: #d4c9ae"+f.getCulture()));
-		lore.add(StringFormatter.formatHex("#b8ae61Religion: #d4c9ae"+f.getReligion()));
+		addRuler(lore, p, f);
+		addSystem(lore, f);
+		addBeliefs(lore, f);
         if (exact) {
             int subjectMembers = f.getCompleteMemberList().size() - f.getMembers().size();
-            lore.add(StringFormatter.formatHex("#b8ae61Members: #7fbd73" + f.getCompleteMemberList().size()
-                    + (subjectMembers > 0 ? " #a39ba8(" + subjectMembers + " from subjects)" : "")));
-        } else lore.add(StringFormatter.formatHex("#b8ae61Members: #7fbd73" + intelligence(report, "Members", "")));
+            if (subjectMembers > 0) MenuText.add(lore, "menu.faction.members-subjects", "members", f.getCompleteMemberList().size(), "subjects", subjectMembers);
+            else MenuText.add(lore, "menu.members", "members", f.getCompleteMemberList().size());
+        } else MenuText.add(lore, "menu.members", "members", ReportedMenus.known(report, "Members", ""));
 		lore.add(" ");
-		lore.add(StringFormatter.formatHex("#4793bfPrestige: #6eafba"+f.getPrestige()+" #7a706a("+r.getPrestigeRank(f)+")"));
+		MenuText.add(lore, "menu.faction.prestige-ranked", "prestige", f.getPrestige(), "rank", r.getPrestigeRank(f));
         Integer wealthRank = r.getVisibleRank(p, f, RankType.WEALTH);
-        String wealth = exact ? f.getWealth() + "d" : intelligence(report, "Wealth", "d");
-        lore.add(StringFormatter.formatHex("#d1b43fWealth: #ccbb76" + wealth
-                + (wealthRank == null ? "" : " #7a706a(" + (exact ? "" : "estimated ") + wealthRank + ")")));
-        if (exact) {
-            if (f.getProsperity() > 0) lore.add(StringFormatter.formatHex("#4bb244Prosperity: #4fd945" + f.getProsperity()));
-        } else lore.add(StringFormatter.formatHex("#4bb244Prosperity: #4fd945" + intelligence(report, "Prosperity", "")));
+        Object wealth = exact ? f.getWealth() + "d" : ReportedMenus.known(report, "Wealth", "d");
+        if (wealthRank == null) MenuText.add(lore, "menu.wealth.total", "wealth", wealth);
+        else MenuText.add(lore, exact ? "menu.wealth.ranked" : "menu.wealth.ranked-estimate", "wealth", wealth, "rank", wealthRank);
+        if (!exact || f.getProsperity() > 0) MenuText.add(lore, "menu.faction.prosperity",
+                "prosperity", exact ? f.getProsperity() : ReportedMenus.known(report, "Prosperity", ""));
 		if(p != null && !EspionageService.isOwn(p, f)) {
 			Faction origin = FactionManager.getByMember(Members.key(p));
 			if(origin != null) {
 				Relation r = origin.getRelation(f.getId());
 				Relation ofR = f.getRelation(origin.getId());
 				lore.add(" ");
-				lore.add(StringFormatter.formatHex("#7fbd73§lDiplomacy:"));
+				MenuText.add(lore, "menu.faction.diplomacy-header");
+				Component ours = MenuText.coloured(r.getType().getName());
 				if(r.getType().equals(ofR.getType())) {
-					lore.add(StringFormatter.formatHex("#d4bb98Relation: "+r.getType().getName()+" #a39ba8(mutual)"));
+					MenuText.add(lore, "menu.faction.relation-mutual", "relation", ours);
 				} else {
-					lore.add(StringFormatter.formatHex("#d4bb98Relation: "+r.getType().getName()+" #a39ba8(outgoing)"));
-					lore.add(StringFormatter.formatHex("#d4bb98Relation: "+ofR.getType().getName()+" #a39ba8(incoming)"));
+					MenuText.add(lore, "menu.faction.relation-outgoing", "relation", ours);
+					MenuText.add(lore, "menu.faction.relation-incoming", "relation", MenuText.coloured(ofR.getType().getName()));
 				}
-				lore.add(StringFormatter.formatHex("#a39ba8Our opinion of them: "+OpinionColourMapper.getOpinionColor(r.getOpinion())+r.getOpinion()));
-				lore.add(StringFormatter.formatHex("#a39ba8Their opinion of us: "+OpinionColourMapper.getOpinionColor(ofR.getOpinion())+ofR.getOpinion()));
+				MenuText.add(lore, "menu.faction.our-opinion", "opinion", opinion(r));
+				MenuText.add(lore, "menu.faction.their-opinion", "opinion", opinion(ofR));
 			}
 		}
 		List<Guild> guilds = f.getGuildHandler().getGuilds();
 		if(guilds.size() > 0){
 			lore.add("");
-			lore.add(StringFormatter.formatHex("#d6a376Guilds:"));
+			MenuText.add(lore, "menu.faction.guilds-header");
 			for(Guild guild : guilds) {
-				lore.add(StringFormatter.formatHex("#bccbd1- "+guild.getName()+" #a39ba8("+guild.getType().getName()+"#a39ba8)"));
+				MenuText.add(lore, "menu.faction.guild-entry", "guild", guild.getName(), "type", MenuText.coloured(guild.getType().getName()));
 			}
 		}
 		List<Faction> subjects = RelationManager.getSubjects(f);
 		if(subjects.size() > 0){
 			lore.add("");
-			lore.add(StringFormatter.formatHex("#5eadccSubjects:"));
+			MenuText.add(lore, "menu.faction.subjects-header");
 			for(Faction subject : subjects) {
-				lore.add(StringFormatter.formatHex("#bccbd1- "+subject.getName()));
+				MenuText.add(lore, "menu.faction.entry", "faction", subject.getName());
 			}
 		}
 		List<Faction> allies = RelationManager.getAllies(f);
 		if(allies.size() > 0){
 			lore.add("");
-			lore.add(StringFormatter.formatHex("#975bbdAllies:"));
+			MenuText.add(lore, "menu.faction.allies-header");
 			for(Faction ally : allies) {
-				lore.add(StringFormatter.formatHex("#bccbd1- "+ally.getName()));
+				MenuText.add(lore, "menu.faction.entry", "faction", ally.getName());
 			}
 		}
 		List<String> coalitions = CoalitionView.coalitionLore(f);
@@ -167,9 +165,44 @@ public class FactionCreator {
         return lore;
     }
 
-	private static String keeps(int provinces) {
-		if (provinces <= 0) return "It keeps its treasury and members";
-		return "It keeps its treasury, members and " + (provinces == 1 ? "1 province" : provinces + " provinces");
+	private static Component opinion(Relation relation) {
+		return MenuText.coloured(OpinionColourMapper.getOpinionColor(relation.getOpinion()) + relation.getOpinion());
+	}
+
+	private static void addRuler(List<String> lore, Player viewer, Faction f) {
+		MenuText.add(lore, "menu.faction.ruler", "title", f.getRulerTitle(), "leader", Texts.name(HeldRealms.leaderName(viewer, f)));
+	}
+
+	private static void addSystem(List<String> lore, Faction f) {
+		MenuText.add(lore, "menu.faction.ruling-system", "system", f.getGovernmentString());
+	}
+
+	private static void addBeliefs(List<String> lore, Faction f) {
+		MenuText.add(lore, "menu.faction.culture", "culture", f.getCulture());
+		MenuText.add(lore, "menu.faction.religion", "religion", f.getReligion());
+	}
+
+	private static void addEffects(List<String> lore, java.util.Collection<FactionModifier> modifiers) {
+		for(FactionModifier mod : modifiers) {
+			if(mod.getAmount() != 0.0) MenuText.add(lore, "menu.effect.entry", "effect", MenuText.coloured(mod.getString()));
+		}
+	}
+
+	/** "a" or "an" with a rank's name, and "which gives:" when its modifiers follow. */
+	private static Object[] rankValues(PrestigeRank rank, Object amount) {
+		return new Object[] {"amount", amount,
+				"rank", MenuText.coloured(MenuText.text(rank.getAn() ? "menu.faction.rank.an" : "menu.faction.rank.a",
+						"rank", MenuText.coloured(rank.getName()))),
+				"gives", rank.hasModifiers() ? MenuText.coloured(MenuText.text("menu.faction.rank.gives")) : ""};
+	}
+
+	private static Component tick(boolean yes) {
+		return MenuText.coloured(MenuText.text(yes ? "menu.tick" : "menu.cross"));
+	}
+
+	/** A number, in the error colour when it is below zero. */
+	private static Object number(double value) {
+		return value < 0 ? MenuText.coloured(MenuText.text("menu.value.bad", "value", value)) : value;
 	}
 
 	// Keep the existing legacy text representation, formatting, and exact-string comparisons.
@@ -180,34 +213,24 @@ public class FactionCreator {
 		Faction overlord = f.getOverlord();
 
 		// Without an overlord the realm is not removed: Faction.dissolve only lets its guilds and vassals go.
-		meta.setDisplayName(StringFormatter.formatHex(overlord != null
-			? "#c45749§lDissolve Faction"
-			: "#c45749§lRelease Guilds and Vassals"
-		));
+		meta.setDisplayName(MenuText.name(overlord != null ? "menu.dissolve.name" : "menu.dissolve.release-name"));
 
 		List<String> lore = new ArrayList<>();
 
-		lore.add(StringFormatter.formatHex(
-			"#d4c9aeThis action will result in the following:"
-		));
+		MenuText.add(lore, "menu.dissolve.intro");
 		lore.add("");
 
 		if (overlord != null) {
 
 			// This faction
-			lore.add(StringFormatter.formatHex(
-				"#b8a58a• " + f.getName() +" §7(#4ecc5eYou§7)"+
-				" #d4c9aedissolves and becomes a guild under #e0cfa6" + overlord.getName()
-			));
+			MenuText.add(lore, "menu.dissolve.becomes-guild", "faction", f.getName(), "overlord", overlord.getName());
 			lore.add("");
 
 			// Guilds
 			for (Guild g : f.getGuildHandler().getGuilds()) {
 				if (g.isBase()) continue;
-				lore.add(StringFormatter.formatHex(
-					"#b8a58a• " + g.getName() + " §7(" +g.getType().getName()+ "§7)" +
-					" #d4c9aeis transferred to #e0cfa6" + overlord.getName()
-				));
+				MenuText.add(lore, "menu.dissolve.guild-transferred", "guild", g.getName(),
+					"type", MenuText.coloured(g.getType().getName()), "overlord", overlord.getName());
 			}
 
 			if (!f.getGuildHandler().getGuilds().isEmpty()) {
@@ -217,16 +240,10 @@ public class FactionCreator {
 			// Vassals
 			for (Faction vassal : f.getSubjects()) {
 				if (WarManager.isAtWar(vassal)) {
-					lore.add(StringFormatter.formatHex(
-						"#b8a58a• " + vassal.getName() +" §7(#4269a8Vassal§7)"+
-						" #d4c9aebecomes independent #e15757(at war)"
-					));
+					MenuText.add(lore, "menu.dissolve.vassal-at-war", "faction", vassal.getName());
 					continue;
 				}
-				lore.add(StringFormatter.formatHex(
-					"#b8a58a• " + vassal.getName() +" §7(#4269a8Vassal§7)"+
-					" #d4c9aeis transferred to #e0cfa6" + overlord.getName()
-				));
+				MenuText.add(lore, "menu.dissolve.vassal-transferred", "faction", vassal.getName(), "overlord", overlord.getName());
 			}
 		}
 		else {
@@ -244,9 +261,9 @@ public class FactionCreator {
 			int lost = 0;
 			for (Guild g : f.getGuildHandler().getGuilds()) {
 				if (g.isBase()) continue;
-				String guild = "#b8a58a• " + g.getName() + " §7(" + g.getType().getName() + "§7)";
+				Object[] guild = {"guild", g.getName(), "type", MenuText.coloured(g.getType().getName()), "faction", f.getName()};
 				if (g.isLeaderless()) {
-					lore.add(StringFormatter.formatHex(guild + " #d4c9aehas no leader and stays with #e0cfa6" + f.getName()));
+					MenuText.add(lore, "menu.dissolve.guild-stays", guild);
 					continue;
 				}
 				int cap = capitalOf.applyAsInt(g);
@@ -261,17 +278,15 @@ public class FactionCreator {
 				if (elevated && cap != -1) {
 					// The new faction takes its capital even if the re-check dropped it from the realm.
 					if (!owned.remove(Integer.valueOf(cap)) && land.getProvinces().contains(cap)) lost--;
-					lore.add(StringFormatter.formatHex(guild + " #d4c9aebecomes an independent faction and takes its capital province"));
+					MenuText.add(lore, "menu.dissolve.guild-independent-capital", guild);
 				} else if (elevated) {
-					lore.add(StringFormatter.formatHex(guild + " #d4c9aebecomes an independent faction"));
+					MenuText.add(lore, "menu.dissolve.guild-independent", guild);
 				} else {
-					lore.add(StringFormatter.formatHex(guild + " #d4c9aebecomes a landless faction"
-						+ (cap != -1 ? " #e15757and loses its capital" : "")));
+					MenuText.add(lore, cap != -1 ? "menu.dissolve.guild-landless-capital" : "menu.dissolve.guild-landless", guild);
 				}
 			}
 			if (lost > 0) {
-				lore.add(StringFormatter.formatHex("#e15757• " + (lost == 1 ? "1 province" : lost + " provinces")
-					+ " held only through these guilds' capitals " + (lost == 1 ? "is" : "are") + " lost"));
+				MenuText.add(lore, lost == 1 ? "menu.dissolve.province-lost" : "menu.dissolve.provinces-lost", "provinces", lost);
 			}
 
 			if (f.getGuildHandler().getGuilds().stream().anyMatch(g -> !g.isBase())) {
@@ -280,30 +295,21 @@ public class FactionCreator {
 
 			// Vassals released
 			for (Faction vassal : f.getSubjects()) {
-				lore.add(StringFormatter.formatHex(
-					"#b8a58a• " + vassal.getName() +" §7(#4269a8Vassal§7)"+
-					" #d4c9aebecomes independent"
-				));
+				MenuText.add(lore, "menu.dissolve.vassal-independent", "faction", vassal.getName());
 			}
 
 			// Nothing happens case (edge-safe)
 			if (f.getGuildHandler().getGuilds().size() <= 1 && f.getSubjects().isEmpty()) {
-				lore.add(StringFormatter.formatHex(
-					"#9f8f78• #d4c9aeNo other factions or guilds are affected"
-				));
+				MenuText.add(lore, "menu.dissolve.nothing-else");
 			}
 
 			if (!lore.get(lore.size() - 1).isEmpty()) lore.add("");
-			lore.add(StringFormatter.formatHex(
-				"#b8a58a• " + f.getName() + " §7(#4ecc5eYou§7)" +
-				" #d4c9aeis not dissolved. " + keeps(owned.size())
-			));
+			MenuText.add(lore, owned.isEmpty() ? "menu.dissolve.stays" : owned.size() == 1 ? "menu.dissolve.stays-province"
+				: "menu.dissolve.stays-provinces", "faction", f.getName(), "provinces", owned.size());
 		}
 
 		lore.add("");
-		lore.add(StringFormatter.formatHex(
-			"#a13030§oThis action is permanent and cannot be undone."
-		));
+		MenuText.add(lore, "menu.permanent");
 
 		meta.setLore(lore);
 		NamespacedKey key = new NamespacedKey(SimpleFactions.plugin, "id");
@@ -323,69 +329,69 @@ public class FactionCreator {
 		if(t.equals(MenuItemType.BANNER)) {
 			i = new ItemStack(f.getBanner());
 			ItemMeta m = i.getItemMeta();
-			m.setDisplayName(StringFormatter.formatHex("#d4c9ae§lBanner of "+f.getName()));
+			m.setDisplayName(MenuText.name("menu.faction.banner", "faction", f.getName()));
 			List<String> lore = new ArrayList<String>();
-			lore.add(StringFormatter.formatHex("#b8ae61Culture: #d4c9ae"+f.getCulture()));
-			lore.add(StringFormatter.formatHex("#b8ae61Religion: #d4c9ae"+f.getReligion()));
+			addBeliefs(lore, f);
 			m.setLore(lore);
 			i.setItemMeta(m);
 		} else if(t.equals(MenuItemType.BANNER_GET)) {
 			i = new ItemStack(Material.CHEST, 1);
 			ItemMeta m = i.getItemMeta();
-			m.setDisplayName(StringFormatter.formatHex("#82d461Get Banner"));
+			m.setDisplayName(MenuText.name("menu.faction.get-banner"));
 			List<String> lore = new ArrayList<String>();
-			lore.add("§7Click to get a banner");
+			MenuText.click(lore, "menu.click.get-banner");
 			m.setLore(lore);
 			i.setItemMeta(m);
 		} else if(t.equals(MenuItemType.BANNER_RANDOM)) {
 			ItemAPI api = TLibs.getItemAPI();
 			i = api.getCreator().getItemsAdderItem("mcicons:icon_refresh");
 			ItemMeta m = i.getItemMeta();
-			m.setDisplayName(StringFormatter.formatHex("#9161d4Randomise Banner"));
+			m.setDisplayName(MenuText.name("menu.faction.random-banner"));
 			List<String> lore = new ArrayList<String>();
-			lore.add("§7Click to randomise the banner patterns");
+			MenuText.click(lore, "menu.click.random-banner");
 			m.setLore(lore);
 			i.setItemMeta(m);
 		} else if(t.equals(MenuItemType.LEADER)) {
 			i = new ItemStack(Material.PLAYER_HEAD, 1);
 			SkullMeta m = (SkullMeta) i.getItemMeta();
 			m.addItemFlags(ItemFlag.HIDE_ADDITIONAL_TOOLTIP);
-			m.setDisplayName(StringFormatter.formatHex("#9c9775§l"+f.getRulerTitle()+": #c2bea7"+net.tfminecraft.simplefactions.guild.HeldRealms.leaderName(p, f)));
+			m.setDisplayName(MenuText.name("menu.faction.ruler-name", "title", f.getRulerTitle(), "leader", Texts.name(HeldRealms.leaderName(p, f))));
 			MemberHeads.apply(m, f.getLeader());
 			List<String> lore = new ArrayList<String>();
-			lore.add(StringFormatter.formatHex("#b8ae61Ruling System: #d4c9ae"+f.getGovernmentString()));
+			addSystem(lore, f);
 			m.setLore(lore);
 			i.setItemMeta(m);
 		} else if(t.equals(MenuItemType.GOVERNMENT)) {
 			i = new ItemStack(Material.PLAYER_HEAD, 1);
 			SkullMeta m = (SkullMeta) i.getItemMeta();
 			m.addItemFlags(ItemFlag.HIDE_ADDITIONAL_TOOLTIP);
-			m.setDisplayName(StringFormatter.formatHex("#93c9a7Government:"));
+			m.setDisplayName(MenuText.name("menu.faction.government"));
 			MemberHeads.apply(m, f.getLeader());
 			List<String> lore = new ArrayList<String>();
 			Government gov = f.getGovernment();
-			lore.add(StringFormatter.formatHex("#9c9775§l"+f.getRulerTitle()+": #c2bea7"+net.tfminecraft.simplefactions.guild.HeldRealms.leaderName(p, f)));
+			addRuler(lore, p, f);
 			double power = Formatter.formatDouble(gov.getPower());
 			double maxPower = Formatter.formatDouble(gov.getMaxPower());
-			String powerString = ((power < 0) ? "§c" : "") + power+"/"+((maxPower < 0) ? "§c" : "") + maxPower;
-			lore.add(StringFormatter.formatHex("#85c265Administrative Power§7: §e"+powerString+" §7("+(gov.getPowerGain() >= 0 ? "§e+" : "§c") 
-					+Formatter.formatDouble(gov.getPowerGain())+"§7/hour)"));
-			lore.add(StringFormatter.formatHex("#85c265Stability§7: §e"+gov.getStabilityString()+"%"));
+			double gain = Formatter.formatDouble(gov.getPowerGain());
+			MenuText.add(lore, "menu.faction.admin-power", "power", number(power), "max", number(maxPower),
+					"gain", gov.getPowerGain() >= 0 ? "+" + gain : number(gain));
+			MenuText.add(lore, "menu.faction.stability", "stability", MenuText.coloured(gov.getStabilityString()));
 			lore.add(" ");
-			lore.add(StringFormatter.formatHex("#b8ae61Ruling System: #d4c9ae"+f.getGovernmentString()));
-			lore.add(StringFormatter.formatHex("#b8ae61Leader Elections: "+(gov.hasLeaderElections() ? "#45afc4✔" : "#c74d32✖")));
+			addSystem(lore, f);
+			MenuText.add(lore, "menu.faction.leader-elections", "answer", tick(gov.hasLeaderElections()));
 			if(gov.hasCouncil()) {
-				lore.add(StringFormatter.formatHex("#b8ae61Council Size: #d4c9ae"+gov.getCouncil().getCurrentSize()+"/"+gov.getCouncil().getMaxSize()));
-				lore.add(StringFormatter.formatHex("#b8ae61Council Elections: "+(gov.hasCouncilElections() ? "#45afc4✔" : "#c74d32✖")));
-				lore.add(StringFormatter.formatHex("#45c46f"+gov.getCouncil().getType().getDisplay()));
+				MenuText.add(lore, "menu.faction.council-size", "members", gov.getCouncil().getCurrentSize(), "max", gov.getCouncil().getMaxSize());
+				MenuText.add(lore, "menu.faction.council-elections", "answer", tick(gov.hasCouncilElections()));
+				MenuText.add(lore, "menu.faction.council-type", "type", MenuText.coloured(gov.getCouncil().getType().getDisplay()));
 				if(gov.getCouncil().getCurrentSize() > 0) {
-					lore.add(StringFormatter.formatHex("#93c9a7Members:"));
+					MenuText.add(lore, "menu.faction.council-members");
 					for(String member : gov.getCouncilMembers()) {
-						lore.add(StringFormatter.formatHex("#d4bb98- "+Members.display(p, member) + " §7("+Represents.represents(f, member)+")"));
+						MenuText.add(lore, "menu.faction.council-member", "member", Members.display(p, member),
+								"represents", MenuText.coloured(Represents.represents(f, member)));
 					}
 				}
 			} else {
-				lore.add(StringFormatter.formatHex("#b8ae61Has Council: #c74d32✖"));
+				MenuText.add(lore, "menu.faction.has-council", "answer", tick(false));
 			}
 			m.setLore(lore);
 			NamespacedKey key = new NamespacedKey(SimpleFactions.plugin, "id");
@@ -394,68 +400,44 @@ public class FactionCreator {
 		} else if(t.equals(MenuItemType.WEALTH)) {
 			i = new ItemStack(Material.GOLD_NUGGET, 1);
 			ItemMeta m = i.getItemMeta();
-			m.setDisplayName(StringFormatter.formatHex("#d1b43fWealth: #ccbb76"+f.getWealth()+"d"));
+			m.setDisplayName(MenuText.name("menu.wealth.name", "wealth", f.getWealth() + "d"));
 			List<String> lore = new ArrayList<String>();
 			for(Modifier mod : f.getWealthModifiers()) {
-				lore.add(StringFormatter.formatHex(EffectDisplay.wealth(mod.getAmount())+" from "+mod.getType()));
+				EffectDisplay.addWealth(lore, mod.getAmount(), mod.getType());
 			}
 			m.setLore(lore);
 			i.setItemMeta(m);
 		} else if(t.equals(MenuItemType.PRESTIGE)) {
 			i = new ItemStack(Material.DIAMOND, 1);
 			ItemMeta m = i.getItemMeta();
-			m.setDisplayName(StringFormatter.formatHex("#4793bfPrestige: #6eafba"+f.getPrestige()));
+			m.setDisplayName(MenuText.name("menu.faction.prestige", "prestige", f.getPrestige()));
 			List<String> lore = new ArrayList<String>();
 			for(Modifier mod : f.getPrestigeModifiers()) {
 				double amount = mod.getAmount();
 				if (mod.getType() != null && (mod.getType().endsWith("% Malus") || mod.getType().endsWith("% Inactivity"))) {
-					lore.add(StringFormatter.formatHex("#d46a6a" + mod.getType() + ": #d13530" + amount));
+					MenuText.add(lore, "menu.faction.prestige-malus", "source", MenuText.coloured(mod.getType()), "amount", amount);
 					continue;
 				}
-				String color = amount < 0 ? "#d13530" : "#93c9a7";
-				String sign = amount < 0 ? "" : "+";
-				lore.add(StringFormatter.formatHex(color + sign + amount + " from " + mod.getType()));
+				MenuText.add(lore, amount < 0 ? "menu.faction.prestige-loss" : "menu.faction.prestige-gain",
+						"amount", amount, "source", MenuText.coloured(mod.getType()));
 			}
-			lore.add(StringFormatter.formatHex("#b69f5a────────────"));
-			lore.add(StringFormatter.formatHex("#7fbd73Current Rank: "+f.getRank().getName()));
-			if(f.getRank().hasModifiers()) {
-				for(FactionModifier mod : f.getRank().getModifiers()) {
-					if(mod.getAmount() != 0.0) lore.add(StringFormatter.formatHex("#d4c9ae- "+mod.getString()));
-				}
-			}
-			lore.add(StringFormatter.formatHex("#b69f5a────────────"));
+			MenuText.add(lore, "menu.divider");
+			MenuText.add(lore, "menu.faction.rank.current", "rank", MenuText.coloured(f.getRank().getName()));
+			if(f.getRank().hasModifiers()) addEffects(lore, f.getRank().getModifiers());
+			MenuText.add(lore, "menu.divider");
 			lore.add("");
 			if(f.getRank().getLevel() < RankLoader.getRanks().size()) {
-				lore.add(StringFormatter.formatHex("#534f43────────────"));
+				MenuText.add(lore, "menu.divider");
 				PrestigeRank rank = RankLoader.getByLevel(f.getRank().getLevel()+1);
-				if(rank.getAn()) {
-					lore.add(StringFormatter.formatHex("#d4c9aeFaction needs at least #7fbd73"+FactionManager.getRankUpAmount(rank)+" #4793bfPrestige"));
-					lore.add(StringFormatter.formatHex("#d4c9aeto become an "+rank.getName()+(rank.hasModifiers() ? " #d4c9aewhich gives:" : "")));
-				} else {
-					lore.add(StringFormatter.formatHex("#d4c9aeFaction needs at least #7fbd73"+FactionManager.getRankUpAmount(rank)+" #4793bfPrestige"));
-					lore.add(StringFormatter.formatHex("#d4c9aeto become a "+rank.getName()+(rank.hasModifiers() ? " #d4c9aewhich gives:" : "")));
-				}
-				if(rank.hasModifiers()) {
-					for(FactionModifier mod : rank.getModifiers()) {
-						if(mod.getAmount() != 0.0) lore.add(StringFormatter.formatHex("#d4c9ae- "+mod.getString()));
-					}
-				}
+				MenuText.add(lore, "menu.faction.rank.next", rankValues(rank, FactionManager.getRankUpAmount(rank)));
+				if(rank.hasModifiers()) addEffects(lore, rank.getModifiers());
 			}
 			if(f.getRank().getLevel() != 1) {
-				lore.add(StringFormatter.formatHex("#534f43────────────"));
+				MenuText.add(lore, "menu.divider");
 				PrestigeRank rank = RankLoader.getByLevel(f.getRank().getLevel()-1);
-				if(rank.getAn()) {
-					lore.add(StringFormatter.formatHex("#d4c9aeIf the Faction falls below #7fbd73"+(FactionManager.getRankUpAmount(RankLoader.getByLevel(f.getRank().getLevel()))*0.95)+" #4793bfPrestige"));
-					lore.add(StringFormatter.formatHex("#d4c9aethe faction will become an "+rank.getName()+(rank.hasModifiers() ? " #d4c9aewhich gives:" : "")));
-				} else {
-					lore.add(StringFormatter.formatHex("#d4c9aeIf the Faction falls below #7fbd73"+(format.formatDouble(FactionManager.getRankUpAmount(RankLoader.getByLevel(f.getRank().getLevel()))*0.95))+" #4793bfPrestige"));
-					lore.add(StringFormatter.formatHex("#d4c9aethe faction will become a "+rank.getName()+(rank.hasModifiers() ? " #d4c9aewhich gives:" : "")));
-				}
-				if(rank.hasModifiers()) {
-					for(FactionModifier mod : rank.getModifiers()) {
-						if(mod.getAmount() != 0.0) lore.add(StringFormatter.formatHex("#d4c9ae- "+mod.getString()));
-					}
-				}
+				double keeps = FactionManager.getRankUpAmount(f.getRank())*0.95;
+				MenuText.add(lore, "menu.faction.rank.below", rankValues(rank, rank.getAn() ? keeps : Formatter.formatDouble(keeps)));
+				if(rank.hasModifiers()) addEffects(lore, rank.getModifiers());
 			}
 			m.setLore(lore);
 			i.setItemMeta(m);
@@ -466,18 +448,18 @@ public class FactionCreator {
 				List<String> memberNames = new ArrayList<>(f.getMembers());
 				memberNames.removeIf(name -> name.equals(f.getLeader()));
 				memberNames.add(0, f.getLeader());
-				m.setDisplayName(StringFormatter.formatHex("#b8ae61Members: #7fbd73"+memberNames.size()));
+				m.setDisplayName(MenuText.name("menu.members-name", "members", memberNames.size()));
 				List<String> lore = net.tfminecraft.simplefactions.espionage.RosterLore.faction(p, f).stream().map(StringFormatter::formatHex).toList();
 				m.setLore(lore);
 				i.setItemMeta(m);	
 		} else if(t.equals(MenuItemType.GUILDS)) {
 				i = new ItemStack(Material.SHIELD, 1);
 				ItemMeta m = i.getItemMeta();
-				m.setDisplayName(StringFormatter.formatHex("#b8ae61Guilds"));
+				m.setDisplayName(MenuText.name("menu.faction.guilds"));
 				List<String> lore = new ArrayList<String>();
 				int guildCount = f.getGuildHandler().getGuilds().size();
-				lore.add(StringFormatter.formatHex("#7fbd73"+guildCount+" #d4c9aeguild"+(guildCount == 1 ? "" : "s")));
-				lore.add(StringFormatter.formatHex("#28ed70Click to view"));
+				MenuText.add(lore, guildCount == 1 ? "menu.faction.guild-count-one" : "menu.faction.guild-count", "guilds", guildCount);
+				MenuText.click(lore, "menu.click.view");
 				m.setLore(lore);
 				NamespacedKey key = new NamespacedKey(SimpleFactions.plugin, "id");
 				m.getPersistentDataContainer().set(key, PersistentDataType.STRING, f.getId());
@@ -485,9 +467,9 @@ public class FactionCreator {
 		} else if(t.equals(MenuItemType.MILITARY)) {
 				i = new ItemStack(Material.IRON_SWORD, 1);
 				ItemMeta m = i.getItemMeta();
-				m.setDisplayName(StringFormatter.formatHex("#a6659fMilitary"));
+				m.setDisplayName(MenuText.name("menu.faction.military"));
 				List<String> lore = new ArrayList<String>();
-				lore.add("§7Click to view Military");
+				MenuText.click(lore, "menu.click.view-military");
 				m.setLore(lore);
 				NamespacedKey key = new NamespacedKey(SimpleFactions.plugin, "id");
 				m.getPersistentDataContainer().set(key, PersistentDataType.STRING, f.getId());
@@ -495,7 +477,7 @@ public class FactionCreator {
 		} else if(t.equals(MenuItemType.INSTALLATIONS)) {
 				i = new ItemStack(Material.GREEN_CONCRETE, 1);
 				ItemMeta m = i.getItemMeta();
-				m.setDisplayName(StringFormatter.formatHex("#706964Installations"));
+				m.setDisplayName(MenuText.name("menu.faction.installations"));
 				int forts = 0;
 				int ports = 0;
 				int airports = 0;
@@ -510,10 +492,9 @@ public class FactionCreator {
 					else if(installation.getKind() == InstallationKind.TRAIN_STATION) trainStations++;
 				}
 				List<String> lore = new ArrayList<String>();
-				lore.add("§7Click to view Installations");
-				lore.add("§7Forts: §e" + forts + " §7Ports: §e" + ports + " §7Airports: §e" + airports
-						+ " §7Train Stations: §e" + trainStations);
-				lore.add("§7Total upkeep: §e" + Formatter.formatDouble(totalUpkeep) + "d/day");
+				MenuText.click(lore, "menu.click.view-installations");
+				MenuText.add(lore, "menu.faction.installation-counts", "forts", forts, "ports", ports, "airports", airports, "stations", trainStations);
+				MenuText.add(lore, "menu.faction.installation-upkeep", "upkeep", Formatter.formatDouble(totalUpkeep));
 				m.setLore(lore);
 				NamespacedKey key = new NamespacedKey(SimpleFactions.plugin, "id");
 				m.getPersistentDataContainer().set(key, PersistentDataType.STRING, f.getId());
@@ -521,7 +502,7 @@ public class FactionCreator {
 		} else if (t.equals(MenuItemType.DIPLOMACY)) {
 			i = new ItemStack(Material.WRITABLE_BOOK, 1);
 			ItemMeta m = i.getItemMeta();
-			m.setDisplayName(StringFormatter.formatHex("#35f2bdDiplomacy"));
+			m.setDisplayName(MenuText.name("menu.faction.diplomacy"));
 
 			List<String> lore = new ArrayList<>();
 
@@ -529,22 +510,9 @@ public class FactionCreator {
 			double used = dh.getUsedDiplomaticCapacity();
 			double max = dh.getDiplomaticCapacity();
 
-			String capacityText;
-			if (used > max) {
-				// Everything red if over capacity
-				capacityText = "§c" + Formatter.formatDouble(used) + "/" + Formatter.formatDouble(max);
-			} else {
-				// Used + max colored, slash gray
-				capacityText =
-						"#6cb9d5" + Formatter.formatDouble(used) +
-						"§7/" +
-						"#6cb9d5" + Formatter.formatDouble(max);
-			}
-
-			lore.add(StringFormatter.formatHex(
-					"#7fbd73Diplomatic Capacity: " + capacityText+ " §8(used/max)"
-			));
-			lore.add("§7Click to view Diplomacy");
+			MenuText.add(lore, used > max ? "menu.faction.capacity-over" : "menu.faction.capacity",
+					"used", Formatter.formatDouble(used), "max", Formatter.formatDouble(max));
+			MenuText.click(lore, "menu.click.view-diplomacy");
 
 			m.setLore(lore);
 
@@ -554,10 +522,10 @@ public class FactionCreator {
 			i.setItemMeta(m);
 		} else if(t.equals(MenuItemType.TIER)) {
 			ItemMeta m = i.getItemMeta();
-			m.setDisplayName(StringFormatter.formatHex("#c45749§lTier: "+f.getTier().getFormattedName()));
+			m.setDisplayName(MenuText.name("menu.faction.tier-name", "tier", MenuText.coloured(f.getTier().getFormattedName())));
 			if(Members.is(p, f.getLeader())) {
 				List<String> lore = new ArrayList<String>();
-				lore.add("§7Click to edit Tier");
+				MenuText.click(lore, "menu.click.edit-tier");
 				m.setLore(lore);
 			}
 			NamespacedKey key = new NamespacedKey(SimpleFactions.plugin, "id");
@@ -565,18 +533,18 @@ public class FactionCreator {
 			i.setItemMeta(m);
 		} else if(t.equals(MenuItemType.TITLES)) {
 			ItemMeta m = i.getItemMeta();
-			m.setDisplayName(StringFormatter.formatHex("#8acc6eTitles"));
+			m.setDisplayName(MenuText.name("menu.faction.titles"));
 			List<String> lore = new ArrayList<String>();
 			if(Members.is(p, f.getLeader())) {
-				lore.add("§7Click to view Titles");
+				MenuText.click(lore, "menu.click.view-titles");
 			} else {
 				Faction pf = FactionManager.getByLeader(Members.key(p));
 				String overlord = RelationManager.getOverlord(f);
 				if(pf != null && overlord != null && overlord.equalsIgnoreCase(pf.getId())) {
-					lore.add("§7Click to view Titles to grant to "+f.getName());
+					MenuText.click(lore, "menu.click.view-titles-to-grant", "faction", f.getName());
 				} else {
 					for(Title title : f.getRankedTitles()) {
-						lore.add(StringFormatter.formatHex("§7- #d4bb98"+title.getName()+" §7("+title.getTier().getFormattedName()+"§7)"));
+						MenuText.add(lore, "menu.title-entry", "title", title.getName(), "tier", MenuText.coloured(title.getTier().getFormattedName()));
 					}
 				}
 			}
@@ -587,11 +555,9 @@ public class FactionCreator {
 		} else if(t.equals(MenuItemType.MODIFIERS)) {
 			i = new ItemStack(Material.GOLDEN_APPLE, 1);
 			ItemMeta m = i.getItemMeta();
-			m.setDisplayName(StringFormatter.formatHex("#c49760Modifiers"));
+			m.setDisplayName(MenuText.name("menu.faction.modifiers"));
 			List<String> lore = new ArrayList<String>();
-			for(FactionModifier mod : f.getCombinedModifiers()) {
-				if(mod.getAmount() != 0.0) lore.add(StringFormatter.formatHex("#d4c9ae- "+mod.getString()));
-			}
+			addEffects(lore, f.getCombinedModifiers());
 			m.setLore(lore);
 			NamespacedKey key = new NamespacedKey(SimpleFactions.plugin, "id");
 			m.getPersistentDataContainer().set(key, PersistentDataType.STRING, f.getId());
@@ -599,18 +565,17 @@ public class FactionCreator {
 		} else if(t.equals(MenuItemType.TAX)) {
 			i = new ItemStack(Material.GOLD_INGOT, 1);
 			ItemMeta m = i.getItemMeta();
-			m.setDisplayName(StringFormatter.formatHex("#c77c32Tax Rates"));
+			m.setDisplayName(MenuText.name("menu.faction.tax-rates"));
 			List<String> lore = new ArrayList<String>();
-			//lore.add(StringFormatter.formatHex("#d4c9aeDomestic Taxes§e: #a39a84"+f.getTaxRate()+"%"));
-			//if(foreignTax > 0) lore.add(StringFormatter.formatHex("#d4c9aeForeign Taxes§e: #a39a84"+foreignTax+"%"));
             // Show base rates for non-ID tax targets (read-only)
             for (TaxTarget target : TaxTarget.values()) {
                 if (target == TaxTarget.GUILD_ID || target == TaxTarget.VASSAL_ID || target == TaxTarget.TARIFF_ID) continue;
                 if (!f.getTaxHandler().canCollectTax(target)) continue;
-                lore.add(StringFormatter.formatHex("#93c9a7" + target.getDisplayName() + ": #a39a84" + f.getTaxRate(target, null, false) + "%"+ " §8(§7"+f.getTaxRate(target, null, true)+"% effective§8)"));
+                MenuText.add(lore, "menu.faction.tax-rate", "tax", target.getDisplayName(),
+                        "rate", f.getTaxRate(target, null, false), "effective", f.getTaxRate(target, null, true));
             }
 			lore.add("");
-			lore.add(StringFormatter.formatHex("§7Click to view"));
+			MenuText.click(lore, "menu.click.view");
 			m.setLore(lore);
 			NamespacedKey key = new NamespacedKey(SimpleFactions.plugin, "id");
 			m.getPersistentDataContainer().set(key, PersistentDataType.STRING, f.getId());
@@ -618,17 +583,17 @@ public class FactionCreator {
 		} else if(t.equals(MenuItemType.LAWS)) {
 			i = new ItemStack(Material.WRITABLE_BOOK, 1);
 			ItemMeta m = i.getItemMeta();
-			m.setDisplayName(StringFormatter.formatHex("#9c64b0Laws"));
+			m.setDisplayName(MenuText.name("menu.faction.laws"));
 			List<String> lore = new ArrayList<String>();
 			for(LawGroup group : f.getLawHandler().getGroupList()) {
-				lore.add(group.getName()+"§e: "+group.getCurrent().getName());
+				MenuText.add(lore, "menu.faction.law", "group", MenuText.coloured(group.getName()), "law", MenuText.coloured(group.getCurrent().getName()));
 			}
 			lore.add("");
 			double upkeep = f.getGovernment().getTotalUpkeep();
 			if(upkeep > 0) {
-				lore.add(StringFormatter.formatHex("#d4c9aeTotal Law Upkeep: §e"+Formatter.formatDouble(upkeep)+" Administrative Power"));
+				MenuText.add(lore, "menu.faction.law-upkeep", "upkeep", Formatter.formatDouble(upkeep));
 			}
-			lore.add(StringFormatter.formatHex("§7Click to view"));
+			MenuText.click(lore, "menu.click.view");
 			m.setLore(lore);
 			NamespacedKey key = new NamespacedKey(SimpleFactions.plugin, "id");
 			m.getPersistentDataContainer().set(key, PersistentDataType.STRING, f.getId());

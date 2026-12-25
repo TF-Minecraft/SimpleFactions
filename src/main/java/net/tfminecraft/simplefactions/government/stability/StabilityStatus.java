@@ -1,23 +1,25 @@
 package net.tfminecraft.simplefactions.government.stability;
 
-public enum StabilityStatus {
-	STABLE("Stable State", 1.0, 1.0, 0, true, true),
-	STRAINED("Strained State", 1.0, 1.0, 10, true, true),
-	STRUGGLING("Struggling State", 0.75, 1.5, 20, true, true),
-	FAILING("Failing State", 0.5, 2.0, 30, true, true),
-	COLLAPSING("Collapsing State", 0.5, 2.0, 30, false, false),
-	FAILED("Failed State", 0.5, 2.0, 30, false, false);
+import net.tfminecraft.simplefactions.messages.MenuText;
 
-	private final String label;
+public enum StabilityStatus {
+	STABLE("menu.stability.stable", 1.0, 1.0, 0, true, true),
+	STRAINED("menu.stability.strained", 1.0, 1.0, 10, true, true),
+	STRUGGLING("menu.stability.struggling", 0.75, 1.5, 20, true, true),
+	FAILING("menu.stability.failing", 0.5, 2.0, 30, true, true),
+	COLLAPSING("menu.stability.collapsing", 0.5, 2.0, 30, false, false),
+	FAILED("menu.stability.failed", 0.5, 2.0, 30, false, false);
+
+	private final String key;
 	private final double adminFactor;
 	private final double upkeepFactor;
 	private final int deJureBonus;
 	private final boolean canWageWar;
 	private final boolean canFormTitles;
 
-	StabilityStatus(String label, double adminFactor, double upkeepFactor, int deJureBonus,
+	StabilityStatus(String key, double adminFactor, double upkeepFactor, int deJureBonus,
 			boolean canWageWar, boolean canFormTitles) {
-		this.label = label;
+		this.key = key;
 		this.adminFactor = adminFactor;
 		this.upkeepFactor = upkeepFactor;
 		this.deJureBonus = deJureBonus;
@@ -26,7 +28,7 @@ public enum StabilityStatus {
 	}
 
 	public String getLabel() {
-		return label;
+		return MenuText.word(key);
 	}
 
 	/** Tax collection. Full through Strained, 75% in a Struggling State, 50% from Failing down. */

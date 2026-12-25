@@ -13,6 +13,7 @@ import net.tfminecraft.simplefactions.managers.InventoryManager;
 import net.tfminecraft.simplefactions.objects.Bracket;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.testsupport.FactionDomainFixture;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import org.bukkit.ChatColor;
 import org.bukkit.entity.Player;
 import org.bukkit.event.player.AsyncPlayerChatEvent;
@@ -74,8 +75,8 @@ class TaxLifecycleCoverageTest {
       assertTrue(
           faction.getGovernment().getCouncil().getProposalHandler().getProposals().isEmpty());
     }
-    verify(leader).sendMessage(contains("minimum tax rate"));
-    verify(leader).sendMessage(contains("maximum tax rate"));
+    Said.part(leader, "minimum tax rate");
+    Said.part(leader, "maximum tax rate");
   }
 
   @Test

@@ -131,7 +131,7 @@ public class MilitaryView {
 			}
 			ExpandResult result = f.getMilitary().canExpand(r);
 			if (!result.allowed()) {
-				p.sendMessage("§c" + result.reason());
+				result.reason().send(p);
 				p.playSound(p, Sound.BLOCK_NOTE_BLOCK_BASS, 1f, 1f);
 			} else {
 				p.sendMessage("§eQueued "+r.getName());

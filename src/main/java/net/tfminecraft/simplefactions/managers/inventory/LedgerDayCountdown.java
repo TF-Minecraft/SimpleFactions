@@ -1,7 +1,7 @@
 package net.tfminecraft.simplefactions.managers.inventory;
 
+import net.tfminecraft.simplefactions.messages.MenuText;
 import net.tfminecraft.simplefactions.managers.FactionManager;
-import net.tfminecraft.tlibs.objects.api.subapi.StringFormatter;
 
 final class LedgerDayCountdown {
     private LedgerDayCountdown() {}
@@ -10,7 +10,6 @@ final class LedgerDayCountdown {
     static String loreLine() {
         // Round up so the final partial minute does not read as an already-due reset.
         int minutes = (FactionManager.getSecondsUntilNewDay() + 59) / 60;
-        return StringFormatter.formatHex("#d6cf69New day in: #cfc7a2"
-                + minutes / 60 + "h " + minutes % 60 + "m");
+        return MenuText.text("menu.ledger.new-day", "time", minutes / 60 + "h " + minutes % 60 + "m");
     }
 }

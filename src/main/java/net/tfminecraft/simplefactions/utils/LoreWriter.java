@@ -24,24 +24,17 @@ import net.tfminecraft.simplefactions.government.proposal.TaxTarget;
 import net.tfminecraft.simplefactions.laws.Law;
 import net.tfminecraft.simplefactions.laws.LawEffect;
 import net.tfminecraft.simplefactions.laws.LawGroup;
-import net.tfminecraft.tlibs.objects.api.subapi.StringFormatter;
+import net.tfminecraft.simplefactions.messages.MenuText;
 
 public class LoreWriter {
-
-    private static final String CHECK = "✔";
-	private static final String CROSS = "✖";
-
-	private static final String GREEN = "#87d65c";
-	private static final String RED   = "#d65c5c";
-	private static final String GRAY  = "#6f776a";
-	private static final String LIGHT_GRAY  = "#9cb68c";
 
     public static void applyProposalLore(Proposal proposal, List<String> lore, Player p, Faction f, ItemMeta meta) {
         if(proposal.isLawProposal()) {
             Law law = proposal.getLaw();
             LawGroup group = f.getLawHandler().getGroup(law.getGroup());
-            lore.add(StringFormatter.formatHex("#b8ae61Group: #c2bea7"+group.getName()));
-            lore.add(StringFormatter.formatHex(group.getCurrent().getName()+" §7-> "+law.getName()));
+            MenuText.add(lore, "menu.proposal.group", "group", MenuText.coloured(group.getName()));
+            MenuText.add(lore, "menu.proposal.law", "old", MenuText.coloured(group.getCurrent().getName()),
+                    "new", MenuText.coloured(law.getName()));
             // ---- Economic preview ----
             if (law.affectsEconomy()) {
                 EconomicImpact.applyEconomicChange(lore, p, f, group, law, false, meta, false);
@@ -66,18 +59,18 @@ public class LoreWriter {
                     return;
                 }
                 name = targetFaction.getName();
-                type = target == TaxTarget.VASSAL_ID ? "#4269a8Vassal" : "#79bf6dTariff";
+                type = target == TaxTarget.VASSAL_ID ? MenuText.text("menu.proposal.vassal") : MenuText.text("menu.proposal.tariff");
             } else {
                 name = target.getDisplayName();
             }
             // getTaxRate already falls back to the general rate when no override exists.
             String oldRate = String.valueOf(f.getTaxRate(target, taxChange.getId(), false));
             double baseRate = f.getTaxRate(target, null, false);
-            lore.add(StringFormatter.formatHex("#b8ae61Target: #c2bea7"+name+
-                (type.isEmpty() ? "" : " §7("+type+"§7)")));
-            lore.add(StringFormatter.formatHex("#b8ae61Change: #c2bea7"+oldRate+"% §7-> #c2bea7"+taxChange.getNewTax()+"%"));
+            if (type.isEmpty()) MenuText.add(lore, "menu.proposal.target", "target", name);
+            else MenuText.add(lore, "menu.proposal.target-type", "target", name, "type", MenuText.coloured(type));
+            MenuText.add(lore, "menu.proposal.change", "old", oldRate, "new", taxChange.getNewTax());
             if(target == TaxTarget.GUILD_ID || target == TaxTarget.VASSAL_ID || target == TaxTarget.TARIFF_ID) {
-                lore.add(StringFormatter.formatHex("#3f4040(#767a77Base Rate: #928d7a"+baseRate+"%#3f4040)"));
+                MenuText.add(lore, "menu.proposal.base-rate", "rate", baseRate);
             }
             if(target == TaxTarget.TARIFFS || target == TaxTarget.TARIFF_ID) {
                 EconomicImpact.applyTariffImpact(lore, p, f, taxChange.getId(), taxChange.getNewTax(), false, meta, false);
@@ -88,32 +81,32 @@ public class LoreWriter {
             lore.addAll(FeeProposalText.lines(f, proposal.getFeeChange()));
         } else if(proposal.isPoliticalActionProposal()) {
             Action action = proposal.getPoliticalAction().getAction();
-            lore.add(StringFormatter.formatHex("#b8ae61Action: #c2bea7"+action.getDisplay()));
+            MenuText.add(lore, "menu.proposal.action", "action", MenuText.coloured(action.getDisplay()));
             switch(action) {
                 case CHANGE_LEADER:
-                    lore.add(StringFormatter.formatHex("#d4c9aeTarget: "+ (proposal.hasTarget() ? "#51e0a2"+ proposal.getTarget() : "#a3462cNo target")));
+                    if (proposal.hasTarget()) MenuText.add(lore, "menu.proposal.leader", "leader", proposal.getTarget());
+                    else MenuText.add(lore, "menu.proposal.no-leader");
                     break;
                 case WHITE_PEACE:
-                    lore.add(StringFormatter.formatHex("#d4c9aeForce a white peace offer in a chosen war"));
+                    MenuText.add(lore, "menu.proposal.white-peace");
                     break;
                 case SURRENDER:
-                    lore.add(StringFormatter.formatHex("#d4c9aeSurrender a chosen war immediately"));
+                    MenuText.add(lore, "menu.proposal.surrender");
                     break;
                 case DISSOLVE:
-                    lore.add(StringFormatter.formatHex("#d4c9aeUnder an overlord, the faction dissolves into it"));
-                    lore.add(StringFormatter.formatHex("#d4c9aeWithout one, its guilds and vassals are released and the faction keeps its land"));
+                    MenuText.add(lore, "menu.proposal.dissolve");
                     break;
                 case INDEPENDENCE:
-                    lore.add(StringFormatter.formatHex("#d4c9aeMembers of the cause are granted independence"));
+                    MenuText.add(lore, "menu.proposal.independence");
                     break;
                 case USURP:
-                    lore.add(StringFormatter.formatHex("#d4c9aeThe cause leader's faction takes this faction's highest title"));
+                    MenuText.add(lore, "menu.proposal.usurp");
                     break;
                 case NATIONHOOD:
-                    lore.add(StringFormatter.formatHex("#d4c9aeMembers of the cause are elevated to nationhood"));
+                    MenuText.add(lore, "menu.proposal.nationhood");
                     break;
                 case SNAP_ELECTIONS:
-                    lore.add(StringFormatter.formatHex("#d4c9aeElections will immediately begin, voting lasts for a week"));
+                    MenuText.add(lore, "menu.proposal.snap-elections");
                     break;
                 //handled outside or none
                 case TAX_CHANGE:
@@ -126,14 +119,14 @@ public class LoreWriter {
     }
 
     private static void unavailableTaxTarget(List<String> lore, String id) {
-        lore.add(StringFormatter.formatHex("#d65c5cTarget " + id + " is no longer available"));
+        MenuText.add(lore, "menu.proposal.target-gone", "id", id);
     }
 
     public static void writeEffect(Scope scope, LawEffect effect, List<String> lore) {
         boolean factionScope = scope == Scope.FACTION;
         // Scope header
         if (!factionScope) {
-            lore.add(StringFormatter.formatHex("  "+GRAY + scope.getDisplay() + ":"));
+            MenuText.add(lore, "menu.law-effect.scope", "scope", scope.getDisplay());
         }
 
         String indent = factionScope ? "  " : "    ";
@@ -145,11 +138,7 @@ public class LoreWriter {
                 Rules rule = ruleEntry.getKey();
                 boolean value = ruleEntry.getValue();
 
-                String symbol = value ? GREEN + CHECK : RED + CROSS;
-
-                lore.add(StringFormatter.formatHex(
-                        indent + symbol + " #d4c9ae" + rule.getDisplay()
-                ));
+                MenuText.add(lore, value ? "menu.law-effect.allowed" : "menu.law-effect.not-allowed", "indent", indent, "rule", rule.getDisplay());
             }
         }
 
@@ -161,9 +150,8 @@ public class LoreWriter {
                 Brackets type = bracketEntry.getKey();
                 Bracket bracket = bracketEntry.getValue();
 
-                lore.add(StringFormatter.formatHex(
-                        indent + LIGHT_GRAY + type.getDisplay() + " §7Range: "
-                ) + bracket.getString());
+                MenuText.add(lore, "menu.law-effect.bracket", "indent", indent, "tax", type.getDisplay(),
+                        "range", MenuText.coloured(bracket.getString()));
             }
         }
 
@@ -175,16 +163,15 @@ public class LoreWriter {
                 Regiment reg = regimentEntry.getKey();
                 int amount = regimentEntry.getValue();
 
-                lore.add(StringFormatter.formatHex(
-                        indent + LIGHT_GRAY + "Free " + reg.getName() + LIGHT_GRAY +" Regiments§7: " + GREEN
-                ) + amount);
+                MenuText.add(lore, "menu.law-effect.free-regiments", "indent", indent,
+                        "regiment", MenuText.coloured(reg.getName()), "amount", amount);
             }
         }
 
         // ---- Global modifiers ----
         if (effect.hasGlobalModifiers()) {
             for (FactionModifier mod : effect.getGlobalModifiers()) {
-                lore.add(indent + mod.getString());
+                effect(lore, indent, mod.getString());
             }
         }
 
@@ -195,14 +182,16 @@ public class LoreWriter {
 
                 Region region = regionEntry.getKey();
 
-                lore.add(StringFormatter.formatHex(
-                        indent + LIGHT_GRAY + region.getDisplay() + ":"
-                ));
+                MenuText.add(lore, "menu.law-effect.region", "indent", indent, "region", region.getDisplay());
 
                 for (FactionModifier mod : regionEntry.getValue()) {
-                    lore.add(indent + "  " + mod.getString(null, region));
+                    effect(lore, indent + "  ", mod.getString(null, region));
                 }
             }
         }
+    }
+
+    private static void effect(List<String> lore, String indent, String text) {
+        MenuText.add(lore, "menu.law-effect.modifier", "indent", indent, "effect", MenuText.coloured(text));
     }
 }

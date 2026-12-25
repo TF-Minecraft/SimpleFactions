@@ -121,14 +121,14 @@ class CampaignAdministrationBoundaryCoverageTest {
     assertNull(PreparationFreeze.freeze("Unknown", now));
     assertNull(PreparationFreeze.freeze((String) null, now));
     assertTrue(
-        PreparationFreeze.refusal(PreparationFreeze.freeze(rig.attacker, now), "regiments", now)
+        Said.text(PreparationFreeze.block(PreparationFreeze.freeze(rig.attacker, now), "regiments", now))
             .contains("20m"));
     assertEquals("1m", PreparationFreeze.formatRemaining(now.plusSeconds(30), now));
     laterWar.end(WarEndReason.ADMIN_END);
     assertEquals(now.plusSeconds(600), PreparationFreeze.freeze("Alice", now).until());
     assertNull(PreparationFreeze.freeze("Alice", now.plusSeconds(600)));
     assertNull(
-        PreparationFreeze.refusal(
+        PreparationFreeze.block(
             PreparationFreeze.freeze(rig.attacker, now.plusSeconds(600)), "regiments", now));
   }
 

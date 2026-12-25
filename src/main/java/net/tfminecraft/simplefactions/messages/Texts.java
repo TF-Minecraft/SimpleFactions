@@ -48,6 +48,8 @@ public final class Texts {
 			owner = plugin;
 		} catch (RuntimeException failure) {
 			plugin.getLogger().log(Level.WARNING, "Could not load messages.yml; using the texts there were", failure);
+		} finally {
+			MenuText.forget();
 		}
 	}
 
@@ -55,6 +57,7 @@ public final class Texts {
 	static synchronized void unload() {
 		messages = SHIPPED;
 		owner = null;
+		MenuText.forget();
 	}
 
 	/** Whether the server's file is broken or holds texts that cannot be used; the log lists them. */
@@ -64,6 +67,11 @@ public final class Texts {
 
 	public static Message get(String key, Object... values) {
 		return get(messages, key, values);
+	}
+
+	/** A menu button's word that is the same in every plugin, from TLibs. */
+	static Message button(String id, Object... values) {
+		return messages.button(id, args(messages, values));
 	}
 
 	public static void send(CommandSender to, String key, Object... values) {

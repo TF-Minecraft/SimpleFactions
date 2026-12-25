@@ -1,4 +1,4 @@
-# Every text SimpleFactions shows that has moved here. Menus and the parts not listed below still have theirs in the code.
+# Every text SimpleFactions shows that has moved here. The menus not named under "menu" still have theirs in the code.
 # A key holds text, or any of type, text, channel, sound, prefix and subtitle.
 # Colours come from TLibs' message-style.yml: <text>, <val>, <accent>, <hint>, <success>, <error>, <warning>...
 # Each text can use the {placeholders} it has here. Faction, war and region names keep their own colours.
@@ -8,7 +8,8 @@
 # Sections: common (any part), war, raid, battle, warband, request, relation, land, title, settlement, installation, guild,
 # faction, movement, election, session, coalition, company (mercenaries), loan, treasury, espionage, invite, member, bank,
 # command (staff commands and what fits nowhere else), name, vehicle,
-# staff (the staff commands for factions, guilds, titles and the quarantine, and what risky commands ask first).
+# staff (the staff commands for factions, guilds, titles and the quarantine, and what risky commands ask first),
+# regiment, prompt (what is typed in chat after a click in a menu), menu.
 
 common:
   no-permission: { type: error, sound: none, text: "You do not have access to this command" }
@@ -94,6 +95,8 @@ war:
     company-upgrades: { type: info, text: "<val>company upgrades" }
     company-slots: { type: info, text: "<val>company slots" }
     vehicles: { type: info, text: "<val>vehicles" }
+    regiments: { type: info, text: "<val>regiments" }
+    war-upgrades: { type: info, text: "<val>war upgrades" }
 
   # Why a war cannot be declared, or a demand made.
   declare:
@@ -2555,3 +2558,796 @@ staff:
       no-character: { type: staff, text: "<error>No character with ID <val>{id}" }
       not-saved: { type: staff, text: "<error>Cannot save the quarantine; nothing changed" }
       goes-to: { type: staff, text: "Record <val>{id}</val> ({name}) goes to <val>{character}</val> at the next restart, before factions load." }
+
+regiment:
+  unknown: { type: error, sound: none, text: "Unknown regiment." }
+  not-allowed: { type: error, sound: none, text: "Your laws do not allow recruiting a professional army." }
+  no-amount: { type: error, sound: none, text: "Amount must be non-zero." }
+  levy: { type: error, sound: none, text: "Levies cannot be adjusted by admins." }
+  mercenary: { type: error, sound: none, text: "Mercenary regiments belong to companies, not factions." }
+  too-few-slots: { type: error, sound: none, text: "Not enough slots to remove." }
+
+# Answers that are typed in chat after a click in a menu. {percent} and {rate} are numbers with their unit.
+prompt:
+  how-to-cancel: { type: info, text: "Type <accent>cancel</accent> to cancel." }
+  tax:
+    timed-out: { type: error, sound: none, text: "Tax change timed out." }
+    cancelled: { type: info, text: "Tax change cancelled." }
+    not-a-number: { type: error, sound: none, text: "That is not an amount. Use the format <accent>15.67</accent> for a 15.67% tax (example)." }
+    too-high: { type: error, sound: none, text: "The maximum tax rate you can set for {tax} is <val>{percent}%" }
+    too-low: { type: error, sound: none, text: "The minimum tax rate you can set for {tax} is <val>{percent}%" }
+  fee:
+    timed-out: { type: error, sound: none, text: "Fee change timed out." }
+    cancelled: { type: info, text: "Fee change cancelled." }
+    not-a-percentage: { type: error, sound: none, text: "That is not an amount. Use the format <accent>15.5</accent> for 15.5% of upkeep (example)." }
+    not-a-multiple: { type: error, sound: none, text: "That is not an amount. Use the format <accent>1.5</accent> for 1.5 times upkeep (example)." }
+    too-high: { type: error, sound: none, text: "The maximum you can set for {fee} is <val>{rate}" }
+    too-low: { type: error, sound: none, text: "The minimum you can set for {fee} is <val>{rate}" }
+  # What happens to a tax or fee that was typed in.
+  rate:
+    applied: { type: success, text: "Change applied!" }
+    already-proposed: { type: error, sound: none, text: "There is already a proposal active for this target." }
+    proposed: "<success>Proposal Added"
+    added-to-movement: { type: success, text: "Proposal added to your movement! Rally support for your proposal by sharing it with your faction and allies!" }
+    movement-started-title: "<accent>Movement Started"
+    movement-started: { type: success, text: "Movement started! Rally support for your proposal by sharing it with your faction and allies!" }
+    not-allowed: { type: error, sound: none, text: "You can no longer propose this change." }
+  loan:
+    ask: { type: prompt, text: "Enter the amount you want to pay (you have <val>{bank}d</val>, loan owes <val>{owed}d</val>). Type <accent>cancel</accent> to cancel." }
+    timed-out: { type: error, sound: none, text: "Loan payment timed out." }
+    cancelled: { type: info, text: "Loan payment cancelled." }
+    not-a-number: { type: error, sound: none, text: "That is not an amount. Use the format <accent>1500.00</accent> for 1500.00d (example)." }
+    not-positive: { type: error, sound: none, text: "You must pay a positive amount." }
+    too-poor: { type: error, sound: none, text: "Your guild does not have enough funds to pay that amount." }
+    paid: { type: success, text: "You have paid off <val>{amount}d</val> of the loan." }
+  dividend:
+    ask: { type: prompt, text: "Enter the dividend percentage (currently <val>{percent}%</val>). Type <accent>cancel</accent> to cancel." }
+    timed-out: { type: error, sound: none, text: "Dividend change timed out." }
+    cancelled: { type: info, text: "Dividend change cancelled." }
+    leader-only: { type: error, sound: none, text: "Only the guild leader can set dividends." }
+    not-a-number: { type: error, sound: none, text: "That is not an amount. Use the format <accent>20</accent> for 20% (example)." }
+    out-of-range: { type: error, sound: none, text: "Dividend percentage must be between <val>0</val> and <val>100</val>." }
+    set: { type: success, text: "Dividend rate set to <val>{percent}%" }
+  donation:
+    ask: { type: prompt, text: "Enter how many denars to send your realm each day (currently <val>{amount}d</val>)." }
+    # Example: what sending 100d costs.
+    fee: { type: prompt, text: "Sending <val>100d</val> also costs a <val>{fee}d</val> fee, so you need <val>{cost}d</val> on hand. Type <accent>0</accent> to stop, or <accent>cancel</accent> to cancel." }
+    timed-out: { type: error, sound: none, text: "Donation change timed out." }
+    cancelled: { type: info, text: "Donation change cancelled." }
+    leader-only: { type: error, sound: none, text: "Only the guild leader can set donations." }
+    not-a-number: { type: error, sound: none, text: "That is not an amount. Use the format <accent>100</accent> for 100 denars (example)." }
+    negative: { type: error, sound: none, text: "Donation must be <val>0</val> or more." }
+    cleared: { type: success, text: "Daily donation cleared." }
+    set: { type: success, text: "Daily donation set to <val>{amount}d</val>. Fee <val>{fee}d</val>, so you need <val>{cost}d</val> on hand." }
+  slots:
+    ask: { type: prompt, text: "This contract hires <val>{current}</val> slots. <val>{more}</val> more are free until it ends, so you can offer <val>1</val> to <val>{max}</val>. Type the new number, or <accent>cancel</accent>." }
+    cancelled: { type: info, text: "Slot change cancelled." }
+    no-contract: { type: error, sound: none, text: "That contract no longer exists." }
+    leader-only: { type: error, sound: none, text: "Only the guild leader can change a contract's slots." }
+    not-a-number: { type: error, sound: none, text: "Enter a whole number of slots, such as <accent>4</accent>." }
+
+# Menus. A title is shown in the darker colours for light backgrounds, a -lore text can have more lines, and a line set to
+# "" is left out. The buttons Back, Confirm, Cancel and the words "Click to" are the same in every plugin and come from TLibs.
+# Names of ranks, tiers, relations, attitudes, laws, branches and upgrades come from their own files with their own colours.
+# Not here yet: government, elections, movements, laws, loans, companies, contracts, coalitions, espionage, installations,
+# military, vehicle fees, war, campaign and battle menus.
+menu:
+  other-character: { type: error, sound: none, text: "That menu belonged to your previous character." }
+  unknown: "<muted>Unknown"
+  none: "None"
+  province: "Province {id}"
+  unavailable: "<error>Unavailable"
+  current: "<success>Current"
+  next-page: "<accent>Next Page"
+  previous-page: "<accent>Previous Page"
+  sorting: "Currently ranking based on <val>{rank}"
+  # {action} of "Click to {action}".
+  click:
+    view: "view"
+    change: "change"
+    get-banner: "get a banner"
+    random-banner: "randomise the banner patterns"
+    open-faction: "open the faction"
+    view-military: "view Military"
+    view-installations: "view Installations"
+    view-diplomacy: "view Diplomacy"
+    view-titles: "view Titles"
+    view-titles-to-grant: "view Titles to grant to {faction}"
+    view-details: "view details"
+    view-options: "view options"
+    edit-tier: "edit Tier"
+    grant-title: "grant this title to {faction}"
+    claim: "claim"
+    create: "create"
+    upgrade: "upgrade"
+    downgrade: "downgrade"
+    cancel: "cancel"
+    set-percentage: "set the percentage in chat"
+    set-amount: "set the amount in chat"
+    relocate: "relocate"
+    elevate: "elevate"
+    evict: "evict"
+    open-diplomacy: "open diplomacy"
+    request: "request"
+    request-agreement: "request agreement"
+    end-agreement: "end agreement"
+    set: "set"
+    clear-treaty: "clear treaty"
+    withdraw-notice: "withdraw the notice"
+    keep-treaty: "ask them to keep it"
+    give-notice: "give notice (ends in {time})"
+  # Lines that several menus share.
+  based-in: "Based in: <val>{place}"
+  members: "Members: <val>{members}"
+  members-name: "<accent>Members: <val>{members}"
+  level-tag: "<sep>[<accent>LVL {level}</accent>]"
+  current-level: "Current Level: <val>{level}"
+  effects-header: "<accent>Effects:"
+  range: "{from} to {to}"
+  divider: "<sep>────────────"
+  tick: "<success>✔"
+  cross: "<error>✖"
+  permanent: "<error>This action is permanent and cannot be undone."
+  leader-only: "<muted>Only the guild leader can change this."
+  admin-power-cost: "Cost: <val>{cost}</val> Administrative Power"
+  title-entry: "- <val>{title}</val> <muted>({tier})"
+  more-information: "<hint>Click for more information"
+  no-banner: { type: error, sound: none, text: "Could not generate a banner right now. Try again later." }
+  # An amount that is a benefit, a loss or neither.
+  value:
+    good: "<success>{value}"
+    bad: "<error>{value}"
+    neutral: "<val>{value}"
+  wealth:
+    name: "<accent>Wealth: <val>{wealth}"
+    total: "Wealth: <val>{wealth}"
+    ranked: "Wealth: <val>{wealth}</val> <muted>({rank})"
+    ranked-estimate: "Wealth: <val>{wealth}</val> <muted>(estimated {rank})"
+    gain: "<success>+{amount}d</success> from {source}"
+    loss: "<error>{amount}d</error> from {source}"
+    nothing: "{amount}d from {source}"
+  # Why a timer in a queue stands still.
+  frozen:
+    line: "<error>Frozen: {reason}"
+    buildup: "war buildup, until the first battle"
+    postponed: "battle postponed ({time} left)"
+  confirm:
+    title: "Confirm Action"
+    queue-lore: "This will remove the item from the queue."
+    queue-cancelled: { type: success, text: "Queue item cancelled." }
+    queue-failed: { type: error, sound: none, text: "Could not cancel queue item." }
+    capital-rename: "<accent>Rename faction capital?"
+    capital-move: "<accent>Move faction capital?"
+    capital-cost: "Cost: <val>{cost}d</val> from the faction bank"
+    capital-bank: "Faction bank: <val>{bank}d"
+    capital-free: "Cost: <success>Free</success> (first capital change)"
+    capital-later: "Later moves and renames cost <val>{cost}d"
+    capital-loses: "<error>You will lose {provinces} provinces"
+    retreat: "<accent>Retreat from battle?"
+    retreat-lore: |-
+      Your side will lose the battle.
+      Casualties already taken will apply.
+    wounded-slots: { type: error, sound: none, text: "Wounded slots cannot be disbanded. They are lost when the war ends." }
+    regiment-decreased: { type: success, text: "Decreased size of <val>{regiment}" }
+    upgrade-cancelled: { type: success, text: "Cancelled upgrade for installation <val>{id}" }
+    no-upgrade: { type: error, sound: none, text: "No pending upgrade for <val>{id}" }
+    company-cancelled: { type: info, text: "Company founding cancelled. Nothing was charged." }
+  # What branches and upgrades of a guild change.
+  modifier:
+    trade-power: "Trade Power"
+    trade-upkeep: "Trade Upkeep"
+    production: "Production"
+    trade-carry: "Trade Carry"
+    diplomatic-capacity: "Diplomatic Capacity"
+    admin-power: "Administrative Power"
+    admin-power-gain: "Administrative Power Gain"
+    auto-dealer-tables: "Auto Dealer Tables"
+    max-health: "Max Health"
+    max-mana: "Max Mana"
+    mana-regen: "Mana Regen"
+    prestige: "Prestige"
+    prestige-bonus: "Prestige Bonus"
+  # What laws, ranks, relations and agreements change.
+  effect:
+    levy: "Levy Contribution"
+    military-upkeep: "Military Upkeep"
+    node-speed: "Node Speed"
+    prestige: "Prestige to Overlord"
+    prestige-bonus: "Prestige Bonus"
+    prestige-malus: "Prestige Malus"
+    tribute: "Tribute"
+    tax-multiplier: "Tax Multiplier"
+    de-jure: "De Jure Requirement"
+    stability-influence: "Stability Influence"
+    trade-power: "Trade Power"
+    production: "Production"
+    installation-access: "Installation Access"
+    diplomatic-capacity-multiplier: "Diplomatic Capacity Multiplier"
+    admin-power-multiplier: "Admin Power Multiplier"
+    admin-power-gain-multiplier: "Admin Power Gain Multiplier"
+    entry: "- {effect}"
+    value: "- {effect}: {value}"
+    per-level: "- {effect}: {value} <muted>({step}/level)"
+    good: "{effect}: (<success>{amount}%</success>)"
+    bad: "{effect}: (<error>{amount}%</error>)"
+    relative: " <muted>(vs their prestige)"
+  # Where a guild's money comes from and goes to.
+  cashflow:
+    guilds: "From tax on Guilds"
+    dividends: "From tax on Dividends"
+    dividend-payout: "Dividends Payout"
+    vassals: "From tax on Vassals"
+    citizens: "From tax on Citizens"
+    tariff-payments: "Tariffs"
+    loan-payments: "Loans"
+    interest-payments: "Interest Payments"
+    interest: "Interest"
+    tribute-payments: "Tribute Payments"
+    donation-payments: "Donations"
+    overlord-tax: "Overlord Taxes"
+    war-reparations: "War Reparations"
+    mercenary-contract: "Mercenary Contracts"
+    refunds: "Contract Refunds"
+    wage-payments: "Wages"
+    gambling: "Gambling"
+    vehicle-fees: "Vehicle Taxes & Fees"
+    trade: "Trade"
+    trade-upkeep: "Trade Upkeep"
+    upgrades-upkeep: "Upgrades Upkeep"
+    penalties: "Penalties"
+    installations: "Installations"
+    vehicle-upkeep: "Vehicle Upkeep"
+    military-upkeep: "Military Upkeep"
+    nodes: "Nodes"
+    donation-fee: "Donation Fee"
+  stability:
+    stable: "Stable State"
+    strained: "Strained State"
+    struggling: "Struggling State"
+    failing: "Failing State"
+    collapsing: "Collapsing State"
+    failed: "Failed State"
+  # {rank} of the sorting button.
+  rank:
+    wealth: "Wealth"
+    prestige: "Prestige"
+    members: "Members"
+    trade-power: "Trade Power"
+    income: "Income"
+
+  faction:
+    list-title: "Faction List"
+    view-title: "Faction View"
+    guilds-title: "Faction Guilds"
+    name: "<val>{faction}"
+    primary-title: "Primary Title: <val>{title}"
+    tier: "Tier: <val>{tier}"
+    tier-name: "<accent>Tier: <val>{tier}"
+    realm-size: "Realm Size: <val>{provinces}"
+    realm-size-subjects: "Realm Size: <val>{provinces}</val> <muted>({subjects} from subjects)"
+    ruler: "{title}: <val>{leader}"
+    ruler-name: "<accent>{title}: <val>{leader}"
+    ruling-system: "Ruling System: <val>{system}"
+    culture: "Culture: <val>{culture}"
+    religion: "Religion: <val>{religion}"
+    members-subjects: "Members: <val>{members}</val> <muted>({subjects} from subjects)"
+    prestige: "<accent>Prestige: <val>{prestige}"
+    prestige-ranked: "Prestige: <val>{prestige}</val> <muted>({rank})"
+    prestige-gain: "<success>+{amount}</success> from {source}"
+    prestige-loss: "<error>{amount}</error> from {source}"
+    prestige-malus: "{source}: <error>{amount}"
+    prosperity: "Prosperity: <val>{prosperity}"
+    diplomacy-header: "<header>Diplomacy:"
+    relation-mutual: "Relation: <val>{relation}</val> <muted>(mutual)"
+    relation-outgoing: "Relation: <val>{relation}</val> <muted>(outgoing)"
+    relation-incoming: "Relation: <val>{relation}</val> <muted>(incoming)"
+    our-opinion: "Our opinion of them: {opinion}"
+    their-opinion: "Their opinion of us: {opinion}"
+    guilds-header: "<accent>Guilds:"
+    guild-entry: "- <val>{guild}</val> <muted>({type})"
+    subjects-header: "<accent>Subjects:"
+    allies-header: "<accent>Allies:"
+    entry: "- <val>{faction}"
+    banner: "<accent>Banner of <val>{faction}"
+    get-banner: "<accent>Get Banner"
+    random-banner: "<accent>Randomise Banner"
+    government: "<accent>Government:"
+    admin-power: "Administrative Power: <val>{power}/{max}</val> <muted>(<val>{gain}</val>/hour)"
+    stability: "Stability: <val>{stability}%"
+    leader-elections: "Leader Elections: {answer}"
+    council-size: "Council Size: <val>{members}/{max}"
+    council-elections: "Council Elections: {answer}"
+    council-type: "<val>{type}"
+    council-members: "<accent>Members:"
+    council-member: "- <val>{member}</val> <muted>({represents})"
+    has-council: "Has Council: {answer}"
+    guilds: "<accent>Guilds"
+    guild-count: "<val>{guilds}</val> guilds"
+    guild-count-one: "<val>{guilds}</val> guild"
+    military: "<accent>Military"
+    installations: "<accent>Installations"
+    installation-counts: "Forts: <val>{forts}</val> Ports: <val>{ports}</val> Airports: <val>{airports}</val> Train Stations: <val>{stations}"
+    installation-upkeep: "Total upkeep: <val>{upkeep}d/day"
+    diplomacy: "<accent>Diplomacy"
+    capacity: "Diplomatic Capacity: <val>{used}/{max}</val> <muted>(used/max)"
+    capacity-over: "Diplomatic Capacity: <error>{used}/{max}</error> <muted>(used/max)"
+    titles: "<accent>Titles"
+    modifiers: "<accent>Modifiers"
+    tax-rates: "<accent>Tax Rates"
+    tax-rate: "{tax}: <val>{rate}%</val> <muted>({effective}% effective)"
+    laws: "<accent>Laws"
+    law: "{group}: <val>{law}"
+    law-upkeep: "Total Law Upkeep: <val>{upkeep}</val> Administrative Power"
+    # {rank} of the next lines is "a" or "an" with the name of the rank.
+    rank:
+      a: "a {rank}"
+      an: "an {rank}"
+      gives: " which gives:"
+      current: "Current Rank: <val>{rank}"
+      next: |-
+        Faction needs at least <val>{amount}</val> Prestige
+        to become {rank}{gives}
+      below: |-
+        If the Faction falls below <val>{amount}</val> Prestige
+        the faction will become {rank}{gives}
+
+  # What dissolving a faction does.
+  dissolve:
+    name: "<error>Dissolve Faction"
+    release-name: "<error>Release Guilds and Vassals"
+    intro: "This action will result in the following:"
+    becomes-guild: "<bullet><val>{faction}</val> <muted>(<success>You</success>)</muted> dissolves and becomes a guild under <val>{overlord}"
+    guild-transferred: "<bullet><val>{guild}</val> <muted>({type})</muted> is transferred to <val>{overlord}"
+    guild-stays: "<bullet><val>{guild}</val> <muted>({type})</muted> has no leader and stays with <val>{faction}"
+    guild-independent: "<bullet><val>{guild}</val> <muted>({type})</muted> becomes an independent faction"
+    guild-independent-capital: "<bullet><val>{guild}</val> <muted>({type})</muted> becomes an independent faction and takes its capital province"
+    guild-landless: "<bullet><val>{guild}</val> <muted>({type})</muted> becomes a landless faction"
+    guild-landless-capital: "<bullet><val>{guild}</val> <muted>({type})</muted> becomes a landless faction <error>and loses its capital"
+    province-lost: "<bullet><error>1 province held only through these guilds' capitals is lost"
+    provinces-lost: "<bullet><error>{provinces} provinces held only through these guilds' capitals are lost"
+    vassal-at-war: "<bullet><val>{faction}</val> <muted>(Vassal)</muted> becomes independent <error>(at war)"
+    vassal-transferred: "<bullet><val>{faction}</val> <muted>(Vassal)</muted> is transferred to <val>{overlord}"
+    vassal-independent: "<bullet><val>{faction}</val> <muted>(Vassal)</muted> becomes independent"
+    nothing-else: "<bullet>No other factions or guilds are affected"
+    stays: "<bullet><val>{faction}</val> <muted>(<success>You</success>)</muted> is not dissolved. It keeps its treasury and members"
+    stays-province: "<bullet><val>{faction}</val> <muted>(<success>You</success>)</muted> is not dissolved. It keeps its treasury, members and 1 province"
+    stays-provinces: "<bullet><val>{faction}</val> <muted>(<success>You</success>)</muted> is not dissolved. It keeps its treasury, members and {provinces} provinces"
+
+  # The lists of members of a faction or guild.
+  roster:
+    ruler: "<accent>{title}: <val>{leader}"
+    leader: "Leader"
+    guild-leader: "Guild Leader"
+    office: "  {office}: <val>{member}"
+    base: "<accent>{guild}</accent> <muted>({type})"
+    realm: "<accent>{guild}</accent> <muted>(Realm)"
+    guild: "<accent>{guild}</accent> <muted>(Guild)"
+    member: "  - <val>{member}"
+    unknown: "  Members: <muted>Unknown"
+
+  guild:
+    list-title: "Guild List"
+    view-title: "Guild View"
+    name: "<val>{guild}"
+    kind: "Type: <val>{type}"
+    size: "Size: <val>{size}"
+    part-of: "Part of: <val>{faction}"
+    guild-of: "<val>{type}</val> Guild of <val>{faction}"
+    leader: "Leader: <val>{leader}"
+    leader-name: "<accent>Leader: <val>{leader}"
+    appoint: "Appoint a leader: <accent>/guild appoint {id} <name>"
+    members-name: "<accent>Members: <val>{members}/{max}"
+    trade-power: "Trade Power: <val>{power}"
+    income: "Estimated Income: <success>{income}"
+    income-loss: "Estimated Income: <error>{income}"
+    host-faction: "Host faction"
+    banner: "<accent>Banner of <val>{guild}"
+    found-company: { type: usage, text: "Use <accent>/company found <name></accent> to found a mercenary company." }
+
+  trade:
+    name: "<accent>Trade Breakdown"
+    income: "Income from trade: <success>{income}"
+    strained: "Strained Government: <warning>{percent}%"
+    state-output: "State Output: <warning>{percent}%"
+    upkeep: "Upkeep from trade: <error>{upkeep}"
+    tariffs: "Tariffs Paid: <error>{tariffs}"
+    power: "Total Trade Power: <val>{power}"
+    pillage: "Pillage: <error>{percent}%"
+    # After the trade income in the ledger, while a pillage lowers it.
+    pillaged: " <muted>(<error>Pillaged</error>)"
+    contributors-header: "<accent>Income Contributors:"
+    contributor: "- <val>{faction}</val>: <success>{income}d/day"
+    contributor-tariffs: "- <val>{faction}</val>: <success>{income}d/day</success> <muted>(<error>{tariffs}</error> in Tariffs)"
+    top-header: "<accent>Top 5 Guilds:"
+    top-guild: "- {place}. <val>{guild}</val> <muted>[{size}]</muted>: <success>{income}"
+
+  branch:
+    no-capital: "<error>No capital!"
+    upgrade: "<success>Upgrade <val>{branch}"
+    downgrade: "<error>Downgrade <val>{branch}"
+    cost: "Upgrade Cost: <val>{cost}d"
+    refund: "Refund: <val>{refund}d"
+    trade-income: "Current Net Trade Income: <val>{income}"
+    change: "Estimated Income Change: {change}"
+    calculating: "<muted>Calculating..."
+    realm-change: "Realm-wide Change: {change}"
+    realm-note: "<muted>All guilds of the realm, after tax, plus its treasury"
+    lowest-level: "Current Level: <val>Lowest Level"
+    no-downgrade: "<muted>This branch cannot be downgraded further."
+    downgrade-header: "<error>Downgrade Effects:"
+    downgrade-note: "<muted>Effects return to the previous level."
+    downgrade-effect: "{effect}: {change}"
+    no-bank: { type: error, sound: none, text: "Your guild needs a bank to change a branch level." }
+    upgraded: { type: success, text: "Upgraded <val>{branch}</val> to level <val>{level}" }
+    downgraded: { type: success, text: "<error>Downgraded</error> <val>{branch}</val> to level <val>{level}" }
+
+  upgrade:
+    title: "Upgrade View"
+    list-name: "<accent>Upgrades"
+    entry: "- <val>{upgrade}</val> <muted>[{level}]"
+    inactive: "<error>Inactive output -{percent}%. Levels are unchanged."
+    upkeep: "Upkeep: <error>{upkeep}d/day"
+    upkeep-more: "Upkeep Change: <error>+{change}d/day"
+    upkeep-less: "Upkeep Change: <success>-{change}d/day"
+    upgrade: "<success>Upgrade <val>{upgrade}"
+    downgrade: "<error>Downgrade <val>{upgrade}"
+    no-downgrade: "<muted>This upgrade cannot be downgraded further."
+    time: "Time: <val>{time}"
+    upgrading: "<accent>Upgrading <val>{upgrade}"
+    time-left: "Time Left: <val>{time}"
+    queued: "<muted>Queued..."
+    cancel: "<accent>Cancel queued upgrade?"
+    downgraded: { type: success, text: "<error>Downgraded</error> <val>{upgrade}</val> to level <val>{level}" }
+    upgrade-queued: { type: success, text: "Queued <val>{upgrade}" }
+    queue-full: { type: error, sound: none, text: "Upgrade queue is full" }
+
+  ledger:
+    title: "Ledger for <val>{guild}"
+    name: "<accent>Ledger"
+    about: |-
+      <muted>Added to the bank at the
+      <muted>start of a new day
+    new-day: "New day in: <val>{time}"
+    income-header: "<success>Income"
+    expenses-header: "<error>Expenses"
+    line: "<bullet>{source}: {amount}"
+    no-income: "<muted>No income sources."
+    no-expenses: "<muted>No expenses."
+    net-header: "<accent>Net Income"
+    total: "Total: {total}"
+    personal: "<muted>Use <accent>/ledger</accent> for your personal ledger"
+    # Who paid, in the icons next to the ledger.
+    today: "Today: <success>+{amount}d"
+    last-day: "Last day: <success>+{amount}d"
+    lifetime: "Lifetime: <success>+{amount}d"
+    payer: "<val>{name}</val>: <success>+{amount}d"
+    nothing-last-day: "<muted>Nothing last day."
+    nothing-yet: "<muted>Nothing yet."
+    citizens:
+      name: "<accent>Citizens"
+      header: "<muted>Top contributors"
+      nothing: "<muted>No citizen taxes."
+    guild-taxes:
+      name: "<accent>Guild Taxes"
+      header: "<muted>Paying guilds"
+      nothing: "<muted>No guild taxes."
+    vassals:
+      name: "<accent>Vassals"
+      header: "<muted>Subject contributions"
+      nothing: "<muted>No vassal income."
+    tributes:
+      name: "<accent>Tributes"
+      header: "<muted>Top tribute payers"
+      nothing: "<muted>No tributes received."
+    tariffs:
+      name: "<accent>Tariffs"
+      header: "<muted>Top tariff payers"
+      nothing: "<muted>No tariff income."
+    deposits:
+      name: "<accent>Deposits"
+      about: |-
+        <muted>Member deposits into the bank
+        <muted>Tracked only, not part of daily income
+      header: "<muted>Top depositors"
+      nothing: "<muted>No deposits today."
+
+  dividends:
+    name: "<accent>Dividends"
+    capital: "<muted>The capital treasury cannot pay dividends."
+    about: "Share of profits paid equally to members."
+    rate: "Rate: <val>{percent}%"
+    base: "Base: <val>{amount}d"
+    pool: "Pool: <val>{amount}d"
+    tax: "Tax withheld: <error>{amount}d"
+    share: "Per member: <success>{amount}d"
+    eligible: "Eligible members: <val>{members}"
+    limited: "<error>Payout will be limited by the guild bank."
+
+  donations:
+    name: "<accent>Donations"
+    about: "Sent to your realm each day."
+    nothing: "Nothing is sent right now."
+    sent: "Sent: <val>{amount}d"
+    fee: "Fee ({percent}%): <error>{fee}d"
+    cost: "Needed on hand: <val>{cost}d"
+    note: |-
+      <muted>Sending 100d costs {cost}d. The extra is a fee.
+      <muted>Cancelled at the new day if the guild cannot cover it.
+
+  relocate:
+    name-to: "<accent>Relocate Guild to <val>{faction}"
+    name-within: "<accent>Relocate Guild within <val>{faction}"
+    to: |-
+      Relocate your guild to <val>{faction}</val>
+      <error>This changes the faction you are part of!
+    outside: |-
+      Relocate your guild to a new province outside <val>{faction}</val>
+      borders, thus expanding the realm.
+    within: "Relocate your guild within <val>{faction}"
+    cost: "Cost: <val>{cost}d"
+
+  elevate:
+    name: "<accent>Elevate Guild to Faction Status"
+    about: |-
+      This will make the guild an {relation}
+      of our faction, giving them their own laws and government.
+      They also get the ability to have guilds and vassals of their own.
+      <error>The guild capital province will be transferred to the new faction!
+
+  evict:
+    name: "<error>Evict guild from faction"
+    about: |-
+      This will remove the guild from the faction.
+      The guild will no longer be part of the faction.
+      They will become their own landless faction.
+    stability: "<error>Will reduce stability by {percent}%!</error> <muted>(disappears over time)"
+    too-poor: { type: error, sound: none, text: "Cannot afford to evict" }
+
+  loans:
+    name: "<accent>Loans"
+    given: "Loans Given: <val>{loans}"
+    taken: "Loans Taken: <val>{loans}"
+    lent: "Total Lent: <success>{amount}d"
+    owed: "Total Owed: <error>{amount}d"
+    interest: "Daily Interest: <val>{amount}d"
+    score: "Credit Score: {score}"
+    score-note: |-
+      <muted>Lenders may give higher interest rates if your
+      <muted>score is low, or lower rates if it's high
+
+  tier:
+    title: "Tier View"
+    alias: "{alias} <muted>({tier})"
+
+  # Titles over land, and the menus where they are claimed, granted and made.
+  title:
+    title: "Title View"
+    type-title: "{tier} View"
+    name: "<accent>{title}"
+    none-to-grant: "<error>No titles to give away"
+    count: "There are <val>{titles}</val> Titles of this type"
+    prestige: "Prestige: <val>+{prestige}"
+    owner: "Owned by: <val>{faction}"
+    provinces-needed: "You need at least: <val>{needed}/{total}</val> Provinces <muted>[{percent}%]"
+    provinces-held: "(Currently: <val>{held}/{total}</val> Provinces <muted>[{percent}%]</muted>)"
+    required-header: "<header>Required Titles:"
+    all-titles: "Requires all <val>{needed}</val> <muted>[100%]"
+    some-titles: "At least <val>{needed}</val> <muted>[{percent}%]"
+    held: "<success>- {title}</success> <muted>({tier})"
+    missing: "<error>- {title}</error> <muted>({tier})"
+    more-header: "<header>Additional Requirements:"
+    control-needed: "Must control at least <val>{needed}/{total}</val> provinces total <muted>[{percent}%]"
+    control-held: "Currently: <val>{held}</val> <muted>[{percent}%]"
+    create: "<accent>Create a new <val>{tier}"
+    county-needs: "You need at least <val>{needed}</val> connected untitled provinces to form a new <val>{tier}</val>!"
+    title-needs: "You need at least <val>{needed}</val> connected free titles of the type <val>{lower}</val> to form a <val>{tier}</val>!"
+    largest-area: "Largest connected area: <val>{count}</val> <muted>[{percent}%]"
+    largest-group: "Largest connected group: <val>{count}</val> <muted>[{percent}%]"
+    stand-in: "Stand in the land the new <val>{tier}</val> should take."
+    ask-name: { type: prompt, text: "Type the name of the new <val>{tier}</val> in chat." }
+    claimed: { type: success, text: "Claimed the title <val>{title}" }
+    granted: { type: success, text: "Granted <val>{faction}</val> the title <val>{title}" }
+    unstable: { type: error, sound: none, text: "A <val>{status}</val> cannot form titles." }
+    above-liege: { type: error, sound: none, text: "Forming a new <val>{tier}</val> title would make you a higher tier than your liege!" }
+    above-overlord: { type: error, sound: none, text: "Cannot form this title as it would make your tier higher than that of your overlord!" }
+
+  diplomacy:
+    list-title: "Diplomacy"
+    view-title: "Diplomacy View"
+    attitude-title: "Change Attitude"
+    relation-title: "Change Relation"
+    trade-title: "Change Trade Agreement"
+    treaty-title: "Change Treaty"
+    no-relations: "<muted>No official relations"
+    relation: "Relation: <val>{relation}"
+    relation-name: "<accent>Relation: <val>{relation}"
+    attitude-name: "<accent>Attitude: <val>{attitude}"
+    our-attitude: "Our attitude towards them: <val>{attitude}"
+    their-attitude: "Their attitude towards us: <val>{attitude}"
+    trade: "Trade: <val>{relation}"
+    trade-none: "Trade: <muted>None"
+    treaty: "Treaty: <val>{relation}"
+    treaty-ending: "Treaty: <val>{relation}</val> <muted>(ends in {time})"
+    treaty-none: "Treaty: <muted>None"
+    no-trade: "<accent>No Trade Agreement"
+    no-trade-lore: "This faction has no trade agreement with us"
+    no-treaty: "<accent>No Treaty"
+    no-treaty-lore: "This faction has no treaty with us"
+    declare-war: "<error>Declare War"
+    declare-ticket: |-
+      <error>Only click this if you have
+      <error>an approved War Ticket in the discord!
+      You will be asked for the code in chat.
+    declare-goal: "Select a war goal."
+    truce: "Truce: <warning>{time} left"
+    threshold: "Requires opinion {compare} {opinion}"
+    threshold-mutual: "Requires opinion {compare} {opinion} <muted>(mutual)"
+    opinion-target: "This modifies the opinion target by: {opinion}"
+    cost: "Diplomatic Cost: <val>{cost}</val> Diplomatic Capacity"
+    cost-us: "Diplomatic Cost <muted>(us)</muted>: <val>{cost}</val> Diplomatic Capacity"
+    cost-them: "Diplomatic Cost <muted>(them)</muted>: <val>{cost}</val> Diplomatic Capacity"
+    count: "Current: <val>{count}/{max}"
+    mutual: |-
+      <accent>Requires Mutual Agreement
+      <muted>(60s request)
+    vassalage: "This is a <val>{relation}</val>/<val>{other}</val> relationship"
+    we-receive: "<accent>We receive modifiers:"
+    they-receive: "<accent>They receive modifiers:"
+    our-guilds: "<accent>Our Guilds in Their Territory:"
+    their-guilds: "<accent>Their Guilds in Our Territory:"
+    # How far both sides may use each other's ports, airports and stations.
+    installations:
+      closed: "Installations: <val>closed both ways"
+      full: "Installations: <val>full use both ways"
+      they-half: "Installations: <val>we use theirs fully, they use ours at half"
+      we-half: "Installations: <val>we use theirs at half, they use ours fully"
+      percent: "Installations: <val>we use theirs at {ours}%, they use ours at {theirs}%"
+    blocks-war: "Blocks declaring war while in effect"
+    takes-notice: "Ending it takes <val>{time}</val> notice"
+    notice-given: "<warning>Notice given: the treaty ends in {time}"
+    we-gave-notice: "<warning>We gave notice: ends in {time}"
+    they-gave-notice: "<warning>They gave notice: ends in {time}"
+    notice: "<warning>Notice!"
+    notice-relation: "Since we have a <val>{relation}</val>/<val>{other}</val> relationship"
+    notice-reset: "Changing would reset their relationship with us to <val>{relation}"
+    notice-set: "Changing would set their relationship with us to <val>{relation}"
+    bound-relation: "You have the relation <val>{relation}</val>, which binds you and cannot be changed by you alone."
+    bound-agreement: "You have the agreement <val>{relation}</val>, which binds you and cannot be changed by you alone."
+    bound-treaty: "You have the treaty <val>{relation}</val>, which binds you and cannot be changed by you alone."
+    attitude-lack: "<error>You lack diplomatic capacity for this attitude!"
+    # These two are lines in the menu and answers in chat.
+    we-lack: { type: error, sound: none, text: "You lack diplomatic capacity for this relation!" }
+    they-lack: { type: error, sound: none, text: "They lack diplomatic capacity for this relation!" }
+    bound: { type: error, sound: none, text: "You are bound to <val>{faction}</val> and cannot change this relationship yourself." }
+    tier-too-low: { type: error, sound: none, text: "Your tier must be equal to or higher than the target tier to vassalise them!" }
+    already-at-war: { type: error, sound: none, text: "Your faction is already in a war with that faction." }
+    opinion-too-high: { type: error, sound: none, text: "Your opinion of the target is too high" }
+
+  reparations:
+    name: "<accent>War Reparations"
+    nothing: "No active war reparations"
+    paying: "<error>Paying</error> <val>{faction}"
+    paying-share: "<val>{percent}%</val> of each guild's gross trade income"
+    receiving: "<success>Receiving</success> from <val>{faction}"
+    receiving-share: "<val>{percent}%</val> of each payer guild's gross trade income"
+    days: "<val>{days}</val> day(s) remaining"
+    note: |-
+      <muted>Includes every guild in each vassal chain
+      <muted>Calculated before trade upkeep
+
+  # What a law or tax would change in the income of guilds. The book part is for the page of a proposal's book.
+  impact:
+    calculating: "<muted>Calculating economic impact..."
+    unavailable: "<error>Income estimate unavailable"
+    header: "<accent>Estimated Economic Impacts:"
+    own-gain: "  <val>{guild}</val>: <success>+{amount}d/day"
+    own-loss: "  <val>{guild}</val>: <error>{amount}d/day"
+    others-header: "<accent>Other Notable Impacts:"
+    gain: "  <val>{guild}</val> <muted>({faction})</muted>: <success>+{amount}d/day"
+    loss: "  <val>{guild}</val> <muted>({faction})</muted>: <error>{amount}d/day"
+    no-change: "  <muted>No Economic Change"
+    book:
+      header: "<accent>Impacts:"
+      gain: "{guild}: <success>+{amount}d"
+      loss: "{guild}: <error>{amount}d"
+      others-header: "<accent>Other impacts:"
+      no-change: "<muted>No Change"
+
+  # What a proposal would change.
+  proposal:
+    group: "Group: <val>{group}"
+    law: "<val>{old}</val> <muted>-></muted> <val>{new}"
+    target: "Target: <val>{target}"
+    target-type: "Target: <val>{target}</val> <muted>({type})"
+    vassal: "Vassal"
+    tariff: "Tariff"
+    change: "Change: <val>{old}%</val> <muted>-></muted> <val>{new}%"
+    base-rate: "<muted>(Base Rate: {rate}%)"
+    target-gone: "<error>Target {id} is no longer available"
+    action: "Action: <val>{action}"
+    leader: "Target: <val>{leader}"
+    no-leader: "Target: <error>No target"
+    white-peace: "Force a white peace offer in a chosen war"
+    surrender: "Surrender a chosen war immediately"
+    dissolve: |-
+      Under an overlord, the faction dissolves into it
+      Without one, its guilds and vassals are released and the faction keeps its land
+    independence: "Members of the cause are granted independence"
+    usurp: "The cause leader's faction takes this faction's highest title"
+    nationhood: "Members of the cause are elevated to nationhood"
+    snap-elections: "Elections will immediately begin, voting lasts for a week"
+
+  # What a law does. {indent} is the space in front of a line.
+  law-effect:
+    scope: "  <muted>{scope}:"
+    allowed: "{indent}<success>✔</success> {rule}"
+    not-allowed: "{indent}<error>✖</error> {rule}"
+    bracket: "{indent}{tax} Range: {range}"
+    free-regiments: "{indent}Free {regiment} Regiments: <success>{amount}"
+    region: "{indent}{region}:"
+    modifier: "{indent}{effect}"
+
+  # The menus of another faction, which show only what is known about it.
+  report:
+    details: "Details: <muted>Unknown"
+    effects: "Effects: <muted>Unknown"
+    modifiers: "Modifiers: <muted>Unknown"
+    level: "Level: <val>{level}"
+    levies: "Total Levies: <val>{slots}"
+    slots: "Current Slots: <val>{slots}"
+    upkeep: "Current Upkeep: <muted>Unknown"
+    berthed-vehicles: "<accent>Berthed vehicles"
+    faction-vehicles: "<accent>Faction Vehicles"
+    training: "<accent>Training <val>{name}"
+    upgrading: "<accent>Upgrading <val>{name}"
+    queued: "<accent>Queued: <val>{name}"
+    training-queue: "<accent>Army training"
+    upgrade-queue: "<accent>Upgrade queue"
+    queue-status: "Queue status: <muted>Unknown"
+    seconds-left: "Time remaining: <val>{seconds}</val> seconds"
+    time-left: "Time remaining: <muted>Unknown"
+    admin-power: "Administrative Power: <val>{power}"
+    legitimacy: "<accent>Legitimacy: <val>{legitimacy}"
+    council: "<accent>Council:"
+    council-title: "Council"
+    council-size: "Council size: <val>{members}"
+    council-members: "Council members: <muted>Unknown"
+    council-seat: "<accent>Council Seat"
+    office-holder: "Office holder: <muted>Unknown"
+    elections: "<accent>Elections"
+    election-details: "Election details: <muted>Unknown"
+    proposals: "<accent>Proposals"
+    no-foreign-proposals: "Foreign proposals cannot be submitted."
+    current-proposals: "<accent>Current Proposals"
+    proposals-unknown: "Proposals: <muted>Unknown"
+    movements: "<accent>Movements"
+    movements-unknown: "Movements: <muted>Unknown"
+    installation: "<accent>{installation}"
+    installation-details: "<accent>Installation Details"
+    coordinates: "Coordinates: <muted>Unknown"
+    locations: "Locations and levels: <muted>Unknown"
+    construction: "<accent>Construction"
+    law-title: "Law View"
+    current-law: "Current law: <val>{law}"
+    policy-unknown: "Current policy: <muted>Unknown"
+    policy-current: "Current policy: <success>Yes"
+    policy-other: "Current policy: <error>No"
+    tax: "<accent>{tax}"
+    tax-title: "{tax}"
+    tax-rate: "Tax rate: <val>{rate}"
+    specific-rates: "Specific rates: <muted>Unknown"
+    company: "<accent>Mercenary Company"
+    company-details: "Company details: <muted>Unknown"
+    company-slots: "<accent>Company Slots"
+    slots-unknown: "Slots: <muted>Unknown"
+    company-roster: "<accent>Company Roster"
+    roster-unknown: "Roster: <muted>Unknown"
+    company-upgrades: "<accent>Company Upgrades"
+    upgrades-unknown: "Upgrades: <muted>Unknown"
+    contracts: "<accent>Contracts"
+    contracts-unknown: "Contracts: <muted>Unknown"
+    loans-given: "<accent>Loans Given"
+    loans-given-unknown: "Loans given: <muted>Unknown"
+    loans-taken: "<accent>Loans Taken"
+    loans-taken-unknown: "Loans taken: <muted>Unknown"
+    loan-records: "<accent>Loan records"

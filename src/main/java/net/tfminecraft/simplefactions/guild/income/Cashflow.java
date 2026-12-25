@@ -1,70 +1,72 @@
 package net.tfminecraft.simplefactions.guild.income;
 
+import net.tfminecraft.simplefactions.messages.MenuText;
+
 public enum Cashflow {
 
     // Taxes – redistribution only
-    GUILDS("#c7bf85From tax on #b89448Guilds", false, true),
-    GUILD_PAYMENTS("#c7bf85From tax on #b89448Guilds", false, false),
-    DIVIDENDS("#c7bf85From tax on #c49e5cDividends", false, true),
-    DIVIDEND_PAYMENT("#c7bf85From tax on #c49e5cDividends", false, false),
-    DIVIDEND_PAYOUT("#c49e5cDividends Payout", false, false),
-    VASSALS("#c7bf85From tax on #7299b5Vassals", false, true),
-    CITIZENS("#c7bf85From tax on #94b572Citizens", false, true),
-    TARIFF_PAYMENTS("#5cc46aTariffs", false, false),
-    TARIFFS("#5cc46aTariffs", false, true),
-    LOAN_PAYMENTS("#e6bb57Loans", false, false),
-    LOANS("#e6bb57Loans", false, false),
-    INTEREST_PAYMENTS("#c25140Interest Payments", false, false),
-    INTEREST("#63cf71Interest", false, true),
-    TRIBUTE_PAYMENTS("#ab8568Tribute Payments", false, false),
-    TRIBUTES("#ab8568Tribute Payments", false, true),
+    GUILDS("menu.cashflow.guilds", false, true),
+    GUILD_PAYMENTS("menu.cashflow.guilds", false, false),
+    DIVIDENDS("menu.cashflow.dividends", false, true),
+    DIVIDEND_PAYMENT("menu.cashflow.dividends", false, false),
+    DIVIDEND_PAYOUT("menu.cashflow.dividend-payout", false, false),
+    VASSALS("menu.cashflow.vassals", false, true),
+    CITIZENS("menu.cashflow.citizens", false, true),
+    TARIFF_PAYMENTS("menu.cashflow.tariff-payments", false, false),
+    TARIFFS("menu.cashflow.tariff-payments", false, true),
+    LOAN_PAYMENTS("menu.cashflow.loan-payments", false, false),
+    LOANS("menu.cashflow.loan-payments", false, false),
+    INTEREST_PAYMENTS("menu.cashflow.interest-payments", false, false),
+    INTEREST("menu.cashflow.interest", false, true),
+    TRIBUTE_PAYMENTS("menu.cashflow.tribute-payments", false, false),
+    TRIBUTES("menu.cashflow.tribute-payments", false, true),
     // Voluntary gift to the realm. Not gross income: the denars were already taxed where they were earned.
-    DONATION_PAYMENTS("#cfc97cDonations", false, false),
-    DONATIONS("#cfc97cDonations", false, false),
-    OVERLORD_TAX("#b55e94Overlord Taxes", false, false),
-    WAR_REPARATIONS("#8a433bWar Reparations", false, true),
-    WAR_REPARATIONS_PAYMENT("#8a433bWar Reparations", false, false),
+    DONATION_PAYMENTS("menu.cashflow.donation-payments", false, false),
+    DONATIONS("menu.cashflow.donation-payments", false, false),
+    OVERLORD_TAX("menu.cashflow.overlord-tax", false, false),
+    WAR_REPARATIONS("menu.cashflow.war-reparations", false, true),
+    WAR_REPARATIONS_PAYMENT("menu.cashflow.war-reparations", false, false),
 
     // Mercenary contracts - absolute denars accrued onto contracts, never a share of income
-    MERCENARY_CONTRACT("#b0894fMercenary Contracts", false, true),
-    MERCENARY_PAYMENTS("#b0894fMercenary Contracts", false, false),
-    REFUNDS("#7ba3c4Contract Refunds", false, false),
-    REFUND_PAYMENTS("#7ba3c4Contract Refunds", false, false),
-    WAGE_PAYMENTS("#c9a05eWages", false, false),
+    MERCENARY_CONTRACT("menu.cashflow.mercenary-contract", false, true),
+    MERCENARY_PAYMENTS("menu.cashflow.mercenary-contract", false, false),
+    REFUNDS("menu.cashflow.refunds", false, false),
+    REFUND_PAYMENTS("menu.cashflow.refunds", false, false),
+    WAGE_PAYMENTS("menu.cashflow.wage-payments", false, false),
 
     // Won off players at guild tables, and already banked by the games plugin when the round
     // ended. Not money creation: it moves denars from players to the guild.
-    GAMBLING("#b58fc4Gambling", false, true),
+    GAMBLING("menu.cashflow.gambling", false, true),
 
     // Vehicle tax and fees paid by members from their personal banks, banked as they are
     // charged. Not money creation: it moves denars from players to the faction.
-    VEHICLE_FEES("#a6659fVehicle Taxes & Fees", false, false),
+    VEHICLE_FEES("menu.cashflow.vehicle-fees", false, false),
 
     // Money creation
-    TRADE("#92d665Trade", true, true),
+    TRADE("menu.cashflow.trade", true, true),
 
     // Money sinks
-    TRADE_UPKEEP("#d6645aTrade Upkeep", true, false),
-    UPGRADES_UPKEEP("#c46054Upgrades Upkeep", true, false),
-    PENALTIES("#c74c3fPenalties", true, false),
-    INSTALLATIONS("#706964Installations", true, false),
-    VEHICLE_UPKEEP("#a6659fVehicle Upkeep", true, false),
-    MILITARY_UPKEEP("#a6659fMilitary Upkeep", true, false),
-    NODES("#8a7a5cNodes", true, false),
-    DONATION_FEE("#cfc97cDonation Fee", true, false);
+    TRADE_UPKEEP("menu.cashflow.trade-upkeep", true, false),
+    UPGRADES_UPKEEP("menu.cashflow.upgrades-upkeep", true, false),
+    PENALTIES("menu.cashflow.penalties", true, false),
+    INSTALLATIONS("menu.cashflow.installations", true, false),
+    VEHICLE_UPKEEP("menu.cashflow.vehicle-upkeep", true, false),
+    MILITARY_UPKEEP("menu.cashflow.military-upkeep", true, false),
+    NODES("menu.cashflow.nodes", true, false),
+    DONATION_FEE("menu.cashflow.donation-fee", true, false);
 
-    private final String display;
+    private final String key;
     private final boolean affectsInflation;
     private final boolean grossCounted;
 
-    Cashflow(String display, boolean affectsInflation, boolean grossCounted) {
-        this.display = display;
+    Cashflow(String key, boolean affectsInflation, boolean grossCounted) {
+        this.key = key;
         this.affectsInflation = affectsInflation;
         this.grossCounted = grossCounted;
     }
 
     public String getDisplay() {
-        return display;
+        return MenuText.text(key);
     }
 
     public boolean affectsInflation() {

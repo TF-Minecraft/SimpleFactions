@@ -1,11 +1,13 @@
 package net.tfminecraft.simplefactions.managers.inventory;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.fail;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -13,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import net.tfminecraft.simplefactions.SimpleFactions;
+import net.tfminecraft.simplefactions.messages.OwnTexts;
 import net.tfminecraft.simplefactions.rest.RestServer;
 import net.tfminecraft.simplefactions.map.provinces.Province;
 import net.tfminecraft.simplefactions.army.LevyEntry;
@@ -63,6 +66,7 @@ import org.bukkit.persistence.PersistentDataType;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.MockedStatic;
@@ -276,7 +280,7 @@ class ArmyMenusCoverageTest {
     assertTrue(faction.hasTitle(title));
     assertSame(faction, FactionManager.getTitleOwner(title));
     assertEquals(Material.GREEN_CONCRETE, inventory.getItem(0).getType());
-    verify(player).sendMessage("§aClaimed the title North");
+    Said.worked(player, "Claimed the title North");
     titles.click(fixture.ui.click(player, 0), inventory, player);
     assertEquals(1, faction.getTitles().size());
   }
@@ -298,7 +302,7 @@ class ArmyMenusCoverageTest {
     assertTrue(subject.hasTitle(theirs));
     assertFalse(faction.hasTitle(theirs));
     assertTrue(faction.hasTitle(home));
-    verify(player).sendMessage("§aGranted subject the title Subject County");
+    Said.worked(player, "Granted subject the title Subject County");
     assertEquals("No titles to give away", name(top().getItem(10)));
   }
 
@@ -348,7 +352,7 @@ class ArmyMenusCoverageTest {
     }
     titles.click(fixture.ui.click(player, 52), inventory, player);
     assertFalse(TitleManager.isFormingTitle.containsKey(player));
-    verify(player, never()).sendMessage("§eType the name of the new county §ein chat.");
+    Said.times(0, player, "Type the name of the new county in chat.");
   }
 
   @Test
@@ -369,7 +373,7 @@ class ArmyMenusCoverageTest {
     assertTrue(lore(top().getItem(52)).contains("Click to create"));
     titles.click(fixture.ui.click(player, 52), top(), player);
     assertSame(county, TitleManager.isFormingTitle.get(player));
-    verify(player).sendMessage("§eType the name of the new county §ein chat.");
+    Said.told(player, "Type the name of the new county in chat.");
     verify(player).closeInventory();
   }
 
@@ -390,7 +394,7 @@ class ArmyMenusCoverageTest {
     titles.titleTypeView(null, player, faction, duchy, true, 0);
     titles.click(fixture.ui.click(player, 52), top(), player);
     assertFalse(TitleManager.isFormingTitle.containsKey(player));
-    verify(player, never()).sendMessage("§eType the name of the new duchy §ein chat.");
+    Said.times(0, player, "Type the name of the new duchy in chat.");
   }
 
   @Test
@@ -430,9 +434,8 @@ class ArmyMenusCoverageTest {
     fixture.subject(liege, faction);
     titles.titleTypeView(null, player, faction, county, true, 0);
     titles.click(fixture.ui.click(player, 52), top(), player);
-    verify(player)
-        .sendMessage("§cForming a new county title would make you a higher tier than your liege!");
-    verify(player, never()).sendMessage(contains("active members"));
+    Said.refused(player, "Forming a new county title would make you a higher tier than your liege!");
+    Said.parts(0, player, "active members");
     assertFalse(TitleManager.isFormingTitle.containsKey(player));
   }
 
@@ -520,7 +523,7 @@ class ArmyMenusCoverageTest {
     assertTrue(lore(inventory.getItem(3)).contains("Your laws do not allow"));
     military.click(fixture.ui.click(player, 3), inventory, player);
     assertTrue(faction.getMilitary().getQueue().isEmpty());
-    verify(player).sendMessage("§cYour laws do not allow recruiting a professional army.");
+    Said.refused(player, "Your laws do not allow recruiting a professional army.");
     Regiment militia = regiment("militia", false, false, 0, 1);
     for (int n = 0; n < 3; n++) assertTrue(faction.getMilitary().enqueue(militia));
     military.militaryView(inventory, player, faction, false);
@@ -765,7 +768,7 @@ class ArmyMenusCoverageTest {
     assertTrue(lore(create).contains("Largest connected group: 2 [100%]"));
     titles.click(fixture.ui.click(player, 52), top(), player);
     assertSame(duchy, TitleManager.isFormingTitle.get(player));
-    verify(player).sendMessage("§eType the name of the new duchy §ein chat.");
+    Said.told(player, "Type the name of the new duchy in chat.");
     assertEquals(0, titles.creator.getNewTitleCost(faction, null));
     when(IconGetter.hasIcon("duchy")).thenReturn(true);
     when(IconGetter.getIcon("duchy")).thenAnswer(call -> new ItemStack(Material.NETHER_STAR));
@@ -785,10 +788,7 @@ class ArmyMenusCoverageTest {
     titles.click(fixture.ui.click(player, 0), top(), player);
     assertFalse(faction.hasTitle(claim));
     assertTrue(liege.getTitles().isEmpty());
-    verify(player)
-        .sendMessage(
-            "§cCannot form this title as it would make your tier higher than that of your"
-                + " overlord!");
+    Said.refused(player, "Cannot form this title as it would make your tier higher than that of your overlord!");
   }
 
   @ParameterizedTest
@@ -805,7 +805,7 @@ class ArmyMenusCoverageTest {
       titles.click(fixture.ui.click(player, existing ? 0 : 52), top(), player);
       assertFalse(faction.hasTitle(claim));
       assertFalse(TitleManager.isFormingTitle.containsKey(player));
-      verify(player).sendMessage("§cA Collapsing State cannot form titles.");
+      Said.refused(player, "A Collapsing State cannot form titles.");
     }
   }
 
@@ -873,7 +873,7 @@ class ArmyMenusCoverageTest {
     titles.titleTypeView(null, player, faction, county, true, 0);
     titles.click(fixture.ui.click(player, 52), top(), player);
     assertSame(county, TitleManager.isFormingTitle.get(player));
-    verify(player).sendMessage("§eType the name of the new county §ein chat.");
+    Said.told(player, "Type the name of the new county in chat.");
   }
 
   private Tier configureTier(String id, int level, int formCost) {
@@ -938,5 +938,18 @@ class ArmyMenusCoverageTest {
 
   private Inventory top() {
     return player.getOpenInventory().getTopInventory();
+  }
+
+  /** An owner may call every title and button the same: menus are told by holder, buttons by tag or slot. */
+  @ParameterizedTest
+  @ValueSource(strings = {"claim", "title pages"})
+  void clicksDoNotDependOnWhatTheTextsSay(String flow, @TempDir Path folder) {
+    try (OwnTexts own = OwnTexts.renamedMenus(folder)) {
+      switch (flow) {
+        case "claim" -> claimingAnAvailableTitleChangesOwnershipAndRefreshesItsButton();
+        case "title pages" -> titlePaginationClearsPreviousContentsAndCanNavigateBothDirections();
+        default -> fail(flow);
+      }
+    }
   }
 }

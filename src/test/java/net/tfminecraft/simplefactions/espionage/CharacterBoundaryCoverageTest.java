@@ -25,6 +25,7 @@ import net.tfminecraft.simplefactions.loaders.RegimentLoader;
 import net.tfminecraft.simplefactions.managers.holder.SFInventoryHolder;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.testsupport.FactionDomainFixture;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import org.bukkit.Bukkit;
 import org.bukkit.configuration.file.YamlConfiguration;
 import org.bukkit.entity.Player;
@@ -223,8 +224,8 @@ class CharacterBoundaryCoverageTest {
           lines.stream()
               .anyMatch(
                   line -> line.contains("Guild Leader / Spymaster") && line.endsWith("Boris")));
-      assertTrue(lines.stream().anyMatch(line -> line.endsWith("- Ordinary")));
-      assertTrue(lines.stream().anyMatch(line -> line.endsWith("- Clerk")));
+      assertTrue(lines.stream().anyMatch(line -> Said.plain(line).endsWith("- Ordinary")));
+      assertTrue(lines.stream().anyMatch(line -> Said.plain(line).endsWith("- Clerk")));
       var guildLines = RosterLore.guild(leader, artisans);
       int boris =
           java.util.stream.IntStream.range(0, guildLines.size())

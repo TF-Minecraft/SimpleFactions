@@ -7,6 +7,7 @@ import java.util.Set;
 import java.util.function.Supplier;
 
 
+import net.tfminecraft.simplefactions.messages.MenuText;
 import net.tfminecraft.simplefactions.guild.Guild;
 import net.tfminecraft.simplefactions.managers.FactionManager;
 import net.tfminecraft.simplefactions.managers.WarManager;
@@ -134,41 +135,20 @@ public final class PreparationFreeze {
 		return block(freeze(company, now), what, now);
 	}
 
-	/** The same refusal without colour, for menus and code that passes texts on as strings; null when it may start. */
-	public static String refusal(Freeze freeze, String what, Instant now) {
-		Reply block = block(freeze, what, now);
-		return block == null ? null : block.plain();
-	}
-
-	public static String refusal(Faction faction, String what) {
-		Instant now = CampaignClock.now();
-		return refusal(freeze(faction, now), what, now);
-	}
-
-	public static String refusal(MercenaryCompany company, String what) {
-		Instant now = CampaignClock.now();
-		return refusal(freeze(company, now), what, now);
-	}
-
-	public static String refusalForMember(String memberKey, String what) {
-		Instant now = CampaignClock.now();
-		return refusal(freeze(memberKey, now), what, now);
-	}
-
 	/** Queue lore line for a held timer, or null when the timer is running. */
 	public static String frozenLore(Freeze freeze) {
 		if (freeze == null) {
 			return null;
 		}
-		return "§cFrozen: " + reasonText(freeze, CampaignClock.now());
+		return MenuText.text("menu.frozen.line", "reason", reasonText(freeze, CampaignClock.now()));
 	}
 
 	/** {@code war buildup, until the first battle} or {@code battle postponed (3h 0m left)}. */
 	public static String reasonText(Freeze freeze, Instant now) {
 		if (freeze.reason() == Reason.BUILDUP) {
-			return "war buildup, until the first battle";
+			return MenuText.word("menu.frozen.buildup");
 		}
-		return "battle postponed (" + formatRemaining(freeze.until(), now) + " left)";
+		return MenuText.word("menu.frozen.postponed", "time", formatRemaining(freeze.until(), now));
 	}
 
 	public static String formatRemaining(Instant until, Instant now) {

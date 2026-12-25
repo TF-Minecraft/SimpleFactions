@@ -29,10 +29,13 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import net.tfminecraft.simplefactions.Cache;
+import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.objects.Faction;
+import net.tfminecraft.simplefactions.testsupport.Said;
 import net.tfminecraft.simplefactions.war.campaign.runtime.BattleScheduleService;
 import net.tfminecraft.simplefactions.war.core.War;
 import net.tfminecraft.simplefactions.war.enums.BattleSchedulePhase;
+import net.tfminecraft.tlibs.objects.api.subapi.StringFormatter;
 
 class PreparationFreezeTest {
 	private static final Instant NOW = Instant.parse("2026-08-21T14:00:00Z");
@@ -94,9 +97,9 @@ class PreparationFreezeTest {
 		War war = war();
 		postpone(war, NOW);
 
-		String message = PreparationFreeze.refusal(PreparationFreeze.freeze(attacker, NOW), "regiments", NOW);
+		String message = Said.text(PreparationFreeze.block(PreparationFreeze.freeze(attacker, NOW), "regiments", NOW));
 		assertEquals("A battle of yours was postponed. No new regiments can be started for 24h 0m.", message);
-		assertNull(PreparationFreeze.refusal(PreparationFreeze.freeze(outsider, NOW), "regiments", NOW));
+		assertNull(PreparationFreeze.block(PreparationFreeze.freeze(outsider, NOW), "regiments", NOW));
 	}
 
 	@Test
@@ -109,9 +112,9 @@ class PreparationFreezeTest {
 		assertEquals(PreparationFreeze.Reason.BUILDUP, PreparationFreeze.freeze(defender, NOW).reason());
 		assertNull(PreparationFreeze.freeze(outsider, NOW));
 		assertEquals("Your war is in its buildup. No new installations can be started until the first battle.",
-				PreparationFreeze.refusal(freeze, "installations", NOW));
+				Said.text(PreparationFreeze.block(freeze, "installations", NOW)));
 		assertEquals("war buildup, until the first battle", PreparationFreeze.reasonText(freeze, NOW));
-		assertEquals("§cFrozen: war buildup, until the first battle", PreparationFreeze.frozenLore(freeze));
+		assertEquals(StringFormatter.formatHex("#e8706aFrozen: war buildup, until the first battle"), PreparationFreeze.frozenLore(freeze));
 
 		war.setFirstBattleStarted(true);
 		assertNull(PreparationFreeze.freeze(attacker, NOW));
@@ -150,7 +153,7 @@ class PreparationFreezeTest {
 				PreparationFreeze.Reason.POSTPONED, NOW.plus(3, ChronoUnit.HOURS));
 
 		assertEquals("battle postponed (3h 0m left)", PreparationFreeze.reasonText(freeze, NOW));
-		assertTrue(PreparationFreeze.frozenLore(freeze).startsWith("§cFrozen: battle postponed ("));
+		assertTrue(PreparationFreeze.frozenLore(freeze).startsWith(StringFormatter.formatHex("#e8706aFrozen: battle postponed (")));
 		assertNull(PreparationFreeze.frozenLore(null));
 	}
 
@@ -161,8 +164,8 @@ class PreparationFreezeTest {
 
 		assertTrue(PreparationFreeze.isFrozen(attacker));
 		assertFalse(PreparationFreeze.isFrozen(outsider));
-		assertTrue(PreparationFreeze.refusal(attacker, "regiments").contains("No new regiments"));
-		assertNull(PreparationFreeze.refusal(outsider, "regiments"));
+		assertTrue(Said.text(PreparationFreeze.block(attacker, Reply.of("war.freeze.regiments"))).contains("No new regiments"));
+		assertNull(PreparationFreeze.block(outsider, Reply.of("war.freeze.regiments")));
 		assertNull(PreparationFreeze.freeze((Faction) null, NOW));
 	}
 
@@ -180,8 +183,8 @@ class PreparationFreezeTest {
 				var plans = mockStatic(BlueprintLoader.class)) {
 			factions.when(() -> FactionManager.getByMember(Members.key(character))).thenReturn(attacker);
 			plans.when(() -> BlueprintLoader.getByString("plan")).thenReturn(plan);
-			assertTrue(PreparationFreeze.refusalForMember(Members.key(character), "vehicles")
-					.contains("No new vehicles"));
+			assertTrue(Said.text(PreparationFreeze.block(PreparationFreeze.freeze(Members.key(character), Instant.now()),
+					PreparationFreeze.VEHICLES, Instant.now())).contains("No new vehicles"));
 			assertNotNull(provider.freezeReason(account, character));
 			assertNotNull(provider.freezeReason(account, character, "unknown"));
 			assertNotNull(provider.freezeReason(account, character, "plan"));

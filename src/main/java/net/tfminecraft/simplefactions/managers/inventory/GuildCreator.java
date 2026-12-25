@@ -14,6 +14,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
+import net.kyori.adventure.text.Component;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.entity.Player;
@@ -43,6 +44,7 @@ import net.tfminecraft.simplefactions.managers.FactionManager;
 import net.tfminecraft.simplefactions.managers.RelationManager;
 import net.tfminecraft.simplefactions.guild.Guild;
 import net.tfminecraft.simplefactions.guild.income.BranchIncomePreview;
+import net.tfminecraft.simplefactions.messages.MenuText;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.objects.FactionModifier;
 import net.tfminecraft.simplefactions.objects.Modifier;
@@ -89,33 +91,32 @@ public class GuildCreator {
 	public ItemStack createListItem(Player p, Guild guild) {
 		ItemStack i = new ItemStack(guild.getBanner());
 		ItemMeta meta = i.getItemMeta();
-		meta.setDisplayName("§f"+guild.getName());
+		meta.setDisplayName(MenuText.name("menu.guild.name", "guild", guild.getName()));
         boolean own = EspionageService.canViewExact(p, guild.getFaction());
         var report = own ? null : EspionageService.report(p, guild.getFaction());
 		List<String> lore = new ArrayList<String>();
-		lore.add(StringFormatter.formatHex("#7a706a§lType: "+guild.getType().getName()));
-		if(guild.hasCapital()) lore.add(StringFormatter.formatHex("#c45749§lSize: #d4c9ae"+guild.getSize()));
-		lore.add(StringFormatter.formatHex("#b8ae61Part of: "+guild.getFaction().getName()));
-		lore.add(StringFormatter.formatHex("#b8ae61Based in: #d4c9ae" + HomeSettlementNames.of(guild)));
+		MenuText.add(lore, "menu.guild.kind", "type", MenuText.coloured(guild.getType().getName()));
+		if(guild.hasCapital()) MenuText.add(lore, "menu.guild.size", "size", guild.getSize());
+		MenuText.add(lore, "menu.guild.part-of", "faction", guild.getFaction().getName());
+		MenuText.add(lore, "menu.based-in", "place", HomeSettlementNames.of(guild));
 		lore.add(" ");
-		lore.add(StringFormatter.formatHex("#9c9775Leader: #c2bea7"+ReportedMenus.guildLeader(p, guild)));
+		MenuText.add(lore, "menu.guild.leader", "leader", ReportedMenus.guildLeader(p, guild));
 		if(guild.isLeaderless() && guild.getFaction().isLeader(p)) {
-			lore.add("§eAppoint a leader: §f/guild appoint "+guild.getId()+" <name>");
+			MenuText.add(lore, "menu.guild.appoint", "id", guild.getId());
 		}
-		lore.add(StringFormatter.formatHex("#b8ae61Members: #7fbd73"+(own ? String.valueOf(guild.getMembers().size()) : guildIntelligence(report, guild, "Members", ""))));
+		MenuText.add(lore, "menu.members", "members", own ? guild.getMembers().size() : known(report, guild, "Members", ""));
 		lore.add(" ");
         if (guild.hasCapital()) {
-            lore.add(StringFormatter.formatHex("#41b541Trade Power: #a4bc5c"
-                    + (own ? String.valueOf(guild.getTradeBreakdown().getTradePower()) : guildIntelligence(report, guild, "Trade power", ""))));
-            String income = own ? guild.getLedger().getNetIncome() + "d/day" : guildIntelligence(report, guild, "Income", "d/day");
+            MenuText.add(lore, "menu.guild.trade-power", "power",
+                    own ? guild.getTradeBreakdown().getTradePower() : known(report, guild, "Trade power", ""));
+            Object income = own ? guild.getLedger().getNetIncome() + "d/day" : known(report, guild, "Income", "d/day");
             Double midpoint = r.visibleGuildValue(p, guild, RankType.INCOME);
-            lore.add(StringFormatter.formatHex("#74ba74Estimated Income: "
-                    + (midpoint != null && midpoint <= 0 ? "#c45749" : "#5cbc5c") + income));
+            MenuText.add(lore, midpoint != null && midpoint <= 0 ? "menu.guild.income-loss" : "menu.guild.income", "income", income);
         }
         Integer rank = r.getVisibleGuildRank(p, guild, RankType.WEALTH);
-        String wealth = own ? guild.getWealth() + "d" : guildIntelligence(report, guild, "Wealth", "d");
-        lore.add(StringFormatter.formatHex("#d1b43fWealth: #ccbb76" + wealth
-                + (rank == null ? "" : " #7a706a(" + (own ? "" : "estimated ") + rank + ")")));
+        Object wealth = own ? guild.getWealth() + "d" : known(report, guild, "Wealth", "d");
+        if (rank == null) MenuText.add(lore, "menu.wealth.total", "wealth", wealth);
+        else MenuText.add(lore, own ? "menu.wealth.ranked" : "menu.wealth.ranked-estimate", "wealth", wealth, "rank", rank);
 		meta.setLore(lore);
 		NamespacedKey id = new NamespacedKey(SimpleFactions.plugin, "id");
 		meta.getPersistentDataContainer().set(id, PersistentDataType.STRING, guild.getId());
@@ -123,10 +124,9 @@ public class GuildCreator {
 		return i;
 	}
 
-    private static String guildIntelligence(net.tfminecraft.simplefactions.espionage.IntelligenceReport report,
-                                            Guild guild, String metric, String units) {
-        String value = report == null ? "Unknown" : report.display("Guild:" + guild.getId() + ":" + metric);
-        return value.equals("Unknown") ? "\u00a77" + value : value + units;
+    private static Component known(net.tfminecraft.simplefactions.espionage.IntelligenceReport report,
+                                   Guild guild, String metric, String units) {
+        return ReportedMenus.known(report, "Guild:" + guild.getId() + ":" + metric, units);
     }
 
 	// Keep the existing legacy text representation, formatting, and exact-string comparisons.
@@ -135,10 +135,10 @@ public class GuildCreator {
 		Faction faction = guild.getFaction();
 		ItemStack i = new ItemStack(faction.getBanner());
 		ItemMeta meta = i.getItemMeta();
-		meta.setDisplayName(faction.getName());
+		meta.setDisplayName(MenuText.name("menu.faction.name", "faction", faction.getName()));
 		List<String> lore = new ArrayList<String>();
-		lore.add(StringFormatter.formatHex("#b8ae61Host faction"));
-		lore.add(StringFormatter.formatHex("#28ed70Click to open faction"));
+		MenuText.add(lore, "menu.guild.host-faction");
+		MenuText.click(lore, "menu.click.open-faction");
 		meta.setLore(lore);
 		NamespacedKey id = new NamespacedKey(SimpleFactions.plugin, "id");
 		meta.getPersistentDataContainer().set(id, PersistentDataType.STRING, faction.getId());
@@ -152,91 +152,92 @@ public class GuildCreator {
 		if(t.equals(MenuItemType.BANNER)) {
 			i = new ItemStack(guild.getBanner());
 			ItemMeta m = i.getItemMeta();
-			m.setDisplayName(StringFormatter.formatHex("#d4c9ae§lBanner of "+guild.getName()));
+			m.setDisplayName(MenuText.name("menu.guild.banner", "guild", guild.getName()));
             List<String> lore = new ArrayList<>();
-            if(guild.isBase()) lore.add(StringFormatter.formatHex(guild.getType().getName()+" #b8ae61Guild of "+guild.getFaction().getName()));
-			else lore.add(StringFormatter.formatHex("#b8ae61Part of: "+guild.getFaction().getName()));
+            if(guild.isBase()) MenuText.add(lore, "menu.guild.guild-of", "type", MenuText.coloured(guild.getType().getName()),
+                    "faction", guild.getFaction().getName());
+			else MenuText.add(lore, "menu.guild.part-of", "faction", guild.getFaction().getName());
             m.setLore(lore);
 			i.setItemMeta(m);
 		} else if(t.equals(MenuItemType.BANNER_GET)) {
 			i = new ItemStack(Material.CHEST, 1);
 			ItemMeta m = i.getItemMeta();
-			m.setDisplayName(StringFormatter.formatHex("#82d461Get Banner"));
+			m.setDisplayName(MenuText.name("menu.faction.get-banner"));
 			List<String> lore = new ArrayList<>();
-			lore.add("§7Click to get a banner");
+			MenuText.click(lore, "menu.click.get-banner");
 			m.setLore(lore);
 			i.setItemMeta(m);
 		} else if(t.equals(MenuItemType.BANNER_RANDOM)) {
 			ItemAPI api = TLibs.getItemAPI();
 			i = api.getCreator().getItemsAdderItem("mcicons:icon_refresh");
 			ItemMeta m = i.getItemMeta();
-			m.setDisplayName(StringFormatter.formatHex("#9161d4Randomise Banner"));
+			m.setDisplayName(MenuText.name("menu.faction.random-banner"));
 			List<String> lore = new ArrayList<>();
-			lore.add("§7Click to randomise the banner patterns");
+			MenuText.click(lore, "menu.click.random-banner");
 			m.setLore(lore);
 			i.setItemMeta(m);
 		} else if(t.equals(MenuItemType.LEADER)) {
 			i = new ItemStack(Material.PLAYER_HEAD, 1);
 			SkullMeta m = (SkullMeta) i.getItemMeta();
 			m.addItemFlags(ItemFlag.HIDE_ADDITIONAL_TOOLTIP);
-			m.setDisplayName(StringFormatter.formatHex("#9c9775§lLeader: #c2bea7"+ReportedMenus.guildLeader(p, guild)));
-            if (!ReportedMenus.guildLeader(p, guild).endsWith("Unknown")) MemberHeads.apply(m, guild.getLeader());
+			m.setDisplayName(MenuText.name("menu.guild.leader-name", "leader", ReportedMenus.guildLeader(p, guild)));
+            if (ReportedMenus.knownGuildLeader(p, guild) != null) MemberHeads.apply(m, guild.getLeader());
 			i.setItemMeta(m);
 		} else if(t.equals(MenuItemType.WEALTH)) {
 			i = new ItemStack(Material.GOLD_NUGGET, 1);
 			ItemMeta m = i.getItemMeta();
-			m.setDisplayName(StringFormatter.formatHex("#d1b43fWealth: #ccbb76"+guild.getWealth()+"d"));
+			m.setDisplayName(MenuText.name("menu.wealth.name", "wealth", guild.getWealth() + "d"));
 			List<String> lore = new ArrayList<String>();
 			for(Modifier mod : guild.getWealthModifiers()) {
-				lore.add(StringFormatter.formatHex(EffectDisplay.wealth(mod.getAmount())+" from "+mod.getType()));
+				EffectDisplay.addWealth(lore, mod.getAmount(), mod.getType());
 			}
 			m.setLore(lore);
 			i.setItemMeta(m);
 		} else if(t.equals(MenuItemType.TRADE_BREAKDOWN)) {
 			i = new ItemStack(Material.EMERALD, 1);
 			ItemMeta m = i.getItemMeta();
-			m.setDisplayName(StringFormatter.formatHex("#338651Trade Breakdown"));
+			m.setDisplayName(MenuText.name("menu.trade.name"));
 			List<String> lore = new ArrayList<String>();
-			lore.add(StringFormatter.formatHex("#d4c9aeIncome from trade: #7fbd73"+guild.getTradeBreakdown().getIncome()));
+			MenuText.add(lore, "menu.trade.income", "income", guild.getTradeBreakdown().getIncome());
 			Faction host = guild.getFaction();
 			if (host != null && host.getGovernment() != null) {
 				net.tfminecraft.simplefactions.government.stability.StabilityReport report = host.getGovernment().stateReport();
 				double compatibility = net.tfminecraft.simplefactions.government.stability.GovernmentIncompatibility.factor(guild);
 				if (compatibility < 0.999) {
-					lore.add(StringFormatter.formatHex("#d4c9aeStrained Government: #c9a066"+net.tfminecraft.simplefactions.utils.Formatter.formatDouble(compatibility * 100)+"%"));
+					MenuText.add(lore, "menu.trade.strained", "percent", Formatter.formatDouble(compatibility * 100));
 				}
 				if (guild.isBase() && report.stability < 100) {
-					lore.add(StringFormatter.formatHex("#d4c9aeState Output: #c9a066"+net.tfminecraft.simplefactions.utils.Formatter.formatDouble(report.stability)+"%"));
+					MenuText.add(lore, "menu.trade.state-output", "percent", Formatter.formatDouble(report.stability));
 				}
 			}
-			lore.add(StringFormatter.formatHex("#d4c9aeUpkeep from trade: #cb5b4f"+guild.getTradeBreakdown().getUpkeep()));
-			lore.add(StringFormatter.formatHex("#d4c9aeTariffs Paid: #b23c2f"+guild.getTradeBreakdown().getTariffs()));
-			lore.add(StringFormatter.formatHex("#d4c9aeTotal Trade Power: #a4bc5c"+guild.getTradeBreakdown().getTradePower()));
+			MenuText.add(lore, "menu.trade.upkeep", "upkeep", guild.getTradeBreakdown().getUpkeep());
+			MenuText.add(lore, "menu.trade.tariffs", "tariffs", guild.getTradeBreakdown().getTariffs());
+			MenuText.add(lore, "menu.trade.power", "power", guild.getTradeBreakdown().getTradePower());
 			String pillageLine = PillageTradeHit.breakdownLine(guild);
 			if (pillageLine != null) {
-				lore.add(StringFormatter.formatHex(pillageLine));
+				lore.add(pillageLine);
 			}
 			lore.add("");
-			lore.add(StringFormatter.formatHex("#73adbfIncome Contributors:"));
+			MenuText.add(lore, "menu.trade.contributors-header");
 			int x = 0;
 			for(Faction f : guild.getTradeBreakdown().getFactionsByIncomeDesc()) {
 				if(x == 10) break;
 				x++;
 				double tariffs = guild.getTradeBreakdown().getTariffsByFaction(f);
-				String tariffString = tariffs > 0 ? " §7(#b23c2f"+tariffs+" #575150in Tariffs§7)" : "";
-				lore.add(StringFormatter.formatHex("§f - "+f.getName()+"#d4c9ae: #7fbd73"+guild.getTradeBreakdown().getIncomeByFaction(f)+"d/day"+tariffString));
+				MenuText.add(lore, tariffs > 0 ? "menu.trade.contributor-tariffs" : "menu.trade.contributor", "faction", f.getName(),
+						"income", guild.getTradeBreakdown().getIncomeByFaction(f), "tariffs", tariffs);
 			}
 			lore.add("");
-			lore.add(StringFormatter.formatHex("#c95644Top 5 Guilds:"));
+			MenuText.add(lore, "menu.trade.top-header");
 			x = 0;
 			java.util.function.ToDoubleFunction<Guild> net = GuildCreator::topIncome;
 			List<Guild> top = r.getVisibleRankedGuildList(p, RankType.INCOME, net);
 			for(Guild g : top) {
 				if (r.visibleGuildValue(p, g, RankType.INCOME, net) == null) continue;
 				x++;
-				String income = EspionageService.canViewExact(p, g.getFaction()) ? String.valueOf(net.applyAsDouble(g))
-						: guildIntelligence(EspionageService.report(p, g.getFaction()), g, "Income", "");
-				lore.add(StringFormatter.formatHex("§f - §e"+x+". "+g.getName()+" §7["+g.getSize()+"§7]#d4c9ae: #7fbd73"+income+"d/day"));
+				Object income = EspionageService.canViewExact(p, g.getFaction()) ? net.applyAsDouble(g) + "d/day"
+						: known(EspionageService.report(p, g.getFaction()), g, "Income", "d/day");
+				MenuText.add(lore, "menu.trade.top-guild", "place", x, "guild", g.getName(), "size", g.getSize(), "income", income);
 				if(x > 4) break;
 			}
 			m.setLore(lore);
@@ -245,8 +246,8 @@ public class GuildCreator {
 				i = new ItemStack(Material.PLAYER_HEAD, 1);
 				ItemMeta m = i.getItemMeta();
 				m.addItemFlags(ItemFlag.HIDE_ADDITIONAL_TOOLTIP);
-				m.setDisplayName(StringFormatter.formatHex("#b8ae61Members: #7fbd73"+guild.getMembers().size()+"/"+Cache.maxMembers));
-				List<String> lore = net.tfminecraft.simplefactions.espionage.RosterLore.guild(p, guild).stream().map(StringFormatter::formatHex).toList();
+				m.setDisplayName(MenuText.name("menu.guild.members-name", "members", guild.getMembers().size(), "max", Cache.maxMembers));
+				List<String> lore = net.tfminecraft.simplefactions.espionage.RosterLore.guild(p, guild);
 				m.setLore(lore);
 				i.setItemMeta(m);
 		}
@@ -268,19 +269,19 @@ public class GuildCreator {
 	public ItemStack createUpgradesItem(Player p, Guild guild) {
 		ItemStack i = new ItemStack(Material.GOLD_INGOT);
 		ItemMeta meta = i.getItemMeta();
-		meta.setDisplayName(StringFormatter.formatHex("#d979c2Upgrades"));
+		meta.setDisplayName(MenuText.name("menu.upgrade.list-name"));
 
 		List<String> lore = new ArrayList<>();
 		int outputPenalty = net.tfminecraft.simplefactions.inactivity.InactivityService.guildPercent(guild);
 		if (outputPenalty > 0) {
-			lore.add(StringFormatter.formatHex("#c95644Inactive output -" + outputPenalty + "%. Levels are unchanged."));
+			MenuText.add(lore, "menu.upgrade.inactive", "percent", outputPenalty);
 		}
 		for(Upgrade u : guild.getUpgrades()) {
-			lore.add(StringFormatter.formatHex(" #adc7be- "+u.getName()+" §7["+u.getLevel()+"]"));
+			MenuText.add(lore, "menu.upgrade.entry", "upgrade", MenuText.coloured(u.getName()), "level", u.getLevel());
 		}
 		if(guild.isLeader(p)) {
 			lore.add("");
-			lore.add(StringFormatter.formatHex("#28ed70Click to view"));
+			MenuText.click(lore, "menu.click.view");
 		}
 		meta.setLore(lore);
 		i.setItemMeta(meta);
@@ -292,33 +293,25 @@ public class GuildCreator {
 	public ItemStack createBranchItem(Player p, Guild guild, Branch branch) {
 		ItemStack i = branch.getIconItem();
 		ItemMeta meta = i.getItemMeta();
-		meta.setDisplayName(branch.getName());
+		meta.setDisplayName(StringFormatter.formatHex(branch.getName()));
 
 		List<String> lore = new ArrayList<>();
-		lore.add(StringFormatter.formatHex("#575150[#d6cf69LVL " + branch.getLevel() + "#575150]"));
+		MenuText.add(lore, "menu.level-tag", "level", branch.getLevel());
 		lore.add("");
 		lore.addAll(branch.getDescription());
 		lore.add("");
 		if(!guild.hasCapital()) {
 				lore.add("");
-				lore.add(StringFormatter.formatHex("#ed1313No capital!"));
+				MenuText.add(lore, "menu.branch.no-capital");
 		} else {
-			lore.add(StringFormatter.formatHex("#a6c793Effects:"));
+			MenuText.add(lore, "menu.effects-header");
 
 			for (GuildModifier m : branch.getModifierKeys()) {
 				BranchModifier mod = branch.getModifier(m);
 				if (mod == null) continue;
 
-				lore.add(StringFormatter.formatHex(
-					"§f - " + m.getName()
-					+ "#d6cf69:"
-					+ " " + EffectDisplay.color(m, mod.getCurrent(branch.getLevel()))
-					+ (mod.getCurrent(branch.getLevel())
-					+ " #575150("
-					+ EffectDisplay.color(m, mod.getPerLevel())
-					+ mod.getPerLevel()
-					+ "#87807f/level#575150)")
-				));
+				MenuText.add(lore, "menu.effect.per-level", "effect", m.getName(),
+						"value", EffectDisplay.value(m, mod.getCurrent(branch.getLevel())), "step", EffectDisplay.value(m, mod.getPerLevel()));
 			}
 		}
 
@@ -332,7 +325,7 @@ public class GuildCreator {
 	public ItemStack createBranchUpgradeItem(Player p, Guild guild, Branch branch) {
 		ItemStack i = TLibs.getItemAPI().getCreator().getItemsAdderItem("mcicons:icon_up_gray");
 		ItemMeta meta = i.getItemMeta();
-		meta.setDisplayName(StringFormatter.formatHex("#50e846§lUpgrade " + branch.getName()));
+		meta.setDisplayName(MenuText.name("menu.branch.upgrade", "branch", MenuText.coloured(branch.getName())));
 		meta.setLore(upgradeLore(guild, branch, null));
 		meta.getPersistentDataContainer().set(Keys.BRANCH_ID, PersistentDataType.STRING, branch.getId());
 		meta.getPersistentDataContainer().set(Keys.BOOLEAN_FLAG, PersistentDataType.BOOLEAN, true);
@@ -350,22 +343,19 @@ public class GuildCreator {
 	@SuppressWarnings("deprecation")
 	private List<String> upgradeLore(Guild guild, Branch branch, BranchIncomePreview.Estimate estimate) {
 		List<String> lore = new ArrayList<>();
-		lore.add(StringFormatter.formatHex("#575150Current Level: #d6cf69" + branch.getLevel()));
+		MenuText.add(lore, "menu.current-level", "level", branch.getLevel());
 		lore.add("");
-		lore.add(StringFormatter.formatHex(
-			"#f2e5c2Upgrade Cost#d6cf69: #ccbb76" + guild.getExpansionCost() + "d"
-		));
+		MenuText.add(lore, "menu.branch.cost", "cost", guild.getExpansionCost());
 		if (!guild.hasCapital()) {
 			lore.add("");
-			lore.add(StringFormatter.formatHex("#ed1313No capital!"));
+			MenuText.add(lore, "menu.branch.no-capital");
 		} else {
 			lore.add("");
-			lore.add(StringFormatter.formatHex("#d4c9aeCurrent Net Trade Income: #7fbd73"+net.tfminecraft.simplefactions.utils.Formatter.formatDouble(
-					guild.getTradeBreakdown().getNetTradeIncome())));
+			MenuText.add(lore, "menu.branch.trade-income", "income", Formatter.formatDouble(guild.getTradeBreakdown().getNetTradeIncome()));
 			lore.addAll(incomeChangeLines(estimate));
 		}
 		lore.add("");
-		lore.add(StringFormatter.formatHex("#50e846§lClick to Upgrade"));
+		MenuText.click(lore, "menu.click.upgrade");
 		return lore;
 	}
 
@@ -374,7 +364,7 @@ public class GuildCreator {
 	public ItemStack createBranchDowngradeItem(Player p, Guild guild, Branch branch) {
 		ItemStack i = TLibs.getItemAPI().getCreator().getItemsAdderItem("mcicons:icon_down_gray");
 		ItemMeta meta = i.getItemMeta();
-		meta.setDisplayName(StringFormatter.formatHex("#cf493a§lDowngrade " + branch.getName()));
+		meta.setDisplayName(MenuText.name("menu.branch.downgrade", "branch", MenuText.coloured(branch.getName())));
 		meta.setLore(downgradeLore(guild, branch, null));
 		meta.getPersistentDataContainer().set(Keys.BRANCH_ID, PersistentDataType.STRING, branch.getId());
 		meta.getPersistentDataContainer().set(Keys.BOOLEAN_FLAG, PersistentDataType.BOOLEAN, false);
@@ -393,60 +383,52 @@ public class GuildCreator {
 	private List<String> downgradeLore(Guild guild, Branch branch, BranchIncomePreview.Estimate estimate) {
 		List<String> lore = new ArrayList<>();
 		if (branch.getLevel() <= 0) {
-			lore.add(StringFormatter.formatHex("#575150Current Level: #d6cf69Lowest Level"));
+			MenuText.add(lore, "menu.branch.lowest-level");
 			lore.add("");
-			lore.add(StringFormatter.formatHex("#7a706aThis branch cannot be downgraded further."));
+			MenuText.add(lore, "menu.branch.no-downgrade");
 			return lore;
 		}
-		lore.add(StringFormatter.formatHex("#575150Current Level: #d6cf69" + branch.getLevel()));
+		MenuText.add(lore, "menu.current-level", "level", branch.getLevel());
 		lore.add("");
-		lore.add(StringFormatter.formatHex("#c95644Downgrade Effects:"));
-		lore.add(StringFormatter.formatHex("#7a706aEffects return to the previous level."));
+		MenuText.add(lore, "menu.branch.downgrade-header");
+		MenuText.add(lore, "menu.branch.downgrade-note");
 		for (GuildModifier modifier : branch.getModifierKeys()) {
 			BranchModifier effect = branch.getModifier(modifier);
 			if (effect == null) continue;
 			double change = Math.round((effect.getCurrent(branch.getLevel() - 1)
 					- effect.getCurrent(branch.getLevel())) * 100.0) / 100.0;
-			lore.add(StringFormatter.formatHex(modifier.getName() + ": "
-					+ EffectDisplay.color(modifier, change) + (change > 0 ? "+" : "") + change));
+			MenuText.add(lore, "menu.branch.downgrade-effect", "effect", modifier.getName(), "change", EffectDisplay.change(modifier, change));
 		}
 		lore.add("");
 		if (!guild.hasCapital()) {
 			lore.add("");
-			lore.add(StringFormatter.formatHex("#ed1313No capital!"));
+			MenuText.add(lore, "menu.branch.no-capital");
 		} else {
-			lore.add(StringFormatter.formatHex("#d4c9aeCurrent Net Trade Income: #7fbd73"+net.tfminecraft.simplefactions.utils.Formatter.formatDouble(
-					guild.getTradeBreakdown().getNetTradeIncome())));
+			MenuText.add(lore, "menu.branch.trade-income", "income", Formatter.formatDouble(guild.getTradeBreakdown().getNetTradeIncome()));
 			lore.addAll(incomeChangeLines(estimate));
 		}
 		lore.add("");
-		lore.add(StringFormatter.formatHex(
-			"#f2e5c2Refund#d6cf69: #ccbb76" + guild.getRefund() + "d"
-		));
+		MenuText.add(lore, "menu.branch.refund", "refund", guild.getRefund());
 		lore.add("");
-		lore.add(StringFormatter.formatHex("#cf493a§lClick to Downgrade"));
+		MenuText.click(lore, "menu.click.downgrade");
 		return lore;
 	}
 
 	/** The guild's own change, then the realm-wide one when sister guilds or the treasury move too. */
 	private List<String> incomeChangeLines(BranchIncomePreview.Estimate estimate) {
-		if (estimate == null) {
-			return List.of(StringFormatter.formatHex("#f2e5c2Estimated Income Change#d6cf69: #7a706aCalculating..."));
-		}
-		if (Double.isNaN(estimate.own())) {
-			return List.of(StringFormatter.formatHex("#cf493aIncome estimate unavailable"));
-		}
-		List<String> lines = new ArrayList<>();
-		lines.add(StringFormatter.formatHex("#f2e5c2Estimated Income Change#d6cf69: " + signedPerDay(estimate.own())));
+		if (estimate == null) return MenuText.lines("menu.branch.change", "change", MenuText.coloured(MenuText.text("menu.branch.calculating")));
+		if (Double.isNaN(estimate.own())) return MenuText.lines("menu.impact.unavailable");
+		List<String> lines = MenuText.lines("menu.branch.change", "change", signedPerDay(estimate.own()));
 		if (estimate.realm() != estimate.own()) {
-			lines.add(StringFormatter.formatHex("#f2e5c2Realm-wide Change#d6cf69: " + signedPerDay(estimate.realm())));
-			lines.add(StringFormatter.formatHex("#7a706aAll guilds of the realm, after tax, plus its treasury"));
+			MenuText.add(lines, "menu.branch.realm-change", "change", signedPerDay(estimate.realm()));
+			MenuText.add(lines, "menu.branch.realm-note");
 		}
 		return lines;
 	}
 
-	private static String signedPerDay(double delta) {
-		return (delta >= 0 ? "#4fd945+" : "#cf493a") + String.format("%.2f", delta) + "d/day";
+	private static Component signedPerDay(double delta) {
+		return MenuText.coloured(MenuText.text(delta >= 0 ? "menu.value.good" : "menu.value.bad",
+				"value", (delta >= 0 ? "+" : "") + String.format("%.2f", delta) + "d/day"));
 	}
 
 	// Keep the existing legacy text representation, formatting, and exact-string comparisons.
@@ -459,14 +441,13 @@ public class GuildCreator {
 		boolean military = EspionageService.canViewCovert(p, g.getFaction());
 		ItemStack i = new ItemStack(Material.WRITABLE_BOOK, 1);
 		ItemMeta meta = i.getItemMeta();
-		meta.setDisplayName(StringFormatter.formatHex("#d6cf69Ledger"));
+		meta.setDisplayName(MenuText.name("menu.ledger.name"));
 		List<String> lore = new ArrayList<>();
-		lore.add(StringFormatter.formatHex("#4c5250§oAdded to the bank at the"));
-		lore.add(StringFormatter.formatHex("#4c5250§ostart of a new day"));
+		MenuText.add(lore, "menu.ledger.about");
 		lore.add(LedgerDayCountdown.loreLine());
 		lore.add("");
-		lore.add(StringFormatter.formatHex("#4fd945Income"));
-		lore.add(StringFormatter.formatHex("#2f3b2f────────────"));
+		MenuText.add(lore, "menu.ledger.income-header");
+		MenuText.add(lore, "menu.divider");
 		boolean hasIncome = false;
 		for (Cashflow cf : Cashflow.values()) {
 			if (!military && EspionageAccess.covert(cf)) continue;
@@ -477,27 +458,20 @@ public class GuildCreator {
 			if (value <= 0 && !showZeroPillageTrade) continue;
 
 			hasIncome = true;
-			String suffix = cf == Cashflow.TRADE ? PillageTradeHit.ledgerSuffix(g) : "";
-			lore.add(StringFormatter.formatHex(
-				"#cfc7a2• "
-				+ cf.getDisplay()
-				+ "#d6cf69: #7fbd73"
-				+ String.format("+%.2f", value)
-				+ "d"
-				+ suffix
-			));
+			ledgerLine(lore, cf, MenuText.coloured(MenuText.text("menu.value.good", "value", String.format("+%.2f", value) + "d")
+				+ (cf == Cashflow.TRADE ? PillageTradeHit.ledgerSuffix(g) : "")));
 		}
 		// Foreign viewers get the daily report's ranges for the covert lines, always listed so absence reveals nothing.
 		var report = military ? null : EspionageService.report(p, g.getFaction());
 		if (!military) {
 			hasIncome = true;
-			lore.add(StringFormatter.formatHex("#cfc7a2• " + Cashflow.VEHICLE_FEES.getDisplay() + "#d6cf69: "
-					+ IntelligenceLedger.value(report, g, "Cashflow:" + Cashflow.VEHICLE_FEES.name(), "d")));
+			ledgerLine(lore, Cashflow.VEHICLE_FEES, MenuText.coloured(
+					IntelligenceLedger.value(report, g, "Cashflow:" + Cashflow.VEHICLE_FEES.name(), "d")));
 		}
-		if (!hasIncome) lore.add(StringFormatter.formatHex("#7a706aNo income sources."));
+		if (!hasIncome) MenuText.add(lore, "menu.ledger.no-income");
 		lore.add("");
-		lore.add(StringFormatter.formatHex("#cf493aExpenses"));
-		lore.add(StringFormatter.formatHex("#3b2f2f────────────"));
+		MenuText.add(lore, "menu.ledger.expenses-header");
+		MenuText.add(lore, "menu.divider");
 		boolean hasExpenses = false;
 		for (Cashflow cf : Cashflow.values()) {
 			if (!military && EspionageAccess.covert(cf)) continue;
@@ -505,39 +479,30 @@ public class GuildCreator {
 			if (value >= 0) continue;
 
 			hasExpenses = true;
-			String display = cf.getDisplay();
-			lore.add(StringFormatter.formatHex(
-				"#cfc7a2• "
-				+ display
-				+ "#d6cf69: #cf493a"
-				+ String.format("%.2f", value)
-				+ "d"
-			));
+			ledgerLine(lore, cf, MenuText.coloured(MenuText.text("menu.value.bad", "value", String.format("%.2f", value) + "d")));
 		}
 		if (!military) {
 			hasExpenses = true;
 			for (Cashflow cf : List.of(Cashflow.MILITARY_UPKEEP, Cashflow.VEHICLE_UPKEEP, Cashflow.MERCENARY_PAYMENTS))
-				lore.add(StringFormatter.formatHex("#cfc7a2• " + cf.getDisplay() + "#d6cf69: "
-						+ IntelligenceLedger.value(report, g, "Cashflow:" + cf.name(), "d")));
+				ledgerLine(lore, cf, MenuText.coloured(IntelligenceLedger.value(report, g, "Cashflow:" + cf.name(), "d")));
 		}
 		if (!hasExpenses) {
-			lore.add(StringFormatter.formatHex("#7a706aNo expenses."));
+			MenuText.add(lore, "menu.ledger.no-expenses");
 		}
 		lore.add("");
-		double net = ledger.getNetIncome();		String netColor = net >= 0 ? "#4fd945" : "#cf493a";
-
-		lore.add(StringFormatter.formatHex("#f2e5c2Net Income"));
-		lore.add(StringFormatter.formatHex(
-			"#d6cf69Total#7a706a: "
-			+ netColor
-			+ String.format("%+.2f", net)
-			+ "d"
-		));
+		double net = ledger.getNetIncome();
+		MenuText.add(lore, "menu.ledger.net-header");
+		MenuText.add(lore, "menu.ledger.total", "total", MenuText.coloured(MenuText.text(net >= 0 ? "menu.value.good" : "menu.value.bad",
+				"value", String.format("%+.2f", net) + "d")));
 		lore.add("");
-		lore.add(StringFormatter.formatHex("#7a706aUse /ledger for your personal ledger"));
+		MenuText.add(lore, "menu.ledger.personal");
 		meta.setLore(lore);
 		i.setItemMeta(meta);
 		return i;
+	}
+
+	private static void ledgerLine(List<String> lore, Cashflow cashflow, Component amount) {
+		MenuText.add(lore, "menu.ledger.line", "source", MenuText.coloured(cashflow.getDisplay()), "amount", amount);
 	}
 
 	// Keep the existing legacy text representation, formatting, and exact-string comparisons.
@@ -545,31 +510,31 @@ public class GuildCreator {
 	public ItemStack createDividendItem(Player p, Guild g) {
 		ItemStack i = new ItemStack(Material.GOLD_INGOT, 1);
 		ItemMeta meta = i.getItemMeta();
-		meta.setDisplayName(StringFormatter.formatHex("#c49e5cDividends"));
+		meta.setDisplayName(MenuText.name("menu.dividends.name"));
 		List<String> lore = new ArrayList<>();
 		if (g.isBase()) {
-			lore.add(StringFormatter.formatHex("#7a706aThe capital treasury cannot pay dividends."));
+			MenuText.add(lore, "menu.dividends.capital");
 			meta.setLore(lore);
 			i.setItemMeta(meta);
 			return i;
 		}
 		DividendBreakdown breakdown = g.getLedger().getDividendBreakdown();
-		lore.add(StringFormatter.formatHex("#d4c9aeShare of profits paid equally to members."));
-		lore.add(StringFormatter.formatHex("#d4c9aeRate: #ccbb76" + String.format("%.2f", g.getDividendPercent()) + "%"));
-		lore.add(StringFormatter.formatHex("#d4c9aeBase: #7fbd73" + String.format("%.2f", breakdown.base()) + "d"));
-		lore.add(StringFormatter.formatHex("#d4c9aePool: #ccbb76" + String.format("%.2f", breakdown.pool()) + "d"));
-		lore.add(StringFormatter.formatHex("#d4c9aeTax withheld: #cf493a" + String.format("%.2f", breakdown.tax()) + "d"));
-		lore.add(StringFormatter.formatHex("#d4c9aePer member: #7fbd73" + String.format("%.2f", breakdown.perMember()) + "d"));
-		lore.add(StringFormatter.formatHex("#d4c9aeEligible members: #d4c9ae" + breakdown.eligibleCount()));
+		MenuText.add(lore, "menu.dividends.about");
+		MenuText.add(lore, "menu.dividends.rate", "percent", String.format("%.2f", g.getDividendPercent()));
+		MenuText.add(lore, "menu.dividends.base", "amount", String.format("%.2f", breakdown.base()));
+		MenuText.add(lore, "menu.dividends.pool", "amount", String.format("%.2f", breakdown.pool()));
+		MenuText.add(lore, "menu.dividends.tax", "amount", String.format("%.2f", breakdown.tax()));
+		MenuText.add(lore, "menu.dividends.share", "amount", String.format("%.2f", breakdown.perMember()));
+		MenuText.add(lore, "menu.dividends.eligible", "members", breakdown.eligibleCount());
 		if (g.getBank() != null && breakdown.pool() > g.getBank().getWealth()) {
 			lore.add("");
-			lore.add(StringFormatter.formatHex("#c74d32Payout will be limited by the guild bank."));
+			MenuText.add(lore, "menu.dividends.limited");
 		}
 		lore.add("");
 		if (g.isLeader(p)) {
-			lore.add(StringFormatter.formatHex("#28ed70Click to set the percentage in chat"));
+			MenuText.click(lore, "menu.click.set-percentage");
 		} else {
-			lore.add(StringFormatter.formatHex("#7a706aOnly the guild leader can change this."));
+			MenuText.add(lore, "menu.leader-only");
 		}
 		meta.setLore(lore);
 		i.setItemMeta(meta);
@@ -581,26 +546,24 @@ public class GuildCreator {
 	public ItemStack createDonationItem(Player p, Guild g) {
 		ItemStack i = IconGetter.getIconOrDefault("tributary", Material.BLACK_DYE);
 		ItemMeta meta = i.getItemMeta();
-		meta.setDisplayName(StringFormatter.formatHex("#cfc97cDonations"));
+		meta.setDisplayName(MenuText.name("menu.donations.name"));
 		List<String> lore = new ArrayList<>();
 		double sent = g.getDonationAmount();
-		lore.add(StringFormatter.formatHex("#d4c9aeSent to your realm each day."));
+		MenuText.add(lore, "menu.donations.about");
 		if (sent <= 0) {
-			lore.add(StringFormatter.formatHex("#d4c9aeNothing is sent right now."));
+			MenuText.add(lore, "menu.donations.nothing");
 		} else {
-			lore.add(StringFormatter.formatHex("#d4c9aeSent: #7fbd73" + Formatter.formatMoney(sent) + "d"));
-			lore.add(StringFormatter.formatHex("#d4c9aeFee (" + (int) Math.round(GuildDonation.FEE_RATE * 100)
-					+ "%): #cf493a" + Formatter.formatMoney(GuildDonation.fee(sent)) + "d"));
-			lore.add(StringFormatter.formatHex("#d4c9aeNeeded on hand: #ccbb76"
-					+ Formatter.formatMoney(GuildDonation.cost(sent)) + "d"));
+			MenuText.add(lore, "menu.donations.sent", "amount", Formatter.formatMoney(sent));
+			MenuText.add(lore, "menu.donations.fee", "percent", (int) Math.round(GuildDonation.FEE_RATE * 100),
+					"fee", Formatter.formatMoney(GuildDonation.fee(sent)));
+			MenuText.add(lore, "menu.donations.cost", "cost", Formatter.formatMoney(GuildDonation.cost(sent)));
 		}
-		lore.add(StringFormatter.formatHex("#7a706aSending 100d costs 110d. The extra is a fee."));
-		lore.add(StringFormatter.formatHex("#7a706aCancelled at the new day if the guild cannot cover it."));
+		MenuText.add(lore, "menu.donations.note", "cost", Math.round(GuildDonation.cost(100)));
 		lore.add("");
 		if (g.isLeader(p)) {
-			lore.add(StringFormatter.formatHex("#28ed70Click to set the amount in chat"));
+			MenuText.click(lore, "menu.click.set-amount");
 		} else {
-			lore.add(StringFormatter.formatHex("#7a706aOnly the guild leader can change this."));
+			MenuText.add(lore, "menu.leader-only");
 		}
 		meta.setLore(lore);
 		i.setItemMeta(meta);
@@ -613,9 +576,9 @@ public class GuildCreator {
 		ItemStack i = new ItemStack(Material.PLAYER_HEAD);
 		ItemMeta m = i.getItemMeta();
 		m.addItemFlags(ItemFlag.HIDE_ADDITIONAL_TOOLTIP);
-		m.setDisplayName(StringFormatter.formatHex("#94b572Citizens"));
-		m.setLore(ledgerSourceLore(g, LedgerHistory.Source.CITIZENS, "Top contributors",
-				g.getLedger().getCitizenTaxBreakdown(), "No citizen taxes."));
+		m.setDisplayName(MenuText.name("menu.ledger.citizens.name"));
+		m.setLore(ledgerSourceLore(g, LedgerHistory.Source.CITIZENS, "menu.ledger.citizens.header",
+				g.getLedger().getCitizenTaxBreakdown(), "menu.ledger.citizens.nothing"));
 		i.setItemMeta(m);
 		return i;
 	}
@@ -625,7 +588,7 @@ public class GuildCreator {
 	public ItemStack createLedgerGuildsItem(Guild g) {
 		ItemStack i = new ItemStack(Material.BARREL);
 		ItemMeta m = i.getItemMeta();
-		m.setDisplayName(StringFormatter.formatHex("#b89448Guild Taxes"));
+		m.setDisplayName(MenuText.name("menu.ledger.guild-taxes.name"));
 
 		Map<String, Double> today = new HashMap<>();
 		for (Guild sub : g.getFaction().getGuildHandler().getGuilds()) {
@@ -636,7 +599,7 @@ public class GuildCreator {
 			today.merge(sub.getName(), paid, Double::sum);
 		}
 
-		m.setLore(ledgerSourceLore(g, LedgerHistory.Source.GUILD_TAXES, "Paying guilds", today, "No guild taxes."));
+		m.setLore(ledgerSourceLore(g, LedgerHistory.Source.GUILD_TAXES, "menu.ledger.guild-taxes.header", today, "menu.ledger.guild-taxes.nothing"));
 		i.setItemMeta(m);
 		return i;
 	}
@@ -646,7 +609,7 @@ public class GuildCreator {
 	public ItemStack createLedgerVassalsItem(Guild g) {
 		ItemStack i = new ItemStack(Material.IRON_INGOT);
 		ItemMeta m = i.getItemMeta();
-		m.setDisplayName(StringFormatter.formatHex("#7299b5Vassals"));
+		m.setDisplayName(MenuText.name("menu.ledger.vassals.name"));
 
 		Map<String, Double> today = new HashMap<>();
 		for (Faction v : RelationManager.getSubjects(g.getFaction())) {
@@ -656,7 +619,7 @@ public class GuildCreator {
 			today.merge(v.getName(), paid, Double::sum);
 		}
 
-		m.setLore(ledgerSourceLore(g, LedgerHistory.Source.VASSALS, "Subject contributions", today, "No vassal income."));
+		m.setLore(ledgerSourceLore(g, LedgerHistory.Source.VASSALS, "menu.ledger.vassals.header", today, "menu.ledger.vassals.nothing"));
 		i.setItemMeta(m);
 		return i;
 	}
@@ -668,7 +631,7 @@ public class GuildCreator {
 
 		ItemStack i = new ItemStack(Material.GOLD_INGOT);
 		ItemMeta m = i.getItemMeta();
-		m.setDisplayName(StringFormatter.formatHex("#ab8568Tributes"));
+		m.setDisplayName(MenuText.name("menu.ledger.tributes.name"));
 
 		// payerFaction -> amount
 		Map<String, Double> today = new HashMap<>();
@@ -698,7 +661,7 @@ public class GuildCreator {
 			}
 		}
 
-		m.setLore(ledgerSourceLore(g, LedgerHistory.Source.TRIBUTES, "Top tribute payers", today, "No tributes received."));
+		m.setLore(ledgerSourceLore(g, LedgerHistory.Source.TRIBUTES, "menu.ledger.tributes.header", today, "menu.ledger.tributes.nothing"));
 		i.setItemMeta(m);
 		return i;
 	}
@@ -708,7 +671,7 @@ public class GuildCreator {
 	public ItemStack createLedgerTariffsItem(Guild g) {
 		ItemStack i = new ItemStack(Material.EMERALD);
 		ItemMeta m = i.getItemMeta();
-		m.setDisplayName(StringFormatter.formatHex("#5cc46aTariffs"));
+		m.setDisplayName(MenuText.name("menu.ledger.tariffs.name"));
 
 		// payerFaction -> tariffs its guilds pay us
 		Map<String, Double> today = new HashMap<>();
@@ -719,7 +682,7 @@ public class GuildCreator {
 			today.merge(payer.getFaction().getName(), paid, Double::sum);
 		}
 
-		m.setLore(ledgerSourceLore(g, LedgerHistory.Source.TARIFFS, "Top tariff payers", today, "No tariff income."));
+		m.setLore(ledgerSourceLore(g, LedgerHistory.Source.TARIFFS, "menu.ledger.tariffs.header", today, "menu.ledger.tariffs.nothing"));
 		i.setItemMeta(m);
 		return i;
 	}
@@ -729,52 +692,42 @@ public class GuildCreator {
 	public ItemStack createLedgerDepositsItem(Guild g) {
 		ItemStack i = new ItemStack(Material.CHEST);
 		ItemMeta m = i.getItemMeta();
-		m.setDisplayName(StringFormatter.formatHex("#c9a25eDeposits"));
+		m.setDisplayName(MenuText.name("menu.ledger.deposits.name"));
 
 		List<String> lore = new ArrayList<>();
-		lore.add(StringFormatter.formatHex("#4c5250§oMember deposits into the bank"));
-		lore.add(StringFormatter.formatHex("#4c5250§oTracked only, not part of daily income"));
-		lore.addAll(ledgerSourceLore(g, LedgerHistory.Source.DEPOSITS, "Top depositors",
-				g.getLedger().getHistory().getDepositsToday(), "No deposits today."));
+		MenuText.add(lore, "menu.ledger.deposits.about");
+		lore.addAll(ledgerSourceLore(g, LedgerHistory.Source.DEPOSITS, "menu.ledger.deposits.header",
+				g.getLedger().getHistory().getDepositsToday(), "menu.ledger.deposits.nothing"));
 		m.setLore(lore);
 		i.setItemMeta(m);
 		return i;
 	}
 
-	private static List<String> ledgerSourceLore(Guild g, LedgerHistory.Source source, String title,
-			Map<String, Double> today, String emptyToday) {
+	private static List<String> ledgerSourceLore(Guild g, LedgerHistory.Source source, String headerKey,
+			Map<String, Double> today, String nothingToday) {
 		LedgerHistory history = g.getLedger().getHistory();
 		List<String> lore = new ArrayList<>();
-		lore.add(StringFormatter.formatHex("#7a706a" + title));
-		addLedgerSourceSection(lore, "Today", today, emptyToday);
-		addLedgerSourceSection(lore, "Last day", history.getLastDay(source), "Nothing last day.");
-		addLedgerSourceSection(lore, "Lifetime", history.getLifetime(source), "Nothing yet.");
+		MenuText.add(lore, headerKey);
+		addLedgerSourceSection(lore, "menu.ledger.today", today, nothingToday);
+		addLedgerSourceSection(lore, "menu.ledger.last-day", history.getLastDay(source), "menu.ledger.nothing-last-day");
+		addLedgerSourceSection(lore, "menu.ledger.lifetime", history.getLifetime(source), "menu.ledger.nothing-yet");
 		return lore;
 	}
 
-	private static void addLedgerSourceSection(List<String> lore, String header, Map<String, Double> amounts, String empty) {
+	private static void addLedgerSourceSection(List<String> lore, String headerKey, Map<String, Double> amounts, String nothing) {
 		lore.add("");
-		lore.add(StringFormatter.formatHex(
-			"#f2e5c2" + header
-			+ "#7a706a: #7fbd73+"
-			+ String.format("%.2f", LedgerHistory.total(amounts)) + "d"
-		));
+		MenuText.add(lore, headerKey, "amount", String.format("%.2f", LedgerHistory.total(amounts)));
 
 		int count = 0;
 		for (var e : LedgerHistory.descending(amounts)) {
 			if (e.getValue() <= 0) continue;
 			// Citizen and deposit rows are member keys; guild and faction names pass through unchanged.
-			lore.add(StringFormatter.formatHex(
-				"#d4c9ae" + Members.display(e.getKey())
-				+ "#7a706a: #7fbd73+"
-				+ String.format("%.2f", e.getValue()) + "d"
-			));
+			MenuText.add(lore, "menu.ledger.payer", "name", Members.display(e.getKey()), "amount", String.format("%.2f", e.getValue()));
 
 			if (++count >= 5) break;
 		}
 
-		if (count == 0)
-			lore.add(StringFormatter.formatHex("#7a706a" + empty));
+		if (count == 0) MenuText.add(lore, nothing);
 	}
 
 	// Keep the existing legacy text representation, formatting, and exact-string comparisons.
@@ -782,34 +735,26 @@ public class GuildCreator {
 	public ItemStack createUpgradeItem(Player p, Guild guild, Upgrade upgrade) {
 		ItemStack i = upgrade.getIconItem();
 		ItemMeta meta = i.getItemMeta();
-		meta.setDisplayName(upgrade.getName());
+		meta.setDisplayName(StringFormatter.formatHex(upgrade.getName()));
 
 		List<String> lore = new ArrayList<>();
-		lore.add(StringFormatter.formatHex("#575150[#d6cf69LVL " + upgrade.getLevel() + "#575150]"));
+		MenuText.add(lore, "menu.level-tag", "level", upgrade.getLevel());
 		lore.add("");
 		lore.addAll(upgrade.getDescription());
 		lore.add("");
-		lore.add(StringFormatter.formatHex("#a6c793Effects:"));
+		MenuText.add(lore, "menu.effects-header");
 
 		for (GuildModifier m : upgrade.getModifierKeys()) {
 			BranchModifier mod = upgrade.getModifier(m);
 			if (mod == null) continue;
 
-			lore.add(StringFormatter.formatHex(
-				"§f - " + m.getName()
-				+ "#d6cf69:"
-				+ " " + EffectDisplay.color(m, mod.getCurrent(upgrade.getLevel()))
-				+ (mod.getCurrent(upgrade.getLevel())
-				+ " #575150("
-				+ EffectDisplay.color(m, mod.getPerLevel())
-				+ mod.getPerLevel()
-				+ "#87807f/level#575150)")
-			));
+			MenuText.add(lore, "menu.effect.per-level", "effect", m.getName(),
+					"value", EffectDisplay.value(m, mod.getCurrent(upgrade.getLevel())), "step", EffectDisplay.value(m, mod.getPerLevel()));
 		}
 
 		lore.add("");
 		double totalUpkeep = upgrade.getUpkeep() * upgrade.getLevel();
-		lore.add(StringFormatter.formatHex("#d4c9aeUpkeep: #cb5b4f" + String.format("%.2f", totalUpkeep) + "d/day"));
+		MenuText.add(lore, "menu.upgrade.upkeep", "upkeep", String.format("%.2f", totalUpkeep));
 
 		meta.getPersistentDataContainer().set(Keys.STRING_KEY, PersistentDataType.STRING, upgrade.getId());
 		meta.setLore(lore);
@@ -822,17 +767,17 @@ public class GuildCreator {
 	public ItemStack createUpgradeUpgradeItem(Player p, Guild guild, Upgrade upgrade) {
 		ItemStack i = TLibs.getItemAPI().getCreator().getItemsAdderItem("mcicons:icon_up_gray");
 		ItemMeta meta = i.getItemMeta();
-		meta.setDisplayName(StringFormatter.formatHex("#50e846Upgrade " + upgrade.getName()));
+		meta.setDisplayName(MenuText.name("menu.upgrade.upgrade", "upgrade", MenuText.coloured(upgrade.getName())));
 
 		List<String> lore = new ArrayList<>();
-		lore.add(StringFormatter.formatHex("#575150Current Level: #d6cf69" + upgrade.getLevel()));
+		MenuText.add(lore, "menu.current-level", "level", upgrade.getLevel());
 		lore.add("");
 		
-		lore.add("§7Time: §e" + TimeFormatter.formatTime(upgrade.getExpansionTime()));
+		MenuText.add(lore, "menu.upgrade.time", "time", TimeFormatter.formatTime(upgrade.getExpansionTime()));
 		lore.add("");
 		
 		double upkeepIncrease = upgrade.getUpkeep();
-		lore.add(StringFormatter.formatHex("#d4c9aeUpkeep Change: #cf493a+" + String.format("%.2f", upkeepIncrease) + "d/day"));
+		MenuText.add(lore, "menu.upgrade.upkeep-more", "change", String.format("%.2f", upkeepIncrease));
 
 		meta.getPersistentDataContainer().set(Keys.STRING_KEY, PersistentDataType.STRING, upgrade.getId());
 		meta.getPersistentDataContainer().set(Keys.BOOLEAN_FLAG, PersistentDataType.BOOLEAN, true);
@@ -846,17 +791,17 @@ public class GuildCreator {
 	public ItemStack createUpgradeDowngradeItem(Player p, Guild guild, Upgrade upgrade) {
 		ItemStack i = TLibs.getItemAPI().getCreator().getItemsAdderItem("mcicons:icon_down_gray");
 		ItemMeta meta = i.getItemMeta();
-		meta.setDisplayName(StringFormatter.formatHex("#cf493aDowngrade " + upgrade.getName()));
+		meta.setDisplayName(MenuText.name("menu.upgrade.downgrade", "upgrade", MenuText.coloured(upgrade.getName())));
 
 		List<String> lore = new ArrayList<>();
-		lore.add(StringFormatter.formatHex("#575150Current Level: #d6cf69" + upgrade.getLevel()));
+		MenuText.add(lore, "menu.current-level", "level", upgrade.getLevel());
 		lore.add("");
 		
 		if (upgrade.getLevel() <= 0) {
-			lore.add(StringFormatter.formatHex("#7a706aThis upgrade cannot be downgraded further."));
+			MenuText.add(lore, "menu.upgrade.no-downgrade");
 		} else {
 			double upkeepDecrease = upgrade.getUpkeep();
-			lore.add(StringFormatter.formatHex("#d4c9aeUpkeep Change: #4fd945-" + String.format("%.2f", upkeepDecrease) + "d/day"));
+			MenuText.add(lore, "menu.upgrade.upkeep-less", "change", String.format("%.2f", upkeepDecrease));
 		}
 
 		meta.getPersistentDataContainer().set(Keys.STRING_KEY, PersistentDataType.STRING, upgrade.getId());
@@ -871,19 +816,19 @@ public class GuildCreator {
 	public ItemStack createUpgradeQueueItem(UpgradeExpansion expansion, int index, Guild guild) {
 		ItemStack i = expansion.getUpgrade().getIconItem().clone();
 		ItemMeta meta = i.getItemMeta();
-		meta.setDisplayName(StringFormatter.formatHex("#d979c2Upgrading " + expansion.getUpgrade().getName()));
+		meta.setDisplayName(MenuText.name("menu.upgrade.upgrading", "upgrade", MenuText.coloured(expansion.getUpgrade().getName())));
 		
 		List<String> lore = new ArrayList<>();
 		if(index == 0) {
-			lore.add("§7Time Left: §e" + TimeFormatter.formatTime(expansion.getTimeLeft()));
+			MenuText.add(lore, "menu.upgrade.time-left", "time", TimeFormatter.formatTime(expansion.getTimeLeft()));
 			if(expansion.getUpgrade().isWarRelated()) {
 				String frozen = PreparationFreeze.frozenLore(PreparationFreeze.freeze(guild.getFaction(), net.tfminecraft.simplefactions.war.campaign.runtime.CampaignClock.now()));
 				if(frozen != null) lore.add(frozen);
 			}
 		} else {
-			lore.add(StringFormatter.formatHex("#857e59Queued..."));
+			MenuText.add(lore, "menu.upgrade.queued");
 		}
-		lore.add("§cClick to cancel");
+		MenuText.click(lore, "menu.click.cancel");
 		
 		meta.setLore(lore);
 		meta.getPersistentDataContainer().set(
@@ -902,26 +847,22 @@ public class GuildCreator {
 		boolean newProvince = !target.hasProvince(province);
 		ItemStack i = new ItemStack(Material.FILLED_MAP);
 		ItemMeta meta = i.getItemMeta();
-		meta.setDisplayName(StringFormatter.formatHex(factionChange ? 
-			"#d4c9aeRelocate Guild to "+target.getName() : 
-			"#d4c9aeRelocate Guild within "+guild.getFaction().getName()));
+		meta.setDisplayName(MenuText.name(factionChange ? "menu.relocate.name-to" : "menu.relocate.name-within", "faction", target.getName()));
 		List<String> lore = new ArrayList<>();
 		if(factionChange) {
-			lore.add(StringFormatter.formatHex("#d4c9aeRelocate your guild to "+target.getName()));
-			lore.add(StringFormatter.formatHex("#e15757This changes the faction you are part of!"));
+			MenuText.add(lore, "menu.relocate.to", "faction", target.getName());
 		} else {
 			if(newProvince) {
-				lore.add(StringFormatter.formatHex("#d4c9aeRelocate your guild to a new province outside "+target.getName()));
-				lore.add(StringFormatter.formatHex("#d4c9aeborders, thus expanding the realm."));
+				MenuText.add(lore, "menu.relocate.outside", "faction", target.getName());
 			} else {
-				lore.add(StringFormatter.formatHex("#d4c9aeRelocate your guild within "+target.getName()));
+				MenuText.add(lore, "menu.relocate.within", "faction", target.getName());
 			}
 		}
 		lore.add("");
 		double cost = guild.getRelocationCost(province);
-		lore.add(StringFormatter.formatHex("#d4c9aeCost: #ccbb76"+cost+"d"));
+		MenuText.add(lore, "menu.relocate.cost", "cost", cost);
 		lore.add("");
-		lore.add(StringFormatter.formatHex("#50e846Click to Relocate"));
+		MenuText.click(lore, "menu.click.relocate");
 		meta.setLore(lore);
 		i.setItemMeta(meta);
 		return i;
@@ -932,20 +873,17 @@ public class GuildCreator {
 	public ItemStack createElevationItem(Player p, Guild guild) {
 		ItemStack i = IconGetter.getIconOrDefault("guild_elevate", Material.BLACK_DYE);
 		ItemMeta meta = i.getItemMeta();
-		meta.setDisplayName(StringFormatter.formatHex("#6ade9cElevate Guild to Faction Status"));
+		meta.setDisplayName(MenuText.name("menu.elevate.name"));
 		List<String> lore = new ArrayList<>();
-		lore.add(StringFormatter.formatHex("#d4c9aeThis will make the guild an "+RelationLoader.getElevationTarget().getName()));
-		lore.add(StringFormatter.formatHex("#d4c9aeof our faction, giving them their own laws and government."));
-		lore.add(StringFormatter.formatHex("#d4c9aethey also get the ability to have guilds and vassals of their own"));
-		lore.add(StringFormatter.formatHex("#e15757The guild capital province will be transferred to the new faction!"));
+		MenuText.add(lore, "menu.elevate.about", "relation", MenuText.coloured(RelationLoader.getElevationTarget().getName()));
 		lore.add("");
 		double cost = guild.getElevationCost();
-		lore.add(StringFormatter.formatHex("#d4c9aeCost: §e"+Formatter.formatDouble(cost)+" Administrative Power"));
+		MenuText.add(lore, "menu.admin-power-cost", "cost", Formatter.formatDouble(cost));
 		lore.add("");
 		if(guild.canBeElevated(null)) {
-			lore.add(StringFormatter.formatHex("#50e846Click to Elevate"));
+			MenuText.click(lore, "menu.click.elevate");
 		} else {
-			lore.add(StringFormatter.formatHex("#e15757Unavailable"));
+			MenuText.add(lore, "menu.unavailable");
 		}
 		meta.setLore(lore);
 		i.setItemMeta(meta);
@@ -957,20 +895,18 @@ public class GuildCreator {
 	public ItemStack createEvictionItem(Player p, Guild guild) {
 		ItemStack i = TLibs.getItemAPI().getCreator().getItemsAdderItem("mcicons:icon_cancel");
 		ItemMeta meta = i.getItemMeta();
-		meta.setDisplayName(StringFormatter.formatHex("#deb46aEvict guild from faction"));
+		meta.setDisplayName(MenuText.name("menu.evict.name"));
 		List<String> lore = new ArrayList<>();
-		lore.add(StringFormatter.formatHex("#d4c9aeThis will remove the guild from the faction."));
-		lore.add(StringFormatter.formatHex("#d4c9aeThe guild will no longer be part of the faction."));
-		lore.add(StringFormatter.formatHex("#d4c9aeThey will become their own landless faction."));
+		MenuText.add(lore, "menu.evict.about");
 		lore.add("");
 		double cost = guild.getEvictionCost();
-		lore.add(StringFormatter.formatHex("#d4c9aeCost: §e"+Formatter.formatDouble(cost)+" Administrative Power"));
-		lore.add(StringFormatter.formatHex("#e15757Will reduce stability by §4"+Formatter.formatDouble(guild.getStabilityEffect())+"%! §7(disappears over time)"));
+		MenuText.add(lore, "menu.admin-power-cost", "cost", Formatter.formatDouble(cost));
+		MenuText.add(lore, "menu.evict.stability", "percent", Formatter.formatDouble(guild.getStabilityEffect()));
 		lore.add("");
 		if(guild.canBeEvicted(null)) {
-			lore.add(StringFormatter.formatHex("#50e846Click to Evict"));
+			MenuText.click(lore, "menu.click.evict");
 		} else {
-			lore.add(StringFormatter.formatHex("#e15757Unavailable"));
+			MenuText.add(lore, "menu.unavailable");
 		}
 		meta.setLore(lore);
 		i.setItemMeta(meta);
@@ -982,21 +918,20 @@ public class GuildCreator {
 	public ItemStack createLoansItem(Player p, Guild guild) {
 		ItemStack i = IconGetter.getIconOrDefault("guild_loans", Material.BLACK_DYE);
 		ItemMeta meta = i.getItemMeta();
-		meta.setDisplayName(StringFormatter.formatHex("#e8c65fLoans"));
+		meta.setDisplayName(MenuText.name("menu.loans.name"));
 		List<String> lore = new ArrayList<>();
 		LoanHandler handler = guild.getLoanHandler();
-		lore.add(StringFormatter.formatHex("#d4c9aeLoans Given: #a19a87"+handler.getLoansGiven().size()));
-		lore.add(StringFormatter.formatHex("#d4c9aeLoans Taken: #a19a87"+handler.getLoansTaken().size()));
+		MenuText.add(lore, "menu.loans.given", "loans", handler.getLoansGiven().size());
+		MenuText.add(lore, "menu.loans.taken", "loans", handler.getLoansTaken().size());
 		lore.add("");
-		lore.add(StringFormatter.formatHex("#d4c9aeTotal Lent: #a8db8a"+Formatter.formatDouble(handler.getTotalLent())+"d"));
-		lore.add(StringFormatter.formatHex("#d4c9aeTotal Owed: #de7657"+Formatter.formatDouble(handler.getTotalOwed())+"d"));
-		lore.add(StringFormatter.formatHex("#d4c9aeDaily Interest: #de7657"+Formatter.formatDouble(handler.getDailyInterestChange())+"d"));
+		MenuText.add(lore, "menu.loans.lent", "amount", Formatter.formatDouble(handler.getTotalLent()));
+		MenuText.add(lore, "menu.loans.owed", "amount", Formatter.formatDouble(handler.getTotalOwed()));
+		MenuText.add(lore, "menu.loans.interest", "amount", Formatter.formatDouble(handler.getDailyInterestChange()));
 		lore.add("");
-		lore.add(StringFormatter.formatHex("#c2be99Credit Score: "+handler.getCreditScoreString()));
-		lore.add(StringFormatter.formatHex("#5d5959Lenders may give higher interest rates if your"));
-		lore.add(StringFormatter.formatHex("#5d5959score is low, or lower rates if it's high"));
+		MenuText.add(lore, "menu.loans.score", "score", MenuText.coloured(handler.getCreditScoreString()));
+		MenuText.add(lore, "menu.loans.score-note");
 		lore.add("");
-		lore.add(StringFormatter.formatHex("#50e846Click to View Details"));
+		MenuText.click(lore, "menu.click.view-details");
 		meta.setLore(lore);
 		i.setItemMeta(meta);
 		return i;

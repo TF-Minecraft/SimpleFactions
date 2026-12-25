@@ -34,12 +34,15 @@ public final class EconomicImpactService {
         Map<Guild, Double> calculate(EconomicPreview.Prepared prepared);
     }
 
+    /** The lore lines {@code from} up to {@code to} say that the preview is being worked out, until the result replaces them. */
     public static void enqueue(
             Player player,
             ItemMeta meta,
             Guild viewer,
             boolean shortForm,
             boolean book,
+            int from,
+            int to,
             Calculator calculator) {
         SimpleFactions plugin = SimpleFactions.plugin;
         if (plugin == null || !plugin.isEnabled() || player == null || meta == null || calculator == null) {
@@ -48,7 +51,7 @@ public final class EconomicImpactService {
         long token = TOKENS.incrementAndGet();
         meta.getPersistentDataContainer().set(Keys.ECONOMY_PREVIEW, PersistentDataType.LONG, token);
         EconomicPreview.Prepared prepared = EconomicPreview.current();
-        PENDING.put(token, new Pending(viewer, shortForm, book, prepared, calculator));
+        PENDING.put(token, new Pending(viewer, shortForm, book, from, to, prepared, calculator));
         Bukkit.getScheduler().runTask(plugin, () -> start(plugin, player, token));
     }
 
@@ -142,7 +145,7 @@ public final class EconomicImpactService {
 
     private static void applyImpact(ItemMeta meta, Pending pending, Map<Guild, Double> deltas) {
         if (deltas == null) {
-            replaceCalculating(meta, pending, List.of(EconomicImpact.unavailableLine()));
+            replaceCalculating(meta, pending, EconomicImpact.unavailable(pending.shortForm));
             return;
         }
         List<String> impact = new ArrayList<>();
@@ -163,19 +166,9 @@ public final class EconomicImpactService {
             return;
         }
         List<String> lore = meta.getLore() == null ? new ArrayList<>() : new ArrayList<>(meta.getLore());
-        int index = -1;
-        for (int i = 0; i < lore.size(); i++) {
-            if (lore.get(i) != null && lore.get(i).contains(EconomicImpact.CALCULATING)) {
-                index = i;
-                break;
-            }
-        }
-        if (index < 0) {
-            lore.addAll(impact);
-        } else {
-            lore.remove(index);
-            lore.addAll(index, impact);
-        }
+        int from = Math.min(pending.from, lore.size());
+        lore.subList(from, Math.clamp(pending.to, from, lore.size())).clear();
+        lore.addAll(from, impact);
         meta.setLore(lore);
     }
 
@@ -219,6 +212,8 @@ public final class EconomicImpactService {
         private final Guild viewer;
         private final boolean shortForm;
         private final boolean book;
+        private final int from;
+        private final int to;
         private final EconomicPreview.Prepared prepared;
         private final Calculator calculator;
         private volatile ItemStack bookItem;
@@ -227,11 +222,15 @@ public final class EconomicImpactService {
                 Guild viewer,
                 boolean shortForm,
                 boolean book,
+                int from,
+                int to,
                 EconomicPreview.Prepared prepared,
                 Calculator calculator) {
             this.viewer = viewer;
             this.shortForm = shortForm;
             this.book = book;
+            this.from = from;
+            this.to = to;
             this.prepared = prepared;
             this.calculator = calculator;
         }

@@ -36,6 +36,8 @@ import org.mockito.MockedStatic;
 
 @SuppressWarnings("deprecation")
 class EconomicImpactServiceCoverageTest {
+  private static final String CALCULATING = "Calculating economic impact...";
+
   enum Place {
     TOP,
     BOTTOM,
@@ -93,7 +95,7 @@ class EconomicImpactServiceCoverageTest {
         enqueue(
             Material.PAPER,
             false,
-            List.of("Before", EconomicImpact.calculatingLine(), "After"),
+            List.of("Before", CALCULATING, "After"),
             7.25);
     put(place, item);
     gui.runTasks();
@@ -112,7 +114,7 @@ class EconomicImpactServiceCoverageTest {
 
   @Test
   void followsTheItemWhenItMovesWhileTheWorkerRuns() {
-    ItemStack item = enqueue(Material.PAPER, false, List.of(EconomicImpact.calculatingLine()), 9);
+    ItemStack item = enqueue(Material.PAPER, false, List.of(CALCULATING), 9);
     top.setItem(1, item);
     gui.runTasks();
     runAsync();
@@ -125,13 +127,13 @@ class EconomicImpactServiceCoverageTest {
 
   @Test
   void anOlderResultCannotOverwriteANewerPreviewOnTheSameItem() {
-    ItemStack item = enqueue(Material.PAPER, false, List.of(EconomicImpact.calculatingLine()), 9);
+    ItemStack item = enqueue(Material.PAPER, false, List.of(CALCULATING), 9);
     top.setItem(1, item);
     gui.runTasks();
     Runnable olderWorker = gui.asyncTasks.removeFirst();
     ItemMeta newer = item.getItemMeta();
     EconomicImpactService.enqueue(
-        player, newer, viewer, false, false, state -> Map.of(viewer, 22.0));
+        player, newer, viewer, false, false, 0, 1, state -> Map.of(viewer, 22.0));
     item.setItemMeta(newer);
     gui.runTasks();
     runAsync();
@@ -146,7 +148,7 @@ class EconomicImpactServiceCoverageTest {
   @ParameterizedTest
   @ValueSource(booleans = {false, true})
   void aRemovedItemDoesNotReceiveAResult(boolean afterWorkerStarts) {
-    ItemStack item = enqueue(Material.PAPER, false, List.of(EconomicImpact.calculatingLine()), 4);
+    ItemStack item = enqueue(Material.PAPER, false, List.of(CALCULATING), 4);
     top.setItem(1, item);
     if (afterWorkerStarts) {
       gui.runTasks();
@@ -162,7 +164,7 @@ class EconomicImpactServiceCoverageTest {
   @ParameterizedTest
   @ValueSource(booleans = {false, true})
   void disconnectedReadersAreNotCalculatedOrUpdated(boolean afterWorkerStarts) {
-    ItemStack item = enqueue(Material.PAPER, false, List.of(EconomicImpact.calculatingLine()), 4);
+    ItemStack item = enqueue(Material.PAPER, false, List.of(CALCULATING), 4);
     top.setItem(1, item);
     if (afterWorkerStarts) {
       gui.runTasks();
@@ -177,7 +179,7 @@ class EconomicImpactServiceCoverageTest {
 
   @Test
   void disabledPluginDoesNotQueueAPublishAfterCalculation() {
-    ItemStack item = enqueue(Material.PAPER, false, List.of(EconomicImpact.calculatingLine()), 4);
+    ItemStack item = enqueue(Material.PAPER, false, List.of(CALCULATING), 4);
     top.setItem(1, item);
     gui.runTasks();
     when(gui.plugin.isEnabled()).thenReturn(false);
@@ -193,13 +195,15 @@ class EconomicImpactServiceCoverageTest {
       boolean throwsFailure) {
     ItemStack item = new ItemStack(Material.PAPER);
     ItemMeta meta = item.getItemMeta();
-    meta.setLore(List.of("Before", EconomicImpact.calculatingLine(), "After"));
+    meta.setLore(List.of("Before", CALCULATING, "After"));
     EconomicImpactService.enqueue(
         player,
         meta,
         viewer,
         false,
         false,
+        1,
+        2,
         state -> {
           if (throwsFailure) throw new IllegalStateException("Preview unavailable");
           return null;
@@ -301,13 +305,13 @@ class EconomicImpactServiceCoverageTest {
     ItemStack book = new ItemStack(Material.WRITTEN_BOOK);
     ItemMeta meta = book.getItemMeta();
     EconomicImpactService.Calculator calculator = state -> Map.of();
-    EconomicImpactService.enqueue(null, meta, viewer, false, false, calculator);
-    EconomicImpactService.enqueue(player, null, viewer, false, false, calculator);
-    EconomicImpactService.enqueue(player, meta, viewer, false, false, null);
+    EconomicImpactService.enqueue(null, meta, viewer, false, false, 0, 0, calculator);
+    EconomicImpactService.enqueue(player, null, viewer, false, false, 0, 0, calculator);
+    EconomicImpactService.enqueue(player, meta, viewer, false, false, 0, 0, null);
     when(gui.plugin.isEnabled()).thenReturn(false);
-    EconomicImpactService.enqueue(player, meta, viewer, false, false, calculator);
+    EconomicImpactService.enqueue(player, meta, viewer, false, false, 0, 0, calculator);
     SimpleFactions.plugin = null;
-    EconomicImpactService.enqueue(player, meta, viewer, false, false, calculator);
+    EconomicImpactService.enqueue(player, meta, viewer, false, false, 0, 0, calculator);
     SimpleFactions.plugin = gui.plugin;
     EconomicImpactService.bindBook(null, book);
     EconomicImpactService.bindBook(meta, null);
@@ -320,12 +324,15 @@ class EconomicImpactServiceCoverageTest {
     ItemStack item = new ItemStack(type);
     ItemMeta meta = item.getItemMeta();
     if (lore != null) meta.setLore(lore);
+    int from = lore == null ? 0 : lore.contains(CALCULATING) ? lore.indexOf(CALCULATING) : lore.size();
     EconomicImpactService.enqueue(
         player,
         meta,
         viewer,
         false,
         book,
+        from,
+        from + (lore != null && lore.contains(CALCULATING) ? 1 : 0),
         state -> {
           assertSame(
               prepared, state, "The worker receives the snapshot captured when the menu was built");

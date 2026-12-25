@@ -1,8 +1,11 @@
 package net.tfminecraft.simplefactions.managers.inventory;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.fail;
 import static org.mockito.Mockito.*;
 
+import java.nio.file.Path;
+import net.tfminecraft.simplefactions.messages.OwnTexts;
 import net.tfminecraft.simplefactions.testsupport.Said;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -45,6 +48,7 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -426,8 +430,7 @@ class RelationMenusCoverageTest {
     else {
       prompts.verifyNoInteractions();
       verify(manager, never()).openDeclareWarGoalPicker(any(), any(), any());
-      if (scenario.equals("truce")) Said.part(player, expected);
-      else if (!scenario.equals("leader")) verify(player).sendMessage(contains(expected));
+      if (!scenario.equals("leader")) Said.part(player, expected);
     }
   }
 
@@ -499,7 +502,7 @@ class RelationMenusCoverageTest {
     net.tfminecraft.simplefactions.war.truce.TruceService.record(
         "target", "origin", java.time.Instant.now().plus(java.time.Duration.ofDays(6).plusHours(4)).plusSeconds(60), 1);
     List<String> lore = creator.createWarButton(target, origin).getItemMeta().getLore();
-    assertTrue(lore.contains("§eTruce: 6d 4h left"), String.valueOf(lore));
+    assertTrue(lore.contains(net.tfminecraft.tlibs.objects.api.subapi.StringFormatter.formatHex("§7Truce: #d6cf696d 4h left")), String.valueOf(lore));
   }
 
   @Test
@@ -533,7 +536,7 @@ class RelationMenusCoverageTest {
     assertEquals(Material.DIAMOND, selection.getType());
     assertTrue(text(selection).contains("+15"));
     assertTrue(text(selection).contains("Diplomatic Cost"));
-    assertTrue(text(selection).contains("recieve modifiers"));
+    assertTrue(text(selection).contains("receive modifiers"));
     diplomacy.when(() -> RelationManager.lacksCapacityForChange(10, 2, 0)).thenReturn(true);
     assertTrue(text(creator.createAttitudeItem(friendly, origin, target, true)).contains("Unavailable"));
     ItemStack current = creator.createAttitudeItem(indifferent, origin, target, true);
@@ -564,8 +567,8 @@ class RelationMenusCoverageTest {
     ItemStack item = creator.createRelationTypeItem(choice, target, origin, true);
     String copy = text(item);
     assertEquals("choice", ui.data(item, "id"));
-    assertTrue(copy.contains("We recieve modifiers"));
-    assertTrue(copy.contains("They recieve modifiers"));
+    assertTrue(copy.contains("We receive modifiers"));
+    assertTrue(copy.contains("They receive modifiers"));
     switch (scenario) {
       case "locked", "war", "capacity" -> assertTrue(copy.contains("Unavailable"));
       case "current" -> assertEquals(1, item.getItemMeta().getEnchantLevel(Enchantment.UNBREAKING));
@@ -745,5 +748,19 @@ class RelationMenusCoverageTest {
     assertFalse(unownedClick.isCancelled());
     assertNoDiplomaticMutation();
     diplomacy.verify(() -> RelationManager.setAttitude(any(), any(), any(), any()), never());
+  }
+
+  /** An owner may call every title and button the same: menus are told by holder, buttons by tag or slot. */
+  @ParameterizedTest
+  @ValueSource(strings = {"directory", "attitude", "trade"})
+  void clicksDoNotDependOnWhatTheTextsSay(String flow, @TempDir Path folder) {
+    try (OwnTexts own = OwnTexts.renamedMenus(folder)) {
+      switch (flow) {
+        case "directory" -> directoryShowsOfficialPartnersSeparatorsOtherFactionsAndPaging();
+        case "attitude" -> attitudeSelectionUsesServiceResultAndOnlySuccessfulChangesReturnToDetails(true);
+        case "trade" -> clickingTheCurrentTradeAgreementEndsItInsteadOfSettingItAgain();
+        default -> fail(flow);
+      }
+    }
   }
 }

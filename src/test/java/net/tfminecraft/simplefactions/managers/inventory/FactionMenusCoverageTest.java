@@ -1,9 +1,11 @@
 package net.tfminecraft.simplefactions.managers.inventory;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.fail;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -33,6 +35,7 @@ import net.tfminecraft.simplefactions.managers.InventoryManager;
 import net.tfminecraft.simplefactions.managers.TitleManager;
 import net.tfminecraft.simplefactions.managers.WarManager;
 import net.tfminecraft.simplefactions.managers.holder.SFInventoryHolder;
+import net.tfminecraft.simplefactions.messages.OwnTexts;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.objects.FactionModifier;
 import net.tfminecraft.simplefactions.objects.Modifier;
@@ -62,6 +65,7 @@ import org.bukkit.persistence.PersistentDataType;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.MockedStatic;
@@ -463,8 +467,8 @@ class FactionMenusCoverageTest {
   void factionWealthUsesOneSignAndAnOutcomeColor(double amount) {
     faction.getOrCreateMainGuild().setWealthModifiers(new ArrayList<>(List.of(new Modifier("Adjustment", amount, true))));
     String raw = String.join("\n", creator.createMenuItem(player, faction, MenuItemType.WEALTH).getItemMeta().getLore());
-    String expected = amount < 0 ? "#d13530-50.0d" : amount > 0 ? "#93c9a7+50.0d" : "#7a706a0d";
-    assertTrue(raw.contains(net.tfminecraft.tlibs.objects.api.subapi.StringFormatter.formatHex(expected + " from Adjustment")), raw);
+    String expected = amount < 0 ? "#e8706a-50.0d" : amount > 0 ? "#87d65c+50.0d" : "§70d";
+    assertTrue(raw.contains(net.tfminecraft.tlibs.objects.api.subapi.StringFormatter.formatHex(expected + (amount == 0 ? "" : "§7") + " from Adjustment")), raw);
     assertFalse(raw.contains("+-"));
   }
 
@@ -834,11 +838,12 @@ class FactionMenusCoverageTest {
     assertLore(top().getItem(10), "Riverfolk", true);
     click(19);
     fixture.bannerCallbacks.get(1).accept(null);
-    verify(player).sendMessage(contains("Could not generate"));
+    Said.part(player, "Could not generate");
     assertEquals(List.of("red"), faction.getBannerPatterns());
     when(player.isOnline()).thenReturn(false);
     click(19);
     clearInvocations(player);
+    Said.clear();
     fixture.bannerCallbacks.get(2).accept(null);
     verify(player, never()).sendMessage(anyString());
     Said.nothing(player);
@@ -957,7 +962,7 @@ class FactionMenusCoverageTest {
     inventory.setItem(11, tag("realm"));
     click(11);
     verifyNoInteractions(navigation);
-    inventory = fixture.ui.inventory(null, 54, "§7Faction View");
+    inventory = fixture.ui.inventory(new SFInventoryHolder("gone", SFGUI.FACTION_VIEW), 54, "Any title");
     player.openInventory(inventory);
     click(11);
     verifyNoInteractions(navigation);
@@ -1028,5 +1033,23 @@ class FactionMenusCoverageTest {
             new SFInventoryHolder("realm", SFGUI.FACTION_VIEW), 54, "§7Faction View");
     player.openInventory(inventory);
     return inventory;
+  }
+
+  /** An owner may call every title and button the same: menus are told by holder, buttons by tag or slot. */
+  @ParameterizedTest
+  @ValueSource(strings = {"list pages", "list rows", "laws", "dissolve", "guild pages", "guild button", "banner"})
+  void clicksDoNotDependOnWhatTheTextsSay(String flow, @TempDir Path folder) {
+    try (OwnTexts own = OwnTexts.renamedMenus(folder)) {
+      switch (flow) {
+        case "list pages" -> factionListPagesCarryStableIdsAndChangingRankReturnsToFirstPage();
+        case "list rows" -> factionListOnlyOpensRegisteredFactionIds();
+        case "laws" -> ownerMenuClicksRouteToTheCurrentFactionAndConfirmation(28);
+        case "dissolve" -> ownerMenuClicksRouteToTheCurrentFactionAndConfirmation(30);
+        case "guild pages" -> guildListPagesPreserveHolderPageAndOpenOnlyExistingGuilds();
+        case "guild button" -> guildButtonOpensTheActualFactionGuildListAndIgnoresUnmarkedItems();
+        case "banner" -> aBannerButtonDoesNotGrantItemsAfterFactionMembershipIsLost();
+        default -> fail(flow);
+      }
+    }
   }
 }
