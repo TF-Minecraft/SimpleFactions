@@ -8,6 +8,7 @@ import org.bukkit.inventory.meta.ItemMeta;
 
 import net.tfminecraft.simplefactions.army.Regiment;
 import net.tfminecraft.simplefactions.guild.Guild;
+import net.tfminecraft.simplefactions.identity.Members;
 import net.tfminecraft.simplefactions.managers.FactionManager;
 import net.tfminecraft.simplefactions.objects.Bracket;
 import net.tfminecraft.simplefactions.objects.Faction;
@@ -85,7 +86,7 @@ public class LoreWriter {
             MenuText.add(lore, "menu.proposal.action", "action", MenuText.coloured(action.getDisplay()));
             switch(action) {
                 case CHANGE_LEADER:
-                    if (proposal.hasTarget()) MenuText.add(lore, "menu.proposal.leader", "leader", proposal.getTarget());
+                    if (proposal.hasTarget()) MenuText.add(lore, "menu.proposal.leader", "leader", Texts.name(Members.display(proposal.getTarget())));
                     else MenuText.add(lore, "menu.proposal.no-leader");
                     break;
                 case WHITE_PEACE:

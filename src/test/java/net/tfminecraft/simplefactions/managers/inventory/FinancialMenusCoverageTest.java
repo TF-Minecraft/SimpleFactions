@@ -342,6 +342,76 @@ class FinancialMenusCoverageTest {
     assertEquals(lenderBalance, lender.getBank().getWealth());
   }
 
+  @ParameterizedTest
+  @ValueSource(booleans = {true, false})
+  void theTakenLoanPageStaysOpenAndFollowsTheDebtUntilTheLoanIsGone(boolean forgiven) {
+    Loan loan = loan("first", System.currentTimeMillis());
+    loan("second", System.currentTimeMillis());
+    InventoryUpdater updater = refreshing(borrowerLeader);
+    loans.loanDetailView(borrowerLeader, borrower, loan, true);
+    Inventory page = top(borrowerLeader);
+    for (int i = 0; i < 3; i++) updater.updateInventory();
+    assertSame(page, top(borrowerLeader));
+    assertEquals("first", data(page.getItem(15), Keys.STRING_KEY));
+    assertEquals(lender.getId(), data(page.getItem(15), Keys.SECONDARY_STRING_KEY));
+    loan.makePayment(400, false);
+    updater.updateInventory();
+    assertSame(page, top(borrowerLeader));
+    assertTrue(lore(page.getItem(15)).contains("Amount Owed: 600.0d"), lore(page.getItem(15)));
+    // The refreshed buttons still act on this loan.
+    loans.click(fixture.ui.click(borrowerLeader, 12), page, borrowerLeader);
+    assertFalse(loan.isAutoPay());
+    page = top(borrowerLeader);
+    if (forgiven) lender.getLoanHandler().removeLoan("first");
+    else FactionManager.factions.remove(faction);
+    updater.updateInventory();
+    assertNotSame(page, top(borrowerLeader));
+    assertEquals(
+        SFGUI.LOANS_TAKEN_VIEW, ((SFInventoryHolder) top(borrowerLeader).getHolder()).getType());
+    assertEquals(
+        forgiven ? "second" : null,
+        top(borrowerLeader).getItem(0) == null
+            ? null
+            : data(top(borrowerLeader).getItem(0), Keys.STRING_KEY));
+  }
+
+  @Test
+  void theTakenLoanPageNeverShowsALoanOfAnotherGuild() {
+    Guild stranger = fixture.saved("strangers", "Stranger").getOrCreateMainGuild();
+    Loan own = loan("own", System.currentTimeMillis());
+    Loan given = new Loan("given", 50, borrower, lender, System.currentTimeMillis(), 30, 7, 2, true);
+    borrower.getLoanHandler().issueLoan(given);
+    Loan foreign =
+        new Loan("foreign", 70, lender, stranger, System.currentTimeMillis(), 30, 7, 2, true);
+    lender.getLoanHandler().issueLoan(foreign);
+    InventoryUpdater updater = refreshing(borrowerLeader);
+    for (Loan other : List.of(given, foreign)) {
+      loans.loanDetailView(borrowerLeader, borrower, other, true);
+      updater.updateInventory();
+      Inventory list = top(borrowerLeader);
+      assertEquals(SFGUI.LOANS_TAKEN_VIEW, ((SFInventoryHolder) list.getHolder()).getType());
+      assertEquals(own.getId(), data(list.getItem(0), Keys.STRING_KEY));
+      assertNull(list.getItem(1));
+    }
+  }
+
+  /** The once a second refresh, for this player, with the real loan menus. */
+  private InventoryUpdater refreshing(Player player) {
+    when(org.bukkit.Bukkit.getOnlinePlayers()).thenAnswer(call -> List.of(player));
+    doAnswer(call -> {
+          loans.loanDetailView(call.getArgument(0), call.getArgument(1), call.getArgument(2),
+              call.<Boolean>getArgument(3), call.getArgument(4));
+          return null;
+        })
+        .when(navigation).loanDetailView(any(), any(), any(), anyBoolean(), any());
+    doAnswer(call -> {
+          loans.loansTakenView(call.getArgument(0), call.getArgument(1));
+          return null;
+        })
+        .when(navigation).loansTakenView(any(), any());
+    return new InventoryUpdater(navigation);
+  }
+
   @Test
   void lenderMayPauseResumeAndForgiveWithoutDebitingEitherBank() {
     Loan loan = loan("first", System.currentTimeMillis());

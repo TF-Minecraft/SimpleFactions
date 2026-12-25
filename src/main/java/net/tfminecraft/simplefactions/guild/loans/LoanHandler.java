@@ -102,6 +102,14 @@ public class LoanHandler {
         return loansTaken;
     }
 
+    /** The loan with this id among those this guild has taken, or null; {@link #getLoanById} only knows loans it has given. */
+    public Loan getTakenLoanById(String id) {
+        for(Loan l : getLoansTaken()) {
+            if(l.getId().equals(id)) return l;
+        }
+        return null;
+    }
+
     public double getTotalOwed() {
         double total = 0.0;
         for(Loan l : getLoansTaken()) {
