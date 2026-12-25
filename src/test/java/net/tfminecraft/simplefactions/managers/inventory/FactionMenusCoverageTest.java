@@ -228,6 +228,28 @@ class FactionMenusCoverageTest {
     assertFalse(String.join("\n", creator.listLore(null, other)).contains("Diplomacy"));
   }
 
+  /** Names are saved with their colours, some with a doubled section sign. */
+  @Test
+  void namesKeepTheirOwnColoursInMenus() {
+    Faction other = fixture.saved("other", "Other");
+    other.setName("§x§a§3§a§1§8§4§§x§2§5§0§D§3§2Iron§x§f§f§0§0§0§0Hold");
+    other.getOrCreateMainGuild();
+    fixture.guild(other, "Merchants", "Trader").setName("§x§0§0§f§f§0§0Traders");
+    Faction ally = fixture.saved("ally", "Ally");
+    ally.setName("§x§0§0§0§0§f§fFriends");
+    other.setRelation(
+        ally,
+        new Relation(
+            fixture.relationType("ally", Map.of("name", "Allied")),
+            RelationLoader.getDefaultAttitude()));
+    ItemMeta meta = creator.createListItem(player, other).getItemMeta();
+    String name = meta.getDisplayName().toLowerCase();
+    assertTrue(name.contains("§x§2§5§0§d§3§2iron§x§f§f§0§0§0§0hold"), name);
+    String lore = String.join("\n", meta.getLore()).toLowerCase();
+    assertTrue(lore.contains("§x§0§0§f§f§0§0traders"), lore);
+    assertTrue(lore.contains("§x§0§0§0§0§f§ffriends"), lore);
+  }
+
   @Test
   void dissolvePreviewExplainsGuildTransfersIndependentSubjectsAndAnEmptyRealm() {
     assertLore(creator.createDissolveItem(faction), "No other factions or guilds", true);

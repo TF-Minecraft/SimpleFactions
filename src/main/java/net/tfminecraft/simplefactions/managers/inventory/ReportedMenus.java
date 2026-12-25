@@ -159,7 +159,7 @@ public final class ReportedMenus {
         prepare(inventory);
         var report = EspionageService.report(viewer, faction);
         List<String> lore = new ArrayList<>();
-        MenuText.add(lore, "menu.faction.ruler", "title", faction.getRulerTitle(), "leader", Members.display(viewer, faction.getLeader()));
+        MenuText.add(lore, "menu.faction.ruler", "title", faction.getRulerTitle(), "leader", Texts.name(Members.display(viewer, faction.getLeader())));
         MenuText.add(lore, "menu.report.admin-power", "power", known(report, "Administrative power", ""));
         lore.add("");
         MenuText.add(lore, "menu.faction.ruling-system", "system", faction.getGovernmentString());
@@ -302,7 +302,7 @@ public final class ReportedMenus {
                         for (var entry : faction.getGuildHandler().getGuilds()) {
                             if (entry.isBase() || position >= 53) continue;
                             inventory.setItem(position++, mask(entry.getBanner(),
-                                    MenuText.name("menu.guild.name", "guild", entry.getName()), MenuText.lines("menu.report.tax-rate", "rate", unknown())));
+                                    MenuText.name("menu.guild.name", "guild", Texts.name(entry.getName())), MenuText.lines("menu.report.tax-rate", "rate", unknown())));
                         }
                     else inventory.setItem(0, taxItem(target, MenuText.lines("menu.report.specific-rates")));
                     inventory.setItem(53, manager.createBackButton(SFGUI.TAX_VIEW_SPECIFIC)); viewer.openInventory(inventory);

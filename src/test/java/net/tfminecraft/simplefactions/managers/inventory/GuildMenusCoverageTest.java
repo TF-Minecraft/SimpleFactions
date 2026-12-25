@@ -920,6 +920,8 @@ class GuildMenusCoverageTest {
       assertLore(creator.createLedgerVassalsItem(display), "No vassal income", true);
       when(paying.getLedger().getIncome(Cashflow.OVERLORD_TAX)).thenReturn(-9.0);
       assertLore(creator.createLedgerVassalsItem(display), "Northern Realm", true);
+      when(subject.getName()).thenReturn("§cSouthern Realm");
+      assertTrue(String.join("\n", creator.createLedgerVassalsItem(display).getItemMeta().getLore()).contains("§cSouthern Realm"));
       assertLore(creator.createLedgerVassalsItem(display), "+9.00d", true);
     }
     ItemStack deposits = creator.createLedgerDepositsItem(display);

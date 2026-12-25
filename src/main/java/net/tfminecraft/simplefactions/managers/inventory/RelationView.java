@@ -337,7 +337,7 @@ public class RelationView {
 			if(f == null || origin == null || r == null) return;
 			
 			if(origin.getRelation(f.getId()).getType().hasLock()) {
-				Texts.send(p, "menu.diplomacy.bound", "faction", f.getName());
+				Texts.send(p, "menu.diplomacy.bound", "faction", Texts.name(f.getName()));
 				return;
 			}
 			if(r.isVassalage()) {
@@ -390,7 +390,7 @@ public class RelationView {
 			RelationType current = origin.getDiplomacyHandler().getTradeRelation(f.getId());
 			RelationType theirCurrent = f.getDiplomacyHandler().getTradeRelation(origin.getId());
 			if(current != null && current.hasLock()) {
-				Texts.send(p, "menu.diplomacy.bound", "faction", f.getName());
+				Texts.send(p, "menu.diplomacy.bound", "faction", Texts.name(f.getName()));
 				return;
 			}
 			if(current != null && current.equals(r)) {
@@ -424,7 +424,7 @@ public class RelationView {
 			RelationType current = origin.getDiplomacyHandler().getTreatyRelation(f.getId());
 			RelationType theirCurrent = f.getDiplomacyHandler().getTreatyRelation(origin.getId());
 			if(current != null && current.hasLock()) {
-				Texts.send(p, "menu.diplomacy.bound", "faction", f.getName());
+				Texts.send(p, "menu.diplomacy.bound", "faction", Texts.name(f.getName()));
 				return;
 			}
 

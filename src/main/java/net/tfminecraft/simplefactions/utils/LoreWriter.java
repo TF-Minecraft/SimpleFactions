@@ -25,6 +25,7 @@ import net.tfminecraft.simplefactions.laws.Law;
 import net.tfminecraft.simplefactions.laws.LawEffect;
 import net.tfminecraft.simplefactions.laws.LawGroup;
 import net.tfminecraft.simplefactions.messages.MenuText;
+import net.tfminecraft.simplefactions.messages.Texts;
 
 public class LoreWriter {
 
@@ -66,8 +67,8 @@ public class LoreWriter {
             // getTaxRate already falls back to the general rate when no override exists.
             String oldRate = String.valueOf(f.getTaxRate(target, taxChange.getId(), false));
             double baseRate = f.getTaxRate(target, null, false);
-            if (type.isEmpty()) MenuText.add(lore, "menu.proposal.target", "target", name);
-            else MenuText.add(lore, "menu.proposal.target-type", "target", name, "type", MenuText.coloured(type));
+            if (type.isEmpty()) MenuText.add(lore, "menu.proposal.target", "target", Texts.name(name));
+            else MenuText.add(lore, "menu.proposal.target-type", "target", Texts.name(name), "type", MenuText.coloured(type));
             MenuText.add(lore, "menu.proposal.change", "old", oldRate, "new", taxChange.getNewTax());
             if(target == TaxTarget.GUILD_ID || target == TaxTarget.VASSAL_ID || target == TaxTarget.TARIFF_ID) {
                 MenuText.add(lore, "menu.proposal.base-rate", "rate", baseRate);

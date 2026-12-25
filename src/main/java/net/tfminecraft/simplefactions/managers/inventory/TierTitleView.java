@@ -270,7 +270,7 @@ public class TierTitleView {
 				
 				f.addTitle(t);
 				titleTypeView(inventory, p, f, t.getTier(), false, h.getPage());
-				Texts.send(p, "menu.title.claimed", "title", t.getName());
+				Texts.send(p, "menu.title.claimed", "title", Texts.name(t.getName()));
 				p.playSound(p, Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
 			} else if("grant".equalsIgnoreCase(action)) {
 				if(!type.equals(Material.GREEN_CONCRETE)) return;
@@ -282,7 +282,7 @@ public class TierTitleView {
 				pf.removeTitle(t);
 				if(TitleManager.getGrantableTitles(pf, f, t.getTier()).size() > 0) titleTypeView(inventory, p, f, t.getTier(), false, h.getPage());
 				else titleView(null, p, f, true);
-				Texts.send(p, "menu.title.granted", "faction", f.getName(), "title", t.getName());
+				Texts.send(p, "menu.title.granted", "faction", Texts.name(f.getName()), "title", Texts.name(t.getName()));
 				p.playSound(p, Sound.ENTITY_PLAYER_LEVELUP, 1f, 1f);
 			}
 			return;

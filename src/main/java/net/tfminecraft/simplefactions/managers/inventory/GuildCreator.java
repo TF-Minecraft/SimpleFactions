@@ -45,6 +45,7 @@ import net.tfminecraft.simplefactions.managers.RelationManager;
 import net.tfminecraft.simplefactions.guild.Guild;
 import net.tfminecraft.simplefactions.guild.income.BranchIncomePreview;
 import net.tfminecraft.simplefactions.messages.MenuText;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.objects.FactionModifier;
 import net.tfminecraft.simplefactions.objects.Modifier;
@@ -91,14 +92,14 @@ public class GuildCreator {
 	public ItemStack createListItem(Player p, Guild guild) {
 		ItemStack i = new ItemStack(guild.getBanner());
 		ItemMeta meta = i.getItemMeta();
-		meta.setDisplayName(MenuText.name("menu.guild.name", "guild", guild.getName()));
+		meta.setDisplayName(MenuText.name("menu.guild.name", "guild", Texts.name(guild.getName())));
         boolean own = EspionageService.canViewExact(p, guild.getFaction());
         var report = own ? null : EspionageService.report(p, guild.getFaction());
 		List<String> lore = new ArrayList<String>();
 		MenuText.add(lore, "menu.guild.kind", "type", MenuText.coloured(guild.getType().getName()));
 		if(guild.hasCapital()) MenuText.add(lore, "menu.guild.size", "size", guild.getSize());
-		MenuText.add(lore, "menu.guild.part-of", "faction", guild.getFaction().getName());
-		MenuText.add(lore, "menu.based-in", "place", HomeSettlementNames.of(guild));
+		MenuText.add(lore, "menu.guild.part-of", "faction", Texts.name(guild.getFaction().getName()));
+		MenuText.add(lore, "menu.based-in", "place", Texts.name(HomeSettlementNames.of(guild)));
 		lore.add(" ");
 		MenuText.add(lore, "menu.guild.leader", "leader", ReportedMenus.guildLeader(p, guild));
 		if(guild.isLeaderless() && guild.getFaction().isLeader(p)) {
@@ -135,7 +136,7 @@ public class GuildCreator {
 		Faction faction = guild.getFaction();
 		ItemStack i = new ItemStack(faction.getBanner());
 		ItemMeta meta = i.getItemMeta();
-		meta.setDisplayName(MenuText.name("menu.faction.name", "faction", faction.getName()));
+		meta.setDisplayName(MenuText.name("menu.faction.name", "faction", Texts.name(faction.getName())));
 		List<String> lore = new ArrayList<String>();
 		MenuText.add(lore, "menu.guild.host-faction");
 		MenuText.click(lore, "menu.click.open-faction");
@@ -152,11 +153,11 @@ public class GuildCreator {
 		if(t.equals(MenuItemType.BANNER)) {
 			i = new ItemStack(guild.getBanner());
 			ItemMeta m = i.getItemMeta();
-			m.setDisplayName(MenuText.name("menu.guild.banner", "guild", guild.getName()));
+			m.setDisplayName(MenuText.name("menu.guild.banner", "guild", Texts.name(guild.getName())));
             List<String> lore = new ArrayList<>();
             if(guild.isBase()) MenuText.add(lore, "menu.guild.guild-of", "type", MenuText.coloured(guild.getType().getName()),
-                    "faction", guild.getFaction().getName());
-			else MenuText.add(lore, "menu.guild.part-of", "faction", guild.getFaction().getName());
+                    "faction", Texts.name(guild.getFaction().getName()));
+			else MenuText.add(lore, "menu.guild.part-of", "faction", Texts.name(guild.getFaction().getName()));
             m.setLore(lore);
 			i.setItemMeta(m);
 		} else if(t.equals(MenuItemType.BANNER_GET)) {
@@ -224,7 +225,7 @@ public class GuildCreator {
 				if(x == 10) break;
 				x++;
 				double tariffs = guild.getTradeBreakdown().getTariffsByFaction(f);
-				MenuText.add(lore, tariffs > 0 ? "menu.trade.contributor-tariffs" : "menu.trade.contributor", "faction", f.getName(),
+				MenuText.add(lore, tariffs > 0 ? "menu.trade.contributor-tariffs" : "menu.trade.contributor", "faction", Texts.name(f.getName()),
 						"income", guild.getTradeBreakdown().getIncomeByFaction(f), "tariffs", tariffs);
 			}
 			lore.add("");
@@ -237,7 +238,7 @@ public class GuildCreator {
 				x++;
 				Object income = EspionageService.canViewExact(p, g.getFaction()) ? net.applyAsDouble(g) + "d/day"
 						: known(EspionageService.report(p, g.getFaction()), g, "Income", "d/day");
-				MenuText.add(lore, "menu.trade.top-guild", "place", x, "guild", g.getName(), "size", g.getSize(), "income", income);
+				MenuText.add(lore, "menu.trade.top-guild", "place", x, "guild", Texts.name(g.getName()), "size", g.getSize(), "income", income);
 				if(x > 4) break;
 			}
 			m.setLore(lore);
@@ -722,7 +723,7 @@ public class GuildCreator {
 		for (var e : LedgerHistory.descending(amounts)) {
 			if (e.getValue() <= 0) continue;
 			// Citizen and deposit rows are member keys; guild and faction names pass through unchanged.
-			MenuText.add(lore, "menu.ledger.payer", "name", Members.display(e.getKey()), "amount", String.format("%.2f", e.getValue()));
+			MenuText.add(lore, "menu.ledger.payer", "name", Texts.name(Members.display(e.getKey())), "amount", String.format("%.2f", e.getValue()));
 
 			if (++count >= 5) break;
 		}
@@ -847,15 +848,15 @@ public class GuildCreator {
 		boolean newProvince = !target.hasProvince(province);
 		ItemStack i = new ItemStack(Material.FILLED_MAP);
 		ItemMeta meta = i.getItemMeta();
-		meta.setDisplayName(MenuText.name(factionChange ? "menu.relocate.name-to" : "menu.relocate.name-within", "faction", target.getName()));
+		meta.setDisplayName(MenuText.name(factionChange ? "menu.relocate.name-to" : "menu.relocate.name-within", "faction", Texts.name(target.getName())));
 		List<String> lore = new ArrayList<>();
 		if(factionChange) {
-			MenuText.add(lore, "menu.relocate.to", "faction", target.getName());
+			MenuText.add(lore, "menu.relocate.to", "faction", Texts.name(target.getName()));
 		} else {
 			if(newProvince) {
-				MenuText.add(lore, "menu.relocate.outside", "faction", target.getName());
+				MenuText.add(lore, "menu.relocate.outside", "faction", Texts.name(target.getName()));
 			} else {
-				MenuText.add(lore, "menu.relocate.within", "faction", target.getName());
+				MenuText.add(lore, "menu.relocate.within", "faction", Texts.name(target.getName()));
 			}
 		}
 		lore.add("");

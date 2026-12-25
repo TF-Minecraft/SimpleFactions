@@ -5,6 +5,7 @@ import java.util.Comparator;
 import java.util.List;
 import org.bukkit.entity.Player;
 import net.tfminecraft.simplefactions.messages.MenuText;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.guild.Guild;
 import net.tfminecraft.simplefactions.identity.Members;
 import net.tfminecraft.simplefactions.objects.Faction;
@@ -22,13 +23,13 @@ public final class RosterLore {
         List<String> lore = new ArrayList<>();
         String title = faction.getRulerTitle();
         MenuText.add(lore, "menu.roster.ruler", "title", title == null || title.isBlank() ? MenuText.word("menu.roster.leader") : title,
-                "leader", Members.display(viewer, faction.getLeader()));
+                "leader", Texts.name(Members.display(viewer, faction.getLeader())));
         List<String> leaderOffices = exact ? java.util.Arrays.stream(SpecialPosition.values()).filter(office -> {
             var holder = faction.getEspionage().holder(office);
             return holder != null && faction.isLeader(holder.memberKey());
         }).map(SpecialPosition::label).toList() : report == null ? List.of() : report.details("office-holder", "leader-offices");
         for (String office : leaderOffices) MenuText.add(lore, "menu.roster.office",
-                "office", office, "member", Members.display(viewer, faction.getLeader()));
+                "office", office, "member", Texts.name(Members.display(viewer, faction.getLeader())));
         List<Guild> guilds = new ArrayList<>(only == null ? faction.getGuildHandler().getGuilds() : List.of(only));
         guilds.sort(Comparator.comparing((Guild guild) -> !guild.isBase()).thenComparing(Comparator.comparing((Guild guild) -> {
             var wealth = exact ? guild.getWealth() : EspionageService.visibleValue(viewer, faction,
@@ -50,8 +51,8 @@ public final class RosterLore {
                             || !entry.offices().isEmpty() && report.allows("office-holder")).toList();
             lore.add("");
             if (guild.isBase() && guild.getType() != null) MenuText.add(lore, "menu.roster.base",
-                    "guild", guild.getName(), "type", MenuText.coloured(guild.getType().getName()));
-            else MenuText.add(lore, guild.isBase() ? "menu.roster.realm" : "menu.roster.guild", "guild", guild.getName());
+                    "guild", Texts.name(guild.getName()), "type", MenuText.coloured(guild.getType().getName()));
+            else MenuText.add(lore, guild.isBase() ? "menu.roster.realm" : "menu.roster.guild", "guild", Texts.name(guild.getName()));
             var sorted = new ArrayList<>(entries);
             sorted.sort(Comparator.comparingInt((IntelligenceReport.RosterMember entry) ->
                     (entry.guildLeader() && (exact || report.allows("guild-leader")) ? 0

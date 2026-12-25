@@ -15,6 +15,7 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 
 import net.tfminecraft.simplefactions.messages.MenuText;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.Cache;
 import net.tfminecraft.simplefactions.SimpleFactions;
 import net.tfminecraft.simplefactions.diplomacy.Attitude;
@@ -126,7 +127,7 @@ public class RelationCreator {
 		Relation r = origin.getRelation(target.getId());
 		Relation ofR = target.getRelation(origin.getId());
 		ItemMeta m = i.getItemMeta();
-		m.setDisplayName(MenuText.name("menu.faction.name", "faction", target.getName()));
+		m.setDisplayName(MenuText.name("menu.faction.name", "faction", Texts.name(target.getName())));
 		List<String> lore = new ArrayList<String>();
 		if(r.getType().isVisible()) lore.add(r.getType().getFull());
 		lore.add(" ");
@@ -168,7 +169,7 @@ public class RelationCreator {
 			i = i.clone();
 		}
 		ItemMeta m = i.getItemMeta();
-		m.setDisplayName(MenuText.name("menu.faction.name", "faction", other.getName()));
+		m.setDisplayName(MenuText.name("menu.faction.name", "faction", Texts.name(other.getName())));
 		List<String> lore = new ArrayList<>();
 		Relation r = viewed.getRelation(other.getId());
 		if (r != null && r.getType() != null) {
@@ -226,7 +227,7 @@ public class RelationCreator {
 			MenuText.add(lore, "menu.reparations.nothing");
 		} else {
 			if (paying != null) {
-				MenuText.add(lore, "menu.reparations.paying", "faction", target.getName());
+				MenuText.add(lore, "menu.reparations.paying", "faction", Texts.name(target.getName()));
 				MenuText.add(lore, "menu.reparations.paying-share", "percent", Formatter.formatDouble(paying.getIncomePercent()));
 				MenuText.add(lore, "menu.reparations.days", "days", paying.getDaysRemaining());
 			}
@@ -234,7 +235,7 @@ public class RelationCreator {
 				if (paying != null) {
 					lore.add(" ");
 				}
-				MenuText.add(lore, "menu.reparations.receiving", "faction", target.getName());
+				MenuText.add(lore, "menu.reparations.receiving", "faction", Texts.name(target.getName()));
 				MenuText.add(lore, "menu.reparations.receiving-share", "percent", Formatter.formatDouble(receiving.getIncomePercent()));
 				MenuText.add(lore, "menu.reparations.days", "days", receiving.getDaysRemaining());
 			}

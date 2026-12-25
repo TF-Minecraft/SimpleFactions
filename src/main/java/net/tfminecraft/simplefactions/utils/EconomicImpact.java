@@ -19,6 +19,7 @@ import net.tfminecraft.simplefactions.government.proposal.TaxTarget;
 import net.tfminecraft.simplefactions.laws.Law;
 import net.tfminecraft.simplefactions.laws.LawGroup;
 import net.tfminecraft.simplefactions.messages.MenuText;
+import net.tfminecraft.simplefactions.messages.Texts;
 
 public class EconomicImpact {
     public static void applyEconomicChange(List<String> lore, Player p, Faction f, LawGroup group, Law law) {
@@ -171,7 +172,7 @@ public class EconomicImpact {
         Double ourDelta = deltas.get(us);
         if (ourDelta != null && Math.abs(ourDelta) > 0) {
             boolean gain = ourDelta > 0;
-            Object[] values = {"guild", us.getName(), "amount", String.format("%.2f", ourDelta)};
+            Object[] values = {"guild", Texts.name(us.getName()), "amount", String.format("%.2f", ourDelta)};
             if (shortForm) MenuText.addToPage(lore, gain ? "menu.impact.book.gain" : "menu.impact.book.loss", values);
             else MenuText.add(lore, gain ? "menu.impact.own-gain" : "menu.impact.own-loss", values);
         }
@@ -190,9 +191,9 @@ public class EconomicImpact {
                 boolean gain = e.getValue() > 0;
                 String amount = String.format("%.2f", e.getValue());
                 if (shortForm) MenuText.addToPage(lore, gain ? "menu.impact.book.gain" : "menu.impact.book.loss",
-                        "guild", e.getKey().getName(), "amount", amount);
+                        "guild", Texts.name(e.getKey().getName()), "amount", amount);
                 else MenuText.add(lore, gain ? "menu.impact.gain" : "menu.impact.loss",
-                        "guild", e.getKey().getName(), "faction", e.getKey().getFaction().getName(), "amount", amount);
+                        "guild", Texts.name(e.getKey().getName()), "faction", Texts.name(e.getKey().getFaction().getName()), "amount", amount);
             });
 
         if (deltas.values().stream().allMatch(v -> Math.abs(v) == 0)) {

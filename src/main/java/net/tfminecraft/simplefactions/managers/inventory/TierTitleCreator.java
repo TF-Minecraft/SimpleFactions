@@ -12,6 +12,7 @@ import org.bukkit.inventory.meta.ItemMeta;
 import org.bukkit.persistence.PersistentDataType;
 
 import net.tfminecraft.simplefactions.messages.MenuText;
+import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.Cache;
 import net.tfminecraft.simplefactions.SimpleFactions;
 import net.tfminecraft.simplefactions.loaders.TierLoader;
@@ -95,7 +96,7 @@ public class TierTitleCreator {
 	    ItemStack i = new ItemStack(Material.GREEN_CONCRETE, 1);
 
 	    ItemMeta m = i.getItemMeta();
-	    m.setDisplayName(MenuText.name("menu.title.name", "title", t.getName()));
+	    m.setDisplayName(MenuText.name("menu.title.name", "title", Texts.name(t.getName())));
 
 	    List<String> lore = new ArrayList<>();
 
@@ -120,7 +121,7 @@ public class TierTitleCreator {
 	    else if (t.canBeCreatedBy(f, provinces, titles, f.getGovernment().deJureScore())) i.setType(Material.YELLOW_CONCRETE);
 
 	    ItemMeta m = i.getItemMeta();
-	    m.setDisplayName(MenuText.name("menu.title.name", "title", t.getName()));
+	    m.setDisplayName(MenuText.name("menu.title.name", "title", Texts.name(t.getName())));
 
 	    List<String> lore = new ArrayList<>();
 
@@ -146,7 +147,7 @@ public class TierTitleCreator {
 		}
 		if(FactionManager.getTitleOwner(t) != null) {
 	    	lore.add(""); // Spacer
-	        MenuText.add(lore, "menu.title.owner", "faction", FactionManager.getTitleOwner(t).getName());
+	        MenuText.add(lore, "menu.title.owner", "faction", Texts.name(FactionManager.getTitleOwner(t).getName()));
 	    }
 
 	    m.setLore(lore);

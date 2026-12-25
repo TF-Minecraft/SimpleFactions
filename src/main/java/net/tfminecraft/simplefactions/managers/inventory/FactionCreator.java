@@ -71,7 +71,7 @@ public class FactionCreator {
 	public ItemStack createListItem(Player p, Faction f) {
 		ItemStack i = new ItemStack(f.getBanner());
 		ItemMeta meta = i.getItemMeta();
-		meta.setDisplayName(MenuText.name("menu.faction.name", "faction", f.getName()));
+		meta.setDisplayName(MenuText.name("menu.faction.name", "faction", Texts.name(f.getName())));
 		List<String> lore = listLore(p, f);
 		meta.setLore(lore);
 		NamespacedKey id = new NamespacedKey(SimpleFactions.plugin, "id");
@@ -91,9 +91,9 @@ public class FactionCreator {
         } else if (!exact) {
             lore.add(StringFormatter.formatHex(net.tfminecraft.simplefactions.espionage.IntelligenceReport.stabilityState(report)));
         }
-		if(f.getTitles().size() > 0) MenuText.add(lore, "menu.faction.primary-title", "title", f.getHighestTitle().getName());
+		if(f.getTitles().size() > 0) MenuText.add(lore, "menu.faction.primary-title", "title", Texts.name(f.getHighestTitle().getName()));
 		MenuText.add(lore, "menu.faction.tier", "tier", MenuText.coloured(f.getTier().getFormattedName()));
-		MenuText.add(lore, "menu.based-in", "place", HomeSettlementNames.of(f));
+		MenuText.add(lore, "menu.based-in", "place", Texts.name(HomeSettlementNames.of(f)));
 		int realmSize = TitleManager.getRealmSize(f);
 		int subjectSize = realmSize - f.getProvinces().size();
 		if(realmSize > 0 && subjectSize > 0) MenuText.add(lore, "menu.faction.realm-size-subjects", "provinces", realmSize, "subjects", subjectSize);
@@ -138,7 +138,7 @@ public class FactionCreator {
 			lore.add("");
 			MenuText.add(lore, "menu.faction.guilds-header");
 			for(Guild guild : guilds) {
-				MenuText.add(lore, "menu.faction.guild-entry", "guild", guild.getName(), "type", MenuText.coloured(guild.getType().getName()));
+				MenuText.add(lore, "menu.faction.guild-entry", "guild", Texts.name(guild.getName()), "type", MenuText.coloured(guild.getType().getName()));
 			}
 		}
 		List<Faction> subjects = RelationManager.getSubjects(f);
@@ -146,7 +146,7 @@ public class FactionCreator {
 			lore.add("");
 			MenuText.add(lore, "menu.faction.subjects-header");
 			for(Faction subject : subjects) {
-				MenuText.add(lore, "menu.faction.entry", "faction", subject.getName());
+				MenuText.add(lore, "menu.faction.entry", "faction", Texts.name(subject.getName()));
 			}
 		}
 		List<Faction> allies = RelationManager.getAllies(f);
@@ -154,7 +154,7 @@ public class FactionCreator {
 			lore.add("");
 			MenuText.add(lore, "menu.faction.allies-header");
 			for(Faction ally : allies) {
-				MenuText.add(lore, "menu.faction.entry", "faction", ally.getName());
+				MenuText.add(lore, "menu.faction.entry", "faction", Texts.name(ally.getName()));
 			}
 		}
 		List<String> coalitions = CoalitionView.coalitionLore(f);
@@ -223,14 +223,14 @@ public class FactionCreator {
 		if (overlord != null) {
 
 			// This faction
-			MenuText.add(lore, "menu.dissolve.becomes-guild", "faction", f.getName(), "overlord", overlord.getName());
+			MenuText.add(lore, "menu.dissolve.becomes-guild", "faction", Texts.name(f.getName()), "overlord", Texts.name(overlord.getName()));
 			lore.add("");
 
 			// Guilds
 			for (Guild g : f.getGuildHandler().getGuilds()) {
 				if (g.isBase()) continue;
-				MenuText.add(lore, "menu.dissolve.guild-transferred", "guild", g.getName(),
-					"type", MenuText.coloured(g.getType().getName()), "overlord", overlord.getName());
+				MenuText.add(lore, "menu.dissolve.guild-transferred", "guild", Texts.name(g.getName()),
+					"type", MenuText.coloured(g.getType().getName()), "overlord", Texts.name(overlord.getName()));
 			}
 
 			if (!f.getGuildHandler().getGuilds().isEmpty()) {
@@ -240,10 +240,10 @@ public class FactionCreator {
 			// Vassals
 			for (Faction vassal : f.getSubjects()) {
 				if (WarManager.isAtWar(vassal)) {
-					MenuText.add(lore, "menu.dissolve.vassal-at-war", "faction", vassal.getName());
+					MenuText.add(lore, "menu.dissolve.vassal-at-war", "faction", Texts.name(vassal.getName()));
 					continue;
 				}
-				MenuText.add(lore, "menu.dissolve.vassal-transferred", "faction", vassal.getName(), "overlord", overlord.getName());
+				MenuText.add(lore, "menu.dissolve.vassal-transferred", "faction", Texts.name(vassal.getName()), "overlord", Texts.name(overlord.getName()));
 			}
 		}
 		else {
@@ -261,7 +261,7 @@ public class FactionCreator {
 			int lost = 0;
 			for (Guild g : f.getGuildHandler().getGuilds()) {
 				if (g.isBase()) continue;
-				Object[] guild = {"guild", g.getName(), "type", MenuText.coloured(g.getType().getName()), "faction", f.getName()};
+				Object[] guild = {"guild", Texts.name(g.getName()), "type", MenuText.coloured(g.getType().getName()), "faction", Texts.name(f.getName())};
 				if (g.isLeaderless()) {
 					MenuText.add(lore, "menu.dissolve.guild-stays", guild);
 					continue;
@@ -295,7 +295,7 @@ public class FactionCreator {
 
 			// Vassals released
 			for (Faction vassal : f.getSubjects()) {
-				MenuText.add(lore, "menu.dissolve.vassal-independent", "faction", vassal.getName());
+				MenuText.add(lore, "menu.dissolve.vassal-independent", "faction", Texts.name(vassal.getName()));
 			}
 
 			// Nothing happens case (edge-safe)
@@ -305,7 +305,7 @@ public class FactionCreator {
 
 			if (!lore.get(lore.size() - 1).isEmpty()) lore.add("");
 			MenuText.add(lore, owned.isEmpty() ? "menu.dissolve.stays" : owned.size() == 1 ? "menu.dissolve.stays-province"
-				: "menu.dissolve.stays-provinces", "faction", f.getName(), "provinces", owned.size());
+				: "menu.dissolve.stays-provinces", "faction", Texts.name(f.getName()), "provinces", owned.size());
 		}
 
 		lore.add("");
@@ -329,7 +329,7 @@ public class FactionCreator {
 		if(t.equals(MenuItemType.BANNER)) {
 			i = new ItemStack(f.getBanner());
 			ItemMeta m = i.getItemMeta();
-			m.setDisplayName(MenuText.name("menu.faction.banner", "faction", f.getName()));
+			m.setDisplayName(MenuText.name("menu.faction.banner", "faction", Texts.name(f.getName())));
 			List<String> lore = new ArrayList<String>();
 			addBeliefs(lore, f);
 			m.setLore(lore);
@@ -544,7 +544,7 @@ public class FactionCreator {
 					MenuText.click(lore, "menu.click.view-titles-to-grant", "faction", f.getName());
 				} else {
 					for(Title title : f.getRankedTitles()) {
-						MenuText.add(lore, "menu.title-entry", "title", title.getName(), "tier", MenuText.coloured(title.getTier().getFormattedName()));
+						MenuText.add(lore, "menu.title-entry", "title", Texts.name(title.getName()), "tier", MenuText.coloured(title.getTier().getFormattedName()));
 					}
 				}
 			}
