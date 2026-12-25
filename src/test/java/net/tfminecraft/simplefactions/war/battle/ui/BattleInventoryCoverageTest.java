@@ -46,6 +46,7 @@ import net.tfminecraft.simplefactions.war.battle.warband.Warband;
 import net.tfminecraft.simplefactions.war.battle.warband.WarbandManager;
 import net.tfminecraft.tlibs.TLibs;
 import net.tfminecraft.tlibs.objects.api.ItemAPI;
+import net.tfminecraft.simplefactions.war.battle.ui.BattleMenuHolder.Kind;
 import org.bukkit.Bukkit;
 import org.bukkit.Location;
 import org.bukkit.Material;
@@ -123,6 +124,10 @@ class BattleInventoryCoverageTest {
     BattleManager.currentSideEdit.clear();
     BattleManager.currentSideEdit.putAll(previousSideEditors);
     ui.close();
+  }
+
+  private Kind menu() {
+    return BattleMenuHolder.kindOf(alice.getOpenInventory().getTopInventory());
   }
 
   private Player player(String name) {
@@ -238,7 +243,7 @@ class BattleInventoryCoverageTest {
     battle.setTeleport(true);
     menus.battleView(alice, battle);
     Inventory inventory = top();
-    assertEquals("§7Battle View", alice.getOpenInventory().getTitle());
+    assertEquals(Kind.BATTLE, menu());
     assertEquals("§fSides: §e2", name(inventory.getItem(0)));
     assertEquals("§aUnlocked", name(inventory.getItem(1)));
     assertEquals("§eLife Mode: §aCollective", name(inventory.getItem(2)));
@@ -350,12 +355,12 @@ class BattleInventoryCoverageTest {
     InventoryClickEvent entry = ui.click(alice, 0);
     if (warbandFirst) { warbandListener.invenClick(entry); battleListener.invenClick(entry); }
     else { battleListener.invenClick(entry); warbandListener.invenClick(entry); }
-    assertEquals("§7Side Selection", alice.getOpenInventory().getTitle());
+    assertEquals(Kind.SIDE_SELECTION, menu());
     assertSame(selected, BattleManager.currentBattle.get(alice));
     InventoryClickEvent back = ui.click(alice, 26);
     if (warbandFirst) { warbandListener.invenClick(back); battleListener.invenClick(back); }
     else { battleListener.invenClick(back); warbandListener.invenClick(back); }
-    assertEquals("§7Battle List", alice.getOpenInventory().getTitle());
+    assertEquals(Kind.BATTLE_LIST, menu());
   }
 
   @Test
@@ -363,15 +368,15 @@ class BattleInventoryCoverageTest {
     for (int index = 0; index < 55; index++) battle("front-" + index, BattleType.FIELD);
     menus.battleList(alice);
     assertTrue(BattleInventoryManager.handlePageClick(ui.click(alice, 25)));
-    menus.populateBattleList(top());
+    menus.refreshList(top());
     assertEquals("§efront-24", name(top().getItem(0)));
     BattleManager.get().subList(1, 55).clear();
-    menus.populateBattleList(top());
+    menus.refreshList(top());
     assertEquals("§efront-0", name(top().getItem(0)));
     assertNull(top().getItem(24));
     assertNull(top().getItem(25));
     BattleManager.get().clear();
-    menus.populateBattleList(top());
+    menus.refreshList(top());
     assertNull(top().getItem(0));
   }
 
@@ -418,25 +423,26 @@ class BattleInventoryCoverageTest {
   }
 
   @Test
-  void smallListsKeepAllOriginalSlotsAndLegacyRefreshClearsRemovedEntries() {
+  void smallListsKeepAllOriginalSlotsAndARefreshClearsRemovedEntries() {
     for (int index = 0; index < 27; index++) battle("front-" + index, BattleType.FIELD);
     menus.battleList(alice);
     assertEquals("§efront-26", name(top().getItem(26)));
     assertFalse(BattleInventoryManager.handlePageClick(ui.click(alice, 25)));
     BattleManager.get().subList(2, 27).clear();
-    Inventory legacy = ui.inventory(null, 9, "external list");
-    legacy.setItem(8, new ItemStack(Material.DIRT));
-    menus.populateBattleList(legacy);
-    assertEquals("§efront-1", name(legacy.getItem(1)));
-    assertNull(legacy.getItem(8));
+    menus.refreshList(top());
+    assertEquals("§efront-1", name(top().getItem(1)));
+    assertNull(top().getItem(2));
+    Inventory other = ui.inventory(null, 9, "external list");
+    other.setItem(8, new ItemStack(Material.DIRT));
+    menus.refreshList(other);
+    assertEquals(Material.DIRT, other.getItem(8).getType(), "a refresh leaves every other inventory alone");
     Warband band = new Warband("scouts", alice);
     WarbandManager.addWarband(band);
-    menus.populateWarbandList(legacy);
-    assertEquals("§escouts", name(legacy.getItem(0)));
-    assertNull(legacy.getItem(1));
     menus.warbandList(alice);
+    assertEquals("§escouts", name(top().getItem(0)));
+    assertNull(top().getItem(1));
     WarbandManager.get().clear();
-    menus.populateWarbandList(top(), alice);
+    menus.refreshList(top());
     assertNull(top().getItem(0));
   }
 
@@ -468,7 +474,7 @@ class BattleInventoryCoverageTest {
     lore(basic, "scouts: 2");
     menus.sideEditView(alice, battle, side);
     Inventory inventory = top();
-    assertEquals(BattleInventoryManager.SIDE_EDIT_TITLE, alice.getOpenInventory().getTitle());
+    assertEquals(Kind.SIDE_EDIT, menu());
     lore(inventory.getItem(10), "Current: not set");
     lore(inventory.getItem(12), "Current: not set");
     assertEquals("§aAdd capture point", name(inventory.getItem(14)));
@@ -723,7 +729,7 @@ class BattleInventoryCoverageTest {
       menus.warbandList(alice);
       assertEquals("§evisible", name(top().getItem(0)));
       assertNull(top().getItem(1));
-      menus.populateWarbandList(top());
+      menus.refreshList(top());
       assertEquals("§evisible", name(top().getItem(0)));
       assertNull(top().getItem(1));
     }
@@ -770,7 +776,7 @@ class BattleInventoryCoverageTest {
     else { battleListener.invenClick(event); warbandListener.invenClick(event); }
     assertTrue(event.isCancelled());
     Said.refused(alice, "Already in this warband, use /warband leave to leave it");
-    assertEquals("§7Warband List", alice.getOpenInventory().getTitle());
+    assertEquals(Kind.WARBAND_LIST, menu());
   }
 
   @Test
@@ -787,7 +793,7 @@ class BattleInventoryCoverageTest {
     Said.refused(alice, "Cannot edit a battle while it has started");
     assertFalse(BattleManager.currentSideEdit.containsKey(alice));
     listener.invenClick(ui.click(alice, 26));
-    assertEquals("§7Battle View", alice.getOpenInventory().getTitle());
+    assertEquals(Kind.BATTLE, menu());
   }
 
   @ParameterizedTest

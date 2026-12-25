@@ -583,7 +583,7 @@ public class WarView {
 	// Keep the existing legacy text representation, formatting, and exact-string comparisons.
 	@SuppressWarnings("deprecation")
 	public void click(InventoryClickEvent e, Inventory inventory, Player p) {
-		if(e.getView().getTitle().equalsIgnoreCase("§7War List")) {
+		if(inventory.getHolder(false) instanceof SFInventoryHolder list && list.getType() == SFGUI.WAR_LIST) {
 			e.setCancelled(true);
 			if (e.getCurrentItem() == null || e.getCurrentItem().getItemMeta() == null) return;
 			NamespacedKey key = new NamespacedKey(SimpleFactions.plugin, "id");

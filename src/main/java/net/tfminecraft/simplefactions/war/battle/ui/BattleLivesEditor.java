@@ -29,7 +29,6 @@ import net.tfminecraft.simplefactions.war.battle.military.BattleCasualtyService;
  * is kept as a difference, so deaths during the edit are not undone when it is applied.
  */
 public final class BattleLivesEditor {
-	public static final String TITLE = "§7Lives Edit";
 	public static final int FIRST_SIDE_SLOT = 9;
 	public static final int CONFIRM_SLOT = 22;
 	public static final int BACK_SLOT = 26;
@@ -59,7 +58,8 @@ public final class BattleLivesEditor {
 	public static void open(Player player, Battle battle) {
 		Draft draft = new Draft(battle.getId(), battle.getStartedAt());
 		DRAFTS.put(player.getUniqueId(), draft);
-		Inventory inventory = SimpleFactions.plugin.getServer().createInventory(null, 27, TITLE);
+		Inventory inventory = SimpleFactions.plugin.getServer().createInventory(
+				new BattleMenuHolder(BattleMenuHolder.Kind.LIVES), 27, "§7Lives Edit");
 		render(inventory, battle, draft);
 		player.openInventory(inventory);
 	}

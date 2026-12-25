@@ -16,7 +16,6 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.enchantments.Enchantment;
 import org.bukkit.entity.Player;
 import org.bukkit.inventory.Inventory;
-import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.ClickType;
 import org.bukkit.inventory.ItemFlag;
@@ -53,12 +52,12 @@ import net.tfminecraft.simplefactions.war.battle.warband.Warband;
 import net.tfminecraft.simplefactions.war.battle.warband.WarbandManager;
 import net.tfminecraft.simplefactions.war.battle.template.BattleLocation;
 import net.tfminecraft.simplefactions.war.battle.template.ContestArea;
+import net.tfminecraft.simplefactions.war.battle.ui.BattleMenuHolder.Kind;
 import net.tfminecraft.simplefactions.utils.StaffConfirm;
 
 
 public class BattleInventoryManager {
 	public static final String TEMPLATE_NONE_ID = "__none__";
-	public static final String SIDE_EDIT_TITLE = "§7Side Edit";
 	public static final int SIDE_EDIT_LIVES_SLOT = 16;
 	public static final int ALL_VEHICLES_SLOT = 24;
 	public static final int RUNNING_LIVES_ALT_SLOT = 21;
@@ -79,31 +78,28 @@ public class BattleInventoryManager {
 	// Keep the existing legacy text representation, formatting, and exact-string comparisons.
 	@SuppressWarnings("deprecation")
 	public void battleView(Player player, Battle b) {
-		Inventory i = SimpleFactions.plugin.getServer().createInventory(null, 27, "§7Battle View");
+		Inventory i = SimpleFactions.plugin.getServer().createInventory(new BattleMenuHolder(Kind.BATTLE), 27, "§7Battle View");
 		populateBattleView(i, b);
 		player.openInventory(i);
 	}
 	// Keep the existing legacy text representation, formatting, and exact-string comparisons.
 	@SuppressWarnings("deprecation")
 	public void battleList(Player player) {
-		openCollection(player, "§7Battle List", false, this::battleItems);
+		openCollection(player, Kind.BATTLE_LIST, "§7Battle List", false, this::battleItems);
 	}
 
 	private List<ItemStack> battleItems() {
 		return BattleManager.get().stream().map(this::createBattleItem).toList();
 	}
 
-	public void populateBattleList(Inventory inventory) {
-		if (inventory.getHolder(false) instanceof CollectionPage page) {
-			page.render();
-		} else {
-			populateLegacyList(inventory, battleItems());
-		}
+	/** Draws an open battle or warband list again on the page it shows. */
+	public void refreshList(Inventory inventory) {
+		if (inventory.getHolder(false) instanceof CollectionPage page) page.render();
 	}
 
 	public void spawnList(Player player, Battle battle) {
 		Map<String, CapturePoint> displayed = new java.util.HashMap<>();
-		openCollection(player, "§7Respawn Points", false, () -> {
+		openCollection(player, Kind.RESPAWN_POINTS, "§7Respawn Points", false, () -> {
 			displayed.clear();
 			BattleSide side = battle.getSideByPlayer(player);
 			return side == null ? List.of() : battle.getPointManager().getPoints().stream()
@@ -113,12 +109,11 @@ public class BattleInventoryManager {
 					}).toList();
 		}).points = displayed;
 	}
-	public static final String WARBAND_LIST_TITLE = "§7Warband List";
 
 	// Keep the existing legacy text representation, formatting, and exact-string comparisons.
 	@SuppressWarnings("deprecation")
 	public void warbandList(Player player) {
-		openCollection(player, WARBAND_LIST_TITLE, false, () -> warbandItems(player));
+		openCollection(player, Kind.WARBAND_LIST, "§7Warband List", false, () -> warbandItems(player));
 	}
 
 	private List<ItemStack> warbandItems(Player viewer) {
@@ -127,34 +122,15 @@ public class BattleInventoryManager {
 				.map(this::createWarbandItem).toList();
 	}
 
-	public void populateWarbandList(Inventory inventory) {
-		populateWarbandList(inventory, null);
-	}
-
-	public void populateWarbandList(Inventory inventory, Player viewer) {
-		if (inventory.getHolder(false) instanceof CollectionPage page) {
-			page.render();
-		} else {
-			populateLegacyList(inventory, warbandItems(viewer));
-		}
-	}
-
-	private static void populateLegacyList(Inventory inventory, List<ItemStack> items) {
-		inventory.clear();
-		for (int slot = 0; slot < Math.min(inventory.getSize(), items.size()); slot++) {
-			inventory.setItem(slot, items.get(slot));
-		}
-	}
-
-	private CollectionPage openCollection(Player viewer, String title, boolean back, Supplier<List<ItemStack>> items) {
-		CollectionPage page = new CollectionPage(viewer, back, items);
+	private CollectionPage openCollection(Player viewer, Kind kind, String title, boolean back, Supplier<List<ItemStack>> items) {
+		CollectionPage page = new CollectionPage(viewer, kind, back, items);
 		page.inventory = SimpleFactions.plugin.getServer().createInventory(page, 27, title);
 		page.render();
 		viewer.openInventory(page.inventory);
 		return page;
 	}
 
-	/** Handles only navigation and unsafe transfers; ordinary entries retain their existing title routing. */
+	/** Handles only navigation and unsafe transfers; ordinary entries are routed by the menu's kind. */
 	public static boolean handlePageClick(InventoryClickEvent event) {
 		Inventory top = event.getView().getTopInventory();
 		if (!(top.getHolder(false) instanceof CollectionPage page)) return false;
@@ -178,7 +154,7 @@ public class BattleInventoryManager {
 		return false;
 	}
 
-	private final class CollectionPage implements InventoryHolder {
+	private final class CollectionPage extends BattleMenuHolder {
 		private final java.util.UUID viewer;
 		private final boolean back;
 		private final Supplier<List<ItemStack>> items;
@@ -188,7 +164,8 @@ public class BattleInventoryManager {
 		private InventoryClickEvent lastNavigation;
 		private Map<String, CapturePoint> points = Map.of();
 
-		private CollectionPage(Player viewer, boolean back, Supplier<List<ItemStack>> items) {
+		private CollectionPage(Player viewer, Kind kind, boolean back, Supplier<List<ItemStack>> items) {
+			super(kind);
 			this.viewer = viewer.getUniqueId();
 			this.back = back;
 			this.items = items;
@@ -404,7 +381,7 @@ public class BattleInventoryManager {
 	// Keep the existing legacy text representation, formatting, and exact-string comparisons.
 	@SuppressWarnings("deprecation")
 	public void contestView(Player player, Battle b) {
-		Inventory i = SimpleFactions.plugin.getServer().createInventory(null, 27, "§7Contest View");
+		Inventory i = SimpleFactions.plugin.getServer().createInventory(new BattleMenuHolder(Kind.CONTEST), 27, "§7Contest View");
 		i.setItem(0, createContestCornerItem("Min", b.getContestArea() != null ? b.getContestArea().getMin() : null));
 		i.setItem(1, createContestCornerItem("Max", b.getContestArea() != null ? b.getContestArea().getMax() : null));
 		i.setItem(2, createContestDurationButton(b));
@@ -418,7 +395,7 @@ public class BattleInventoryManager {
 	// Keep the existing legacy text representation, formatting, and exact-string comparisons.
 	@SuppressWarnings("deprecation")
 	public void raidTargetView(Player player, Battle b) {
-		Inventory i = SimpleFactions.plugin.getServer().createInventory(null, 27, "§7Raid Target View");
+		Inventory i = SimpleFactions.plugin.getServer().createInventory(new BattleMenuHolder(Kind.RAID_TARGET), 27, "§7Raid Target View");
 		i.setItem(0, createRaidTargetLocationItem(b));
 		if (b.hasStarted() && !b.getPointManager().getPoints().isEmpty()) {
 			i.setItem(1, createPointItem(b.getPointManager().getPoints().get(0), b));
@@ -429,20 +406,20 @@ public class BattleInventoryManager {
 	// Keep the existing legacy text representation, formatting, and exact-string comparisons.
 	@SuppressWarnings("deprecation")
 	public void sideSelection(Player player, Battle b) {
-		openCollection(player, "§7Side Selection", true,
+		openCollection(player, Kind.SIDE_SELECTION, "§7Side Selection", true,
 				() -> b.getSides().stream().map(side -> createSideItem(b, side)).toList());
 	}
 	// Keep the existing legacy text representation, formatting, and exact-string comparisons.
 	@SuppressWarnings("deprecation")
 	public void sideView(Player player, Battle b) {
-		openCollection(player, "§7Side View", true,
+		openCollection(player, Kind.SIDES, "§7Side View", true,
 				() -> b.getSides().stream().map(side -> createSideItem(b, side)).toList());
 	}
 
 	// Keep the existing legacy text representation, formatting, and exact-string comparisons.
 	@SuppressWarnings("deprecation")
 	public void sideEditView(Player player, Battle b, BattleSide side) {
-		Inventory i = SimpleFactions.plugin.getServer().createInventory(null, 27, SIDE_EDIT_TITLE);
+		Inventory i = SimpleFactions.plugin.getServer().createInventory(new BattleMenuHolder(Kind.SIDE_EDIT), 27, "§7Side Edit");
 		populateSideEditView(i, b, side);
 		player.openInventory(i);
 	}
@@ -470,7 +447,7 @@ public class BattleInventoryManager {
 	@SuppressWarnings("deprecation")
 	public void pointView(Player player, Battle b) {
 		Map<String, CapturePoint> displayed = new java.util.HashMap<>();
-		openCollection(player, "§7Point View", true, () -> {
+		openCollection(player, Kind.POINTS, "§7Point View", true, () -> {
 			displayed.clear();
 			return b.getPoints().stream()
 					.sorted(Comparator.comparingInt(CapturePoint::getSequenceIndex))
@@ -483,7 +460,7 @@ public class BattleInventoryManager {
 	// Keep the existing legacy text representation, formatting, and exact-string comparisons.
 	@SuppressWarnings("deprecation")
 	public void templateView(Player player, Battle b) {
-		openCollection(player, "§7Template Selection", true, () -> {
+		openCollection(player, Kind.TEMPLATES, "§7Template Selection", true, () -> {
 			List<ItemStack> items = new ArrayList<>();
 			items.add(createNoneTemplateItem());
 			if (b.getBattleType() != null) {

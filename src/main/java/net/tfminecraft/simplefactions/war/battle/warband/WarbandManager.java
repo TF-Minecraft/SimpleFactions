@@ -28,6 +28,7 @@ import net.tfminecraft.simplefactions.war.battle.engine.core.Battle;
 import net.tfminecraft.simplefactions.war.battle.engine.core.BattleManager;
 import net.tfminecraft.simplefactions.war.battle.engine.core.BattleSide;
 import net.tfminecraft.simplefactions.war.battle.ui.BattleInventoryManager;
+import net.tfminecraft.simplefactions.war.battle.ui.BattleMenuHolder;
 import net.tfminecraft.simplefactions.war.battle.persistence.BattlePersistenceService;
 import net.tfminecraft.simplefactions.war.battle.warband.WarbandVehicleRules;
 
@@ -109,11 +110,9 @@ public class WarbandManager implements Listener {
 	private void refreshOpenWarbandLists() {
 		for (Player player : Bukkit.getOnlinePlayers()) {
 			Inventory top = player.getOpenInventory().getTopInventory();
-			if (!BattleInventoryManager.WARBAND_LIST_TITLE.equalsIgnoreCase(
-					player.getOpenInventory().getTitle())) {
-				continue;
+			if (BattleMenuHolder.kindOf(top) == BattleMenuHolder.Kind.WARBAND_LIST) {
+				inventoryManager.refreshList(top);
 			}
-			inventoryManager.populateWarbandList(top, player);
 		}
 	}
 
@@ -147,7 +146,7 @@ public class WarbandManager implements Listener {
 	public void invenClick(InventoryClickEvent e) {
 		if (BattleInventoryManager.handlePageClick(e)) return;
 		Player p = (Player) e.getWhoClicked();
-		if (e.getView().getTitle().equalsIgnoreCase(BattleInventoryManager.WARBAND_LIST_TITLE)) {
+		if (BattleMenuHolder.kindOf(e.getView().getTopInventory()) == BattleMenuHolder.Kind.WARBAND_LIST) {
 			e.setCancelled(true);
 			if (e.getCurrentItem() == null) return;
 			ItemStack warbandItem = e.getCurrentItem();

@@ -56,6 +56,10 @@ import net.tfminecraft.simplefactions.war.core.Participant;
 import net.tfminecraft.simplefactions.war.core.War;
 import net.tfminecraft.simplefactions.war.declare.WarDeclareRequest;
 import net.tfminecraft.tlibs.objects.api.subapi.StringFormatter;
+import net.tfminecraft.simplefactions.war.battle.engine.core.BattleManager;
+import net.tfminecraft.simplefactions.war.battle.ui.BattleMenuHolder;
+import net.tfminecraft.simplefactions.war.battle.warband.WarbandManager;
+import net.tfminecraft.simplefactions.war.stats.BattleStatsMenu;
 import org.bukkit.Chunk;
 import org.bukkit.Material;
 import org.bukkit.Sound;
@@ -1838,7 +1842,42 @@ class InventoryManagerCoverageTest {
     assertItemsStay(menu);
   }
 
+  @ParameterizedTest
+  @org.junit.jupiter.params.provider.EnumSource(BattleMenuHolder.Kind.class)
+  void everyWayToMoveAnItemIsBlockedInBattleMenus(BattleMenuHolder.Kind kind) {
+    when(player.hasPermission(anyString())).thenReturn(true);
+    assertItemsStay(gui.inventory(new BattleMenuHolder(kind), 27, "Anything"), click -> {
+      new BattleManager().invenClick(click);
+      new WarbandManager().invenClick(click);
+    });
+  }
+
+  @Test
+  void everyWayToMoveAnItemIsBlockedInBattleStats() {
+    assertItemsStay(gui.inventory(new BattleStatsMenu.Holder(), 54, "Anything"), new BattleStatsMenu()::onClick);
+  }
+
+  /** Staff open battle menus without playing a character. */
+  @Test
+  void battleMenusStayOpenForStaffWithoutACharacter() {
+    Player staff = gui.player("Staff");
+    try (var members = org.mockito.Mockito.mockStatic(
+        net.tfminecraft.simplefactions.identity.Members.class, org.mockito.Mockito.CALLS_REAL_METHODS)) {
+      members.when(() -> net.tfminecraft.simplefactions.identity.Members.session(staff)).thenReturn(java.util.Optional.empty());
+      for (var holder : List.of(new BattleMenuHolder(BattleMenuHolder.Kind.BATTLE), new BattleStatsMenu.Holder())) {
+        staff.openInventory(gui.inventory(holder, 27, "Anything"));
+        manager.clickButton(gui.click(staff, 0));
+        assertEquals(27, staff.getOpenInventory().getTopInventory().getSize());
+      }
+      verify(staff, never()).closeInventory();
+    }
+  }
+
   private void assertItemsStay(Inventory menu) {
+    assertItemsStay(menu, click -> {});
+  }
+
+  private void assertItemsStay(Inventory menu, java.util.function.Consumer<InventoryClickEvent> ownListener) {
     player.openInventory(menu);
     menu.setItem(1, new ItemStack(Material.DIAMOND));
     player.getInventory().setItem(0, new ItemStack(Material.DIRT));
@@ -1860,6 +1899,7 @@ class InventoryManagerCoverageTest {
                 action == InventoryAction.MOVE_TO_OTHER_INVENTORY ? ClickType.SHIFT_LEFT : ClickType.LEFT,
                 action);
         manager.clickButton(click);
+        ownListener.accept(click);
         assertTrue(click.isCancelled(), action + " in slot " + slot);
       }
     }
@@ -1880,15 +1920,21 @@ class InventoryManagerCoverageTest {
     Player reader = gui.player("Reader");
     Player miner = gui.player("Miner");
     Player idle = gui.player("Idle");
+    Player referee = gui.player("Referee");
+    Player veteran = gui.player("Veteran");
+    referee.openInventory(gui.inventory(new BattleMenuHolder(BattleMenuHolder.Kind.BATTLE), 27, "Anything"));
+    veteran.openInventory(gui.inventory(new BattleStatsMenu.Holder(), 54, "Anything"));
     reader.openInventory(gui.inventory(new SFInventoryHolder("realm", SFGUI.FACTION_VIEW), 54, "Anything"));
     manager.confirmView(player, faction, "campaign_push", "7");
     miner.openInventory(gui.inventory(null, 27, "Chest"));
-    doReturn(List.of(reader, player, miner, idle)).when(gui.server).getOnlinePlayers();
+    doReturn(List.of(reader, player, miner, idle, referee, veteran)).when(gui.server).getOnlinePlayers();
 
     InventoryManager.closeMenus();
 
     verify(reader).closeInventory();
     verify(player).closeInventory();
+    verify(referee).closeInventory();
+    verify(veteran).closeInventory();
     verify(miner, never()).closeInventory();
     verify(idle, never()).closeInventory();
   }

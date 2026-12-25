@@ -33,6 +33,7 @@ import net.tfminecraft.simplefactions.tiers.Tier;
 import net.tfminecraft.simplefactions.war.battle.ui.BattleInventoryManager;
 import net.tfminecraft.simplefactions.war.core.Participant;
 import net.tfminecraft.simplefactions.war.core.War;
+import net.tfminecraft.simplefactions.war.battle.ui.BattleMenuHolder;
 import org.bukkit.Bukkit;
 import org.bukkit.Material;
 import org.bukkit.entity.Player;
@@ -433,14 +434,16 @@ class InventoryUpdaterCoverageTest {
   }
 
   @Test
-  void onlyTheBattleListTitleRefreshesAnUnownedInventory() {
-    Inventory ordinary = open(null, 27, "Chest");
+  void onlyTheBattleListRefreshesAmongTheBattleMenusWhateverItsTitle() {
+    Inventory ordinary = open(null, 27, "§7Battle List");
     updater.updateInventory();
     BattleInventoryManager battle = battleMenus.constructed().getFirst();
-    verifyNoInteractions(battle);
-    Inventory list = open(null, 27, "§7Battle List");
+    open(new BattleMenuHolder(BattleMenuHolder.Kind.BATTLE), 27, "Anything");
     updater.updateInventory();
-    verify(battle).populateBattleList(list);
+    verifyNoInteractions(battle);
+    Inventory list = open(new BattleMenuHolder(BattleMenuHolder.Kind.BATTLE_LIST), 27, "Anything");
+    updater.updateInventory();
+    verify(battle).refreshList(list);
     assertNotSame(ordinary, list);
   }
 

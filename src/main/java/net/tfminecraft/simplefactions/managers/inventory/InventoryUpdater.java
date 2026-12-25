@@ -17,6 +17,7 @@ import net.tfminecraft.simplefactions.guild.loans.Loan;
 import net.tfminecraft.simplefactions.loaders.TierLoader;
 import net.tfminecraft.simplefactions.managers.FactionManager;
 import net.tfminecraft.simplefactions.war.battle.ui.BattleInventoryManager;
+import net.tfminecraft.simplefactions.war.battle.ui.BattleMenuHolder;
 import net.tfminecraft.simplefactions.managers.holder.CampaignInventoryHolder;
 import net.tfminecraft.simplefactions.managers.holder.CampaignRaidLaunchHolder;
 import net.tfminecraft.simplefactions.managers.holder.DeclareWarHolder;
@@ -42,8 +43,6 @@ public class InventoryUpdater {
 	public InventoryUpdater(InventoryManager inv) {
 		this.inv = inv;
 	}
-
-	private static final String BATTLE_LIST_TITLE = "§7Battle List";
 
 	private static final Set<SFGUI> SKIP_PERIODIC_REFRESH = EnumSet.of(
 			// Ledger projections and countdowns are snapshots refreshed on opening.
@@ -107,12 +106,8 @@ public class InventoryUpdater {
 				refreshCampaignPick(p, i, h);
 			} else if (holder instanceof CampaignRaidLaunchHolder h) {
 				refreshCampaignRaid(p, i, h);
-			} else {
-				// Battle list: match by title (no holder)
-				String title = p.getOpenInventory().getTitle();
-				if (BATTLE_LIST_TITLE.equals(title)) {
-					battleInv.populateBattleList(i);
-				}
+			} else if (BattleMenuHolder.kindOf(i) == BattleMenuHolder.Kind.BATTLE_LIST) {
+				battleInv.refreshList(i);
 			}
 		}
 	}
