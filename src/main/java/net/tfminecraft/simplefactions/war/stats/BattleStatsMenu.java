@@ -203,17 +203,17 @@ public final class BattleStatsMenu implements Listener {
 		}
 		Holder holder = new Holder();
 		Inventory inventory = create(holder, MenuText.title("menu.stats.war-title"));
-		Map<String, Integer> wins = new LinkedHashMap<>();
+		Map<Winner, Integer> wins = new LinkedHashMap<>();
 		Map<String, FighterStats> totals = new LinkedHashMap<>();
 		for (BattleStatsArchive.Summary battle : battles) {
-			if (battle.winner() != null) wins.merge(winnerLabel(battle), 1, Integer::sum);
+			if (battle.winner() != null) wins.merge(Winner.of(battle), 1, Integer::sum);
 			for (FighterStats f : battle.fighters().values()) {
 				add(totals.computeIfAbsent(f.key, k -> new FighterStats()), f);
 			}
 		}
 		List<String> info = new ArrayList<>();
 		MenuText.add(info, "menu.stats.battles", "battles", battles.size());
-		wins.forEach((side, count) -> MenuText.add(info, "menu.stats.wins", "side", side, "battles", count));
+		wins.forEach((winner, count) -> MenuText.add(info, "menu.stats.wins", "side", winner.label(), "battles", count));
 		inventory.setItem(4, item(Material.FILLED_MAP, MenuText.name("menu.stats.war-name", "war", Texts.name(battles.get(0).warName())), info));
 		FighterStats own = key == null ? null : totals.get(key);
 		if (own != null) {
@@ -235,10 +235,16 @@ public final class BattleStatsMenu implements Listener {
 	}
 
 	/** Battle sides can swap between battles, so a war counts wins by the war's attackers and defenders. */
-	static String winnerLabel(BattleStatsArchive.Summary battle) {
-		String role = battle.winnerRole();
-		return role == null ? battle.winner() : "ATTACKER".equals(role)
-				? MenuText.word("menu.stats.war-attackers") : MenuText.word("menu.stats.war-defenders");
+	record Winner(boolean ofWar, String name) {
+		static Winner of(BattleStatsArchive.Summary battle) {
+			String role = battle.winnerRole();
+			return role == null ? new Winner(false, battle.winner())
+					: new Winner(true, "ATTACKER".equals(role) ? "menu.stats.war-attackers" : "menu.stats.war-defenders");
+		}
+
+		String label() {
+			return ofWar ? MenuText.word(name) : name;
+		}
 	}
 
 	private static void openBattle(Player viewer, String id, int backPage) {

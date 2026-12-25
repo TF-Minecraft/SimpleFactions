@@ -786,8 +786,8 @@ class BattleStatsCoverageTest {
 		BattleStatsView.command(alice, new String[] {"stats", "war", "wr-1"});
 		assertTrue(text(alice, 4).contains("Won by the war's defenders: 1"), text(alice, 4));
 		roleSide.warRole = "ATTACKER";
-		assertEquals("the war's attackers", BattleStatsMenu.winnerLabel(new BattleStatsArchive.Summary("x", "X", 0, null, null,
-				"attacker", roled.winnerRole(), Map.of())));
+		assertEquals("the war's attackers", BattleStatsMenu.Winner.of(new BattleStatsArchive.Summary("x", "X", 0, null, null,
+				"attacker", roled.winnerRole(), Map.of())).label());
 		BattleRecord twin = new BattleRecord();
 		twin.id = "extra-0";
 		BattleStatsArchive.save(twin);
@@ -933,6 +933,30 @@ class BattleStatsCoverageTest {
 			click(alice, BattleStatsMenu.BACK_SLOT);
 			assertNotNull(open(alice).getItem(8));
 			assertEquals(net.tfminecraft.simplefactions.messages.OwnTexts.RENAMED, title(alice));
+		}
+	}
+
+	@Test
+	void aWarCountsEachSidesWinsApartEvenWhenBothAreCalledTheSame(@TempDir Path folder) {
+		when(alice.hasPermission("warbands.admin")).thenReturn(true);
+		for (String role : List.of("ATTACKER", "DEFENDER")) {
+			BattleRecord record = new BattleRecord();
+			record.id = "same-" + role.toLowerCase();
+			record.name = "Same";
+			record.warKey = "same-1";
+			record.warName = "Same war";
+			record.winner = "attacker";
+			BattleRecord.SideRecord side = new BattleRecord.SideRecord();
+			side.id = "attacker";
+			side.warRole = role;
+			record.sides.add(side);
+			BattleStatsArchive.save(record);
+		}
+		try (var own = new net.tfminecraft.simplefactions.messages.OwnTexts(folder,
+				"menu:\n  stats:\n    war-attackers: a realm\n    war-defenders: a realm\n")) {
+			BattleStatsMenu.war(alice, "same-1");
+			String info = text(alice, 4);
+			assertEquals(3, info.split("Won by a realm: 1", -1).length, info);
 		}
 	}
 
