@@ -33,19 +33,23 @@ import net.tfminecraft.simplefactions.utils.RandomRGB;
 
 public class TitleManager implements Listener{
 	private static final long PROMPT_TIMEOUT_TICKS = 20L * 60;
+	private static final class PendingTitle {
+		final Tier tier;
+		PendingTitle(Tier tier) { this.tier = tier; }
+	}
 	Formatter format = new Formatter();
 	public static Map<Player, Tier> isFormingTitle = new ConcurrentHashMap<>();
-	private static final Map<Player, Object> pendingTokens = new ConcurrentHashMap<>();
+	private static final Map<Player, PendingTitle> pendingPrompts = new ConcurrentHashMap<>();
 
 	public static void begin(Player player, Tier tier) {
-		Object token = new Object();
+		PendingTitle entry = new PendingTitle(tier);
+		pendingPrompts.put(player, entry);
 		isFormingTitle.put(player, tier);
-		pendingTokens.put(player, token);
 		Texts.send(player, "menu.title.ask-name", "tier", MenuText.coloured(tier.getName()));
 		new BukkitRunnable() {
 			@Override
 			public void run() {
-				if (pendingTokens.remove(player, token)) {
+				if (pendingPrompts.remove(player, entry)) {
 					isFormingTitle.remove(player, tier);
 					if (player.isOnline()) {
 						Texts.send(player, "title.timed-out");
@@ -64,17 +68,21 @@ public class TitleManager implements Listener{
 	@EventHandler
 	public void formTitle(AsyncPlayerChatEvent e) {
 		Player p = e.getPlayer();
-		Tier pending = isFormingTitle.get(p);
+		PendingTitle entry = pendingPrompts.get(p);
+		Tier pending = entry != null ? entry.tier : isFormingTitle.get(p);
 		if (pending == null) return;
-		Object token = pendingTokens.get(p);
 		e.setCancelled(true);
 		String raw = e.getMessage().trim();
 		String message = e.getMessage().replace(" ", "_");
 		new BukkitRunnable() {
 			@Override
 			public void run() {
-				if (token != null && !pendingTokens.remove(p, token)) return;
-				if (!isFormingTitle.remove(p, pending)) return;
+				if (entry != null) {
+					if (!pendingPrompts.remove(p, entry)) return;
+					isFormingTitle.remove(p, entry.tier);
+				} else if (!isFormingTitle.remove(p, pending)) {
+					return;
+				}
 				if (raw.equalsIgnoreCase("cancel")) {
 					if (p.isOnline()) Texts.send(p, "title.cancelled");
 					return;
@@ -87,8 +95,8 @@ public class TitleManager implements Listener{
 	@EventHandler
 	public void onPlayerQuit(PlayerQuitEvent e) {
 		Player p = e.getPlayer();
+		pendingPrompts.remove(p);
 		isFormingTitle.remove(p);
-		pendingTokens.remove(p);
 	}
 
 	private void completeTitle(Player p, Tier pending, String message) {
