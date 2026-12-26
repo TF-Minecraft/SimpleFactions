@@ -1340,7 +1340,7 @@ class CommandManagerCoverageTest {
         Said.part(player, "Use /faction settreaty");
         when(type.isTradeAgreement()).thenReturn(false);
         assertTrue(run("faction", action, "realm", "other", "agreement"));
-        relations.verify(() -> RelationManager.setRelation(player, type, other, faction, false));
+        relations.verify(() -> RelationManager.setRelationByAdmin(player, type, other, faction));
       } else {
         assertFalse(run("faction", action, "realm", "other", "agreement"));
         when(type.isTreaty()).thenReturn(true);

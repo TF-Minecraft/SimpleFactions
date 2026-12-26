@@ -1994,7 +1994,7 @@ public class CommandManager implements Listener, CommandExecutor{
 					Texts.send(p, "command.admin.is-a-treaty");
 					return false;
 				}
-				RelationManager.setRelation(p, type, recieving, sending, false);
+				RelationManager.setRelationByAdmin(p, type, recieving, sending);
 				return true;
 			} else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("settreaty") && args.length == 4) {
 				if(!Permissions.isAdmin(sender)) {

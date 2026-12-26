@@ -765,4 +765,63 @@ class RelationMenusCoverageTest {
       }
     }
   }
+
+  @Test
+  void ordinaryMemberCanReadDiplomacyButCannotOpenChangeMenus() {
+    Player member = ui.player("Member");
+    origin.getMembers().add("Member");
+
+    view.diplomacyListView(null, member, origin, true);
+    assertEquals(SFGUI.DIPLOMACY_LIST, ((SFInventoryHolder) member.getOpenInventory().getTopInventory().getHolder()).getType());
+
+    view.diplomacyView(null, member, target, true);
+    Inventory detail = member.getOpenInventory().getTopInventory();
+    assertEquals(SFGUI.DIPLOMACY_VIEW, ((SFInventoryHolder) detail.getHolder()).getType());
+    assertNotNull(detail.getItem(21));
+
+    for (int slot : new int[] {30, 12, 20, 22}) {
+      Said.clear();
+      InventoryClickEvent click = ui.click(member, slot);
+      view.click(click, detail, member);
+      assertTrue(click.isCancelled());
+      assertSame(detail, member.getOpenInventory().getTopInventory());
+      Said.part(member, "Only the faction leader can manage diplomacy");
+    }
+
+    // Direct entry points to change menus are also blocked for non-leaders.
+    Said.clear();
+    view.attitudeView(null, member, target, true);
+    assertSame(detail, member.getOpenInventory().getTopInventory());
+    view.relationView(null, member, target, true);
+    assertSame(detail, member.getOpenInventory().getTopInventory());
+    view.tradeAgreementView(null, member, target, true);
+    assertSame(detail, member.getOpenInventory().getTopInventory());
+    view.treatyView(null, member, target, true);
+    assertSame(detail, member.getOpenInventory().getTopInventory());
+    assertNoDiplomaticMutation();
+    diplomacy.verify(() -> RelationManager.setAttitude(any(), any(), any(), any()), never());
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"attitude", "relation", "trade", "treaty"})
+  void stalePickerMenuRejectsClickAfterLeadershipIsRevoked(String kind) {
+    attitude("friendly", "target", 10);
+    type("choice", "trade-agreement", kind.equals("trade"), "treaty", kind.equals("treaty"));
+    int slot;
+    if (kind.equals("attitude")) {
+      view.attitudeView(null, player, target, true);
+      slot = 11;
+    } else {
+      openPicker(kind);
+      slot = kind.equals("relation") ? 10 : 9;
+    }
+    Inventory stale = top();
+    when(origin.getLeader()).thenReturn("NewLeader");
+    Said.clear();
+    click(slot);
+    assertSame(stale, top());
+    Said.part(player, "Only the faction leader can manage diplomacy");
+    assertNoDiplomaticMutation();
+    diplomacy.verify(() -> RelationManager.setAttitude(any(), any(), any(), any()), never());
+  }
 }
