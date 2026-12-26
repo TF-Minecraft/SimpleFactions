@@ -78,6 +78,7 @@ public class ConfigLoader {
 		if (!Cache.provincesEnabled) {
 			Cache.mapEnabled = false;
 		}
+		Cache.mapUploadEnabled = Cache.mapEnabled && config.getBoolean("enable-map-upload", true);
 
 		Cache.provinceCost = config.getInt("province-cost", 50);
 		Cache.dividendRequirePreviousTickMembership =

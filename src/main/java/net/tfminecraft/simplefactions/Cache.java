@@ -50,6 +50,7 @@ public class Cache {
 	public static double deJureRequirement;
 	public static double lawSwitchLockDays = 3.0;
 	public static boolean mapEnabled;
+	public static boolean mapUploadEnabled = true;
 	public static boolean provincesEnabled = true;
 	public static boolean chronicleEnabled = true;
 

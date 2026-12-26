@@ -459,10 +459,10 @@ public class SimpleFactions extends JavaPlugin{
 		vehicleFeeStore.bind(new File(getDataFolder(), "Cache"));
 		vehicleFeeStore.load();
 		registerVehicleIntegrationHooks();
-		if (Cache.mapEnabled && !getServer().getPluginManager().isPluginEnabled("TFMCWeb")) {
+		if (Cache.mapEnabled && Cache.mapUploadEnabled && !getServer().getPluginManager().isPluginEnabled("TFMCWeb")) {
 			getLogger().severe(
-				"[SimpleFactions] enable-map is true but TFMCWeb is not loaded. "
-				+ "Map upload, province lookup, and regen require TFMCWeb + api.base-url / api.plugin-key."
+				"[SimpleFactions] enable-map-upload is enabled but TFMCWeb is not loaded. "
+				+ "Map upload and regen require TFMCWeb + api.base-url / api.plugin-key."
 			);
 		}
 		net.tfminecraft.simplefactions.inactivity.InactivityService.load();
