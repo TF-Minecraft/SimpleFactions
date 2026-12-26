@@ -803,7 +803,6 @@ public class SimpleFactions extends JavaPlugin{
 		var previousTypes = new ArrayList<>(RelationLoader.getTypes());
 		var previousAttitudes = new ArrayList<>(RelationLoader.getAttitudes());
 		boolean previousMapEnabled = Cache.mapEnabled;
-		boolean previousMapUploadEnabled = Cache.mapUploadEnabled;
 		boolean previousProvincesEnabled = Cache.provincesEnabled;
 		boolean previousChronicleEnabled = Cache.chronicleEnabled;
 		var previousTiers = new ArrayList<>(TierLoader.get());
@@ -812,14 +811,13 @@ public class SimpleFactions extends JavaPlugin{
 		var previousBranches = new LinkedHashMap<>(BranchLoader.get());
 		var previousUpgrades = new LinkedHashMap<>(UpgradeLoader.get());
 		var previousCompanyUpgrades = new LinkedHashMap<>(CompanyUpgradeLoader.get());
-		if (!previousMapUploadEnabled) {
-			Cache.mapUploadReloadBlocked = true;
-		}
+		Cache.beginMapUploadReload();
 		try {
 			plugin.loadConfigs();
+			Cache.commitMapUploadReload();
 		} catch (RuntimeException failure) {
+			Cache.abortMapUploadReload();
 			Cache.mapEnabled = previousMapEnabled;
-			Cache.mapUploadEnabled = previousMapUploadEnabled;
 			Cache.provincesEnabled = previousProvincesEnabled;
 			Cache.chronicleEnabled = previousChronicleEnabled;
 			restoreVehicles.run();
@@ -843,8 +841,6 @@ public class SimpleFactions extends JavaPlugin{
 			CompanyUpgradeLoader.get().clear();
 			CompanyUpgradeLoader.get().putAll(previousCompanyUpgrades);
 			throw failure;
-		} finally {
-			Cache.mapUploadReloadBlocked = false;
 		}
 		FactionManager.rebindRanks();
 		FactionManager.rebindDiplomacy();

@@ -109,7 +109,7 @@ final class WarActionPoller {
 	void applyAll(List<WarAction> actions) {
 		boolean handedOver = false;
 		try {
-			if (!Cache.areMapUploadsAllowed()) {
+			if (!Cache.mapUploadEnabled) {
 				return;
 			}
 			List<WarActionResult> results = new ArrayList<>();
@@ -151,7 +151,7 @@ final class WarActionPoller {
 	/** Off the main thread. The war history goes first, so the website has the new votes when it hears "applied". */
 	void report(List<WarActionResult> results) {
 		try {
-			if (!Cache.areMapUploadsAllowed()) {
+			if (!Cache.mapUploadEnabled) {
 				return;
 			}
 			beforeReport.run();
@@ -159,7 +159,11 @@ final class WarActionPoller {
 			results.forEach(result -> rows.add(result.toJson()));
 			JsonObject body = new JsonObject();
 			body.add("results", rows);
-			GatewayClient.Result result = transport.request("POST", APPLIED_PATH, WarActionResult.GSON.toJson(body));
+			String payload = WarActionResult.GSON.toJson(body);
+			if (!Cache.mapUploadEnabled) {
+				return;
+			}
+			GatewayClient.Result result = transport.request("POST", APPLIED_PATH, payload);
 			if (!result.ok) {
 				// The website delivers them again; the ledger answers without applying twice.
 				fail(APPLIED_PATH + ": " + result.error);

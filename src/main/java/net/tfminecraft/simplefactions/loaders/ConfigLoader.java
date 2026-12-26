@@ -92,7 +92,7 @@ public class ConfigLoader {
 		if (!Cache.provincesEnabled) {
 			Cache.mapEnabled = false;
 		}
-		Cache.mapUploadEnabled = loadMapUploadEnabled(config);
+		Cache.setMapUploadEnabled(loadMapUploadEnabled(config));
 
 		Cache.provinceCost = config.getInt("province-cost", 50);
 		Cache.dividendRequirePreviousTickMembership =

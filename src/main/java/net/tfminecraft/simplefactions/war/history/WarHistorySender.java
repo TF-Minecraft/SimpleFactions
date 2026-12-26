@@ -78,14 +78,18 @@ final class WarHistorySender {
 	}
 
 	private void send(Kind kind, String path, String field, int max) {
-		if (!Cache.areMapUploadsAllowed()) {
+		if (!Cache.mapUploadEnabled) {
 			return;
 		}
 		List<Item> batch = outbox.peek(kind, max);
 		if (batch.isEmpty()) {
 			return;
 		}
-		GatewayClient.Result result = transport.post(path, body(field, batch));
+		String payload = body(field, batch);
+		if (!Cache.mapUploadEnabled) {
+			return;
+		}
+		GatewayClient.Result result = transport.post(path, payload);
 		if (!result.ok) {
 			fail(path + ": " + result.error);
 			return;
