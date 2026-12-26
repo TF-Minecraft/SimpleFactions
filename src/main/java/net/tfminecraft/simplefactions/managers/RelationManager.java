@@ -10,6 +10,7 @@ import java.util.function.LongSupplier;
 import org.bukkit.Bukkit;
 import org.bukkit.entity.Player;
 import net.tfminecraft.simplefactions.diplomacy.Attitude;
+import net.tfminecraft.simplefactions.diplomacy.DiplomacyAccess;
 import net.tfminecraft.simplefactions.diplomacy.Relation;
 import net.tfminecraft.simplefactions.diplomacy.RelationType;
 import net.tfminecraft.simplefactions.diplomacy.Threshold;
@@ -19,6 +20,7 @@ import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.objects.handler.ProvinceHandler;
 import net.tfminecraft.simplefactions.objects.request.RelationRequest;
 import net.tfminecraft.simplefactions.utils.OpinionColourMapper;
+import net.tfminecraft.simplefactions.utils.Permissions;
 import net.tfminecraft.simplefactions.mercenary.contract.MercenaryLoyaltyWatcher;
 import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.messages.Texts;
@@ -223,7 +225,15 @@ public class RelationManager {
 	}
 
 	public static boolean setRelationForced(RelationType r, Faction target, Faction origin) {
-		return setRelation(null, r, target, origin, false, true);
+		return applyRelation(null, r, target, origin, false, true, false);
+	}
+
+	public static boolean setRelationByAdmin(Player p, RelationType r, Faction target, Faction origin) {
+		if (p != null && !Permissions.isAdmin(p)) {
+			Texts.send(p, "common.no-permission");
+			return false;
+		}
+		return applyRelation(p, r, target, origin, false, false, false);
 	}
 
 	public static boolean setRelation(
@@ -233,7 +243,22 @@ public class RelationManager {
 			Faction origin,
 			boolean check,
 			boolean forced) {
+		return applyRelation(p, r, target, origin, check, forced, p != null && !forced);
+	}
+
+	private static boolean applyRelation(
+			Player p,
+			RelationType r,
+			Faction target,
+			Faction origin,
+			boolean check,
+			boolean forced,
+			boolean requireOriginAuthority) {
 		if (r == null || target == null || origin == null) {
+			return false;
+		}
+		if (requireOriginAuthority && !DiplomacyAccess.canManage(p, origin)) {
+			if (p != null) Texts.send(p, "relation.not-leader");
 			return false;
 		}
 		if (origin.getId().equalsIgnoreCase(target.getId())) {
@@ -272,7 +297,7 @@ public class RelationManager {
 			return false;
 		}
 		if(!forced && r.isMutual() && check) {
-			sendRequest(p, target, r);
+			sendRequest(p, origin, target, r);
 			return false;
 		}
 		if(r.shouldUpdateMap() || (relation.getType() != null && relation.getType().shouldUpdateMap())) {
@@ -361,15 +386,32 @@ public class RelationManager {
 	}
 
 	public static void setTradeRelation(Player p, RelationType r, Faction target, Faction origin, boolean check) {
-		applyTradeRelation(p, r, target, origin, check);
+		applyTradeRelation(p, r, target, origin, check, p != null);
 	}
 
-	private static boolean applyTradeRelation(Player p, RelationType r, Faction target, Faction origin, boolean check) {
+	private static boolean applyTradeRelation(
+			Player p,
+			RelationType r,
+			Faction target,
+			Faction origin,
+			boolean check,
+			boolean requireOriginAuthority) {
+		if (r == null || target == null || origin == null) {
+			return false;
+		}
+		if (requireOriginAuthority && !DiplomacyAccess.canManage(p, origin)) {
+			if (p != null) Texts.send(p, "relation.not-leader");
+			return false;
+		}
+		if (origin.getId().equalsIgnoreCase(target.getId())) {
+			if (p != null) Texts.send(p, "relation.self");
+			return false;
+		}
 		if(r.hasThreshold() && !opinionFulfilled(p, r.getThreshold(), target, origin)) {
 			return false;
 		}
 		if(r.isMutual() && check) {
-			sendTradeRequest(p, target, r);
+			sendTradeRequest(p, origin, target, r);
 			return false;
 		}
 		origin.getDiplomacyHandler().setTradeRelation(target, r);
@@ -387,6 +429,10 @@ public class RelationManager {
 	 */
 	public static boolean endTradeRelation(Player p, Faction target, Faction origin) {
 		if (target == null || origin == null) {
+			return false;
+		}
+		if (p != null && !DiplomacyAccess.canManage(p, origin)) {
+			Texts.send(p, "relation.not-leader");
 			return false;
 		}
 		RelationType current = origin.getDiplomacyHandler().getTradeRelation(target.getId());
@@ -409,10 +455,27 @@ public class RelationManager {
 	}
 
 	public static void setTreatyRelation(Player p, RelationType r, Faction target, Faction origin, boolean check) {
-		applyTreatyRelation(p, r, target, origin, check);
+		applyTreatyRelation(p, r, target, origin, check, p != null);
 	}
 
-	private static boolean applyTreatyRelation(Player p, RelationType r, Faction target, Faction origin, boolean check) {
+	private static boolean applyTreatyRelation(
+			Player p,
+			RelationType r,
+			Faction target,
+			Faction origin,
+			boolean check,
+			boolean requireOriginAuthority) {
+		if (r == null || target == null || origin == null) {
+			return false;
+		}
+		if (requireOriginAuthority && !DiplomacyAccess.canManage(p, origin)) {
+			if (p != null) Texts.send(p, "relation.not-leader");
+			return false;
+		}
+		if (origin.getId().equalsIgnoreCase(target.getId())) {
+			if (p != null) Texts.send(p, "relation.self");
+			return false;
+		}
 		if(origin.getDiplomacyHandler().getTreatyNoticeEnd(target.getId()) != null
 				&& r.equals(origin.getDiplomacyHandler().getTreatyRelation(target.getId()))) {
 			withdrawTreatyNotice(r, target, origin);
@@ -438,7 +501,7 @@ public class RelationManager {
 			return false;
 		}
 		if(r.isMutual() && check) {
-			sendTreatyRequest(p, target, r);
+			sendTreatyRequest(p, origin, target, r);
 			return false;
 		}
 		boolean noticeWithdrawn = treatyNoticeEnd(origin, target) != null;
@@ -734,6 +797,14 @@ public class RelationManager {
 		if (p == null || a == null || target == null || origin == null) {
 			return false;
 		}
+		if (!DiplomacyAccess.canManage(p, origin)) {
+			Texts.send(p, "relation.not-leader");
+			return false;
+		}
+		if (origin.getId().equalsIgnoreCase(target.getId())) {
+			Texts.send(p, "relation.self");
+			return false;
+		}
 		Relation r = origin.getRelation(target.getId());
 		Attitude current = r.getAttitude();
 		if (current != null && current.getId().equalsIgnoreCase(a.getId())) {
@@ -752,32 +823,75 @@ public class RelationManager {
 		return true;
 	}
 	
-	private static void sendRequest(Player sender, Faction f, RelationType type) {
-		Player p = Members.player(f.getLeader());
-		if(p == null || !p.isOnline()) {
+	private static void sendDiplomacyRequest(
+			Player sender,
+			Faction origin,
+			Faction target,
+			RelationType type,
+			boolean trade,
+			boolean treaty,
+			String sentKey,
+			String receivedKey) {
+		if (sender == null || origin == null || target == null || type == null) {
+			return;
+		}
+		Player recipient = Members.player(target.getLeader());
+		if (recipient == null || !recipient.isOnline()) {
 			Texts.send(sender, "relation.request.leader-offline");
 			return;
 		}
-		Texts.send(sender, "relation.request.relation-sent", "faction", Texts.name(f.getName()), "relation", Texts.name(type.getName()));
-		Texts.send(p, "relation.request.relation", "relation", Texts.name(type.getName()),
-				"faction", Texts.name(FactionManager.getByLeader(Members.key(sender)).getName()));
-		Texts.send(p, "request.accept");
-		Texts.send(p, "request.timeout");
-		RequestManager.addRequest(sender, p, new RelationRequest(FactionManager.getByLeader(Members.key(sender)).getOrCreateMainGuild(), type, false));
+		RelationRequest request = new RelationRequest(
+				origin.getOrCreateMainGuild(), origin.getId(), target.getId(), Members.key(sender), type, trade, treaty);
+		RequestManager.addRequest(sender, recipient, request);
+		if (RequestManager.getRequest(recipient) != request) {
+			return;
+		}
+		Texts.send(sender, sentKey, "faction", Texts.name(target.getName()), "relation", Texts.name(type.getName()));
+		Texts.send(recipient, receivedKey, "relation", Texts.name(type.getName()), "faction", Texts.name(origin.getName()));
+		Texts.send(recipient, "request.accept");
+		Texts.send(recipient, "request.timeout");
+	}
+
+	private static void sendRequest(Player sender, Faction origin, Faction target, RelationType type) {
+		sendDiplomacyRequest(
+				sender, origin, target, type, false, false,
+				"relation.request.relation-sent", "relation.request.relation");
+	}
+
+	private static boolean validAcceptance(Player p, RelationRequest req, Faction reciever) {
+		if (reciever == null) {
+			Texts.send(p, "request.no-faction");
+			return false;
+		}
+		Faction sender = req.getFaction();
+		if (sender == null || FactionManager.getByString(sender.getId()) != sender || req.getType() == null) {
+			Texts.send(p, "relation.request.invalid");
+			return false;
+		}
+		if (req.getOriginFactionId() != null && !req.getOriginFactionId().equalsIgnoreCase(sender.getId())) {
+			Texts.send(p, "relation.request.invalid");
+			return false;
+		}
+		if (req.getSenderKey() != null && !DiplomacyAccess.canManage(req.getSenderKey(), sender)) {
+			Texts.send(p, "relation.request.invalid");
+			return false;
+		}
+		if (req.getTargetFactionId() != null && !req.getTargetFactionId().equalsIgnoreCase(reciever.getId())) {
+			Texts.send(p, "relation.request.invalid");
+			return false;
+		}
+		return true;
 	}
 	
 	public static void acceptRequest(Player p) {
-		RelationRequest req = (RelationRequest) RequestManager.getRequest(p);
+		if (!(RequestManager.getRequest(p) instanceof RelationRequest req)) {
+			return;
+		}
 		Faction reciever = FactionManager.getByLeader(Members.key(p));
-		if(reciever == null) {
-			Texts.send(p, "request.no-faction");
+		if (!validAcceptance(p, req, reciever)) {
 			return;
 		}
 		Faction sender = req.getFaction();
-		if (sender == null || FactionManager.getByString(sender.getId()) != sender) {
-			Texts.send(p, "relation.request.invalid");
-			return;
-		}
 		Player sp = Members.player(sender.getLeader());
 		// The war may have started after the request was sent
 		Reply blocked = wartimeBlock(req.getType(), reciever, sender);
@@ -786,73 +900,51 @@ public class RelationManager {
 			if(sp != null && sp.isOnline()) blocked.send(sp);
 			return;
 		}
-		if (setRelation(p, req.getType(), reciever, sender, false, false) && sp != null && sp.isOnline()) {
+		if (applyRelation(p, req.getType(), reciever, sender, false, false, false) && sp != null && sp.isOnline()) {
 			Texts.send(sp, "relation.request.relation-accepted", "faction", Texts.name(reciever.getName()),
 					"relation", Texts.name(req.getType().getName()));
 		}
 	}
 
-	private static void sendTradeRequest(Player sender, Faction f, RelationType type) {
-		Player p = Members.player(f.getLeader());
-		if(p == null || !p.isOnline()) {
-			Texts.send(sender, "relation.request.leader-offline");
-			return;
-		}
-		Texts.send(sender, "relation.request.trade-sent", "faction", Texts.name(f.getName()), "relation", Texts.name(type.getName()));
-		Texts.send(p, "relation.request.trade", "relation", Texts.name(type.getName()),
-				"faction", Texts.name(FactionManager.getByLeader(Members.key(sender)).getName()));
-		Texts.send(p, "request.accept");
-		Texts.send(p, "request.timeout");
-		RequestManager.addRequest(sender, p, new RelationRequest(FactionManager.getByLeader(Members.key(sender)).getOrCreateMainGuild(), type, true));
+	private static void sendTradeRequest(Player sender, Faction origin, Faction target, RelationType type) {
+		sendDiplomacyRequest(
+				sender, origin, target, type, true, false,
+				"relation.request.trade-sent", "relation.request.trade");
 	}
 	
 	public static void acceptTradeRequest(Player p) {
-		RelationRequest req = (RelationRequest) RequestManager.getRequest(p);
+		if (!(RequestManager.getRequest(p) instanceof RelationRequest req)) {
+			return;
+		}
 		Faction reciever = FactionManager.getByLeader(Members.key(p));
-		if(reciever == null) {
-			Texts.send(p, "request.no-faction");
+		if (!validAcceptance(p, req, reciever)) {
 			return;
 		}
 		Faction sender = req.getFaction();
-		if (sender == null || FactionManager.getByString(sender.getId()) != sender) {
-			Texts.send(p, "relation.request.invalid");
-			return;
-		}
 		Player sp = Members.player(sender.getLeader());
-		if (applyTradeRelation(p, req.getType(), reciever, sender, false) && sp != null && sp.isOnline()) {
+		if (applyTradeRelation(p, req.getType(), reciever, sender, false, false) && sp != null && sp.isOnline()) {
 			Texts.send(sp, "relation.request.trade-accepted", "faction", Texts.name(reciever.getName()),
 					"relation", Texts.name(req.getType().getName()));
 		}
 	}
 
-	private static void sendTreatyRequest(Player sender, Faction f, RelationType type) {
-		Player p = Members.player(f.getLeader());
-		if(p == null || !p.isOnline()) {
-			Texts.send(sender, "relation.request.leader-offline");
-			return;
-		}
-		Texts.send(sender, "relation.request.treaty-sent", "faction", Texts.name(f.getName()), "relation", Texts.name(type.getName()));
-		Texts.send(p, "relation.request.treaty", "relation", Texts.name(type.getName()),
-				"faction", Texts.name(FactionManager.getByLeader(Members.key(sender)).getName()));
-		Texts.send(p, "request.accept");
-		Texts.send(p, "request.timeout");
-		RequestManager.addRequest(sender, p, new RelationRequest(FactionManager.getByLeader(Members.key(sender)).getOrCreateMainGuild(), type, false, true));
+	private static void sendTreatyRequest(Player sender, Faction origin, Faction target, RelationType type) {
+		sendDiplomacyRequest(
+				sender, origin, target, type, false, true,
+				"relation.request.treaty-sent", "relation.request.treaty");
 	}
 
 	public static void acceptTreatyRequest(Player p) {
-		RelationRequest req = (RelationRequest) RequestManager.getRequest(p);
+		if (!(RequestManager.getRequest(p) instanceof RelationRequest req)) {
+			return;
+		}
 		Faction reciever = FactionManager.getByLeader(Members.key(p));
-		if(reciever == null) {
-			Texts.send(p, "request.no-faction");
+		if (!validAcceptance(p, req, reciever)) {
 			return;
 		}
 		Faction sender = req.getFaction();
-		if (sender == null || FactionManager.getByString(sender.getId()) != sender) {
-			Texts.send(p, "relation.request.invalid");
-			return;
-		}
 		Player sp = Members.player(sender.getLeader());
-		if (applyTreatyRelation(p, req.getType(), reciever, sender, false) && sp != null && sp.isOnline()) {
+		if (applyTreatyRelation(p, req.getType(), reciever, sender, false, false) && sp != null && sp.isOnline()) {
 			Texts.send(sp, "relation.request.treaty-accepted", "faction", Texts.name(reciever.getName()),
 					"relation", Texts.name(req.getType().getName()));
 		}
