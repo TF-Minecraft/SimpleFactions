@@ -523,8 +523,10 @@ class RelationMenusCoverageTest {
     assertTrue(copy.contains("Paying Target"));
     assertTrue(copy.contains("Receiving from Target"));
     assertTrue(copy.contains("12.5%"));
-    assertTrue(copy.contains("3 day(s)"));
-    assertTrue(copy.contains("2 day(s)"));
+    assertTrue(copy.contains("3 days remaining"));
+    assertTrue(copy.contains("2 days remaining"));
+    reparations.when(() -> WarReparationsService.findObligation(origin, target)).thenReturn(new WarReparationsObligation("target", 12.5, 1));
+    assertTrue(text(creator.createWarReparationsItem(origin, target)).contains("1 day remaining"));
   }
 
   @Test

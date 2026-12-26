@@ -1324,7 +1324,7 @@ class PluginLifecycleCoverageTest {
       var executor = firstExecutor(name);
       var sender = domain.player("Waiter");
       assertTrue(executor.onCommand(sender, commands.get(name), name, new String[0]));
-      verify(sender, atLeastOnce()).sendMessage("§eFactions are starting up; try again in a moment.");
+      net.tfminecraft.simplefactions.testsupport.Said.told(sender, "Factions are starting up; try again in a moment.");
       var completer = org.mockito.ArgumentCaptor.forClass(org.bukkit.command.TabCompleter.class);
       verify(commands.get(name)).setTabCompleter(completer.capture());
       assertEquals(List.of(), completer.getValue().onTabComplete(sender, commands.get(name), name, new String[0]));

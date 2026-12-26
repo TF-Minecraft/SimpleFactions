@@ -358,7 +358,7 @@ public class SimpleFactions extends JavaPlugin{
 			org.bukkit.command.PluginCommand command = getCommand(name);
 			if (command == null) continue;
 			command.setExecutor((sender, cmd, label, args) -> {
-				sender.sendMessage("§eFactions are starting up; try again in a moment.");
+				Texts.send(sender, "common.starting-up");
 				return true;
 			});
 			command.setTabCompleter((sender, cmd, label, args) -> java.util.List.of());

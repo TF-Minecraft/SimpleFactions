@@ -478,16 +478,58 @@ public final class GuiTestFixture implements AutoCloseable {
                   case "hasPages" -> !state.pages.isEmpty();
                   case "getPage" -> state.pages.get((Integer) call.getArgument(0) - 1);
                   case "setPage" -> {
-                    state.pages.set((Integer) call.getArgument(0) - 1, call.getArgument(1));
+                    int idx = (Integer) call.getArgument(0) - 1;
+                    String text = call.getArgument(1);
+                    state.pages.set(idx, text);
+                    state.componentPages.set(idx, LegacyComponentSerializer.legacySection().deserialize(text));
                     yield null;
                   }
                   case "setPages", "addPage" -> {
-                    if (call.getMethod().getName().equals("setPages")) state.pages.clear();
+                    if (call.getMethod().getName().equals("setPages")) {
+                      state.pages.clear();
+                      state.componentPages.clear();
+                    }
                     Object pages = call.getRawArguments()[0];
-                    state.pages.addAll(
+                    List<String> incoming =
                         pages instanceof List<?> list
                             ? (List<String>) list
-                            : Arrays.asList((String[]) pages));
+                            : Arrays.asList((String[]) pages);
+                    state.pages.addAll(incoming);
+                    incoming.forEach(
+                        p -> state.componentPages.add(LegacyComponentSerializer.legacySection().deserialize(p)));
+                    yield null;
+                  }
+                  case "pages" -> {
+                    if (call.getArguments().length == 0) yield new ArrayList<>(state.componentPages);
+                    Object arg = call.getRawArguments()[0];
+                    List<Component> incoming =
+                        arg instanceof List<?> list
+                            ? (List<Component>) list
+                            : Arrays.asList((Component[]) arg);
+                    state.componentPages.clear();
+                    state.pages.clear();
+                    state.componentPages.addAll(incoming);
+                    incoming.forEach(
+                        c -> state.pages.add(LegacyComponentSerializer.legacySection().serialize(c)));
+                    yield null;
+                  }
+                  case "addPages" -> {
+                    Object arg = call.getRawArguments()[0];
+                    List<Component> incoming =
+                        arg instanceof List<?> list
+                            ? (List<Component>) list
+                            : Arrays.asList((Component[]) arg);
+                    state.componentPages.addAll(incoming);
+                    incoming.forEach(
+                        c -> state.pages.add(LegacyComponentSerializer.legacySection().serialize(c)));
+                    yield null;
+                  }
+                  case "page" -> {
+                    if (call.getArguments().length == 1) yield state.componentPages.get((Integer) call.getArgument(0) - 1);
+                    int idx = (Integer) call.getArgument(0) - 1;
+                    Component page = call.getArgument(1);
+                    state.componentPages.set(idx, page);
+                    state.pages.set(idx, LegacyComponentSerializer.legacySection().serialize(page));
                     yield null;
                   }
                   case "getTitle" -> state.title;
@@ -651,6 +693,7 @@ public final class GuiTestFixture implements AutoCloseable {
     String title;
     String author;
     final List<String> pages = new ArrayList<>();
+    final List<Component> componentPages = new ArrayList<>();
     Integer model;
     Boolean glint;
     final Map<NamespacedKey, StoredValue> data = new LinkedHashMap<>();
@@ -669,6 +712,7 @@ public final class GuiTestFixture implements AutoCloseable {
       copy.title = title;
       copy.author = author;
       copy.pages.addAll(pages);
+      copy.componentPages.addAll(componentPages);
       copy.model = model;
       copy.glint = glint;
       copy.enchantments.putAll(enchantments);

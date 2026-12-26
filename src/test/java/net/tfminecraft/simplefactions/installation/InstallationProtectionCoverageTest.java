@@ -279,7 +279,7 @@ class InstallationProtectionCoverageTest {
     Faction other = faction("other", "Other", 43);
     other.addMember("Visitor");
     assertTrue(protectedAt(eventType, new Location(fixture.ui.world, 0, 64, 0), neutral));
-    Said.refused(player, "Only its faction can build or dig near the port harbor.");
+    Said.refused(player, "Protected | Only its faction can build or dig near the port harbor");
   }
 
   @Test

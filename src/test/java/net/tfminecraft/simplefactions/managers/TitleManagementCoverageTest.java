@@ -134,6 +134,67 @@ class TitleManagementCoverageTest {
     assertFalse(TitleManager.isFormingTitle.containsKey(player));
   }
 
+  @Test
+  void cancellingTitlePromptCreatesNothingAndLeavesSubsequentChatPublic() {
+    Tier county = tier("county", 2, 1);
+    List<Runnable> deadlines = new ArrayList<>();
+    when(fixture.ui.scheduler.runTaskLater(any(), any(Runnable.class), anyLong()))
+        .thenAnswer(
+            call -> {
+              deadlines.add(call.getArgument(1));
+              return mock(org.bukkit.scheduler.BukkitTask.class);
+            });
+
+    TitleManager.begin(player, county);
+    net.tfminecraft.simplefactions.testsupport.Said.part(player, "cancel");
+    clearInvocations(player);
+
+    AsyncPlayerChatEvent cancelEvent = chat("  Cancel ");
+    manager.formTitle(cancelEvent);
+    assertTrue(cancelEvent.isCancelled());
+    fixture.ui.runTasks();
+
+    assertTrue(created.isEmpty());
+    assertTrue(faction.getTitles().isEmpty());
+    assertFalse(TitleManager.isFormingTitle.containsKey(player));
+    net.tfminecraft.simplefactions.testsupport.Said.told(player, "Title creation cancelled.");
+
+    // Stale deadline after cancel must not fire.
+    deadlines.getFirst().run();
+    net.tfminecraft.simplefactions.testsupport.Said.times(0, player, "Title creation timed out.");
+
+    AsyncPlayerChatEvent normalChat = chat("normal chat");
+    manager.formTitle(normalChat);
+    assertFalse(normalChat.isCancelled());
+  }
+
+  @Test
+  void titlePromptTimeoutAndQuitClearPendingPrompt() {
+    Tier county = tier("county", 2, 1);
+    List<Runnable> deadlines = new ArrayList<>();
+    when(fixture.ui.scheduler.runTaskLater(any(), any(Runnable.class), anyLong()))
+        .thenAnswer(
+            call -> {
+              deadlines.add(call.getArgument(1));
+              return mock(org.bukkit.scheduler.BukkitTask.class);
+            });
+
+    // Timeout clears pending prompt and notifies player.
+    TitleManager.begin(player, county);
+    assertEquals(1, deadlines.size());
+    deadlines.getFirst().run();
+    assertFalse(TitleManager.isFormingTitle.containsKey(player));
+    net.tfminecraft.simplefactions.testsupport.Said.told(player, "Title creation timed out.");
+
+    // Quit clears pending prompt; stale deadline must not notify again.
+    TitleManager.begin(player, county);
+    assertEquals(2, deadlines.size());
+    manager.onPlayerQuit(new org.bukkit.event.player.PlayerQuitEvent(player, ""));
+    assertFalse(TitleManager.isFormingTitle.containsKey(player));
+    deadlines.get(1).run();
+    net.tfminecraft.simplefactions.testsupport.Said.times(1, player, "Title creation timed out.");
+  }
+
   @ParameterizedTest
   @ValueSource(strings = {"leader", "land", "liege", "members", "disabled", "removed_tier"})
   void titleRequirementsAreRevalidatedWhenTheNameArrives(String change) {

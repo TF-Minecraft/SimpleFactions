@@ -12,12 +12,14 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.AsyncPlayerChatEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.scheduler.BukkitRunnable;
 import net.tfminecraft.simplefactions.SimpleFactions;
 
 import net.tfminecraft.simplefactions.Cache;
 import net.tfminecraft.simplefactions.loaders.TierLoader;
 import net.tfminecraft.simplefactions.loaders.TitleLoader;
+import net.tfminecraft.simplefactions.messages.MenuText;
 import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.objects.Faction;
@@ -30,8 +32,32 @@ import net.tfminecraft.simplefactions.utils.Formatter;
 import net.tfminecraft.simplefactions.utils.RandomRGB;
 
 public class TitleManager implements Listener{
+	private static final long PROMPT_TIMEOUT_TICKS = 20L * 60;
+	private static final class PendingTitle {
+		final Tier tier;
+		PendingTitle(Tier tier) { this.tier = tier; }
+	}
 	Formatter format = new Formatter();
 	public static Map<Player, Tier> isFormingTitle = new ConcurrentHashMap<>();
+	private static final Map<Player, PendingTitle> pendingPrompts = new ConcurrentHashMap<>();
+
+	public static void begin(Player player, Tier tier) {
+		PendingTitle entry = new PendingTitle(tier);
+		pendingPrompts.put(player, entry);
+		isFormingTitle.put(player, tier);
+		Texts.send(player, "menu.title.ask-name", "tier", MenuText.coloured(tier.getName()));
+		new BukkitRunnable() {
+			@Override
+			public void run() {
+				if (pendingPrompts.remove(player, entry)) {
+					isFormingTitle.remove(player, tier);
+					if (player.isOnline()) {
+						Texts.send(player, "title.timed-out");
+					}
+				}
+			}
+		}.runTaskLater(SimpleFactions.plugin, PROMPT_TIMEOUT_TICKS);
+	}
 
 	public static boolean overProvinceCap(Faction f) {
 		return f.getPrestige() <  Math.max(0, f.getProvinces().size()-1)*Cache.provinceCost;
@@ -42,16 +68,35 @@ public class TitleManager implements Listener{
 	@EventHandler
 	public void formTitle(AsyncPlayerChatEvent e) {
 		Player p = e.getPlayer();
-		Tier pending = isFormingTitle.get(p);
+		PendingTitle entry = pendingPrompts.get(p);
+		Tier pending = entry != null ? entry.tier : isFormingTitle.get(p);
 		if (pending == null) return;
 		e.setCancelled(true);
+		String raw = e.getMessage().trim();
 		String message = e.getMessage().replace(" ", "_");
 		new BukkitRunnable() {
 			@Override
 			public void run() {
-				if (isFormingTitle.remove(p, pending)) completeTitle(p, pending, message);
+				if (entry != null) {
+					if (!pendingPrompts.remove(p, entry)) return;
+					isFormingTitle.remove(p, entry.tier);
+				} else if (!isFormingTitle.remove(p, pending)) {
+					return;
+				}
+				if (raw.equalsIgnoreCase("cancel")) {
+					if (p.isOnline()) Texts.send(p, "title.cancelled");
+					return;
+				}
+				completeTitle(p, pending, message);
 			}
 		}.runTask(SimpleFactions.plugin);
+	}
+
+	@EventHandler
+	public void onPlayerQuit(PlayerQuitEvent e) {
+		Player p = e.getPlayer();
+		pendingPrompts.remove(p);
+		isFormingTitle.remove(p);
 	}
 
 	private void completeTitle(Player p, Tier pending, String message) {

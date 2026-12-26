@@ -263,7 +263,7 @@ class MovementCoverageTest {
         Said.text(movement.guildSupporterBlockReason(faction.getOrCreateMainGuild(), false))
             .contains("base guild"));
     guild.setStance(Stance.SUPPORT);
-    assertTrue(Said.text(movement.guildSupporterBlockReason(guild, true)).contains("SUPPORT"));
+    assertTrue(Said.text(movement.guildSupporterBlockReason(guild, true)).contains("Support stance"));
     movement.join(guild, null);
     assertFalse(movement.isMember("Eve"));
     guild.setStance(Stance.OPPOSE);
@@ -277,7 +277,7 @@ class MovementCoverageTest {
     assertTrue(Said.text(movement.factionSupporterBlockReason(vassal, false)).contains("must be a vassal"));
     fixture.subject(faction, vassal);
     vassal.getOrCreateMainGuild().setStance(Stance.SUPPORT);
-    assertTrue(Said.text(movement.factionSupporterBlockReason(vassal, true)).contains("SUPPORT"));
+    assertTrue(Said.text(movement.factionSupporterBlockReason(vassal, true)).contains("Support stance"));
     movement.join(vassal, null);
     assertFalse(movement.isMember("Iris"));
     vassal.getOrCreateMainGuild().setStance(Stance.OPPOSE);

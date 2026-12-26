@@ -912,6 +912,7 @@ class GovernmentMenusCoverageTest {
           20,
           40,
           20);
+      Said.told(player, "Type a new tax for " + target.getDisplayName() + " in chat, or type cancel to cancel.");
       verify(player).closeInventory();
     }
   }

@@ -344,6 +344,7 @@ public class GovernmentView {
 
 	private static void askForTax(Player p, Object target) {
 		Texts.title(p, Texts.part("menu.tax.ask-title"), Texts.part("menu.tax.ask", "target", target), 20, 40, 20);
+		Texts.send(p, "menu.tax.ask-chat", "target", target);
 	}
 
 	/**

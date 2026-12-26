@@ -1179,7 +1179,14 @@ class InventoryManagerCoverageTest {
     assertSame(faction, manager.confirming.get(player));
     manager.clickButton(gui.click(player, 11));
     queue.verifyCancellation();
-    Said.worked(player, "Queue item cancelled.");
+    Said.told(player, "Queue item cancelled.");
+    assertEquals(
+        net.tfminecraft.tlibs.feedback.MessageType.INFO,
+        Said.messages(player).stream()
+            .filter(m -> m.plain().equals("Queue item cancelled."))
+            .findFirst()
+            .orElseThrow()
+            .type());
     assertFalse(manager.confirming.containsKey(player));
     verifyQueueParent(type);
   }
