@@ -339,7 +339,9 @@ class WarActionPollerTest {
 		try {
 			WarActionPoller poller = poller();
 			Cache.mapUploadEnabled = false;
-			poller.applyAll(List.of());
+			poller.applyAll(List.of(new WarAction(7, "day_vote", "w3-1762771200", null, null)));
+			verify(applier, never()).apply(any());
+			assertNull(ledger.get(7));
 			poller.report(List.of(WarActionResult.applied(1)));
 			assertTrue(requests.isEmpty());
 
