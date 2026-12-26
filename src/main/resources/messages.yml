@@ -976,6 +976,7 @@ request:
 
 relation:
   self: { type: error, sound: none, text: "You cannot set a relation with your own faction" }
+  not-leader: { type: error, sound: none, text: "Only the faction leader can manage diplomacy." }
   no-vassals: { type: error, sound: none, text: "Your faction cannot have vassals!" }
   already-subject: { type: error, sound: none, text: "This faction is already a subject of someone else" }
   top-overlord: { type: error, sound: none, text: "This faction is your top overlord" }

@@ -21,6 +21,7 @@ import org.bukkit.persistence.PersistentDataType;
 import net.tfminecraft.simplefactions.Cache;
 import net.tfminecraft.simplefactions.SimpleFactions;
 import net.tfminecraft.simplefactions.diplomacy.Attitude;
+import net.tfminecraft.simplefactions.diplomacy.DiplomacyAccess;
 import net.tfminecraft.simplefactions.diplomacy.DiplomacyQueries;
 import net.tfminecraft.simplefactions.diplomacy.DiplomacyQueries.DiplomacyListEntry;
 import net.tfminecraft.simplefactions.diplomacy.Relation;
@@ -178,10 +179,13 @@ public class RelationView {
 	// Keep the existing legacy text representation, formatting, and exact-string comparisons.
 	@SuppressWarnings("deprecation")
 	public void attitudeView(Inventory i, Player player, Faction f, boolean open) {
+		Faction origin = FactionManager.getByMember(Members.key(player));
+		if (open && !requireDiplomacyAuthority(player, origin)) {
+			return;
+		}
 		if(open) {
 			i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(f.getId(), SFGUI.ATTITUDE_VIEW), 27, MenuText.title("menu.diplomacy.attitude-title"));
 		}
-		Faction origin = FactionManager.getByMember(Members.key(player));
 		for(int x = 0; x<RelationLoader.getAttitudes().size(); x++) {
 			int slot = x+10;
 			i.setItem(slot, creator.createAttitudeItem(RelationLoader.getAttitudes().get(x), origin, f, true));
@@ -192,6 +196,10 @@ public class RelationView {
 	// Keep the existing legacy text representation, formatting, and exact-string comparisons.
 	@SuppressWarnings("deprecation")
 	public void relationView(Inventory i, Player player, Faction f, boolean open) {
+		Faction origin = FactionManager.getByMember(Members.key(player));
+		if (open && !requireDiplomacyAuthority(player, origin)) {
+			return;
+		}
 		if(open) {
 			i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(f.getId(), SFGUI.RELATION_VIEW), 27, MenuText.title("menu.diplomacy.relation-title"));
 		}
@@ -201,7 +209,7 @@ public class RelationView {
 			if(!t.isSettable()) continue;
 			if(t.isTradeAgreement()) continue;
 			if(t.isTreaty()) continue;
-			i.setItem(slot, creator.createRelationTypeItem(RelationLoader.getTypes().get(x), f, FactionManager.getByMember(Members.key(player)), true));
+			i.setItem(slot, creator.createRelationTypeItem(RelationLoader.getTypes().get(x), f, origin, true));
 			slot++;
 		}
 		i.setItem(26, inv.createBackButton(SFGUI.RELATION_VIEW));
@@ -211,6 +219,10 @@ public class RelationView {
 	// Keep the existing legacy text representation, formatting, and exact-string comparisons.
 	@SuppressWarnings("deprecation")
 	public void tradeAgreementView(Inventory i, Player player, Faction f, boolean open) {
+		Faction origin = FactionManager.getByMember(Members.key(player));
+		if (open && !requireDiplomacyAuthority(player, origin)) {
+			return;
+		}
 		if(open) {
 			i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(f.getId(), SFGUI.TRADE_AGREEMENT_VIEW), 27, MenuText.title("menu.diplomacy.trade-title"));
 		}
@@ -219,7 +231,7 @@ public class RelationView {
 			RelationType t = RelationLoader.getTypes().get(x);
 			if(!t.isSettable()) continue;
 			if(!t.isTradeAgreement()) continue;
-			i.setItem(slot, creator.createTradeAgreementTypeItem(player, RelationLoader.getTypes().get(x), f, FactionManager.getByMember(Members.key(player)), true));
+			i.setItem(slot, creator.createTradeAgreementTypeItem(player, RelationLoader.getTypes().get(x), f, origin, true));
 			slot++;
 		}
 		i.setItem(26, inv.createBackButton(SFGUI.TRADE_AGREEMENT_VIEW));
@@ -229,6 +241,10 @@ public class RelationView {
 	// Keep the existing legacy text representation, formatting, and exact-string comparisons.
 	@SuppressWarnings("deprecation")
 	public void treatyView(Inventory i, Player player, Faction f, boolean open) {
+		Faction origin = FactionManager.getByMember(Members.key(player));
+		if (open && !requireDiplomacyAuthority(player, origin)) {
+			return;
+		}
 		if(open) {
 			i = SimpleFactions.plugin.getServer().createInventory(new SFInventoryHolder(f.getId(), SFGUI.TREATY_VIEW), 27, MenuText.title("menu.diplomacy.treaty-title"));
 		}
@@ -237,7 +253,7 @@ public class RelationView {
 			RelationType t = RelationLoader.getTypes().get(x);
 			if(!t.isSettable()) continue;
 			if(!t.isTreaty()) continue;
-			i.setItem(slot, creator.createTreatyTypeItem(player, t, f, FactionManager.getByMember(Members.key(player)), true));
+			i.setItem(slot, creator.createTreatyTypeItem(player, t, f, origin, true));
 			slot++;
 		}
 		i.setItem(26, inv.createBackButton(SFGUI.TREATY_VIEW));
@@ -269,19 +285,21 @@ public class RelationView {
 			SFInventoryHolder h = (SFInventoryHolder) inventory.getHolder(false);
 			Faction f = FactionManager.getByString(h.getId());
 			if(!h.getType().equals(SFGUI.DIPLOMACY_VIEW)) return;
-			if(f == null || FactionManager.getByMember(Members.key(p)) == null) return;
-			if(e.getSlot() == 30) {
+			Faction origin = FactionManager.getByMember(Members.key(p));
+			if(f == null || origin == null) return;
+			if(e.getSlot() == 30 || e.getSlot() == 12 || e.getSlot() == 20 || e.getSlot() == 22) {
+				if (origin.getId().equalsIgnoreCase(f.getId())) return;
+				if (!requireDiplomacyAuthority(p, origin)) return;
 				p.playSound(p, Sound.BLOCK_NOTE_BLOCK_BIT, 1f, 1f);
-				attitudeView(null, p, f, true);
-			} else if(e.getSlot() == 12) {
-				p.playSound(p, Sound.BLOCK_NOTE_BLOCK_BIT, 1f, 1f);
-				relationView(null, p, f, true);
-			} else if(e.getSlot() == 20) {
-				p.playSound(p, Sound.BLOCK_NOTE_BLOCK_BIT, 1f, 1f);
-				tradeAgreementView(null, p, f, true);
-			} else if(e.getSlot() == 22) {
-				p.playSound(p, Sound.BLOCK_NOTE_BLOCK_BIT, 1f, 1f);
-				treatyView(null, p, f, true);
+				if (e.getSlot() == 30) {
+					attitudeView(null, p, f, true);
+				} else if (e.getSlot() == 12) {
+					relationView(null, p, f, true);
+				} else if (e.getSlot() == 20) {
+					tradeAgreementView(null, p, f, true);
+				} else {
+					treatyView(null, p, f, true);
+				}
 			} else if(e.getSlot() == 24) {
 				Faction attacker = FactionManager.getByLeader(Members.key(p));
 				if (attacker == null) return;
@@ -311,7 +329,8 @@ public class RelationView {
 			Faction f = FactionManager.getByString(h.getId());
 			if(!h.getType().equals(SFGUI.ATTITUDE_VIEW)) return;
 			Faction origin = FactionManager.getByMember(Members.key(p));
-			if(f == null || origin == null) return;
+			if(f == null || origin == null || origin.getId().equalsIgnoreCase(f.getId())) return;
+			if (!requireDiplomacyAuthority(p, origin)) return;
 			String attitudeId = meta.getPersistentDataContainer().get(new NamespacedKey(SimpleFactions.plugin, "id"), PersistentDataType.STRING);
 			Attitude a = RelationLoader.getAttitude(attitudeId);
 			if(a == null) return;
@@ -330,11 +349,12 @@ public class RelationView {
 			if(!h.getType().equals(SFGUI.RELATION_VIEW)) return;
 			NamespacedKey key = new NamespacedKey(SimpleFactions.plugin, "id");
 			String rid = e.getCurrentItem().getItemMeta().getPersistentDataContainer().get(key, PersistentDataType.STRING);
-			p.playSound(p, Sound.BLOCK_NOTE_BLOCK_BIT, 1f, 1f);
 			Faction origin = FactionManager.getByMember(Members.key(p));
 			
 			RelationType r = RelationLoader.getType(rid);
-			if(f == null || origin == null || r == null) return;
+			if(f == null || origin == null || r == null || origin.getId().equalsIgnoreCase(f.getId())) return;
+			if (!requireDiplomacyAuthority(p, origin)) return;
+			p.playSound(p, Sound.BLOCK_NOTE_BLOCK_BIT, 1f, 1f);
 			
 			if(origin.getRelation(f.getId()).getType().hasLock()) {
 				Texts.send(p, "menu.diplomacy.bound", "faction", Texts.name(f.getName()));
@@ -382,11 +402,12 @@ public class RelationView {
 			Faction f = FactionManager.getByString(holder.getId());
 			NamespacedKey key = new NamespacedKey(SimpleFactions.plugin, "id");
 			String rid = e.getCurrentItem().getItemMeta().getPersistentDataContainer().get(key, PersistentDataType.STRING);
-			p.playSound(p, Sound.BLOCK_NOTE_BLOCK_BIT, 1f, 1f);
 			Faction origin = FactionManager.getByMember(Members.key(p));
 			
 			RelationType r = RelationLoader.getType(rid);
-			if(f == null || origin == null || r == null) return;
+			if(f == null || origin == null || r == null || origin.getId().equalsIgnoreCase(f.getId())) return;
+			if (!requireDiplomacyAuthority(p, origin)) return;
+			p.playSound(p, Sound.BLOCK_NOTE_BLOCK_BIT, 1f, 1f);
 			RelationType current = origin.getDiplomacyHandler().getTradeRelation(f.getId());
 			RelationType theirCurrent = f.getDiplomacyHandler().getTradeRelation(origin.getId());
 			if(current != null && current.hasLock()) {
@@ -416,11 +437,12 @@ public class RelationView {
 			Faction f = FactionManager.getByString(holder.getId());
 			NamespacedKey key = new NamespacedKey(SimpleFactions.plugin, "id");
 			String rid = e.getCurrentItem().getItemMeta().getPersistentDataContainer().get(key, PersistentDataType.STRING);
-			p.playSound(p, Sound.BLOCK_NOTE_BLOCK_BIT, 1f, 1f);
 			Faction origin = FactionManager.getByMember(Members.key(p));
 			
 			RelationType r = RelationLoader.getType(rid);
-			if(f == null || origin == null || r == null) return;
+			if(f == null || origin == null || r == null || origin.getId().equalsIgnoreCase(f.getId())) return;
+			if (!requireDiplomacyAuthority(p, origin)) return;
+			p.playSound(p, Sound.BLOCK_NOTE_BLOCK_BIT, 1f, 1f);
 			RelationType current = origin.getDiplomacyHandler().getTreatyRelation(f.getId());
 			RelationType theirCurrent = f.getDiplomacyHandler().getTreatyRelation(origin.getId());
 			if(current != null && current.hasLock()) {
@@ -440,5 +462,14 @@ public class RelationView {
 			
 			diplomacyView(null, p, f, true);
 		}
+	}
+
+	private boolean requireDiplomacyAuthority(Player p, Faction origin) {
+		if (DiplomacyAccess.canManage(p, origin)) {
+			return true;
+		}
+		Texts.send(p, "relation.not-leader");
+		p.playSound(p, Sound.ENTITY_VILLAGER_NO, 1f, 1f);
+		return false;
 	}
 }

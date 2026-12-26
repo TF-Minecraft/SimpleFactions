@@ -443,26 +443,29 @@ class DiplomacyCoverageTest {
     Faction middle = fixture.saved("middle", "Bob");
     Faction leaf = fixture.saved("leaf", "Cara");
     Faction foreign = fixture.saved("foreign", "Drew");
-    Player player = fixture.player("Alice");
+    Player alice = fixture.player("Alice");
+    Player cara = fixture.player("Cara");
+    Player drew = fixture.player("Drew");
     RelationType vassal = RelationLoader.getType("vassal");
     fixture.subject(root, middle);
     fixture.subject(middle, leaf);
-    assertFalse(RelationManager.setRelation(player, vassal, root, leaf, false, false));
-    assertFalse(RelationManager.setRelation(player, vassal, middle, leaf, false, false));
-    assertFalse(RelationManager.setRelation(player, vassal, leaf, foreign, false, false));
-    Said.refused(player, "This faction is your top overlord");
-    Said.times(2, player, "This faction is already a subject of someone else");
+    assertFalse(RelationManager.setRelation(cara, vassal, root, leaf, false, false));
+    assertFalse(RelationManager.setRelation(cara, vassal, middle, leaf, false, false));
+    assertFalse(RelationManager.setRelation(drew, vassal, leaf, foreign, false, false));
+    Said.refused(cara, "This faction is your top overlord");
+    Said.refused(cara, "This faction is already a subject of someone else");
+    Said.refused(drew, "This faction is already a subject of someone else");
     var law =
         fixture.law(
             "government",
             "independent",
             Map.of("effects.faction.rules", List.of("CAN_HAVE_VASSALS false")));
     foreign.getLawHandler().getGroup("government").setCurrent(law);
-    assertFalse(RelationManager.setRelation(player, vassal, root, foreign, false, false));
-    Said.refused(player, "Your faction cannot have vassals!");
+    assertFalse(RelationManager.setRelation(drew, vassal, root, foreign, false, false));
+    Said.refused(drew, "Your faction cannot have vassals!");
     RelationType limited = fixture.relationType("limited", Map.of("limit", 0));
-    assertFalse(RelationManager.setRelation(player, limited, foreign, root, false, false));
-    Said.refused(player, "You have reached the limit for this relation type");
+    assertFalse(RelationManager.setRelation(alice, limited, foreign, root, false, false));
+    Said.refused(alice, "You have reached the limit for this relation type");
     assertEquals(1, RelationManager.getRelationCount(root, vassal));
     assertFalse(RelationManager.atLimit(root, vassal));
     assertFalse(RelationManager.setRelationForced(null, root, foreign));
