@@ -1179,7 +1179,7 @@ class InventoryManagerCoverageTest {
     assertSame(faction, manager.confirming.get(player));
     manager.clickButton(gui.click(player, 11));
     queue.verifyCancellation();
-    Said.worked(player, "Queue item cancelled.");
+    Said.told(player, "Queue item cancelled.");
     assertFalse(manager.confirming.containsKey(player));
     verifyQueueParent(type);
   }

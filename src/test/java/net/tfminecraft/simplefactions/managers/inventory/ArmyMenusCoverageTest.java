@@ -354,7 +354,7 @@ class ArmyMenusCoverageTest {
     }
     titles.click(fixture.ui.click(player, 52), inventory, player);
     assertFalse(TitleManager.isFormingTitle.containsKey(player));
-    Said.times(0, player, "Type the name of the new county in chat.");
+    Said.times(0, player, "Type the name of the new county in chat, or type cancel to cancel.");
   }
 
   @Test
@@ -375,7 +375,7 @@ class ArmyMenusCoverageTest {
     assertTrue(lore(top().getItem(52)).contains("Click to create"));
     titles.click(fixture.ui.click(player, 52), top(), player);
     assertSame(county, TitleManager.isFormingTitle.get(player));
-    Said.told(player, "Type the name of the new county in chat.");
+    Said.told(player, "Type the name of the new county in chat, or type cancel to cancel.");
     verify(player).closeInventory();
   }
 
@@ -396,7 +396,7 @@ class ArmyMenusCoverageTest {
     titles.titleTypeView(null, player, faction, duchy, true, 0);
     titles.click(fixture.ui.click(player, 52), top(), player);
     assertFalse(TitleManager.isFormingTitle.containsKey(player));
-    Said.times(0, player, "Type the name of the new duchy in chat.");
+    Said.times(0, player, "Type the name of the new duchy in chat, or type cancel to cancel.");
   }
 
   @Test
@@ -772,7 +772,7 @@ class ArmyMenusCoverageTest {
     assertTrue(lore(create).contains("Largest connected group: 2 [100%]"));
     titles.click(fixture.ui.click(player, 52), top(), player);
     assertSame(duchy, TitleManager.isFormingTitle.get(player));
-    Said.told(player, "Type the name of the new duchy in chat.");
+    Said.told(player, "Type the name of the new duchy in chat, or type cancel to cancel.");
     assertEquals(0, titles.creator.getNewTitleCost(faction, null));
     when(IconGetter.hasIcon("duchy")).thenReturn(true);
     when(IconGetter.getIcon("duchy")).thenAnswer(call -> new ItemStack(Material.NETHER_STAR));
@@ -877,7 +877,7 @@ class ArmyMenusCoverageTest {
     titles.titleTypeView(null, player, faction, county, true, 0);
     titles.click(fixture.ui.click(player, 52), top(), player);
     assertSame(county, TitleManager.isFormingTitle.get(player));
-    Said.told(player, "Type the name of the new county in chat.");
+    Said.told(player, "Type the name of the new county in chat, or type cancel to cancel.");
   }
 
   private Tier configureTier(String id, int level, int formCost) {
