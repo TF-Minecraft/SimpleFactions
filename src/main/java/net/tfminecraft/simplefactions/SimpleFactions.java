@@ -812,6 +812,9 @@ public class SimpleFactions extends JavaPlugin{
 		var previousBranches = new LinkedHashMap<>(BranchLoader.get());
 		var previousUpgrades = new LinkedHashMap<>(UpgradeLoader.get());
 		var previousCompanyUpgrades = new LinkedHashMap<>(CompanyUpgradeLoader.get());
+		if (!previousMapUploadEnabled) {
+			Cache.mapUploadReloadBlocked = true;
+		}
 		try {
 			plugin.loadConfigs();
 		} catch (RuntimeException failure) {
@@ -840,6 +843,8 @@ public class SimpleFactions extends JavaPlugin{
 			CompanyUpgradeLoader.get().clear();
 			CompanyUpgradeLoader.get().putAll(previousCompanyUpgrades);
 			throw failure;
+		} finally {
+			Cache.mapUploadReloadBlocked = false;
 		}
 		FactionManager.rebindRanks();
 		FactionManager.rebindDiplomacy();

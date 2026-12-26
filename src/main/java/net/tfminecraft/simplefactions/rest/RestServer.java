@@ -34,7 +34,7 @@ public class RestServer {
 	}
 
 	public static List<String> fetchBannerList() {
-		if (!Cache.mapUploadEnabled) return null;
+		if (!Cache.areMapUploadsAllowed()) return null;
 		try {
 			GatewayClient.Result result = GatewayClient.request("GET", "/generator/banner", null);
 			if (!result.ok) {
@@ -80,7 +80,7 @@ public class RestServer {
 	}
 
 	private static boolean post(String mode, Callable<JsonElement> source) {
-		if (!Cache.mapEnabled || !Cache.mapUploadEnabled) return false;
+		if (!Cache.mapEnabled || !Cache.areMapUploadsAllowed()) return false;
 		if (mode.equals("chronicle") && !Cache.chronicleEnabled) return false;
 
 		try {
@@ -141,7 +141,7 @@ public class RestServer {
 	}
 
 	public static void commenceRegen(String regenType) {
-		if (!Cache.mapEnabled || !Cache.mapUploadEnabled) return;
+		if (!Cache.mapEnabled || !Cache.areMapUploadsAllowed()) return;
 
 		try {
 			String path = "/" + Cache.mapRef + "/" + REGEN_HASH + "/api/regenerate/" + regenType;

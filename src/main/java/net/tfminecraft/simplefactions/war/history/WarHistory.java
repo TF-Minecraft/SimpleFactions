@@ -62,7 +62,7 @@ public final class WarHistory {
 				GatewayClient::realmId, WarHistory::warn, Clock.systemUTC());
 		task = Bukkit.getScheduler().runTaskTimerAsynchronously(plugin, WarHistory::flush, SEND_TICKS, SEND_TICKS);
 		voteTask = Bukkit.getScheduler().runTaskTimer(plugin, WarVoteChanges::flushDue, VOTE_TICKS, VOTE_TICKS);
-		logger.info("War history " + (Cache.warHistoryEnabled && Cache.mapUploadEnabled ? "on" : "off") + ": "
+		logger.info("War history " + (Cache.warHistoryEnabled && Cache.areMapUploadsAllowed() ? "on" : "off") + ": "
 				+ outbox.size() + " items waiting to be sent to the website");
 	}
 
@@ -83,13 +83,13 @@ public final class WarHistory {
 
 	/** Recording happens only once started and while {@code war.history.enabled} and map uploads are on. */
 	public static boolean isRecording() {
-		return Cache.warHistoryEnabled && Cache.mapUploadEnabled && outbox != null;
+		return Cache.warHistoryEnabled && Cache.areMapUploadsAllowed() && outbox != null;
 	}
 
 	/** One send, from the async task. Off: what is pending waits until history is switched back on. */
 	static void flush() {
 		WarHistorySender current = sender;
-		if (Cache.warHistoryEnabled && Cache.mapUploadEnabled && current != null) {
+		if (Cache.warHistoryEnabled && Cache.areMapUploadsAllowed() && current != null) {
 			current.flush();
 		}
 	}

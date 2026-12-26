@@ -16,6 +16,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
+import net.tfminecraft.simplefactions.Cache;
 import net.tfminecraft.simplefactions.api.GatewayClient;
 
 /**
@@ -108,6 +109,9 @@ final class WarActionPoller {
 	void applyAll(List<WarAction> actions) {
 		boolean handedOver = false;
 		try {
+			if (!Cache.areMapUploadsAllowed()) {
+				return;
+			}
 			List<WarActionResult> results = new ArrayList<>();
 			boolean applied = false;
 			for (WarAction action : actions) {
@@ -147,6 +151,9 @@ final class WarActionPoller {
 	/** Off the main thread. The war history goes first, so the website has the new votes when it hears "applied". */
 	void report(List<WarActionResult> results) {
 		try {
+			if (!Cache.areMapUploadsAllowed()) {
+				return;
+			}
 			beforeReport.run();
 			JsonArray rows = new JsonArray();
 			results.forEach(result -> rows.add(result.toJson()));

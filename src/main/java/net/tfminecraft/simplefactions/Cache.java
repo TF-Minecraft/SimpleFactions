@@ -50,8 +50,13 @@ public class Cache {
 	public static double deJureRequirement;
 	public static double lawSwitchLockDays = 3.0;
 	public static boolean mapEnabled;
-	public static boolean mapUploadEnabled = true;
+	public static volatile boolean mapUploadEnabled = true;
+	public static volatile boolean mapUploadReloadBlocked = false;
 	public static boolean provincesEnabled = true;
+
+	public static boolean areMapUploadsAllowed() {
+		return mapUploadEnabled && !mapUploadReloadBlocked;
+	}
 	public static boolean chronicleEnabled = true;
 
 	public static boolean requireProvinces(org.bukkit.command.CommandSender sender) {
