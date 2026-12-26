@@ -343,8 +343,10 @@ class DiplomacyPermissionsTest {
     assertEquals(vassal.getId(), queued.getOriginFactionId());
 
     // Simulate vassal dissolving and its main guild transferring to the overlord.
+    queued.getSender().setHost(overlord);
     overlord.getGuildHandler().addGuild(queued.getSender());
     FactionManager.factions.remove(vassal);
+    assertSame(overlord, queued.getFaction());
 
     Said.clear();
     RequestManager.accept(bob);
