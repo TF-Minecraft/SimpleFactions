@@ -16,8 +16,11 @@ import static org.mockito.Mockito.when;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
+import java.util.logging.Logger;
 
+import org.bukkit.Bukkit;
 import org.bukkit.Location;
+import org.bukkit.Server;
 import org.bukkit.World;
 import org.bukkit.entity.Player;
 import org.junit.jupiter.api.AfterEach;
@@ -181,15 +184,37 @@ class MapUploadSettingTest {
 
 	@Test
 	void malformedNonBooleanValueFailsClosed() throws Exception {
-		loadConfig("""
-				world-name: TFMC_S2
-				enable-provinces: true
-				enable-map: true
-				enable-map-upload: "false"
-				""");
+		Server server = mock(Server.class);
+		Logger logger = mock(Logger.class);
+		try (var bukkit = mockStatic(Bukkit.class)) {
+			bukkit.when(Bukkit::getServer).thenReturn(server);
+			bukkit.when(Bukkit::getLogger).thenReturn(logger);
+			loadConfig("""
+					world-name: TFMC_S2
+					enable-provinces: true
+					enable-map: true
+					enable-map-upload: "false"
+					""");
+		}
 
 		assertTrue(Cache.mapEnabled);
 		assertFalse(Cache.mapUploadEnabled);
+	}
+
+	@Test
+	void deferredReloadStagesUploadFlagUntilCommitOrAbort() {
+		Cache.mapUploadEnabled = false;
+		Cache.beginMapUploadReload();
+		Cache.setMapUploadEnabled(true);
+		assertFalse(Cache.mapUploadEnabled, "must not publish before commit");
+		Cache.abortMapUploadReload();
+		assertFalse(Cache.mapUploadEnabled, "abort keeps previous value");
+
+		Cache.beginMapUploadReload();
+		Cache.setMapUploadEnabled(true);
+		assertFalse(Cache.mapUploadEnabled);
+		Cache.commitMapUploadReload();
+		assertTrue(Cache.mapUploadEnabled, "commit publishes staged value");
 	}
 
 	@Test
