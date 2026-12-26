@@ -462,15 +462,17 @@ class GovernmentProcessesCoverageTest {
     Proposal fee = new Proposal("Alice", faction.getGovernment());
     fee.setFeeProposal(new FeeChange(FeeKind.REGISTRATION_FEE, null, 1.5));
     report.addResult(fee, VoteResult.PASSED, 4, 0, 0);
+    Proposal political = new Proposal("Alice", faction.getGovernment());
+    report.addResult(political, VoteResult.FAILED, 1, 3, 0);
     BookMeta book = (BookMeta) report.generateReportBook().getItemMeta();
     assertEquals("Governor Alice", book.getAuthor());
     assertTrue(book.getTitle().contains("Council Session"));
-    assertEquals(6, book.pages().size());
+    assertEquals(7, book.pages().size());
     var plain = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText();
     String titlePage = plain.serialize(book.pages().getFirst());
-    assertTrue(titlePage.contains("Total Proposals\n5"));
+    assertTrue(titlePage.contains("Total Proposals\n6"));
     assertTrue(titlePage.contains("Passed: 3"));
-    assertTrue(titlePage.contains("Failed: 1"));
+    assertTrue(titlePage.contains("Failed: 2"));
     assertTrue(titlePage.contains("Tied: 1"));
     String lawPage = plain.serialize(book.pages().get(1));
     assertTrue(lawPage.contains("Proposal 1 - Passed"));
@@ -486,6 +488,9 @@ class GovernmentProcessesCoverageTest {
     assertTrue(vassalPage.contains(vassal.getName()));
     assertTrue(plain.serialize(book.pages().get(4)).contains("17.0%"));
     assertTrue(plain.serialize(book.pages().get(5)).contains("1.5x upkeep"));
+    String politicalPage = plain.serialize(book.pages().get(6));
+    assertTrue(politicalPage.contains("Proposal 6 - Failed"));
+    assertTrue(politicalPage.contains("3 Nay"));
   }
 
   @Test
