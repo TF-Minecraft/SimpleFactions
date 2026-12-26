@@ -152,6 +152,9 @@ public final class WarDeclareCodeService {
 		if (body == null) {
 			return Result.fail(Reply.of("war.code.invalid"));
 		}
+		if (!Cache.mapUploadEnabled) {
+			return Result.fail(reason(null));
+		}
 		GatewayClient.Result response = gateway.post(path, body.toString());
 		if (response == null || !response.ok) {
 			return Result.fail(reason(response));

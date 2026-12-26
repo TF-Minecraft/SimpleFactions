@@ -250,6 +250,20 @@ class WarDeclareCodeServiceTest {
 		assertFalse(WarDeclareCodeService.isRequired(staff));
 	}
 
+	@Test
+	void disabledMapUploadsBlockValidateRedeemAndCoalitionRedeem() {
+		boolean prev = Cache.mapUploadEnabled;
+		try {
+			Cache.mapUploadEnabled = false;
+			assertFalse(WarDeclareCodeService.validate("AAAA-BBBB-CCCC", "rhun", "arnor").ok);
+			assertFalse(WarDeclareCodeService.redeem("AAAA-BBBB-CCCC", "rhun", "arnor", 42).ok);
+			assertFalse(WarDeclareCodeService.redeemCoalition("CODE", "thalendor", "holy_order").ok);
+			assertTrue(gateway.paths.isEmpty(), "No declare-code request may reach the gateway when uploads are off");
+		} finally {
+			Cache.mapUploadEnabled = prev;
+		}
+	}
+
 	private static Faction faction(String id) {
 		Faction faction = mock(Faction.class);
 		when(faction.getId()).thenReturn(id);
