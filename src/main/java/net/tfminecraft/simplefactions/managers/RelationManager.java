@@ -835,17 +835,13 @@ public class RelationManager {
 		if (sender == null || origin == null || target == null || type == null) {
 			return;
 		}
-		if (!DiplomacyAccess.canManage(sender, origin)) {
-			Texts.send(sender, "relation.not-leader");
-			return;
-		}
 		Player recipient = Members.player(target.getLeader());
 		if (recipient == null || !recipient.isOnline()) {
 			Texts.send(sender, "relation.request.leader-offline");
 			return;
 		}
 		RelationRequest request = new RelationRequest(
-				origin.getOrCreateMainGuild(), target.getId(), type, trade, treaty);
+				origin.getOrCreateMainGuild(), origin.getId(), target.getId(), Members.key(sender), type, trade, treaty);
 		RequestManager.addRequest(sender, recipient, request);
 		if (RequestManager.getRequest(recipient) != request) {
 			return;
@@ -869,6 +865,14 @@ public class RelationManager {
 		}
 		Faction sender = req.getFaction();
 		if (sender == null || FactionManager.getByString(sender.getId()) != sender || req.getType() == null) {
+			Texts.send(p, "relation.request.invalid");
+			return false;
+		}
+		if (req.getOriginFactionId() != null && !req.getOriginFactionId().equalsIgnoreCase(sender.getId())) {
+			Texts.send(p, "relation.request.invalid");
+			return false;
+		}
+		if (req.getSenderKey() != null && !DiplomacyAccess.canManage(req.getSenderKey(), sender)) {
 			Texts.send(p, "relation.request.invalid");
 			return false;
 		}

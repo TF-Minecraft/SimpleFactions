@@ -279,6 +279,108 @@ class DiplomacyPermissionsTest {
     assertSame(ally, origin.getRelation(target.getId()).getType());
   }
 
+  @ParameterizedTest
+  @ValueSource(strings = {"relation", "trade", "treaty"})
+  void originLeadershipTransferInvalidatesPendingDiplomacyRequest(String kind) {
+    Faction origin = fixture.saved("origin", "Alice");
+    Faction target = fixture.saved("target", "Bob");
+    Player alice = fixture.player("Alice");
+    Player bob = fixture.player("Bob");
+
+    RelationType pact =
+        fixture.relationType(
+            kind + "_transfer",
+            Map.of(
+                "name",
+                "Pact",
+                "mutual",
+                true,
+                "trade-agreement",
+                kind.equals("trade"),
+                "treaty",
+                kind.equals("treaty")));
+
+    send(kind, alice, pact, target, origin);
+    assertTrue(RequestManager.hasRequest(bob));
+
+    // Origin transfers leadership before target accepts.
+    origin.addMember("Successor");
+    origin.setLeader("Successor");
+
+    Said.clear();
+    RequestManager.accept(bob);
+    assertFalse(RequestManager.hasRequest(bob));
+    Said.part(bob, "no longer valid");
+    assertNotSame(pact, selected(kind, origin, target));
+    assertNotSame(pact, selected(kind, target, origin));
+  }
+
+  @ParameterizedTest
+  @ValueSource(strings = {"relation", "trade", "treaty"})
+  void dissolvedVassalGuildTransferCannotBindOverlordOnAcceptance(String kind) {
+    Faction overlord = fixture.saved("overlord", "OverlordLeader");
+    Faction vassal = fixture.saved("vassal", "Alice");
+    Faction target = fixture.saved("target", "Bob");
+    Player alice = fixture.player("Alice");
+    Player bob = fixture.player("Bob");
+
+    RelationType pact =
+        fixture.relationType(
+            kind + "_vassal",
+            Map.of(
+                "name",
+                "Pact",
+                "mutual",
+                true,
+                "trade-agreement",
+                kind.equals("trade"),
+                "treaty",
+                kind.equals("treaty")));
+
+    send(kind, alice, pact, target, vassal);
+    RelationRequest queued =
+        assertInstanceOf(RelationRequest.class, RequestManager.getRequest(bob));
+    assertEquals(vassal.getId(), queued.getOriginFactionId());
+
+    // Simulate vassal dissolving and its main guild transferring to the overlord.
+    overlord.getGuildHandler().addGuild(queued.getSender());
+    FactionManager.factions.remove(vassal);
+
+    Said.clear();
+    RequestManager.accept(bob);
+    assertFalse(RequestManager.hasRequest(bob));
+    Said.part(bob, "no longer valid");
+    assertNotSame(pact, selected(kind, overlord, target));
+    assertNotSame(pact, selected(kind, target, overlord));
+  }
+
+  @Test
+  void nullSelfAndMissingRequestBoundariesAreHandledCleanly() {
+    Faction origin = fixture.saved("origin", "Alice");
+    Player alice = fixture.player("Alice");
+    Attitude hostile = attitude("hostile", -50, 0);
+    RelationType embargo =
+        fixture.relationType("embargo", Map.of("name", "Embargo", "trade-agreement", true));
+    RelationType pact = fixture.relationType("pact", Map.of("name", "Pact", "treaty", true));
+
+    assertFalse(DiplomacyAccess.canManage((Player) null, origin));
+    assertFalse(DiplomacyAccess.canManage(alice, null));
+    assertFalse(DiplomacyAccess.canManage((String) null, origin));
+
+    assertFalse(RelationManager.setAttitude(alice, hostile, origin, origin));
+    RelationManager.setTradeRelation(alice, null, origin, origin, true);
+    RelationManager.setTradeRelation(alice, embargo, origin, origin, true);
+    RelationManager.setTreatyRelation(alice, null, origin, origin, true);
+    RelationManager.setTreatyRelation(alice, pact, origin, origin, true);
+    assertNull(origin.getDiplomacyHandler().getTradeRelation(origin.getId()));
+    assertNull(origin.getDiplomacyHandler().getTreatyRelation(origin.getId()));
+
+    // Calling accept helpers when no RelationRequest is queued is a safe no-op.
+    assertDoesNotThrow(() -> RelationManager.acceptRequest(alice));
+    assertDoesNotThrow(() -> RelationManager.acceptTradeRequest(alice));
+    assertDoesNotThrow(() -> RelationManager.acceptTreatyRequest(alice));
+  }
+
   private void send(String kind, Player player, RelationType type, Faction target, Faction origin) {
     switch (kind) {
       case "trade" -> RelationManager.setTradeRelation(player, type, target, origin, true);

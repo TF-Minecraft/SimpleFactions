@@ -13,9 +13,10 @@ public final class DiplomacyAccess {
 	private DiplomacyAccess() {}
 
 	public static boolean canManage(Player player, Faction origin) {
-		if (player == null || origin == null) {
-			return false;
-		}
-		return Members.is(player, origin.getLeader());
+		return canManage(Members.key(player), origin);
+	}
+
+	public static boolean canManage(String memberKey, Faction origin) {
+		return memberKey != null && origin != null && memberKey.equals(origin.getLeader());
 	}
 }
