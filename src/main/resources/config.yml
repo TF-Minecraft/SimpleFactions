@@ -136,8 +136,9 @@ law-switch-lock-days: 3
 
 # Map platform (step 42) — enables local province lookup, fertility, and map features
 enable-map: true
-# Upload map data and trigger map regens via TFMCWeb. Defaults to true when omitted.
-# Set to false to keep local map features (provinces, fertility) on without uploading.
+# Upload map data, war history/actions, banner fetches, and map regens via TFMCWeb.
+# Defaults to true when omitted. Set to false to keep local map features on without
+# sending or polling website data.
 enable-map-upload: true
 # When false, skip Input/ province grid load; land, war, and map systems are off.
 # Also forces enable-map to false.

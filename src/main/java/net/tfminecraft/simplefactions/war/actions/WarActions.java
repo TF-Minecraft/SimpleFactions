@@ -54,10 +54,10 @@ public final class WarActions {
 		poller = null;
 	}
 
-	/** One poll, from the async task; nothing while {@code war.history.actions_enabled} is off. */
+	/** One poll, from the async task; nothing while {@code war.history.actions_enabled} or map uploads are off. */
 	static void poll() {
 		WarActionPoller current = poller;
-		if (Cache.warActionsEnabled && current != null) {
+		if (Cache.warActionsEnabled && Cache.mapUploadEnabled && current != null) {
 			current.poll();
 		}
 	}

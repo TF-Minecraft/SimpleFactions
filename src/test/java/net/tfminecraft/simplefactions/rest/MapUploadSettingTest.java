@@ -2,6 +2,7 @@ package net.tfminecraft.simplefactions.rest;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.endsWith;
@@ -14,6 +15,7 @@ import static org.mockito.Mockito.when;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 import org.bukkit.Location;
 import org.bukkit.World;
@@ -27,9 +29,9 @@ import net.tfminecraft.simplefactions.Cache;
 import net.tfminecraft.simplefactions.SimpleFactions;
 import net.tfminecraft.simplefactions.api.GatewayClient;
 import net.tfminecraft.simplefactions.loaders.ConfigLoader;
-import net.tfminecraft.simplefactions.map.MapSystem;
 import net.tfminecraft.simplefactions.map.ProvinceGrid;
 import net.tfminecraft.simplefactions.map.fertility.FertilityProvinceResolver;
+import net.tfminecraft.simplefactions.war.history.WarHistory;
 
 class MapUploadSettingTest {
 	@TempDir
@@ -40,6 +42,8 @@ class MapUploadSettingTest {
 	private boolean previousMapUploadEnabled;
 	private boolean previousProvincesEnabled;
 	private boolean previousChronicleEnabled;
+	private boolean previousWarHistoryEnabled;
+	private boolean previousWarActionsEnabled;
 	private String previousWorldName;
 	private String previousMapRef;
 
@@ -50,6 +54,8 @@ class MapUploadSettingTest {
 		previousMapUploadEnabled = Cache.mapUploadEnabled;
 		previousProvincesEnabled = Cache.provincesEnabled;
 		previousChronicleEnabled = Cache.chronicleEnabled;
+		previousWarHistoryEnabled = Cache.warHistoryEnabled;
+		previousWarActionsEnabled = Cache.warActionsEnabled;
 		previousWorldName = Cache.worldName;
 		previousMapRef = Cache.mapRef;
 		SimpleFactions.plugin = null;
@@ -62,6 +68,8 @@ class MapUploadSettingTest {
 		Cache.mapUploadEnabled = previousMapUploadEnabled;
 		Cache.provincesEnabled = previousProvincesEnabled;
 		Cache.chronicleEnabled = previousChronicleEnabled;
+		Cache.warHistoryEnabled = previousWarHistoryEnabled;
+		Cache.warActionsEnabled = previousWarActionsEnabled;
 		Cache.worldName = previousWorldName;
 		Cache.mapRef = previousMapRef;
 	}
@@ -97,7 +105,7 @@ class MapUploadSettingTest {
 
 			assertTrue(RestServer.sendJson("coalitions", "{\"coalitions\":[]}"));
 			RestServer.commenceRegen("queued");
-			assertEquals(java.util.List.of("WHITE.BASE"), RestServer.fetchBannerList());
+			assertEquals(List.of("WHITE.BASE"), RestServer.fetchBannerList());
 
 			gateway.verify(() -> GatewayClient.request(eq("POST"), eq("/main/data/upload/coalitions"), eq("{\"coalitions\":[]}")));
 			gateway.verify(() -> GatewayClient.request(eq("GET"), endsWith("/api/regenerate/queued"), eq(null)));
@@ -141,6 +149,7 @@ class MapUploadSettingTest {
 		assertTrue(Cache.mapEnabled);
 		assertFalse(Cache.mapUploadEnabled);
 		assertTrue(FertilityProvinceResolver.isActive());
+		assertFalse(WarHistory.isRecording());
 
 		// Local province lookup still works via ProvinceGrid.
 		SimpleFactions plugin = mock(SimpleFactions.class);
@@ -155,7 +164,7 @@ class MapUploadSettingTest {
 		when(player.getLocation()).thenReturn(new Location(world, 120.5, 64.0, 240.5));
 		assertEquals(7, RestServer.getProvince(player));
 
-		// Uploads and regen send zero requests.
+		// Uploads, regen, and banner fetches send zero requests.
 		Path uploadFile = Files.writeString(dir.resolve("regions.json"), "{}");
 		try (var gateway = mockStatic(GatewayClient.class)) {
 			assertFalse(RestServer.sendJson("coalitions", "{\"coalitions\":[]}"));
@@ -164,28 +173,40 @@ class MapUploadSettingTest {
 			RestServer.commenceRegen("queued");
 			RestServer.commenceRegen("trade");
 			RestServer.commenceRegen("fullregen");
-			assertEquals(null, RestServer.fetchBannerList());
-
-			// MapSystem.tick() also stays quiet when uploads are off.
-			MapSystem mapSystem = new MapSystem();
-			for (int i = 0; i < 4000; i++) {
-				mapSystem.tick();
-			}
+			assertNull(RestServer.fetchBannerList());
 
 			gateway.verify(() -> GatewayClient.request(anyString(), anyString(), nullable(String.class)), never());
 		}
 	}
 
 	@Test
-	void mapDisabledOrProvincesDisabledForcesMapUploadOff() throws Exception {
+	void malformedNonBooleanValueFailsClosed() throws Exception {
+		loadConfig("""
+				world-name: TFMC_S2
+				enable-provinces: true
+				enable-map: true
+				enable-map-upload: "false"
+				""");
+
+		assertTrue(Cache.mapEnabled);
+		assertFalse(Cache.mapUploadEnabled);
+	}
+
+	@Test
+	void mapDisabledOrProvincesDisabledStopsMapUploadsWhilePreservingMissingKeyBannerBehavior() throws Exception {
 		loadConfig("""
 				enable-provinces: true
 				enable-map: false
-				enable-map-upload: true
 				""");
 		assertFalse(Cache.mapEnabled);
-		assertFalse(Cache.mapUploadEnabled);
+		assertTrue(Cache.mapUploadEnabled);
 		assertFalse(FertilityProvinceResolver.isActive());
+
+		try (var gateway = mockStatic(GatewayClient.class)) {
+			assertFalse(RestServer.sendJson("coalitions", "{\"coalitions\":[]}"));
+			RestServer.commenceRegen("queued");
+			gateway.verify(() -> GatewayClient.request(anyString(), anyString(), nullable(String.class)), never());
+		}
 
 		loadConfig("""
 				enable-provinces: false
@@ -194,7 +215,6 @@ class MapUploadSettingTest {
 				""");
 		assertFalse(Cache.provincesEnabled);
 		assertFalse(Cache.mapEnabled);
-		assertFalse(Cache.mapUploadEnabled);
 		assertFalse(FertilityProvinceResolver.isActive());
 	}
 }

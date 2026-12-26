@@ -51,7 +51,7 @@ public class MapSystem {
 	private volatile String coalitionsPublished;
 	
 	public void tick() {
-		if (!Cache.provincesEnabled || !Cache.mapUploadEnabled) {
+		if (!Cache.provincesEnabled) {
 			return;
 		}
 		lastUpdate++;

@@ -26,6 +26,20 @@ import net.tfminecraft.simplefactions.enums.Terrain;
 import net.tfminecraft.simplefactions.laws.LawEffect;
 
 public class ConfigLoader {
+	private static boolean loadMapUploadEnabled(FileConfiguration config) {
+		if (!config.isSet("enable-map-upload")) {
+			return true;
+		}
+		if (!config.isBoolean("enable-map-upload")) {
+			if (Bukkit.getServer() != null) {
+				Bukkit.getLogger().warning(
+						"[SimpleFactions] enable-map-upload must be a boolean; disabling uploads.");
+			}
+			return false;
+		}
+		return config.getBoolean("enable-map-upload", false);
+	}
+
 	private static void loadInstallationTrade(FileConfiguration config) {
 		org.bukkit.configuration.ConfigurationSection section =
 				config == null ? null : config.getConfigurationSection("installation-trade");
@@ -78,7 +92,7 @@ public class ConfigLoader {
 		if (!Cache.provincesEnabled) {
 			Cache.mapEnabled = false;
 		}
-		Cache.mapUploadEnabled = Cache.mapEnabled && config.getBoolean("enable-map-upload", true);
+		Cache.mapUploadEnabled = loadMapUploadEnabled(config);
 
 		Cache.provinceCost = config.getInt("province-cost", 50);
 		Cache.dividendRequirePreviousTickMembership =
