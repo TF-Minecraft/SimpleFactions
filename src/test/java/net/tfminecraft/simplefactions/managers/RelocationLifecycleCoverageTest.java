@@ -95,6 +95,36 @@ class RelocationLifecycleCoverageTest {
   }
 
   @Test
+  void cancellingRelocationChargesNothingAndAllowsStartingANewOne() {
+    begin(2);
+    Said.part(player, "cancel");
+    Runnable cancelledDeadline = deadlines.getFirst();
+    clearInvocations(player);
+
+    assertTrue(chat("  CANCEL  ").isCancelled());
+    fixture.ui.runTasks();
+
+    assertEquals(1, guild.getCapital());
+    assertEquals(100.0, guild.getBank().getWealth());
+    assertNull(host.getSettlementHandler().getByProvince(2));
+    Said.told(player, "Relocation cancelled. Nothing was charged.");
+    assertFalse(chat("ordinary chat after cancel").isCancelled());
+
+    // Old deadline must not fire a stale timeout message.
+    clearInvocations(player);
+    cancelledDeadline.run();
+    Said.times(0, player, "Relocation timed out");
+
+    // Starting a new relocation afterwards succeeds normally.
+    begin(3);
+    assertTrue(chat("Fresh_City").isCancelled());
+    fixture.ui.runTasks();
+    assertEquals(3, guild.getCapital());
+    assertEquals(80.0, guild.getBank().getWealth());
+    assertNotNull(host.getSettlementHandler().getByProvince(3));
+  }
+
+  @Test
   void expiredOldPromptCannotRemoveItsReplacement() {
     begin(2);
     Runnable old = deadlines.getFirst();

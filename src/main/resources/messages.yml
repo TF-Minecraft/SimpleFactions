@@ -12,6 +12,7 @@
 # regiment, prompt (what is typed in chat after a click in a menu), menu.
 
 common:
+  starting-up: { type: warning, text: "Factions are starting up; try again in a moment." }
   no-permission: { type: error, sound: none, text: "You do not have access to this command" }
   provinces-disabled: { type: error, sound: none, text: "Provinces are disabled on this server" }
   character-not-ready: { type: error, sound: none, text: "Your character is not ready." }
@@ -1080,6 +1081,8 @@ land:
 
 title:
   formed: { type: success, text: "Formed the <val>{tier}</val> <val>{title}" }
+  cancelled: { type: info, text: "Title creation cancelled." }
+  timed-out: { type: error, sound: none, text: "Title creation timed out." }
   lost: { type: info, text: "You <error>lost</error> the title <val>{title}</val> due to a lack of provinces or required titles" }
   usurp-none: { type: error, sound: none, text: "The target has no titles" }
   bad-name: { type: error, sound: none, text: "A title name must contain letters or numbers." }
@@ -1140,7 +1143,7 @@ installation:
   unpaid-destroyed: { type: info, text: "{kind} <val>{installation}</val> has been <error>destroyed</error> (unable to pay upkeep)" }
   unpaid-dropped: { type: info, text: "{kind} <val>{installation}</val> <error>dropped to level {level}</error> (unable to pay upkeep)" }
   # Shown above the hotbar, because it comes with every block that is refused.
-  protected: { type: denied, text: "Only its faction can build or dig near the {kind} <val>{installation}</val>." }
+  protected: { type: denied, text: "Protected<bar><text>Only its faction can build or dig near the {kind} <val>{installation}</val>" }
   usage-deconstruct: { type: usage, text: "Usage: <accent>/faction deconstruct <id>" }
   usage-construct: { type: usage, text: "Usage: <accent>/faction construct <fort|port|airport|train_station> <name>" }
   usage-upgrade: { type: usage, text: "Usage: <accent>/faction upgrade <installation id>" }
@@ -1217,7 +1220,8 @@ guild:
     sent: { type: success, text: "Relocation request sent to <val>{target}" }
     accepted: { type: success, text: "<val>{faction}</val> accepted your request to relocate to their faction" }
     done: { type: success, text: "<val>{guild}</val> has been relocated to your faction" }
-    enter-name: { type: prompt, text: "Enter a name for the new city in chat:" }
+    enter-name: { type: prompt, text: "Enter a name for the new city in chat, or type <accent>cancel</accent> to cancel." }
+    cancelled: { type: info, text: "Relocation cancelled. Nothing was charged." }
     timed-out: { type: error, sound: none, text: "Relocation timed out" }
     outdated: { type: error, sound: none, text: "Your guild changed while you were deciding. Start relocation again." }
     main-guild: { type: error, sound: none, text: "Cannot relocate the main guild" }
@@ -1421,14 +1425,14 @@ movement:
     guild-cannot-be-base-named: { type: error, sound: none, text: "<val>{guild}</val> is the base guild and cannot support the movement." }
     guild-leaderless: { type: error, sound: none, text: "A guild without a leader cannot support a movement." }
     guild-leaderless-named: { type: error, sound: none, text: "<val>{guild}</val> has no leader and cannot support a movement." }
-    guild-support-stance: { type: error, sound: none, text: "Your guild cannot have SUPPORT stance towards the movement's faction." }
-    guild-support-stance-named: { type: error, sound: none, text: "<val>{guild}</val> has SUPPORT stance towards <val>{faction}</val>." }
+    guild-support-stance: { type: error, sound: none, text: "Your guild cannot have Support stance towards the movement's faction." }
+    guild-support-stance-named: { type: error, sound: none, text: "<val>{guild}</val> has Support stance towards <val>{faction}</val>." }
     guild-member-in-other-movement: { type: error, sound: none, text: "A member of your guild is already supporting another movement in this faction." }
     guild-member-in-other-movement-named: { type: error, sound: none, text: "A member of <val>{guild}</val> is already supporting another movement in <val>{faction}</val>." }
     not-vassal-supporter: { type: error, sound: none, text: "Your faction must be a vassal of the movement's faction to support it." }
     not-vassal-supporter-named: { type: error, sound: none, text: "<val>{joiner}</val> is not a vassal of <val>{faction}</val>." }
-    faction-support-stance: { type: error, sound: none, text: "Your faction cannot have SUPPORT stance towards the movement's faction." }
-    faction-support-stance-named: { type: error, sound: none, text: "<val>{joiner}</val> has SUPPORT stance towards <val>{faction}</val>." }
+    faction-support-stance: { type: error, sound: none, text: "Your faction cannot have Support stance towards the movement's faction." }
+    faction-support-stance-named: { type: error, sound: none, text: "<val>{joiner}</val> has Support stance towards <val>{faction}</val>." }
     faction-member-in-other-movement: { type: error, sound: none, text: "A member of your faction is already supporting another movement in this faction." }
     faction-member-in-other-movement-named: { type: error, sound: none, text: "A member of <val>{joiner}</val> is already supporting another movement in <val>{faction}</val>." }
     backer-same-realm: { type: error, sound: none, text: "You cannot join as a foreign backer from the same realm." }
@@ -1450,7 +1454,7 @@ movement:
     cause-guild-wrong-faction: { type: error, sound: none, text: "Guild must belong to the same faction as the movement." }
     cause-guild-wrong-faction-named: { type: error, sound: none, text: "<val>{guild}</val> does not belong to <val>{faction}</val>." }
     cause-guild-support-stance: { type: error, sound: none, text: "Guilds that support the movement's faction cannot join." }
-    cause-guild-support-stance-named: { type: error, sound: none, text: "<val>{guild}</val> has SUPPORT stance towards <val>{faction}</val>." }
+    cause-guild-support-stance-named: { type: error, sound: none, text: "<val>{guild}</val> has Support stance towards <val>{faction}</val>." }
     cause-guild-leader-already-member: { type: error, sound: none, text: "Guild leader is already a member of this movement." }
     cause-guild-leader-already-member-named: { type: error, sound: none, text: "Leader of <val>{guild}</val> is already a member of this movement." }
     cause-factions-not-allowed: { type: error, sound: none, text: "Factions are not allowed to join this movement as members." }
@@ -1460,7 +1464,7 @@ movement:
     cause-not-vassal: { type: error, sound: none, text: "Your faction must be a vassal of the movement's faction to join it." }
     cause-not-vassal-named: { type: error, sound: none, text: "<val>{joiner}</val> is not a vassal of <val>{faction}</val>." }
     cause-faction-support-stance: { type: error, sound: none, text: "Factions that support the movement's faction cannot join." }
-    cause-faction-support-stance-named: { type: error, sound: none, text: "<val>{joiner}</val> has SUPPORT stance towards <val>{faction}</val>." }
+    cause-faction-support-stance-named: { type: error, sound: none, text: "<val>{joiner}</val> has Support stance towards <val>{faction}</val>." }
     cause-faction-leader-already-member: { type: error, sound: none, text: "Faction leader is already a member of this movement." }
     cause-faction-leader-already-member-named: { type: error, sound: none, text: "Leader of <val>{joiner}</val> is already a member of this movement." }
     unknown-type: { type: error, sound: none, text: "Cannot join as that member type." }
@@ -1555,6 +1559,46 @@ session:
     proposal: { type: info, text: "Proposal <val>{current}/{total}" }
     view: { type: info, text: "<hint>Click to view proposal" }
     votes: { type: info, text: "<success>{yay} Yay</success>  <error>{nay} Nay</error>  <warning>{abstain} Abstain" }
+
+  # Saved written book given to the leader after a council session (always uses jar defaults on a light background).
+  report:
+    title-page: |-
+      <header>Council Session</header>
+      {date}
+
+      Total Proposals
+      <val>{total}</val>
+
+      <success>Passed</success>: <val>{passed}</val>
+      <error>Failed</error>: <val>{failed}</val>
+      <muted>Tied</muted>: <val>{tied}</val>
+    outcome-passed: "<success><bold>Passed</bold></success>"
+    outcome-failed: "<error><bold>Failed</bold></error>"
+    outcome-tied: "<muted><bold>Tied</bold></muted>"
+    proposal-heading: "<header>Proposal {number}</header> <sep>-</sep> {outcome}"
+    law: |-
+      Type: <val>Law</val>
+      Group: <val>{group}</val>
+
+      <val>{old}</val> <sep>→</sep> <val>{new}</val>
+    tax: |-
+      Type: <val>Tax</val>
+      Target: <val>{target}</val>
+
+      <val>{old}%</val> <sep>→</sep> <val>{new}%</val>
+    fee: |-
+      Type: <val>Fee</val>
+      Fee: <val>{fee}</val>
+      Vehicle: <val>{vehicle}</val>
+
+      <val>{old}</val> <sep>→</sep> <val>{new}</val>
+    votes: |-
+      <accent>Votes</accent>
+      <success>{yay} Yay</success>
+      <error>{nay} Nay</error>
+      <muted>{abstain} Abstain</muted>
+    all-vehicles: "All vehicles"
+    unknown: "Unknown"
 
 coalition:
   disabled: { type: error, sound: none, text: "Coalitions are disabled." }
@@ -2808,7 +2852,7 @@ menu:
   based-in: "Based in: <val>{place}"
   members: "Members: <val>{members}"
   members-name: "<accent>Members: <val>{members}"
-  level-tag: "<sep>[<accent>LVL {level}</accent>]"
+  level-tag: "<sep>[<accent>Level {level}</accent>]"
   current-level: "Current Level: <val>{level}"
   effects-header: "<accent>Effects:"
   range: "{from} to {to}"
@@ -2842,7 +2886,7 @@ menu:
   confirm:
     title: "Confirm Action"
     queue-lore: "This will remove the item from the queue."
-    queue-cancelled: { type: success, text: "Queue item cancelled." }
+    queue-cancelled: { type: info, text: "Queue item cancelled." }
     queue-failed: { type: error, sound: none, text: "Could not cancel queue item." }
     capital-rename: "<accent>Rename faction capital?"
     capital-move: "<accent>Move faction capital?"
@@ -3277,7 +3321,7 @@ menu:
     largest-area: "Largest connected area: <val>{count}</val> <muted>[{percent}%]"
     largest-group: "Largest connected group: <val>{count}</val> <muted>[{percent}%]"
     stand-in: "Stand in the land the new <val>{tier}</val> should take."
-    ask-name: { type: prompt, text: "Type the name of the new <val>{tier}</val> in chat." }
+    ask-name: { type: prompt, text: "Type the name of the new <val>{tier}</val> in chat, or type <accent>cancel</accent> to cancel." }
     claimed: { type: success, text: "Claimed the title <val>{title}" }
     granted: { type: success, text: "Granted <val>{faction}</val> the title <val>{title}" }
     unstable: { type: error, sound: none, text: "A <val>{status}</val> cannot form titles." }
@@ -3363,7 +3407,8 @@ menu:
     paying-share: "<val>{percent}%</val> of each guild's gross trade income"
     receiving: "<success>Receiving</success> from <val>{faction}"
     receiving-share: "<val>{percent}%</val> of each payer guild's gross trade income"
-    days: "<val>{days}</val> day(s) remaining"
+    one-day: "<val>1</val> day remaining"
+    days: "<val>{days}</val> days remaining"
     note: |-
       <muted>Includes every guild in each vassal chain
       <muted>Calculated before trade upkeep
@@ -3603,6 +3648,7 @@ menu:
     no-specific-tariff: "<error>No specific tariff set."
     ask-title: "<accent>Tax Change"
     ask: { type: prompt, text: "Type a new tax for <val>{target}</val> in chat." }
+    ask-chat: { type: prompt, text: "Type a new tax for <val>{target}</val> in chat, or type <accent>cancel</accent> to cancel." }
     # What a tax is taken from.
     target:
       citizens: "Citizens"
@@ -4010,7 +4056,7 @@ menu:
     default-warning: |-
       <error>Defaulting is usually the worst option
       <error>to handle a loan you can't pay.
-      <error>INTEREST WILL CONTINUE TO ACCRUE WHILE IN DEFAULT
+      <error>Interest will continue to accrue while in default.
       <muted>(Unless the issuer pauses interest)
     default-penalty: "Credit Score Penalty: <error>{points}"
     default-no-effect: |-
@@ -4027,8 +4073,8 @@ menu:
       will still apply.
     interest-pause-name: "<error>Pause Interest"
     interest-resume-name: "<success>Resume Interest"
-    interest-paused: "Interest is currently <error>PAUSED"
-    interest-running: "Interest is currently <success>ENABLED"
+    interest-paused: "Interest is currently <error>paused"
+    interest-running: "Interest is currently <success>enabled"
     interest-lore: "<muted>Toggle interest accrual on this loan"
     settle-name: "<success>Settle Loan"
     settle-lore: |-
@@ -4261,7 +4307,7 @@ menu:
     quality-absent: "Absent"
     dated: "Dated <val>{date}"
     undated: "No dated account has yet reached your court."
-    findings: "These are today’s findings, delivered by your spymaster, <val>{spymaster}</val>."
+    findings: "These are today's findings, delivered by your spymaster, <val>{spymaster}</val>."
     no-findings: "The Spymaster's office stands vacant; no findings reach your court."
     shared-exactly: "<success>Their Spymaster shares everything up to {tier} exactly."
     positions: "<accent>Special Positions"

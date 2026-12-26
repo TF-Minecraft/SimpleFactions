@@ -229,7 +229,8 @@ public class RelationCreator {
 			if (paying != null) {
 				MenuText.add(lore, "menu.reparations.paying", "faction", Texts.name(target.getName()));
 				MenuText.add(lore, "menu.reparations.paying-share", "percent", Formatter.formatDouble(paying.getIncomePercent()));
-				MenuText.add(lore, "menu.reparations.days", "days", paying.getDaysRemaining());
+				int days = paying.getDaysRemaining();
+				MenuText.add(lore, days == 1 ? "menu.reparations.one-day" : "menu.reparations.days", "days", days);
 			}
 			if (receiving != null) {
 				if (paying != null) {
@@ -237,7 +238,8 @@ public class RelationCreator {
 				}
 				MenuText.add(lore, "menu.reparations.receiving", "faction", Texts.name(target.getName()));
 				MenuText.add(lore, "menu.reparations.receiving-share", "percent", Formatter.formatDouble(receiving.getIncomePercent()));
-				MenuText.add(lore, "menu.reparations.days", "days", receiving.getDaysRemaining());
+				int days = receiving.getDaysRemaining();
+				MenuText.add(lore, days == 1 ? "menu.reparations.one-day" : "menu.reparations.days", "days", days);
 			}
 		}
 		lore.add(" ");

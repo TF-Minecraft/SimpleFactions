@@ -224,8 +224,7 @@ public class TierTitleView {
 					Texts.send(p, "menu.title.above-liege", "tier", MenuText.coloured(tier.getName()));
 					return;
 				}
-				TitleManager.isFormingTitle.put(p, tier);
-				Texts.send(p, "menu.title.ask-name", "tier", MenuText.coloured(tier.getName()));
+				TitleManager.begin(p, tier);
 				p.closeInventory();
 				return;
 			}

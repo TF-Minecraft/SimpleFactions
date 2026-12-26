@@ -12,12 +12,14 @@ import org.bukkit.entity.Player;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.Listener;
 import org.bukkit.event.player.AsyncPlayerChatEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.scheduler.BukkitRunnable;
 import net.tfminecraft.simplefactions.SimpleFactions;
 
 import net.tfminecraft.simplefactions.Cache;
 import net.tfminecraft.simplefactions.loaders.TierLoader;
 import net.tfminecraft.simplefactions.loaders.TitleLoader;
+import net.tfminecraft.simplefactions.messages.MenuText;
 import net.tfminecraft.simplefactions.messages.Reply;
 import net.tfminecraft.simplefactions.messages.Texts;
 import net.tfminecraft.simplefactions.objects.Faction;
@@ -30,8 +32,28 @@ import net.tfminecraft.simplefactions.utils.Formatter;
 import net.tfminecraft.simplefactions.utils.RandomRGB;
 
 public class TitleManager implements Listener{
+	private static final long PROMPT_TIMEOUT_TICKS = 20L * 60;
 	Formatter format = new Formatter();
 	public static Map<Player, Tier> isFormingTitle = new ConcurrentHashMap<>();
+	private static final Map<Player, Object> pendingTokens = new ConcurrentHashMap<>();
+
+	public static void begin(Player player, Tier tier) {
+		Object token = new Object();
+		isFormingTitle.put(player, tier);
+		pendingTokens.put(player, token);
+		Texts.send(player, "menu.title.ask-name", "tier", MenuText.coloured(tier.getName()));
+		new BukkitRunnable() {
+			@Override
+			public void run() {
+				if (pendingTokens.remove(player, token)) {
+					isFormingTitle.remove(player, tier);
+					if (player.isOnline()) {
+						Texts.send(player, "title.timed-out");
+					}
+				}
+			}
+		}.runTaskLater(SimpleFactions.plugin, PROMPT_TIMEOUT_TICKS);
+	}
 
 	public static boolean overProvinceCap(Faction f) {
 		return f.getPrestige() <  Math.max(0, f.getProvinces().size()-1)*Cache.provinceCost;
@@ -44,14 +66,29 @@ public class TitleManager implements Listener{
 		Player p = e.getPlayer();
 		Tier pending = isFormingTitle.get(p);
 		if (pending == null) return;
+		Object token = pendingTokens.get(p);
 		e.setCancelled(true);
+		String raw = e.getMessage().trim();
 		String message = e.getMessage().replace(" ", "_");
 		new BukkitRunnable() {
 			@Override
 			public void run() {
-				if (isFormingTitle.remove(p, pending)) completeTitle(p, pending, message);
+				if (token != null && !pendingTokens.remove(p, token)) return;
+				if (!isFormingTitle.remove(p, pending)) return;
+				if (raw.equalsIgnoreCase("cancel")) {
+					if (p.isOnline()) Texts.send(p, "title.cancelled");
+					return;
+				}
+				completeTitle(p, pending, message);
 			}
 		}.runTask(SimpleFactions.plugin);
+	}
+
+	@EventHandler
+	public void onPlayerQuit(PlayerQuitEvent e) {
+		Player p = e.getPlayer();
+		isFormingTitle.remove(p);
+		pendingTokens.remove(p);
 	}
 
 	private void completeTitle(Player p, Tier pending, String message) {

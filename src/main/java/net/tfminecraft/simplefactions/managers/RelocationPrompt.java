@@ -134,6 +134,11 @@ public class RelocationPrompt implements Listener {
                     pending.remove(player, state);
                     return;
                 }
+                if (name.equalsIgnoreCase("cancel")) {
+                    pending.remove(player, state);
+                    Texts.send(player, "guild.relocate.cancelled");
+                    return;
+                }
                 if (name.isBlank()) {
                     Texts.send(player, "guild.relocate.name-required");
                     state.submitted.set(false);

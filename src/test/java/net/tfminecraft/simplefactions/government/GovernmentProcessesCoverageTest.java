@@ -339,13 +339,14 @@ class GovernmentProcessesCoverageTest {
     assertEquals(12, faction.getTaxRate());
     assertEquals(10, faction.getTaxRate(TaxTarget.GUILDS, null, false));
     BookMeta report = report(fixture.online.get("Alice"));
-    assertEquals(3, report.getPages().size());
-    assertTrue(report.getPages().get(1).contains("§a2 §aYay"));
-    assertTrue(report.getPages().get(1).contains("§c1 §cNay"));
-    assertTrue(report.getPages().get(1).contains("§71 §7Abstain"));
-    assertTrue(report.getPages().get(2).contains("§a0 §aYay"));
-    assertTrue(report.getPages().get(2).contains("§c2 §cNay"));
-    assertTrue(report.getPages().get(2).contains("§72 §7Abstain"));
+    var plain = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText();
+    assertEquals(3, report.pages().size());
+    assertTrue(plain.serialize(report.pages().get(1)).contains("2 Yay"));
+    assertTrue(plain.serialize(report.pages().get(1)).contains("1 Nay"));
+    assertTrue(plain.serialize(report.pages().get(1)).contains("1 Abstain"));
+    assertTrue(plain.serialize(report.pages().get(2)).contains("0 Yay"));
+    assertTrue(plain.serialize(report.pages().get(2)).contains("2 Nay"));
+    assertTrue(plain.serialize(report.pages().get(2)).contains("2 Abstain"));
   }
 
   @Test
@@ -388,7 +389,10 @@ class GovernmentProcessesCoverageTest {
     session.countVotes();
     fixture.ui.runTasks();
     assertEquals(5, faction.getTaxRate());
-    assertTrue(report(fixture.online.get("Alice")).getPages().get(1).contains("TIED"));
+    String tiedPage = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
+        .serialize(report(fixture.online.get("Alice")).pages().get(1));
+    assertTrue(tiedPage.contains("Tied"));
+    assertFalse(tiedPage.contains("TIED"));
     verify(fixture.ui.world, times(20))
         .spawnParticle(eq(Particle.NOTE), any(Location.class), eq(1), eq(.5), eq(.5), eq(.5));
     session.kill();
@@ -434,7 +438,9 @@ class GovernmentProcessesCoverageTest {
     };
     double baseRate = faction.getTaxRate(baseTarget, null, false);
     assertTrue(baseRate >= 0);
-    assertTrue(book.getPages().get(1).contains(String.format("%.0f", baseRate) + "% §0→ 15.0%"));
+    String plainPage = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText()
+        .serialize(book.pages().get(1));
+    assertTrue(plainPage.contains(String.format("%.0f", baseRate) + "% → 15.0%"));
   }
 
   @Test
@@ -459,14 +465,27 @@ class GovernmentProcessesCoverageTest {
     BookMeta book = (BookMeta) report.generateReportBook().getItemMeta();
     assertEquals("Governor Alice", book.getAuthor());
     assertTrue(book.getTitle().contains("Council Session"));
-    assertEquals(6, book.getPages().size());
-    assertTrue(book.getPages().getFirst().contains("Total Proposals\n5"));
-    assertTrue(book.getPages().getFirst().contains("§aPassed§0: 3"));
-    assertTrue(book.getPages().get(1).contains("New law"));
-    assertTrue(book.getPages().get(2).contains(guild.getName()));
-    assertTrue(book.getPages().get(3).contains(vassal.getName()));
-    assertTrue(book.getPages().get(4).contains("17.0%"));
-    assertTrue(book.getPages().get(5).contains("1.5x upkeep"));
+    assertEquals(6, book.pages().size());
+    var plain = net.kyori.adventure.text.serializer.plain.PlainTextComponentSerializer.plainText();
+    String titlePage = plain.serialize(book.pages().getFirst());
+    assertTrue(titlePage.contains("Total Proposals\n5"));
+    assertTrue(titlePage.contains("Passed: 3"));
+    assertTrue(titlePage.contains("Failed: 1"));
+    assertTrue(titlePage.contains("Tied: 1"));
+    String lawPage = plain.serialize(book.pages().get(1));
+    assertTrue(lawPage.contains("Proposal 1 - Passed"));
+    assertFalse(lawPage.contains("PASSED"));
+    assertTrue(lawPage.contains("New law"));
+    String guildPage = plain.serialize(book.pages().get(2));
+    assertTrue(guildPage.contains("Proposal 2 - Failed"));
+    assertFalse(guildPage.contains("FAILED"));
+    assertTrue(guildPage.contains(guild.getName()));
+    String vassalPage = plain.serialize(book.pages().get(3));
+    assertTrue(vassalPage.contains("Proposal 3 - Tied"));
+    assertFalse(vassalPage.contains("TIED"));
+    assertTrue(vassalPage.contains(vassal.getName()));
+    assertTrue(plain.serialize(book.pages().get(4)).contains("17.0%"));
+    assertTrue(plain.serialize(book.pages().get(5)).contains("1.5x upkeep"));
   }
 
   @Test

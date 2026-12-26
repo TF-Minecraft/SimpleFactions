@@ -93,6 +93,11 @@ public final class Texts {
 		return get(SHIPPED, key, values).plain();
 	}
 
+	/** The jar's wording for a light background (such as a saved book page), whatever the server's file says. */
+	public static Component shippedLight(String key, Object... values) {
+		return get(SHIPPED, key, values).onLightBackground().component();
+	}
+
 	/** Whether a message would show nothing. */
 	public static boolean isBlank(Message message) {
 		return message.isEmpty() || message.plain().isBlank();
