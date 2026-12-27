@@ -22,6 +22,7 @@ import org.junit.jupiter.api.io.TempDir;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
+import net.tfminecraft.simplefactions.Cache;
 import net.tfminecraft.simplefactions.api.GatewayClient;
 
 /** Fetching, applying and answering website actions, with a fake website and inline threads. */
@@ -330,5 +331,29 @@ class WarActionPollerTest {
 
 		assertTrue(warnings.get(0).startsWith("Could not save actions-applied.json: "), warnings.toString());
 		assertNull(WarActionResult.fromJson(null));
+	}
+
+	@Test
+	void disabledMapUploadsStopApplyAndReport() {
+		boolean prev = Cache.mapUploadEnabled;
+		try {
+			WarActionPoller poller = poller();
+			Cache.mapUploadEnabled = false;
+			poller.applyAll(List.of(new WarAction(7, "day_vote", "w3-1762771200", null, null)));
+			verify(applier, never()).apply(any());
+			assertNull(ledger.get(7));
+			poller.report(List.of(WarActionResult.applied(1)));
+			assertTrue(requests.isEmpty());
+
+			Cache.mapUploadEnabled = true;
+			beforeReport = () -> {
+				requests.add("flush");
+				Cache.mapUploadEnabled = false;
+			};
+			poller.report(List.of(WarActionResult.applied(2)));
+			assertEquals(List.of("flush"), requests);
+		} finally {
+			Cache.mapUploadEnabled = prev;
+		}
 	}
 }

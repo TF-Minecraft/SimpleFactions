@@ -13,6 +13,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
+import net.tfminecraft.simplefactions.Cache;
 import net.tfminecraft.simplefactions.api.GatewayClient;
 import net.tfminecraft.simplefactions.war.history.WarHistoryOutbox.Item;
 import net.tfminecraft.simplefactions.war.history.WarHistoryOutbox.Kind;
@@ -77,11 +78,18 @@ final class WarHistorySender {
 	}
 
 	private void send(Kind kind, String path, String field, int max) {
+		if (!Cache.mapUploadEnabled) {
+			return;
+		}
 		List<Item> batch = outbox.peek(kind, max);
 		if (batch.isEmpty()) {
 			return;
 		}
-		GatewayClient.Result result = transport.post(path, body(field, batch));
+		String payload = body(field, batch);
+		if (!Cache.mapUploadEnabled) {
+			return;
+		}
+		GatewayClient.Result result = transport.post(path, payload);
 		if (!result.ok) {
 			fail(path + ": " + result.error);
 			return;

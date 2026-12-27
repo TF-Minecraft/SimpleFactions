@@ -17,6 +17,7 @@ import org.junit.jupiter.api.io.TempDir;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 
+import net.tfminecraft.simplefactions.Cache;
 import net.tfminecraft.simplefactions.api.GatewayClient;
 import net.tfminecraft.simplefactions.war.history.WarHistoryOutbox.Kind;
 
@@ -163,5 +164,30 @@ class WarHistorySenderTest {
 
 		assertEquals(List.of(1), nested, "The nested flush posted nothing");
 		assertEquals(0, outbox.size());
+	}
+
+	@Test
+	void disabledMapUploadsSkipSendingBeforeAndAfterBatchPrep() {
+		boolean prev = Cache.mapUploadEnabled;
+		try {
+			queue(Kind.EVENT, "e1");
+			Cache.mapUploadEnabled = false;
+			sender.flush();
+			assertTrue(posts.isEmpty());
+
+			Cache.mapUploadEnabled = true;
+			WarHistorySender flipping = new WarHistorySender(outbox, (path, json) -> {
+				posts.add(new String[] {path, json});
+				return ok("{\"acked\":[\"e1\"]}");
+			}, () -> {
+				Cache.mapUploadEnabled = false;
+				return "dev";
+			}, warnings::add, Clock.fixed(NOW, ZoneOffset.UTC));
+			flipping.flush();
+			assertTrue(posts.isEmpty());
+			assertEquals(1, outbox.size());
+		} finally {
+			Cache.mapUploadEnabled = prev;
+		}
 	}
 }
