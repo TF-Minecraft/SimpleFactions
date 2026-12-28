@@ -40,14 +40,31 @@ public class ConfigLoader {
 		return config.getBoolean("enable-map-upload", false);
 	}
 
-	private static boolean loadInactivityKicksEnabled(FileConfiguration config) {
+	private static boolean loadInactivityKicksEnabled(File configFile, FileConfiguration config) {
 		if (!config.isSet("enable-inactivity-kicks")) {
+			if (hasExplicitTopLevelKey(configFile, "enable-inactivity-kicks")) {
+				throw new IllegalStateException("enable-inactivity-kicks must be a boolean (true or false)");
+			}
 			return true;
 		}
 		if (!config.isBoolean("enable-inactivity-kicks")) {
 			throw new IllegalStateException("enable-inactivity-kicks must be a boolean (true or false)");
 		}
 		return config.getBoolean("enable-inactivity-kicks", true);
+	}
+
+	private static boolean hasExplicitTopLevelKey(File file, String key) {
+		if (file == null || !file.exists()) {
+			return false;
+		}
+		try (var reader = java.nio.file.Files.newBufferedReader(file.toPath(), java.nio.charset.StandardCharsets.UTF_8)) {
+			Object parsed = new org.yaml.snakeyaml.Yaml(
+					new org.yaml.snakeyaml.constructor.SafeConstructor(new org.yaml.snakeyaml.LoaderOptions()))
+					.load(reader);
+			return parsed instanceof java.util.Map<?, ?> map && map.containsKey(key);
+		} catch (IOException e) {
+			throw new IllegalStateException("Cannot load configuration from " + file, e);
+		}
 	}
 
 	private static void loadInstallationTrade(FileConfiguration config) {
@@ -103,7 +120,7 @@ public class ConfigLoader {
 			Cache.mapEnabled = false;
 		}
 		Cache.setMapUploadEnabled(loadMapUploadEnabled(config));
-		Cache.inactivityKicksEnabled = loadInactivityKicksEnabled(config);
+		Cache.inactivityKicksEnabled = loadInactivityKicksEnabled(configFile, config);
 
 		Cache.provinceCost = config.getInt("province-cost", 50);
 		Cache.dividendRequirePreviousTickMembership =

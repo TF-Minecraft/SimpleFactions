@@ -64,10 +64,12 @@ class InactivityKicksSettingTest {
 
 	@Test
 	void malformedNonBooleanIsRejectedWithoutEnablingKicks() throws Exception {
-		Cache.inactivityKicksEnabled = false;
-		assertThrows(IllegalStateException.class, () ->
-				loadConfig("world-name: TFMC_S2\nenable-inactivity-kicks: \"false\"\n"));
-		assertFalse(Cache.inactivityKicksEnabled);
+		for (String raw : new String[] {"\"false\"", "null", "~", ""}) {
+			Cache.inactivityKicksEnabled = false;
+			assertThrows(IllegalStateException.class, () ->
+					loadConfig("world-name: TFMC_S2\nenable-inactivity-kicks: " + raw + "\n"));
+			assertFalse(Cache.inactivityKicksEnabled);
+		}
 	}
 
 	@Test
