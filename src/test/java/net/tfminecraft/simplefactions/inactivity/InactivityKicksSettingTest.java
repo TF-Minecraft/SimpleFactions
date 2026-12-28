@@ -49,6 +49,10 @@ class InactivityKicksSettingTest {
 	@Test
 	void missingKeyDefaultsToTrue() throws Exception {
 		Cache.inactivityKicksEnabled = false;
+		loadConfig("");
+		assertTrue(Cache.inactivityKicksEnabled);
+
+		Cache.inactivityKicksEnabled = false;
 		loadConfig("world-name: TFMC_Map\n");
 		assertTrue(Cache.inactivityKicksEnabled);
 	}
