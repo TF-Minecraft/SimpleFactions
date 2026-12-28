@@ -40,6 +40,29 @@ public class ConfigLoader {
 		return config.getBoolean("enable-map-upload", false);
 	}
 
+	private static boolean loadInactivityKicksEnabled(String rawYaml, FileConfiguration config) {
+		if (!config.isSet("enable-inactivity-kicks")) {
+			if (hasExplicitTopLevelKey(rawYaml, "enable-inactivity-kicks")) {
+				throw new IllegalStateException("enable-inactivity-kicks must be a boolean (true or false)");
+			}
+			return true;
+		}
+		if (!config.isBoolean("enable-inactivity-kicks")) {
+			throw new IllegalStateException("enable-inactivity-kicks must be a boolean (true or false)");
+		}
+		return config.getBoolean("enable-inactivity-kicks", true);
+	}
+
+	private static boolean hasExplicitTopLevelKey(String rawYaml, String key) {
+		if (rawYaml == null || rawYaml.isEmpty()) {
+			return false;
+		}
+		Object parsed = new org.yaml.snakeyaml.Yaml(
+				new org.yaml.snakeyaml.constructor.SafeConstructor(new org.yaml.snakeyaml.LoaderOptions()))
+				.load(rawYaml);
+		return parsed instanceof java.util.Map<?, ?> map && map.containsKey(key);
+	}
+
 	private static void loadInstallationTrade(FileConfiguration config) {
 		org.bukkit.configuration.ConfigurationSection section =
 				config == null ? null : config.getConfigurationSection("installation-trade");
@@ -54,7 +77,8 @@ public class ConfigLoader {
 	}
 
 	public void loadConfig(File configFile) {
-		FileConfiguration config = loadYaml(configFile);
+		LoadedYaml loaded = loadYamlWithRaw(configFile);
+		FileConfiguration config = loaded.config;
 		validateBattlePresenceConfig(config);
 		validateBattleTemplateDefaultsConfig(config);
 		Cache.mapRef = config.getString("map-reference", "main");
@@ -93,6 +117,7 @@ public class ConfigLoader {
 			Cache.mapEnabled = false;
 		}
 		Cache.setMapUploadEnabled(loadMapUploadEnabled(config));
+		Cache.inactivityKicksEnabled = loadInactivityKicksEnabled(loaded.raw, config);
 
 		Cache.provinceCost = config.getInt("province-cost", 50);
 		Cache.dividendRequirePreviousTickMembership =
@@ -339,16 +364,24 @@ public class ConfigLoader {
 		return value;
 	}
 
+	private record LoadedYaml(FileConfiguration config, String raw) {}
+
 	private static FileConfiguration loadYaml(File file) {
-		FileConfiguration config = new YamlConfiguration();
+		return loadYamlWithRaw(file).config;
+	}
+
+	private static LoadedYaml loadYamlWithRaw(File file) {
+		YamlConfiguration config = new YamlConfiguration();
+		String raw = "";
 		try {
 			if (file != null && file.exists()) {
-				config.load(file);
+				raw = java.nio.file.Files.readString(file.toPath(), java.nio.charset.StandardCharsets.UTF_8);
+				config.loadFromString(raw);
 			}
 		} catch (IOException | InvalidConfigurationException e) {
 			throw new IllegalStateException("Cannot load configuration from " + file, e);
 		}
-		return config;
+		return new LoadedYaml(config, raw);
 	}
 
 	private static void validateBattleScheduleConfig(FileConfiguration config) {

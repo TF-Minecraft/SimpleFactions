@@ -79,6 +79,7 @@ public class Cache {
 		deferMapUploadPublish = false;
 	}
 	public static boolean chronicleEnabled = true;
+	public static boolean inactivityKicksEnabled = true;
 
 	public static boolean requireProvinces(org.bukkit.command.CommandSender sender) {
 		if (provincesEnabled) {

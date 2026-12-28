@@ -14,6 +14,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 import java.util.logging.Logger;
+import net.tfminecraft.simplefactions.Cache;
 import net.tfminecraft.simplefactions.database.JsonUtil;
 import net.tfminecraft.simplefactions.government.Government;
 import net.tfminecraft.simplefactions.guild.Guild;
@@ -404,5 +405,28 @@ class InactiveKicksTest {
     FactionCleanup.ping(List.of("Alice"));
     FactionCleanup.syncAccounts(List.of(faction), NOW);
     assertEquals("{broken", Files.readString(disk.root.resolve("Cache/logins.json")));
+  }
+
+  @Test
+  void inactivityKicksAreSkippedWhenDisabledInCache() throws Exception {
+    Faction faction = realm("Leader", "dummy_1");
+    days("Leader", 40);
+    dead.add("dummy_1");
+
+    Cache.inactivityKicksEnabled = false;
+    run();
+
+    assertEquals(40, FactionCleanup.daysOffline("Leader"));
+    assertEquals("Leader", faction.getLeader());
+    assertTrue(faction.getMembers().contains("Leader"));
+    assertTrue(faction.getMembers().contains("dummy_1"));
+    assertFalse(Files.exists(disk.root.resolve("Cache/inactivity-kicks.json")));
+
+    Cache.inactivityKicksEnabled = true;
+    run();
+
+    assertEquals("", faction.getLeader());
+    assertFalse(faction.getMembers().contains("Leader"));
+    assertTrue(faction.getMembers().contains("dummy_1"));
   }
 }

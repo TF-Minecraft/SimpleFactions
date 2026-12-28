@@ -16,6 +16,7 @@ import java.util.logging.Logger;
 
 import org.bukkit.entity.Player;
 
+import net.tfminecraft.simplefactions.Cache;
 import net.tfminecraft.simplefactions.database.Database;
 import net.tfminecraft.simplefactions.database.JsonUtil;
 import net.tfminecraft.simplefactions.guild.Guild;
@@ -61,6 +62,7 @@ public final class InactiveKicks {
 		} catch (RuntimeException error) {
 			log(Level.SEVERE, "Could not bring offline days up to date", error);
 		}
+		if (!Cache.inactivityKicksEnabled) return;
 		Map<UUID, Integer> seen = new HashMap<>();
 		Map<String, List<String>> notices = new HashMap<>();
 		for (Faction faction : new ArrayList<>(FactionManager.factions)) {
@@ -233,6 +235,7 @@ public final class InactiveKicks {
 
 	public static void resetForTests() {
 		pending.clear();
+		Cache.inactivityKicksEnabled = true;
 		alive = key -> Members.info(key).map(CharacterInfo::alive).orElse(false);
 	}
 

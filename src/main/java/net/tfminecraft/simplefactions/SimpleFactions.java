@@ -805,6 +805,7 @@ public class SimpleFactions extends JavaPlugin{
 		boolean previousMapEnabled = Cache.mapEnabled;
 		boolean previousProvincesEnabled = Cache.provincesEnabled;
 		boolean previousChronicleEnabled = Cache.chronicleEnabled;
+		boolean previousInactivityKicksEnabled = Cache.inactivityKicksEnabled;
 		var previousTiers = new ArrayList<>(TierLoader.get());
 		var previousTitles = new ArrayList<>(TitleLoader.getTitles());
 		var previousGuildTypes = new LinkedHashMap<>(GuildLoader.get());
@@ -820,6 +821,7 @@ public class SimpleFactions extends JavaPlugin{
 			Cache.mapEnabled = previousMapEnabled;
 			Cache.provincesEnabled = previousProvincesEnabled;
 			Cache.chronicleEnabled = previousChronicleEnabled;
+			Cache.inactivityKicksEnabled = previousInactivityKicksEnabled;
 			restoreVehicles.run();
 			// Live factions still reference these definitions until every loader succeeds.
 			RankLoader.getRanks().clear();
