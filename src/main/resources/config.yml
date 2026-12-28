@@ -146,6 +146,10 @@ enable-provinces: true
 # Daily wealth/prestige snapshot uploaded to ProvinceSystem for season graphs.
 # Independent of enable-map so a broken chronicle never blocks a map regen.
 enable-chronicle: true
+# Remove members whose account has been offline for 28+ days (and close realms
+# left empty by inactivity). Defaults to true when omitted. Set to false on
+# servers that reset factions daily (such as Tutorial).
+enable-inactivity-kicks: true
 # Live upload socket (URL folder). Season archive uses map-id / map-name, not this.
 map-reference: main
 # Chapter slug (alphanumeric). Prefills a future Archive; not the live folder.

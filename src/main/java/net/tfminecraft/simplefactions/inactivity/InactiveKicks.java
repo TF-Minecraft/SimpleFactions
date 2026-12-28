@@ -16,6 +16,7 @@ import java.util.logging.Logger;
 
 import org.bukkit.entity.Player;
 
+import net.tfminecraft.simplefactions.Cache;
 import net.tfminecraft.simplefactions.database.Database;
 import net.tfminecraft.simplefactions.database.JsonUtil;
 import net.tfminecraft.simplefactions.guild.Guild;
@@ -56,6 +57,7 @@ public final class InactiveKicks {
 	}
 
 	public static void run(long now, Path dataFolder) {
+		if (!Cache.inactivityKicksEnabled) return;
 		try {
 			FactionCleanup.syncAccounts(FactionManager.factions, now);
 		} catch (RuntimeException error) {
@@ -233,6 +235,7 @@ public final class InactiveKicks {
 
 	public static void resetForTests() {
 		pending.clear();
+		Cache.inactivityKicksEnabled = true;
 		alive = key -> Members.info(key).map(CharacterInfo::alive).orElse(false);
 	}
 

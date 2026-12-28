@@ -40,6 +40,20 @@ public class ConfigLoader {
 		return config.getBoolean("enable-map-upload", false);
 	}
 
+	private static boolean loadInactivityKicksEnabled(FileConfiguration config) {
+		if (!config.isSet("enable-inactivity-kicks")) {
+			return true;
+		}
+		if (!config.isBoolean("enable-inactivity-kicks")) {
+			if (Bukkit.getServer() != null) {
+				Bukkit.getLogger().warning(
+						"[SimpleFactions] enable-inactivity-kicks must be a boolean; keeping inactivity kicks enabled.");
+			}
+			return true;
+		}
+		return config.getBoolean("enable-inactivity-kicks", true);
+	}
+
 	private static void loadInstallationTrade(FileConfiguration config) {
 		org.bukkit.configuration.ConfigurationSection section =
 				config == null ? null : config.getConfigurationSection("installation-trade");
@@ -93,6 +107,7 @@ public class ConfigLoader {
 			Cache.mapEnabled = false;
 		}
 		Cache.setMapUploadEnabled(loadMapUploadEnabled(config));
+		Cache.inactivityKicksEnabled = loadInactivityKicksEnabled(config);
 
 		Cache.provinceCost = config.getInt("province-cost", 50);
 		Cache.dividendRequirePreviousTickMembership =
