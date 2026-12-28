@@ -416,6 +416,7 @@ class InactiveKicksTest {
     Cache.inactivityKicksEnabled = false;
     run();
 
+    assertEquals(40, FactionCleanup.daysOffline("Leader"));
     assertEquals("Leader", faction.getLeader());
     assertTrue(faction.getMembers().contains("Leader"));
     assertTrue(faction.getMembers().contains("dummy_1"));

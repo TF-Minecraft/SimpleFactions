@@ -45,11 +45,7 @@ public class ConfigLoader {
 			return true;
 		}
 		if (!config.isBoolean("enable-inactivity-kicks")) {
-			if (Bukkit.getServer() != null) {
-				Bukkit.getLogger().warning(
-						"[SimpleFactions] enable-inactivity-kicks must be a boolean; keeping inactivity kicks enabled.");
-			}
-			return true;
+			throw new IllegalStateException("enable-inactivity-kicks must be a boolean (true or false)");
 		}
 		return config.getBoolean("enable-inactivity-kicks", true);
 	}

@@ -57,12 +57,12 @@ public final class InactiveKicks {
 	}
 
 	public static void run(long now, Path dataFolder) {
-		if (!Cache.inactivityKicksEnabled) return;
 		try {
 			FactionCleanup.syncAccounts(FactionManager.factions, now);
 		} catch (RuntimeException error) {
 			log(Level.SEVERE, "Could not bring offline days up to date", error);
 		}
+		if (!Cache.inactivityKicksEnabled) return;
 		Map<UUID, Integer> seen = new HashMap<>();
 		Map<String, List<String>> notices = new HashMap<>();
 		for (Faction faction : new ArrayList<>(FactionManager.factions)) {
