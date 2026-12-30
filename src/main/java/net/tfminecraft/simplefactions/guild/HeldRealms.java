@@ -119,6 +119,8 @@ public final class HeldRealms {
         for (Faction faction : new ArrayList<>(FactionManager.factions)) {
             Guild main = faction == null ? null : faction.getGuildHandler().getGuild(faction.getId());
             if (main != null && main.getClosingSince() > 0) {
+                // A realm still loaded can have been drawn into a war since; it closes once that is over.
+                if (WarManager.isAtWar(faction)) continue;
                 close(faction, faction.getId(), main.getIncarnationId(), now, dataFolder, "finishing an earlier closure");
                 continue;
             }

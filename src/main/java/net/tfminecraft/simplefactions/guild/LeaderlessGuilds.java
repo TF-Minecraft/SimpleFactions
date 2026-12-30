@@ -217,9 +217,13 @@ public final class LeaderlessGuilds {
         return null;
     }
 
-    /** Whether staff may seat this member in a realm nobody leads; a guild leader may be the only one left. */
+    /**
+     * Whether staff may seat this member in a realm nobody leads; a guild leader may be the only one left.
+     * One who is away too long would be removed again by the next inactivity check.
+     */
     public static boolean maySeatVacantRealm(Faction faction, String member) {
-        return (faction.getLeader() == null || faction.getLeader().isBlank()) && lives(member);
+        return (faction.getLeader() == null || faction.getLeader().isBlank()) && lives(member)
+                && !net.tfminecraft.simplefactions.inactivity.InactivityService.isMemberInactive(member);
     }
 
     /**

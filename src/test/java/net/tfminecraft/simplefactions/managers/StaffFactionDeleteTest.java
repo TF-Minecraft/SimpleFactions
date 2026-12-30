@@ -40,6 +40,7 @@ import net.tfminecraft.simplefactions.events.FactionDeleteEvent;
 import net.tfminecraft.simplefactions.guild.Guild;
 import net.tfminecraft.simplefactions.guild.HeldRealms;
 import net.tfminecraft.simplefactions.guild.TestCharacters;
+import net.tfminecraft.simplefactions.inactivity.InactivityService;
 import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.simplefactions.testsupport.FactionDomainFixture;
 import net.tfminecraft.simplefactions.testsupport.Said;
@@ -231,6 +232,11 @@ class StaffFactionDeleteTest {
         smiths.setCompany(company);
 
         failFor = null;
+        try (var wars = mockStatic(WarManager.class, CALLS_REAL_METHODS)) {
+            wars.when(() -> WarManager.isAtWar(realm)).thenReturn(true);
+            HeldRealms.closeExpired(System.currentTimeMillis(), folder);
+        }
+        assertSame(realm, FactionManager.getByString("realm"), "a war it was drawn into ends first");
         HeldRealms.closeExpired(System.currentTimeMillis(), folder);
         assertNull(FactionManager.getByString("realm"));
         assertFalse(Files.exists(folder.resolve("Data/realm.json")));
@@ -251,6 +257,12 @@ class StaffFactionDeleteTest {
         characters.kill(ruler);
         realm.succeedDeadLeader(ruler, "");
         String name = "Master Borin";
+        try (var away = mockStatic(InactivityService.class)) {
+            away.when(() -> InactivityService.isMemberInactive(smith)).thenReturn(true);
+            assertTrue(run(staff, "forceleader", "realm", name));
+        }
+        Said.part(staff, "not eligible");
+        assertEquals(smith, smiths.getLeader());
 
         assertTrue(run(staff, "forceleader", "realm", name));
 
