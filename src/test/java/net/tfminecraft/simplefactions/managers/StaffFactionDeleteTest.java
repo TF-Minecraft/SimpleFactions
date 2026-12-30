@@ -202,6 +202,7 @@ class StaffFactionDeleteTest {
         assertFalse(HeldRealms.isClosing(realm));
         assertEquals(40.0, realm.getBank().getWealth(), 1e-9);
         verify(company, never()).disband();
+        assertEquals(2, databases.constructed().size(), "written again without the mark");
 
         saves = true;
         assertTrue(run(staff, "forcedelete", "realm", "confirm"));
@@ -223,10 +224,17 @@ class StaffFactionDeleteTest {
         }
         assertTrue(HeldRealms.isClosing(realm));
 
+        // Neither does handing the leadership on, and a company still there goes with it.
+        realm.setLeader(smith);
+        assertTrue(HeldRealms.isClosing(realm));
+        MercenaryCompany company = mock(MercenaryCompany.class);
+        smiths.setCompany(company);
+
         failFor = null;
         HeldRealms.closeExpired(System.currentTimeMillis(), folder);
         assertNull(FactionManager.getByString("realm"));
         assertFalse(Files.exists(folder.resolve("Data/realm.json")));
+        verify(company).disband();
     }
 
     @Test

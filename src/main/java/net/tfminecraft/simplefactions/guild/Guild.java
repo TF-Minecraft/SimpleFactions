@@ -595,7 +595,7 @@ public class Guild {
     public long getLeaderlessSince() { return leaderlessSince; }
     public long getEmptySince() { return emptySince; }
     public String getLeaderOffer() { return leaderOffer; }
-    /** When a held realm's closure began; from then on it closes even if its leader is revived. */
+    /** When a realm's closure began; from then on it closes even if its leader is revived or someone else leads it. */
     public long getClosingSince() { return closingSince; }
     public void markClosing(long at) { closingSince = at; }
 
@@ -608,7 +608,6 @@ public class Guild {
         leaderlessSince = 0;
         emptySince = 0;
         leaderOffer = null;
-        closingSince = 0;
     }
     public boolean isLeader(String p) {
         String currentLeader = getLeader();

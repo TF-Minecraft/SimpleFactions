@@ -143,7 +143,8 @@ public final class HeldRealms {
         if (main.getClosingSince() > 0) return true;
         main.markClosing(now);
         if (save(faction)) return true;
-        main.markClosing(0);
+        // A save can fail after the file was replaced, so it is written again without the mark.
+        cancelClosing(faction);
         return false;
     }
 
@@ -164,13 +165,18 @@ public final class HeldRealms {
 
     /**
      * Saves the realm as closing, so a revive can no longer take back a realm whose relations are
-     * partly gone; removes every other realm's relation, trade agreement and treaty with it, so a
+     * partly gone; disbands its guild companies; removes every other realm's relation, trade agreement and treaty with it, so a
      * partial closure never leaves them for a new realm of the same name; then the realm and its file.
      * {@code faction} is null when it already left memory.
      */
     private static boolean close(Faction faction, String id, UUID incarnation, long now, Path dataFolder, String reason) {
         try {
             if (faction != null && !beginClosing(faction, now)) throw new IOException("cannot save " + id + " as closing");
+            if (faction != null) {
+                for (Guild guild : faction.getGuildHandler().getGuilds()) {
+                    if (guild != null && guild.getCompany() != null) guild.getCompany().disband();
+                }
+            }
             for (Faction survivor : FactionManager.getCopy()) {
                 if (survivor == faction) continue;
                 survivor.getDiplomacyHandler().removeRelation(id);

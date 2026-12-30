@@ -75,9 +75,6 @@ final class StaffFactionDelete {
 			return;
 		}
 		int provinces = faction.getProvinces().size();
-		for (Guild guild : faction.getGuildHandler().getGuilds()) {
-			if (guild != null && guild.getCompany() != null) guild.getCompany().disband();
-		}
 		SimpleFactions plugin = SimpleFactions.getInstance();
 		boolean closed = HeldRealms.closeByStaff(faction, now, plugin.getDataFolder().toPath(), sender.getName());
 		if (!FactionManager.factions.contains(faction)) CommandManager.removeFactionBanks(faction);
