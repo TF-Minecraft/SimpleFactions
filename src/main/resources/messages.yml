@@ -1197,9 +1197,10 @@ guild:
     not-saved: { type: error, sound: none, text: "Could not save <val>{faction}</val>; nothing was changed" }
 
   appoint:
-    # A new leader for a guild whose leader died.
+    # A new leader for a guild whose leader died or left.
     usage: { type: usage, text: "Use <accent>/guild appoint <guild> <character name>" }
     reminder: { type: warning, text: "<val>{guild}</val> has no leader since <val>{dead}</val> died. <text>Appoint one with <accent>/guild appoint {id} <name>" }
+    reminder-left: { type: warning, text: "<val>{guild}</val> has no leader. <text>Appoint one with <accent>/guild appoint {id} <name>" }
     offered: { type: success, text: "Offered the leadership of <val>{guild}</val> to <val>{player}</val>. <text>They become leader when they accept." }
     offer: { type: prompt, text: "<val>{faction}</val> offers you the leadership of <val>{guild}</val>. <text>You would leave your current guild." }
     offer-buttons: { type: prompt, text: "<click:run_command:'/guild lead {id}'><hover:show_text:'<text>Lead this guild'><success><bold>[Accept]</bold></success></hover></click>  <click:run_command:'/guild decline {id}'><hover:show_text:'<text>Turn down this offer'><error><bold>[Decline]</bold></error></hover></click>" }

@@ -175,13 +175,14 @@ class InactiveKicksTest {
   }
 
   @Test
-  void withNobodyToTakeOverTheSeatsAreLeftEmpty() {
+  void withNobodyAliveToTakeOverTheSeatsAreLeftEmpty() {
     Faction faction = realm("Alice");
     Guild smiths = fixture.guild(faction, "smiths", "Fay");
     Guild miners = fixture.guild(faction, "miners", "Hal");
     miners.addMember("Ian");
     days("Alice", 50);
     days("Fay", 1);
+    dead.add("Fay");
     days("Hal", 40);
     days("Ian", 1);
     dead.add("Ian");
@@ -191,6 +192,57 @@ class InactiveKicksTest {
     assertEquals("", faction.getLeader());
     assertEquals("Fay", smiths.getLeader());
     assertTrue(miners.isLeaderless());
+  }
+
+  @Test
+  void aGuildLeaderTakesTheRealmWhenOnlyGuildLeadersStay() {
+    Faction faction = realm("Alice");
+    Guild smiths = fixture.guild(faction, "smiths", "Fay");
+    days("Alice", 50);
+    days("Fay", 1);
+
+    run();
+
+    assertEquals("Fay", faction.getLeader());
+    assertEquals(List.of("Fay"), faction.getMembers());
+    assertTrue(faction.getOrCreateMainGuild().isMember("Fay"));
+    assertTrue(smiths.isLeaderless());
+    assertEquals("Fay", smiths.getDeadLeader());
+    assertEquals(NOW, smiths.getEmptySince());
+    assertSame(smiths, faction.getGuildHandler().getGuild(smiths.getId()), "The guild waits for a new leader");
+  }
+
+  @Test
+  void aMemberAboutToInheritAGuildTakesTheRealmInstead() {
+    Faction faction = realm("Alice");
+    // The realm leader is also listed as this guild's leader, as in one realm on the live server.
+    Guild smiths = fixture.guild(faction, "smiths", "Alice");
+    smiths.addMember("Gus");
+    days("Alice", 50);
+    days("Gus", 1);
+
+    run();
+
+    assertEquals("Gus", faction.getLeader());
+    assertEquals(List.of("Gus"), faction.getMembers());
+    assertTrue(smiths.isLeaderless());
+  }
+
+  @Test
+  void onlyOneGuildLosesItsLeaderToTheRealm() {
+    Faction faction = realm("Alice");
+    Guild smiths = fixture.guild(faction, "smiths", "Fay");
+    Guild miners = fixture.guild(faction, "miners", "Hal");
+    days("Alice", 50);
+    days("Fay", 1);
+    days("Hal", 1);
+
+    run();
+
+    assertEquals("Fay", faction.getLeader());
+    assertTrue(smiths.isLeaderless());
+    assertEquals("Hal", miners.getLeader());
+    assertTrue(miners.isMember("Hal"));
   }
 
   @Test

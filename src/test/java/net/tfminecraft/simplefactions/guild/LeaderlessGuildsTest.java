@@ -88,6 +88,20 @@ class LeaderlessGuildsTest {
     }
 
     @Test
+    void aLeaderWhoGaveUpTheSeatAliveIsNotCalledDead() {
+        String mira = characters.character(UUID.randomUUID(), "Mira Stone");
+        Guild masons = fixture.guild(realm, "masons", mira);
+        masons.kick(mira);
+        masons.markLeaderless(mira, 1_000L);
+        assertEquals("§7Mira Stone (left)", LeaderlessGuilds.deadLeaderLabel(masons));
+
+        LeaderlessGuilds.remind(rulerPlayer);
+        Said.part(rulerPlayer, "smiths has no leader since Grim Hollow (dead) died. Appoint one with /guild appoint smiths <name>");
+        Said.part(rulerPlayer, "masons has no leader. Appoint one with /guild appoint masons <name>");
+        Said.total(2, rulerPlayer);
+    }
+
+    @Test
     void markingAgainKeepsTheFirstTimeAndAnOfferMadeSince() {
         smiths.offerLeadership(ruler);
         smiths.markLeaderless(UUID.randomUUID().toString(), 5_000L);
