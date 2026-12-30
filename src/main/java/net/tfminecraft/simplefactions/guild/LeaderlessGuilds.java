@@ -20,7 +20,7 @@ import net.tfminecraft.simplefactions.objects.Faction;
 import net.tfminecraft.tlibs.character.CharacterInfo;
 
 /**
- * Guilds whose leader died with nobody to succeed them. The realm leader offers the seat to a
+ * Guilds whose leader died or left with nobody to succeed them. The realm leader offers the seat to a
  * living member of the realm with {@code /guild appoint <guild> <name>}; it is theirs once they
  * accept with {@code /guild lead <guild>}. A guild left with no members and no leader closes
  * after {@link #CLOSE_AFTER}.
@@ -52,10 +52,19 @@ public final class LeaderlessGuilds {
         return true;
     }
 
-    /** "Name (dead)" in grey for an empty seat whose leader died, else null. */
+    /** "Name (dead)" in grey for an empty seat whose leader died, "Name (left)" if they live, else null. */
     public static String deadLeaderLabel(Guild guild) {
         if (!guild.isLeaderless() && !guild.isHeld() || guild.getDeadLeader() == null) return null;
-        return "§7" + Members.display(guild.getDeadLeader()) + " (dead)";
+        return "§7" + Members.display(guild.getDeadLeader()) + lastLeaderSuffix(guild.getDeadLeader());
+    }
+
+    /** What follows an empty seat's last leader: they died, or were removed for inactivity or took the realm. */
+    public static String lastLeaderSuffix(String key) {
+        return lives(key) ? " (left)" : " (dead)";
+    }
+
+    private static boolean lives(String key) {
+        return Members.info(key).map(CharacterInfo::alive).orElse(false);
     }
 
     /** Leaderless guilds of the realm this character leads. */
@@ -173,6 +182,10 @@ public final class LeaderlessGuilds {
         Guild offered = offeredTo(own);
         if (offered != null) sendOffer(p, offered);
         for (Guild guild : appointable(own)) {
+            if (lives(guild.getDeadLeader())) {
+                Texts.send(p, "guild.appoint.reminder-left", "guild", Texts.name(guild.getName()), "id", guild.getId());
+                continue;
+            }
             Texts.send(p, "guild.appoint.reminder", "guild", Texts.name(guild.getName()),
                     "dead", Texts.name(deadLeaderLabel(guild)), "id", guild.getId());
         }
@@ -202,6 +215,32 @@ public final class LeaderlessGuilds {
         net.tfminecraft.simplefactions.identity.LeaderCharacterListener.refresh(member);
         faction.updatePrestige();
         return null;
+    }
+
+    /**
+     * Whether staff may seat this member in a realm nobody leads; a guild leader may be the only one left.
+     * One who is away too long would be removed again by the next inactivity check.
+     */
+    public static boolean maySeatVacantRealm(Faction faction, String member) {
+        return (faction.getLeader() == null || faction.getLeader().isBlank()) && lives(member)
+                && !net.tfminecraft.simplefactions.inactivity.InactivityService.isMemberInactive(member);
+    }
+
+    /**
+     * Seats a member as leader of their realm. A realm leader leads no other guild, so the guild
+     * they led stays open for the leader they appoint.
+     */
+    public static void seatRealmLeader(Faction faction, String member, long now) {
+        for (Guild guild : faction.getGuildHandler().getGuilds()) {
+            if (guild == null || guild.isBase()) continue;
+            boolean led = guild.isLeader(member);
+            guild.kick(member);
+            if (!led) continue;
+            guild.forgetDeparted(member);
+            guild.markLeaderless(member, now);
+        }
+        faction.getOrCreateMainGuild().addMember(member);
+        faction.setLeader(member);
     }
 
     /**

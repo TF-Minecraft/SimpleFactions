@@ -3,6 +3,7 @@ package net.tfminecraft.simplefactions.map.export;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import net.tfminecraft.simplefactions.guild.LeaderlessGuilds;
 import net.tfminecraft.simplefactions.identity.Members;
 
 /** Explicit map schema: private membership keys, offices, votes and accounting never leave storage. */
@@ -63,7 +64,7 @@ public final class PublicFactionProjection {
         String key = stored != null && stored.isJsonPrimitive() ? stored.getAsString() : null;
         boolean leaderless = (key == null || key.isBlank()) && dead != null && dead.isJsonPrimitive();
         if (leaderless) key = dead.getAsString();
-        String name = Members.display(key) + (leaderless ? " (dead)" : "");
+        String name = Members.display(key) + (leaderless ? LeaderlessGuilds.lastLeaderSuffix(key) : "");
         String account = Members.accountName(key);
         // The website verifies these two legacy fields match before showing the character name.
         String publicLeader = account == null ? name : account;

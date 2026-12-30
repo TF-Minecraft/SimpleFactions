@@ -344,6 +344,15 @@ class DatabaseCoverageTest {
     assertEquals(99L,new Guild(stored,realm).getClosingSince());
   }
 
+  @Test void aRealmStaffAreDeletingIsStillClosingAfterARestart() throws Exception {
+    disk.write("Data/realm.json",JsonUtil.GSON.toJson(richFaction()));
+    database.loadFactions();Faction realm=FactionManager.getByString("realm");String leader=realm.getLeader();
+    assertFalse(leader.isBlank());
+    assertTrue(net.tfminecraft.simplefactions.guild.HeldRealms.beginClosing(realm,99L));
+    FactionManager.factions.clear();database.loadFactions();Faction reloaded=FactionManager.getByString("realm");
+    assertEquals(leader,reloaded.getLeader());assertEquals(99L,reloaded.getOrCreateMainGuild().getClosingSince());
+  }
+
   @Test void savingALeaderlessGuildKeepsItsDeadLeaderAndOffer() throws Exception {
     Files.createDirectories(disk.root.resolve("Data"));
     Faction realm=fixture.saved("realm","Alice");

@@ -47,6 +47,7 @@ class PublicFactionProjectionTest {
     void heldRealmShowsItsDeadLeaderMarkedDead() {
         var characters = net.tfminecraft.simplefactions.guild.TestCharacters.install();
         String dead = characters.character(java.util.UUID.randomUUID(), "Grim Hollow");
+        characters.kill(dead);
         var held = PublicFactionProjection.faction(JsonParser.parseString("""
                 {"id":"realm","leader":"","guilds":[{"id":"other"},{"id":"realm","leader":"","dead leader":"%s"}]}
                 """.formatted(dead)).getAsJsonObject());
@@ -61,6 +62,7 @@ class PublicFactionProjectionTest {
     void emptySeatShowsTheDeadLeaderMarkedDead() {
         var characters = net.tfminecraft.simplefactions.guild.TestCharacters.install();
         String dead = characters.character(java.util.UUID.randomUUID(), "Grim Hollow");
+        characters.kill(dead);
         String living = characters.character(java.util.UUID.randomUUID(), "Kira Vale");
         var result = PublicFactionProjection.faction(JsonParser.parseString("""
                 {"guilds":[{"id":"a","leader":"","dead leader":"%s"},{"id":"b","leader":"%s","dead leader":"%s"}]}
@@ -69,5 +71,16 @@ class PublicFactionProjectionTest {
         assertEquals("Grim Hollow (dead)", guilds.get(0).getAsJsonObject().get("leader character").getAsString());
         assertEquals("Kira Vale", guilds.get(1).getAsJsonObject().get("leader character").getAsString());
         assertFalse(result.toString().contains(dead));
+    }
+
+    @Test
+    void emptySeatOfALeaderWhoLivesIsMarkedLeft() {
+        var characters = net.tfminecraft.simplefactions.guild.TestCharacters.install();
+        String moved = characters.character(java.util.UUID.randomUUID(), "Mira Stone");
+        var result = PublicFactionProjection.faction(JsonParser.parseString("""
+                {"guilds":[{"id":"a","leader":"","dead leader":"%s"}]}
+                """.formatted(moved)).getAsJsonObject());
+        assertEquals("Mira Stone (left)", result.getAsJsonArray("guilds").get(0).getAsJsonObject()
+                .get("leader character").getAsString());
     }
 }

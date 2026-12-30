@@ -101,6 +101,10 @@ public class CommandManager implements Listener, CommandExecutor{
 		if(cmd.getName().equalsIgnoreCase(cmd1) && args.length >= 1 && args[0].equalsIgnoreCase(TitleAdminCommand.SUBCOMMAND)) {
 			return TitleAdminCommand.handle(sender, args);
 		}
+		// Deleting a faction also works from the console.
+		if(cmd.getName().equalsIgnoreCase(cmd1) && args.length >= 1 && args[0].equalsIgnoreCase("forcedelete")) {
+			return StaffFactionDelete.handle(sender, args);
+		}
 		if(sender instanceof Player) {
 			Player p = (Player) sender;
 			if (cmd.getName().equalsIgnoreCase(cmd1) && args.length >= 1
@@ -997,6 +1001,9 @@ public class CommandManager implements Listener, CommandExecutor{
 					Texts.send(p, "faction.delete.unknown");
 					return true;
 				}
+				if(Permissions.isAdmin(sender) && !Members.is(p, f.getLeader())) {
+					return StaffFactionDelete.handle(sender, args);
+				}
 				java.util.Map<Guild, Double> leftoverByGuild = collectFactionLeftoverBanks(f);
 				double totalLeftover = 0.0;
 				for(double amount : leftoverByGuild.values()) {
@@ -1478,41 +1485,7 @@ public class CommandManager implements Listener, CommandExecutor{
 				return true;
 			}
 			*/
-			else if(cmd.getName().equalsIgnoreCase(cmd1) && args[0].equalsIgnoreCase("forcedelete") && args.length == 2) {
-				if(!Permissions.isAdmin(sender)) {
-					Texts.send(p, "common.no-permission");
-					return true;
-				}
-				Faction f = FactionManager.getByString(args[1]);
-				if(f == null) {
-					Texts.send(p, "command.admin.unknown-faction", "id", args[1]);
-					return true;
-				}
-				java.util.Map<Guild, Double> leftoverByGuild = collectFactionLeftoverBanks(f);
-				double totalLeftover = 0.0;
-				for(double amount : leftoverByGuild.values()) {
-					totalLeftover += amount;
-				}
-				totalLeftover = Formatter.formatDouble(totalLeftover);
-				FactionDeleteEvent factionDeleteEvent = new FactionDeleteEvent(p, f);
-				Bukkit.getPluginManager().callEvent(factionDeleteEvent);
-				if(!factionDeleteEvent.isCancelled()) {
-					if(totalLeftover > 0) {
-						boolean burned = false;
-						if(net.tfminecraft.simplefactions.economy.EconomyRuntime.ready()) {
-							if(!TreasuryActions.burn(p, "Faction force-delete forfeiture", leftoverByGuild)) {
-								return true;
-							}
-							burned = true;
-						}
-						logDisbandForfeiture("Faction", f.getId(), f.getName(), p, totalLeftover, burned);
-					}
-					FactionManager.deleteFaction(f);
-					removeFactionBanks(f);
-					Texts.send(p, "command.admin.faction-deleted", "faction", Texts.name(f.getName()));
-				}
-				return true;
-			} else if (cmd.getName().equalsIgnoreCase(cmd1)
+			else if (cmd.getName().equalsIgnoreCase(cmd1)
 					&& args[0].equalsIgnoreCase("forceupgrade")) {
 				if (!Permissions.isAdmin(sender)) {
 					Texts.send(p, "common.no-permission");
@@ -1655,11 +1628,15 @@ public class CommandManager implements Listener, CommandExecutor{
 					Texts.send(p, "command.admin.already-leader");
 					return true;
 				}
-				if(!f.canBecomeLeader(heir)) {
+				if(net.tfminecraft.simplefactions.guild.LeaderlessGuilds.maySeatVacantRealm(f, heir)) {
+					// Nobody leads it: even a guild leader may take over, and their guild's seat opens.
+					net.tfminecraft.simplefactions.guild.LeaderlessGuilds.seatRealmLeader(f, heir, System.currentTimeMillis());
+				} else if(!f.canBecomeLeader(heir)) {
 					Texts.send(p, "command.admin.not-eligible");
 					return true;
+				} else {
+					f.setLeader(heir);
 				}
-				f.setLeader(heir);
 				for(Player pl : Bukkit.getOnlinePlayers()) {
 					if(f.getMembers().contains(Members.key(pl))) {
 						Texts.send(pl, "faction.leader.new", "player", Members.display(heir));
@@ -2212,7 +2189,7 @@ public class CommandManager implements Listener, CommandExecutor{
 		return true;
 	}
 
-	private static java.util.Map<Guild, Double> collectFactionLeftoverBanks(Faction f) {
+	static java.util.Map<Guild, Double> collectFactionLeftoverBanks(Faction f) {
 		java.util.Map<Guild, Double> leftovers = new java.util.LinkedHashMap<>();
 		if(f.getGuildHandler() != null) {
 			for(Guild g : f.getGuildHandler().getGuilds()) {
@@ -2233,7 +2210,7 @@ public class CommandManager implements Listener, CommandExecutor{
 		return leftovers;
 	}
 
-	private static void removeFactionBanks(Faction f) {
+	static void removeFactionBanks(Faction f) {
 		if(f.getBank() != null) {
 			BankManager.banks.remove(f.getBank());
 		}

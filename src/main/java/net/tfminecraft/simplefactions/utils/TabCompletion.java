@@ -800,7 +800,10 @@ public class TabCompletion implements TabCompleter{
 					Faction f = FactionManager.getByString(args[1]);
 					if(f != null) {
 						for(String member : f.getMembers()) {
-							if(f.canBecomeLeader(member)) completions.add(Members.display(member));
+							if(f.canBecomeLeader(member)
+									|| net.tfminecraft.simplefactions.guild.LeaderlessGuilds.maySeatVacantRealm(f, member)) {
+								completions.add(Members.display(member));
+							}
 						}
 					}
 					return Members.completions(completions, afterFirst(args));
@@ -943,6 +946,8 @@ public class TabCompletion implements TabCompleter{
 					
 					return completions;
 				}
+			} else if(cmd.getName().equalsIgnoreCase("faction") && args.length == 3 && args[0].equalsIgnoreCase("forcedelete")){
+				return List.of("confirm");
 			} else if(cmd.getName().equalsIgnoreCase("faction") && args.length == 2 && args[0].equalsIgnoreCase("destroytitle")){
 				if(sender instanceof Player){
 					List<String> completions = new ArrayList<String>();

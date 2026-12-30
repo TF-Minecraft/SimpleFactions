@@ -722,6 +722,8 @@ public class FactionManager implements Listener{
 		map.enqueue("nation", f.getRGB());
 		for(Faction fac : factions) {
 			fac.getDiplomacyHandler().removeRelation(f.getId());
+			fac.getDiplomacyHandler().removeTradeRelation(f.getId());
+			fac.getDiplomacyHandler().removeTreatyRelation(f.getId());
 		}
 		factions.remove(f);
 		// Faction ids come from names and can be reused, so a new faction must not inherit these.

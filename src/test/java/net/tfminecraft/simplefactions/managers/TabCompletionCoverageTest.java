@@ -572,6 +572,7 @@ class TabCompletionCoverageTest {
     when(realm.canBecomeLeader("Alice")).thenReturn(true);
     assertEquals(List.of("Alice"), complete("faction", "forceleader", "realm", ""));
     assertTrue(complete("faction", "forceleader", "missing", "").isEmpty());
+    assertEquals(List.of("confirm"), complete("faction", "forcedelete", "realm", ""));
   }
 
   @Test

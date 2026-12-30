@@ -39,7 +39,8 @@ import net.tfminecraft.tlibs.character.CharacterInfo;
  * {@link InactivityRules#DAYS_UNTIL_KICKED} days leaves their realm. What they carry stays theirs.
  * A guild left with nobody in it disbands and its treasury is gone. A realm left with nobody
  * closes, once it is at peace; until then it keeps its members. A guild or realm whose leader
- * leaves passes to the first member still there, or an elective realm holds an election.
+ * leaves passes to the first member still there, or an elective realm holds an election. When only
+ * guild leaders are still there, one of them takes the realm and their guild's seat opens.
  * Realms in a civil war are left alone until it ends.
  */
 public final class InactiveKicks {
@@ -120,6 +121,7 @@ public final class InactiveKicks {
 			}
 			realmSuccessor = firstStaying(faction.getOrCreateMainGuild().getMembers(), leaving, guildLeaders);
 			if (realmSuccessor == null) realmSuccessor = firstStaying(members, leaving, guildLeaders);
+			if (realmSuccessor == null) realmSuccessor = firstStaying(members, leaving, Set.of());
 		}
 
 		for (String member : leaving) {
@@ -153,10 +155,7 @@ public final class InactiveKicks {
 			if (realmSuccessor == null) {
 				faction.succeedDeadLeader(realmLeader, "");
 			} else {
-				Guild previous = faction.getGuildHandler().getGuildByMember(realmSuccessor);
-				if (previous != null && !previous.isBase()) previous.kick(realmSuccessor);
-				faction.getOrCreateMainGuild().addMember(realmSuccessor);
-				faction.setLeader(realmSuccessor);
+				LeaderlessGuilds.seatRealmLeader(faction, realmSuccessor, now);
 				LeaderCharacterListener.refresh(realmSuccessor);
 				log(Level.INFO, Members.display(realmSuccessor) + " now leads " + faction.getId()
 						+ " after its leader was removed for inactivity", null);
