@@ -438,9 +438,10 @@ public class Database {
                     gd.deadLeader = g.getDeadLeader();
                     gd.leaderlessSince = g.getLeaderlessSince();
                     gd.emptySince = g.getEmptySince();
-                    if (g.getClosingSince() > 0) gd.closingSince = g.getClosingSince();
                     gd.leaderOffer = g.getLeaderOffer();
                 }
+                // Also for a realm with a leader: staff can delete one, and a restart must finish that.
+                if (g.getClosingSince() > 0) gd.closingSince = g.getClosingSince();
                 gd.rgb = g.getRGB();
                 gd.type = g.getType().getId();
                 gd.capital = g.getCapital();

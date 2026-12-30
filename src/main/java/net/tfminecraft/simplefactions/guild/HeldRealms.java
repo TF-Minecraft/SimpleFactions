@@ -137,9 +137,29 @@ public final class HeldRealms {
                 "every member was away for " + net.tfminecraft.simplefactions.inactivity.InactivityRules.DAYS_UNTIL_KICKED + " days");
     }
 
-    /** Closes a realm staff delete; the caller checks that it is at peace and empties its banks. */
-    public static void closeByStaff(Faction faction, long now, Path dataFolder, String staff) {
-        close(faction, faction.getId(), faction.getOrCreateMainGuild().getIncarnationId(), now, dataFolder, "deleted by " + staff);
+    /** Saves the realm as closing, so its closure always finishes; false when it could not be saved, and nothing changed. */
+    public static boolean beginClosing(Faction faction, long now) {
+        Guild main = faction.getOrCreateMainGuild();
+        if (main.getClosingSince() > 0) return true;
+        main.markClosing(now);
+        if (save(faction)) return true;
+        main.markClosing(0);
+        return false;
+    }
+
+    /** Takes back {@link #beginClosing} before anything else of the realm was touched. */
+    public static void cancelClosing(Faction faction) {
+        faction.getOrCreateMainGuild().markClosing(0);
+        if (!save(faction)) Logger.getLogger("SimpleFactions").severe("Could not save " + faction.getId()
+                + " after cancelling its closure; its file may still say it is closing. Check it before restarting.");
+    }
+
+    /**
+     * Closes a realm staff delete; the caller checks that it is at peace and empties its banks. False when
+     * it did not finish; {@link #closeExpired} then tries again.
+     */
+    public static boolean closeByStaff(Faction faction, long now, Path dataFolder, String staff) {
+        return close(faction, faction.getId(), faction.getOrCreateMainGuild().getIncarnationId(), now, dataFolder, "deleted by " + staff);
     }
 
     /**
@@ -148,16 +168,9 @@ public final class HeldRealms {
      * partial closure never leaves them for a new realm of the same name; then the realm and its file.
      * {@code faction} is null when it already left memory.
      */
-    private static void close(Faction faction, String id, UUID incarnation, long now, Path dataFolder, String reason) {
+    private static boolean close(Faction faction, String id, UUID incarnation, long now, Path dataFolder, String reason) {
         try {
-            Guild main = faction == null ? null : faction.getOrCreateMainGuild();
-            if (main != null && main.getClosingSince() == 0) {
-                main.markClosing(now);
-                if (!save(faction)) {
-                    main.markClosing(0);
-                    throw new IOException("cannot save " + id + " as closing");
-                }
-            }
+            if (faction != null && !beginClosing(faction, now)) throw new IOException("cannot save " + id + " as closing");
             for (Faction survivor : FactionManager.getCopy()) {
                 if (survivor == faction) continue;
                 survivor.getDiplomacyHandler().removeRelation(id);
@@ -172,10 +185,12 @@ public final class HeldRealms {
             }
             unclosed.remove(id);
             Logger.getLogger("SimpleFactions").info("Closed " + id + ": " + reason);
+            return true;
         } catch (IOException error) {
             unclosed.put(id, incarnation);
             Logger.getLogger("SimpleFactions").severe("Could not finish closing " + id + " (" + error.getMessage()
                     + "); it is tried again next hour");
+            return false;
         }
     }
 

@@ -61,8 +61,16 @@ final class StaffFactionDelete {
 		FactionDeleteEvent event = new FactionDeleteEvent(actor, faction);
 		Bukkit.getPluginManager().callEvent(event);
 		if (event.isCancelled()) return;
+		// Saved first: from here a failure or a restart part way is finished by the hourly check.
+		long now = System.currentTimeMillis();
+		boolean resumed = HeldRealms.isClosing(faction);
+		if (!HeldRealms.beginClosing(faction, now)) {
+			Texts.send(sender, "command.admin.delete-not-saved", "faction", Texts.name(faction.getName()));
+			return;
+		}
 		boolean burned = money > 0 && EconomyRuntime.ready();
 		if (burned && !TreasuryActions.burn(actor, "Faction force-delete forfeiture", banks)) {
+			if (!resumed) HeldRealms.cancelClosing(faction);
 			Texts.send(sender, "command.admin.delete-bank-failed", "faction", Texts.name(faction.getName()));
 			return;
 		}
@@ -71,15 +79,11 @@ final class StaffFactionDelete {
 			if (guild != null && guild.getCompany() != null) guild.getCompany().disband();
 		}
 		SimpleFactions plugin = SimpleFactions.getInstance();
-		HeldRealms.closeByStaff(faction, System.currentTimeMillis(), plugin.getDataFolder().toPath(), sender.getName());
-		if (FactionManager.factions.contains(faction)) {
-			Texts.send(sender, "command.admin.delete-unfinished", "faction", Texts.name(faction.getName()));
-			return;
-		}
-		CommandManager.removeFactionBanks(faction);
+		boolean closed = HeldRealms.closeByStaff(faction, now, plugin.getDataFolder().toPath(), sender.getName());
+		if (!FactionManager.factions.contains(faction)) CommandManager.removeFactionBanks(faction);
 		plugin.getLogger().info("[Disband] Faction " + faction.getId() + " (" + faction.getName() + ") deleted by staff "
 				+ sender.getName() + " with " + provinces + " provinces and " + Formatter.formatMoney(money) + "d "
 				+ (burned || money <= 0 ? "forfeited from bank." : "left unburned in ledger (economy offline)."));
-		Texts.send(sender, "command.admin.faction-deleted", "faction", Texts.name(faction.getName()));
+		Texts.send(sender, closed ? "command.admin.faction-deleted" : "command.admin.delete-unfinished", "faction", Texts.name(faction.getName()));
 	}
 }

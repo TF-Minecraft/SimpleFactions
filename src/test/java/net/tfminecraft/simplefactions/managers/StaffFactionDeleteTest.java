@@ -11,6 +11,7 @@ import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockConstruction;
 import static org.mockito.Mockito.mockStatic;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -53,6 +54,7 @@ class StaffFactionDeleteTest {
     private TestCharacters characters;
     private MockedConstruction<Database> databases;
     private boolean saves = true;
+    private Faction failFor;
     private Faction realm;
     private Guild smiths;
     private String ruler;
@@ -64,7 +66,7 @@ class StaffFactionDeleteTest {
         fixture = new FactionDomainFixture();
         when(fixture.ui.plugin.getDataFolder()).thenReturn(folder.toFile());
         databases = mockConstruction(Database.class,
-                (database, context) -> when(database.saveFactionDurably(any())).thenAnswer(call -> saves));
+                (database, context) -> when(database.saveFactionDurably(any())).thenAnswer(call -> saves && call.getArgument(0) != failFor));
         characters = TestCharacters.install();
         ruler = characters.character(UUID.randomUUID(), "Queen Ada");
         smith = characters.character(UUID.randomUUID(), "Master Borin");
@@ -185,18 +187,55 @@ class StaffFactionDeleteTest {
         Said.part(staff, "nothing was deleted");
         assertSame(realm, FactionManager.getByString("realm"));
         assertEquals(40.0, realm.getBank().getWealth(), 1e-9);
+        assertFalse(HeldRealms.isClosing(realm), "it stays open");
     }
 
     @Test
-    void aDeletionThatCannotBeSavedCanBeRunAgain() {
+    void aFactionThatCannotBeSavedAsClosingKeepsItsMoneyAndCompanies() {
+        TestTreasuries.set(realm.getBank(), 40.0);
+        MercenaryCompany company = mock(MercenaryCompany.class);
+        smiths.setCompany(company);
         saves = false;
         assertTrue(run(staff, "forcedelete", "realm", "confirm"));
-        Said.part(staff, "run the command again");
+        Said.part(staff, "could not be saved, so nothing was deleted");
         assertSame(realm, FactionManager.getByString("realm"));
+        assertFalse(HeldRealms.isClosing(realm));
+        assertEquals(40.0, realm.getBank().getWealth(), 1e-9);
+        verify(company, never()).disband();
 
         saves = true;
         assertTrue(run(staff, "forcedelete", "realm", "confirm"));
         assertNull(FactionManager.getByString("realm"));
+    }
+
+    @Test
+    void aDeletionThatStopsPartWayIsFinishedByTheHourlyCheckOrByStaff() {
+        TestTreasuries.set(realm.getBank(), 40.0);
+        failFor = fixture.saved("other", characters.character(UUID.randomUUID(), "Bo Reed"));
+        assertTrue(run(staff, "forcedelete", "realm", "confirm"));
+        Said.part(staff, "not fully deleted yet");
+        assertTrue(HeldRealms.isClosing(realm));
+
+        // A second try whose banks cannot be emptied does not reopen it.
+        TestTreasuries.set(realm.getBank(), 5.0);
+        try (var treasury = mockStatic(TreasuryActions.class)) {
+            assertTrue(run(staff, "forcedelete", "realm", "confirm"));
+        }
+        assertTrue(HeldRealms.isClosing(realm));
+
+        failFor = null;
+        HeldRealms.closeExpired(System.currentTimeMillis(), folder);
+        assertNull(FactionManager.getByString("realm"));
+        assertFalse(Files.exists(folder.resolve("Data/realm.json")));
+    }
+
+    @Test
+    void aFileThatCannotBeRemovedIsNotReportedAsDeleted() throws Exception {
+        Files.delete(folder.resolve("Data/realm.json"));
+        Files.delete(folder.resolve("Data"));
+        assertTrue(run(staff, "forcedelete", "realm", "confirm"));
+        assertNull(FactionManager.getByString("realm"));
+        Said.part(staff, "not fully deleted yet");
     }
 
     @Test

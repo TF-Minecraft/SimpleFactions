@@ -2110,7 +2110,8 @@ command:
     delete-confirm: { type: staff, text: "Run <accent>/faction forcedelete {id} confirm</accent> to delete it." }
     delete-at-war: { type: staff, text: "<error>{faction} is at war. End the war before deleting it." }
     delete-bank-failed: { type: staff, text: "<error>The banks of {faction} could not be emptied, so nothing was deleted." }
-    delete-unfinished: { type: staff, text: "<error>{faction} could not be fully deleted. Check the server log, then run the command again." }
+    delete-not-saved: { type: staff, text: "<error>{faction} could not be saved, so nothing was deleted. Check the server log." }
+    delete-unfinished: { type: staff, text: "<error>{faction} is not fully deleted yet. Check the server log; the server tries again within the hour." }
     faction-deleted: { type: staff, text: "Faction <val>{faction}</val> deleted!" }
     prestige-changed: { type: staff, text: "Faction prestige changed!" }
     force-construct-name: { type: staff, text: "<error>Name required: <accent>/faction forceconstruct {faction} {kind} <name>" }
