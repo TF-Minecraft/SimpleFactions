@@ -137,6 +137,11 @@ public final class HeldRealms {
                 "every member was away for " + net.tfminecraft.simplefactions.inactivity.InactivityRules.DAYS_UNTIL_KICKED + " days");
     }
 
+    /** Closes a realm staff delete; the caller checks that it is at peace and empties its banks. */
+    public static void closeByStaff(Faction faction, long now, Path dataFolder, String staff) {
+        close(faction, faction.getId(), faction.getOrCreateMainGuild().getIncarnationId(), now, dataFolder, "deleted by " + staff);
+    }
+
     /**
      * Saves the realm as closing, so a revive can no longer take back a realm whose relations are
      * partly gone; removes every other realm's relation, trade agreement and treaty with it, so a

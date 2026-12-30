@@ -43,10 +43,15 @@ class DisbandLeftoverBankTest {
     private Player guildLeaderPlayer;
     private final List<String> logMessages = new ArrayList<>();
     private Handler logHandler;
+    private org.mockito.MockedConstruction<net.tfminecraft.simplefactions.database.Database> databases;
+    @org.junit.jupiter.api.io.TempDir java.nio.file.Path folder;
 
     @BeforeEach
     void setUp() {
         fixture = new FactionDomainFixture();
+        when(fixture.ui.plugin.getDataFolder()).thenReturn(folder.toFile());
+        databases = org.mockito.Mockito.mockConstruction(net.tfminecraft.simplefactions.database.Database.class,
+                (database, context) -> when(database.saveFactionDurably(org.mockito.ArgumentMatchers.any())).thenReturn(true));
         characters = TestCharacters.install();
         rulerKey = characters.character(UUID.randomUUID(), "King Aldric");
         guildLeaderKey = characters.character(UUID.randomUUID(), "Master Borin");
@@ -74,6 +79,8 @@ class DisbandLeftoverBankTest {
     @AfterEach
     void tearDown() {
         SimpleFactions.getInstance().getLogger().removeHandler(logHandler);
+        HeldRealms.resetForTests();
+        databases.close();
         fixture.close();
     }
 
@@ -166,7 +173,7 @@ class DisbandLeftoverBankTest {
             assertTrue(run(rulerPlayer, "faction", "delete", "realm", "confirm"));
             assertNotNull(FactionManager.getByString("realm"));
             when(rulerPlayer.hasPermission("simplefactions.admin")).thenReturn(true);
-            assertTrue(run(rulerPlayer, "faction", "forcedelete", "realm"));
+            assertTrue(run(rulerPlayer, "faction", "forcedelete", "realm", "confirm"));
             assertNotNull(FactionManager.getByString("realm"));
             when(rulerPlayer.hasPermission("simplefactions.admin")).thenReturn(false);
         }
@@ -186,7 +193,7 @@ class DisbandLeftoverBankTest {
 
         // Admin forcedelete when economy is offline logs unburned and deletes faction.
         when(rulerPlayer.hasPermission("simplefactions.admin")).thenReturn(true);
-        assertTrue(run(rulerPlayer, "faction", "forcedelete", "realm"));
+        assertTrue(run(rulerPlayer, "faction", "forcedelete", "realm", "confirm"));
         assertNull(FactionManager.getByString("realm"));
         assertTrue(logMessages.stream().anyMatch(m -> m.contains("left unburned in ledger")));
         net.tfminecraft.simplefactions.economy.EconomyRuntime.recovered();
@@ -196,7 +203,7 @@ class DisbandLeftoverBankTest {
     void forceDeleteWithReadyEconomyBurnsLeftoverBalances() {
         TestTreasuries.set(realm.getBank(), 40.0);
         when(rulerPlayer.hasPermission("simplefactions.admin")).thenReturn(true);
-        assertTrue(run(rulerPlayer, "faction", "forcedelete", "realm"));
+        assertTrue(run(rulerPlayer, "faction", "forcedelete", "realm", "confirm"));
         assertNull(FactionManager.getByString("realm"));
         assertEquals(0.0, realm.getBank().getWealth(), 1e-9);
         assertTrue(logMessages.stream().anyMatch(m -> m.contains("[Disband] Faction realm") && m.contains("40.00d forfeited")));

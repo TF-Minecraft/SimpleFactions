@@ -114,7 +114,6 @@ public final class InactiveKicks {
 		boolean replaceRealmLeader = !closing && realmLeader != null && leaving.contains(realmLeader);
 		boolean elective = replaceRealmLeader && faction.getGovernment().hasLeaderElections();
 		String realmSuccessor = null;
-		List<Guild> vacated = List.of();
 		if (replaceRealmLeader && !elective) {
 			Set<String> guildLeaders = new LinkedHashSet<>(guildSuccessors.values());
 			for (Guild guild : faction.getGuildHandler().getGuilds()) {
@@ -122,11 +121,7 @@ public final class InactiveKicks {
 			}
 			realmSuccessor = firstStaying(faction.getOrCreateMainGuild().getMembers(), leaving, guildLeaders);
 			if (realmSuccessor == null) realmSuccessor = firstStaying(members, leaving, guildLeaders);
-			if (realmSuccessor == null) {
-				// Everyone left leads a guild. A realm leader cannot also lead one, so theirs opens.
-				realmSuccessor = firstStaying(members, leaving, Set.of());
-				if (realmSuccessor != null) vacated = openSeats(faction, realmSuccessor, guildSuccessors);
-			}
+			if (realmSuccessor == null) realmSuccessor = firstStaying(members, leaving, Set.of());
 		}
 
 		for (String member : leaving) {
@@ -160,15 +155,7 @@ public final class InactiveKicks {
 			if (realmSuccessor == null) {
 				faction.succeedDeadLeader(realmLeader, "");
 			} else {
-				Guild previous = faction.getGuildHandler().getGuildByMember(realmSuccessor);
-				if (previous != null && !previous.isBase()) previous.kick(realmSuccessor);
-				faction.getOrCreateMainGuild().addMember(realmSuccessor);
-				faction.setLeader(realmSuccessor);
-				for (Guild guild : vacated) {
-					guild.kick(realmSuccessor);
-					guild.forgetDeparted(realmSuccessor);
-					guild.markLeaderless(realmSuccessor, now);
-				}
+				LeaderlessGuilds.seatRealmLeader(faction, realmSuccessor, now);
 				LeaderCharacterListener.refresh(realmSuccessor);
 				log(Level.INFO, Members.display(realmSuccessor) + " now leads " + faction.getId()
 						+ " after its leader was removed for inactivity", null);
@@ -184,18 +171,6 @@ public final class InactiveKicks {
 		}
 		faction.updatePrestige();
 		save(faction);
-	}
-
-	/** The guilds {@code member} leads or was about to inherit, which they give up for the realm. */
-	private static List<Guild> openSeats(Faction faction, String member, Map<Guild, String> guildSuccessors) {
-		List<Guild> seats = new ArrayList<>();
-		for (Guild guild : faction.getGuildHandler().getGuilds()) {
-			if (guild == null || guild.isBase()) continue;
-			if (!member.equals(guildSuccessors.getOrDefault(guild, guild.getLeader()))) continue;
-			guildSuccessors.remove(guild);
-			seats.add(guild);
-		}
-		return seats;
 	}
 
 	/** The first member in {@code order} who stays, is alive and is not in {@code taken}. */

@@ -1532,9 +1532,9 @@ class CommandManagerCoverageTest {
     }
   }
 
-  @ParameterizedTest
-  @ValueSource(strings = {"delete", "forcedelete"})
-  void factionDeletionHonoursCancellationAndRemovesTheBankOnlyAfterApproval(String action) {
+  @Test
+  void factionDeletionHonoursCancellationAndRemovesTheBankOnlyAfterApproval() {
+    String action = "delete";
     admin();
     Bank bank = mock(Bank.class);
     when(faction.getBank()).thenReturn(bank);
@@ -1561,7 +1561,7 @@ class CommandManagerCoverageTest {
     assertTrue(run("faction", action, "realm"));
     factions.verify(() -> FactionManager.deleteFaction(faction));
     assertTrue(BankManager.banks.isEmpty());
-    if (action.equals("delete")) assertFalse(relations.containsKey("realm"));
+    assertFalse(relations.containsKey("realm"));
     Said.part(player, "deleted!");
   }
 

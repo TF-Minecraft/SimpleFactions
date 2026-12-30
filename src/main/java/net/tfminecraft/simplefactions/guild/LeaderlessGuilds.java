@@ -217,6 +217,28 @@ public final class LeaderlessGuilds {
         return null;
     }
 
+    /** Whether staff may seat this member in a realm nobody leads; a guild leader may be the only one left. */
+    public static boolean maySeatVacantRealm(Faction faction, String member) {
+        return (faction.getLeader() == null || faction.getLeader().isBlank()) && lives(member);
+    }
+
+    /**
+     * Seats a member as leader of their realm. A realm leader leads no other guild, so the guild
+     * they led stays open for the leader they appoint.
+     */
+    public static void seatRealmLeader(Faction faction, String member, long now) {
+        for (Guild guild : faction.getGuildHandler().getGuilds()) {
+            if (guild == null || guild.isBase()) continue;
+            boolean led = guild.isLeader(member);
+            guild.kick(member);
+            if (!led) continue;
+            guild.forgetDeparted(member);
+            guild.markLeaderless(member, now);
+        }
+        faction.getOrCreateMainGuild().addMember(member);
+        faction.setLeader(member);
+    }
+
     /**
      * A guild without a leader backs no movement: it leaves every movement and cause it supported,
      * so no political outcome or civil war turns it into a realm. Returns the realms whose

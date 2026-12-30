@@ -2083,6 +2083,7 @@ command:
 
   admin:
     # Staff commands of /faction and /guild.
+    usage-force-delete: { type: usage, text: "Usage: <accent>/faction forcedelete <faction> [confirm]" }
     usage-force-upgrade: { type: usage, text: "Usage: <accent>/faction forceupgrade <faction> <installation id>" }
     usage-force-construct: { type: usage, text: "Usage: <accent>/faction forceconstruct <faction> <fort|port|airport|train_station> <name>" }
     usage-force-regiment: { type: usage, text: "Usage: <accent>/faction forceregiment <faction> give|take <regiment> [amount]" }
@@ -2105,6 +2106,11 @@ command:
     not-eligible: { type: staff, text: "<error>Player is not eligible to be leader (perhaps they are a guild leader?)" }
     already-in-it: { type: staff, text: "<error>Player is already in the faction" }
     already-in-one: { type: staff, text: "<error>Player is already in a faction" }
+    delete-warning: { type: staff, text: "<warning>Deleting <val>{faction}</val> frees its <val>{provinces}</val> provinces, removes its <val>{members}</val> members and destroys the <val>{amount}d</val> in its banks. This cannot be undone." }
+    delete-confirm: { type: staff, text: "Run <accent>/faction forcedelete {id} confirm</accent> to delete it." }
+    delete-at-war: { type: staff, text: "<error>{faction} is at war. End the war before deleting it." }
+    delete-bank-failed: { type: staff, text: "<error>The banks of {faction} could not be emptied, so nothing was deleted." }
+    delete-unfinished: { type: staff, text: "<error>{faction} could not be fully deleted. Check the server log, then run the command again." }
     faction-deleted: { type: staff, text: "Faction <val>{faction}</val> deleted!" }
     prestige-changed: { type: staff, text: "Faction prestige changed!" }
     force-construct-name: { type: staff, text: "<error>Name required: <accent>/faction forceconstruct {faction} {kind} <name>" }
